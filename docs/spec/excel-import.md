@@ -18,7 +18,8 @@ A practitioner has a historical Excel file containing their patients, funds, and
 
 **EXI-020 (R2) — Lines skipped during parsing (backend)**: A line on a monthly sheet is skipped (without a blocking error) in the following cases:
 
-- Patient name empty or `#N/A`, or no patient found for the row (EXI-031, EXI-032)
+- Patient name empty, whitespace only, or an Excel error value (EXI-030B)
+- EXI-031 finds no parsed patient for the row (EXI-032)
 - Amount missing, non-numeric, or ≤ 0
 - Date missing or in an unrecognized format (`DD/MM/YYYY`, `DD-MM-YYYY`, `YYYY-MM-DD`, or Excel serial number)
 - Fund referenced but not found in the parsed fund list
@@ -26,17 +27,23 @@ A practitioner has a historical Excel file containing their patients, funds, and
 
 All skipped lines are collected in a parsing report displayed to the user at the end of the import.
 
+**EXI-020A — Which skip a row is reported under (backend)**: A row several causes apply to is reported once, under the first in this order: the column count, the date, the patient name, the patient, the fund, the amount. A patient name empty, whitespace only, or an Excel error value other than `#N/A` is reported as a missing patient name (owner, 2026-11-28, #789); an `#N/A` name and an empty row are never reported (EXI-220), whatever other cause applies.
+
+**EXI-020B — A `Patiente` row's skips (backend)**: A `Patiente` sheet row with fewer than 4 columns is reported for its column count. A name empty, whitespace only, or an Excel error value other than `#N/A` (EXI-030B) is reported as a missing patient name (owner, 2026-11-28, #789); an `#N/A` name is never reported.
+
 ### Data validation
 
-**EXI-030 (R3) — Patient SSN validation (backend)**: The SSN is optional. If provided, it must contain exactly 13 ASCII digits once every whitespace character of the cell is removed, such as spaces, non-breaking spaces (narrow ones included) and tabs; the SSN kept is those 13 digits. This holds for the `Patiente` sheet and the monthly sheets' `CODE` column alike (#751). Three cases:
+**EXI-030 (R3) — Patient SSN validation (backend)**: The SSN is optional. If provided, it must contain exactly 13 ASCII digits once every whitespace character of the cell is removed, such as spaces, non-breaking spaces (narrow ones included) and tabs; the SSN kept is those 13 digits. This holds for the `Patiente` sheet and the monthly sheets' `CODE` column alike (#751). Three cases follow.
 
-- Valid SSN (13 digits): primary deduplication key.
-- Missing or empty SSN, or an Excel error value (`#N/A`, or a value starting with `#` and ending with `!`): deduplicate by lowercased name.
-- SSN provided but invalid: the cell trimmed of whitespace at its ends, every inner whitespace character kept, is stored in the name as `"{name} (code: {ssn})"` for traceability, and deduplication is by name.
+**EXI-030A — A valid SSN (backend)**: A valid SSN (13 digits) is the primary deduplication key.
 
-**EXI-031 — A procedure row's patient (backend)**: A monthly sheet's row finds its patient among the parsed ones by its `CODE` (EXI-010). For a row whose name EXI-020 does not skip (empty, `#N/A`), a valid SSN (EXI-030) finds the patient holding it, whatever the row's name, else EXI-032 applies. A `CODE` EXI-030 treats as missing finds the patient by lowercased name. Any other `CODE` finds the patient by lowercased name, else by `"{name} (code: …)"` lowercased, with the `CODE` in EXI-030's invalid-case form.
+**EXI-030B — No SSN (backend)**: A missing, empty or whitespace-only SSN, or an Excel error value, deduplicates by the name key (EXI-080). An Excel error value is a cell that, trimmed of whitespace at its ends, is `#N/A` or starts with `#` and ends with `!` (`#REF!`, `#DIV/0!`); Excel's `#NAME?` is not one, and falls under EXI-030C.
 
-**EXI-032 — An SSN no patient holds (backend)**: A row whose valid SSN no parsed patient holds finds, by its lowercased name, a patient that has no SSN, never one holding another SSN (owner, 2026-11-28, #751). That patient takes no SSN from the row.
+**EXI-030C — An invalid SSN (backend)**: An SSN provided but invalid: the cell trimmed of whitespace at its ends, every inner whitespace character kept, is stored in the name as `"{name} (code: {ssn})"` for traceability, and deduplication is by name key.
+
+**EXI-031 — A procedure row's patient (backend)**: A monthly sheet's row whose name EXI-020 does not skip finds its patient among the parsed ones by its `CODE` (EXI-010) and its name key (EXI-080; #789). A valid SSN (EXI-030A) finds the patient holding it, whatever the row's name, else EXI-032 applies. A `CODE` EXI-030B treats as missing finds the patient by name key. Any other `CODE` finds the patient by name key, else by `"{name} (code: …)"` as a name key, with the `CODE` in EXI-030C's form.
+
+**EXI-032 — An SSN no patient holds (backend)**: A row whose valid SSN no parsed patient holds finds, by its name key (EXI-080), a patient that has no SSN, never one holding another SSN (owner, 2026-11-28, #751). That patient takes no SSN from the row.
 
 **EXI-040 (R4) — Fund validation (backend)**: The fund's identifier and name are required (non-empty). The address is optional. The parser skips a fund missing either and reports it. The deduplication key is the exact fund identifier.
 
@@ -50,7 +57,7 @@ All skipped lines are collected in a parsing report displayed to the user at the
 
 ### Deduplication
 
-**EXI-080 (R8) — Patient deduplication (backend)**: During parsing, patients are deduplicated in memory by SSN (if valid) or by lowercased name. At import-execution time, the database lookup follows the same priority:
+**EXI-080 (R8) — Patient deduplication (backend)**: During parsing, patients are deduplicated in memory by SSN (if valid) or by name key: the name trimmed of whitespace at its ends and lowercased. At import-execution time, the database lookup follows the same priority:
 
 - If the SSN is present and a patient with that SSN exists in the DB → reuse (no creation).
 - If the SSN is present but not found in the DB → create.
@@ -89,7 +96,7 @@ All skipped lines are collected in a parsing report displayed to the user at the
 
 **EXI-175 — A failed import writes nothing (backend)**: Every write of an import — the patients and funds it creates (EXI-080, EXI-090), the procedures of the months it replaces (EXI-170), the procedures it creates and the patients' tracking fields (EXI-190) — happens in one transaction. If any of them fails, none applies and the import is rejected with an error: every procedure of every month, selected or not, is as it was before the import.
 
-**EXI-176 — What is not a failure (backend)**: A blocked month (EXI-160) does not fail the import, nor does a skipped row: one whose amount has no mapping (EXI-150), whose patient reference matches no patient of the workbook, or whose dates fail a gate (EXI-280, EXI-281). Nor does a patient kept with an invalid SSN (EXI-030), or a fund the parser skipped (EXI-040).
+**EXI-176 — What is not a failure (backend)**: A blocked month (EXI-160) does not fail the import, nor does a skipped row: one whose amount has no mapping (EXI-150), whose patient reference matches no patient of the workbook (EXI-290), or whose dates fail a gate (EXI-280, EXI-281). Nor does a patient whose SSN is invalid, kept without one (EXI-030C), or a fund the parser skipped (EXI-040).
 
 **EXI-177 — Events of an import (backend)**: Once the transaction is committed, an import raises `PatientUpdated` if it wrote a patient, `FundUpdated` if it created a fund, and `ProcedureUpdated` if it deleted or created a procedure, each at most once. A failed import raises none.
 
@@ -125,7 +132,7 @@ Procedures in `Created` are then eligible for fund reconciliation (see R1 of fun
 **EXI-220 (R21) — Import report (backend)**: An import's report holds two lists (today the parse gives the missing sheets and its skipped lines, the import its own, and the screen merges and sorts them — owed by #429):
 
 - **Missing sheets**: list of monthly sheets expected but not found in the Excel file, by their canonical name (EXI-110).
-- **Skipped lines**: a single flat table with columns sheet, row, reason. Lines may come from either parse-time skips (see EXI-020, EXI-040) or execute-time skips (see EXI-290) — the two origins are merged: a line either reached the database or did not, whatever the stage. Lines skipped because of an `#N/A` name or empty row are never reported (too numerous and not informative — the parser drops them silently, so they reach neither the wire nor the display). Rows are sorted by sheet (canonical month order) then row number.
+- **Skipped lines**: a single flat table with columns sheet, row, reason. Lines may come from either parse-time skips (see EXI-020, EXI-040) or execute-time skips (see EXI-290) — the two origins are merged: a line either reached the database or did not, whatever the stage. Lines skipped because of an `#N/A` name or an empty monthly row (its name, amount and date blank, whatever its `CODE`) are never reported; a `Patiente` row follows EXI-020B (too numerous and not informative — the parser drops them silently, so they reach neither the wire nor the display). Rows are sorted by sheet (canonical month order) then row number.
 
 This report is informative and non-blocking.
 

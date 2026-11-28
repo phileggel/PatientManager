@@ -108,6 +108,11 @@ impl ExcelParserService {
         trimmed.starts_with('#') && (trimmed.ends_with('!') || trimmed == "#N/A")
     }
 
+    /// EXI-020A — an `#N/A` name is never reported; another Excel error is.
+    fn is_n_a(value: &str) -> bool {
+        value.trim() == "#N/A"
+    }
+
     /// EXI-030 — the SSN a cell holds: its 13 ASCII digits once every space
     /// inside it is removed, non-breaking ones included; `None` otherwise.
     fn valid_ssn(cell: &str) -> Option<String> {
@@ -380,9 +385,16 @@ impl ExcelParserService {
             let ssn = row.get(2).map(|c| c.to_string()).unwrap_or_default();
             let latest_fund_str = row.get(3).map(|c| c.to_string()).unwrap_or_default();
 
-            // Skip a name that is an Excel error silently; an SSN that is one
-            // reads as missing (EXI-030), as in the monthly sheets.
+            // EXI-020B — an Excel-error name is reported as missing, except
+            // `#N/A`, dropped silently; an SSN that is one reads as missing (EXI-030B).
             if Self::is_excel_error(&name) {
+                if !Self::is_n_a(&name) {
+                    parsing_issues.skipped_rows.push(SkippedRow {
+                        sheet: sheet_name.to_string(),
+                        row_number,
+                        reason: SkipReason::MissingPatientName,
+                    });
+                }
                 continue;
             }
 
@@ -606,11 +618,12 @@ impl ExcelParserService {
         lookups: &RowLookups,
         parsing_issues: &mut ParsingIssues,
     ) -> Option<ExcelProcedure> {
-        // EXI-020 — a row too short for its date column is reported, unless empty.
+        // EXI-020A — a row too short for its date column is reported, unless
+        // empty or its name is `#N/A`.
         if row.len() < idx.date + 1 {
             let n_a = row
                 .get(idx.patient)
-                .is_some_and(|c| Self::is_excel_error(&c.to_string()));
+                .is_some_and(|c| Self::is_n_a(&c.to_string()));
             if !n_a && row.iter().any(|c| !c.to_string().trim().is_empty()) {
                 parsing_issues.skipped_rows.push(SkippedRow {
                     sheet: canonical_month.to_string(),
@@ -623,9 +636,10 @@ impl ExcelParserService {
             return None;
         }
 
+        // EXI-080 — the name key is the name trimmed at its ends, then lowercased.
         let patient_name = row
             .get(idx.patient)
-            .map(|c| c.to_string())
+            .map(|c| c.to_string().trim().to_string())
             .unwrap_or_default();
         let fund_identifier_raw = row.get(idx.fund).map(|c| c.to_string()).unwrap_or_default();
         // Treat NO_FUND_PLACEHOLDER as no fund (patient without fund).
@@ -671,7 +685,7 @@ impl ExcelParserService {
         if [patient_name.as_str(), amount_str.as_str(), trimmed_date]
             .iter()
             .all(|s| s.trim().is_empty())
-            || Self::is_excel_error(&patient_name)
+            || Self::is_n_a(&patient_name)
         {
             return None;
         }
@@ -753,9 +767,10 @@ impl ExcelParserService {
         };
         let fund_temp_id = lookups.fund_by_identifier.get(&fund_identifier).cloned();
 
-        // Validate patient exists
-        let (false, Some(patient_id)) = (patient_name.is_empty(), patient_temp_id) else {
-            let reason = if patient_name.is_empty() {
+        // Validate patient exists; EXI-020A — an empty or Excel-error name is missing.
+        let name_missing = patient_name.is_empty() || Self::is_excel_error(&patient_name);
+        let (false, Some(patient_id)) = (name_missing, patient_temp_id) else {
+            let reason = if name_missing {
                 SkipReason::MissingPatientName
             } else {
                 SkipReason::PatientNotFound {
@@ -1158,7 +1173,8 @@ mod tests {
         let (procedure, skipped) = parse_row(&row);
 
         assert_eq!(skipped, vec![]);
-        assert_eq!(procedure.expect("parsed").patient_temp_id, "p-1");
+        let procedure = procedure.expect("parsed");
+        assert_eq!(procedure.patient_temp_id, "p-1");
     }
 
     #[test]
@@ -1172,7 +1188,8 @@ mod tests {
             let (procedure, skipped) = parse_row_full(&row, &by_ssn, &by_name, &by_name);
 
             assert_eq!(skipped, vec![], "{code}");
-            assert_eq!(procedure.expect("parsed").patient_temp_id, "p-2");
+            let procedure = procedure.expect("parsed");
+            assert_eq!(procedure.patient_temp_id, "p-2");
         }
     }
 
@@ -1189,7 +1206,8 @@ mod tests {
         let (procedure, skipped) = parse_row_full(&row, &by_ssn, &by_name, &without_ssn);
 
         assert_eq!(skipped, vec![]);
-        assert_eq!(procedure.expect("parsed").patient_temp_id, "p-2");
+        let procedure = procedure.expect("parsed");
+        assert_eq!(procedure.patient_temp_id, "p-2");
     }
 
     #[test]
@@ -1428,5 +1446,215 @@ mod tests {
             result.unwrap_err(),
             ExcelImportError::InvalidFormat
         ));
+    }
+
+    // --- A row's patient name (#789: EXI-020A, EXI-020B, EXI-031, EXI-080) ---
+
+    fn reasons(skipped: &[SkippedRow]) -> Vec<SkipReason> {
+        skipped.iter().map(|r| r.reason.clone()).collect()
+    }
+
+    #[test]
+    fn exi_031_a_name_with_spaces_at_its_ends_finds_its_patient_with_no_code() {
+        let mut row = monthly_row("  Marie Dupont ", "50", "15/01/2026", "");
+        row[0] = s("");
+
+        let (procedure, skipped) = parse_row(&row);
+
+        assert_eq!(skipped, vec![]);
+        let procedure = procedure.expect("parsed");
+        assert_eq!(procedure.patient_temp_id, "p-1");
+    }
+
+    #[test]
+    fn exi_031_a_spaced_name_with_an_excel_error_code_finds_its_patient() {
+        let mut row = monthly_row("Marie Dupont  ", "50", "15/01/2026", "");
+        row[0] = s("#REF!");
+
+        let (procedure, skipped) = parse_row(&row);
+
+        assert_eq!(skipped, vec![]);
+        let procedure = procedure.expect("parsed");
+        assert_eq!(procedure.patient_temp_id, "p-1");
+    }
+
+    #[test]
+    fn exi_031_a_spaced_name_with_an_invalid_code_finds_the_code_suffixed_patient() {
+        let by_name = HashMap::from([("marie dupont (code: 12ab)".to_string(), "p-3".to_string())]);
+        let mut row = monthly_row(" Marie Dupont ", "50", "15/01/2026", "");
+        row[0] = s("12AB");
+
+        let (procedure, skipped) = parse_row_full(&row, &HashMap::new(), &by_name, &HashMap::new());
+
+        assert_eq!(skipped, vec![]);
+        let procedure = procedure.expect("parsed");
+        assert_eq!(procedure.patient_temp_id, "p-3");
+    }
+
+    #[test]
+    fn exi_020a_an_excel_error_name_other_than_n_a_is_reported_as_a_missing_name() {
+        for name in ["#REF!", " #DIV/0! "] {
+            let row = monthly_row(name, "50", "15/01/2026", "");
+
+            let (procedure, skipped) = parse_row(&row);
+
+            assert!(procedure.is_none(), "{name}");
+            assert_eq!(
+                reasons(&skipped),
+                vec![SkipReason::MissingPatientName],
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn exi_020a_a_whitespace_only_name_is_reported_as_a_missing_name() {
+        let row = monthly_row("   ", "50", "15/01/2026", "");
+
+        let (procedure, skipped) = parse_row(&row);
+
+        assert!(procedure.is_none());
+        assert_eq!(reasons(&skipped), vec![SkipReason::MissingPatientName]);
+    }
+
+    #[test]
+    fn exi_020a_an_excel_error_name_with_a_bad_date_is_reported_under_the_date() {
+        let row = monthly_row("#REF!", "50", "not a date", "");
+
+        let (procedure, skipped) = parse_row(&row);
+
+        assert!(procedure.is_none());
+        assert_eq!(
+            reasons(&skipped),
+            vec![SkipReason::UnrecognizedDateFormat {
+                value: "not a date".to_string()
+            }]
+        );
+    }
+
+    #[test]
+    fn exi_020a_a_short_row_with_an_excel_error_name_is_reported_as_short() {
+        let row = vec![s("1234567890123"), s("#REF!"), s(""), s("")];
+
+        let (procedure, skipped) = parse_row(&row);
+
+        assert!(procedure.is_none());
+        assert_eq!(
+            reasons(&skipped),
+            vec![SkipReason::InsufficientColumns { needed: 7 }]
+        );
+    }
+
+    #[test]
+    fn exi_020b_a_patiente_row_with_an_excel_error_name_is_reported_n_a_is_not() {
+        let rows = [
+            patient_row("#REF!", "1234567890123"),
+            patient_row("#N/A", "2234567890123"),
+        ];
+        let mut report = issues();
+
+        let patients =
+            ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut report);
+
+        assert!(patients.is_empty());
+        assert_eq!(
+            reasons(&report.skipped_rows),
+            vec![SkipReason::MissingPatientName]
+        );
+        assert_eq!(report.skipped_rows[0].row_number, 1);
+    }
+
+    #[test]
+    fn exi_020b_a_short_patiente_row_is_reported_for_its_column_count() {
+        let rows = [vec![s("Patient A"), s(""), s("1234567890123")]];
+        let mut report = issues();
+
+        let patients =
+            ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut report);
+
+        assert!(patients.is_empty());
+        assert_eq!(
+            reasons(&report.skipped_rows),
+            vec![SkipReason::InsufficientColumns { needed: 4 }]
+        );
+    }
+
+    #[test]
+    fn exi_020b_an_empty_or_whitespace_only_patiente_name_is_reported_as_missing() {
+        let rows = [
+            patient_row("", "1234567890123"),
+            patient_row("   ", "2234567890123"),
+        ];
+        let mut report = issues();
+
+        let patients =
+            ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut report);
+
+        assert!(patients.is_empty());
+        assert_eq!(
+            reasons(&report.skipped_rows),
+            vec![
+                SkipReason::MissingPatientName,
+                SkipReason::MissingPatientName
+            ]
+        );
+    }
+
+    #[test]
+    fn exi_020a_the_patient_is_reported_before_the_fund() {
+        let mut row = monthly_row("Paul Inconnu", "50", "15/01/2026", "");
+        row[0] = s("");
+        row[3] = s("999");
+
+        let (_, skipped) = parse_row(&row);
+
+        assert_eq!(
+            reasons(&skipped),
+            vec![SkipReason::PatientNotFound {
+                name: "Paul Inconnu".to_string()
+            }]
+        );
+    }
+
+    #[test]
+    fn exi_020a_the_fund_is_reported_before_the_amount() {
+        let mut row = monthly_row("Marie Dupont", "abc", "15/01/2026", "");
+        row[3] = s("999");
+
+        let (_, skipped) = parse_row(&row);
+
+        assert_eq!(
+            reasons(&skipped),
+            vec![SkipReason::FundNotFound {
+                identifier: "999".to_string()
+            }]
+        );
+    }
+
+    #[test]
+    fn exi_030b_a_whitespace_only_code_finds_the_patient_by_name() {
+        let mut row = monthly_row("Marie Dupont", "50", "15/01/2026", "");
+        row[0] = s("   ");
+
+        let (procedure, skipped) = parse_row(&row);
+
+        assert_eq!(skipped, vec![]);
+        let procedure = procedure.expect("parsed");
+        assert_eq!(procedure.patient_temp_id, "p-1");
+    }
+
+    #[test]
+    fn exi_080_patient_not_found_carries_the_trimmed_name() {
+        let mut row = monthly_row("  Paul Inconnu ", "50", "15/01/2026", "");
+        row[0] = s("");
+
+        let (_, skipped) = parse_row(&row);
+
+        assert_eq!(
+            reasons(&skipped),
+            vec![SkipReason::PatientNotFound {
+                name: "Paul Inconnu".to_string()
+            }]
+        );
     }
 }
