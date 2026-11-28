@@ -7,7 +7,7 @@
     "bank": "Bank"
   },
   "prerequisites": {
-    "no_fund": "Create a fund first to access fund payments."
+    "no_fund": "Create a fund first to access announced fund payments."
   },
   "patient": {
     "title": "Patients",
@@ -22,8 +22,8 @@
     "description": "Manage the medical procedure types used during data entry."
   },
   "fund_payment": {
-    "title": "Fund Payment",
-    "description": "View and manage fund payment groups."
+    "title": "Announced Fund Payments",
+    "description": "View and manage the payments funds announce."
   },
   "direct_payments": {
     "title": "Direct payments",
@@ -31,7 +31,7 @@
   },
   "fund_wires": {
     "title": "Fund wires",
-    "description": "View and manage the wires funds send to settle their payment groups."
+    "description": "View and manage the wires funds send to settle their announced payments."
   },
   "bank_account": {
     "title": "Bank Accounts",

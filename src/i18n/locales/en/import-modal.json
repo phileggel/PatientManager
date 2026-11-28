@@ -11,11 +11,11 @@
   "fund_reconciliation": {
     "title": "Fund Reconciliation from a PDF",
     "description": "Upload a PDF payment statement to reconcile with procedures in the database.",
-    "dialog_title": "Select a fund statement"
+    "dialog_title": "Select a payment statement"
   },
   "bank_reconciliation": {
     "title": "Bank Reconciliation from a bank statement PDF",
-    "description": "Upload a bank statement PDF to reconcile transfers with fund payment groups.",
+    "description": "Upload a bank statement PDF to reconcile transfers with announced fund payments.",
     "dialog_title": "Select a bank statement"
   }
 }

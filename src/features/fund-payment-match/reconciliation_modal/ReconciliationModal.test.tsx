@@ -465,7 +465,7 @@ describe("ReconciliationModal", () => {
 
     const notice = await screen.findByRole("status");
     expect(notice).toHaveAttribute("id", "reconciliation-modal-left-out-groups");
-    expect(notice).toHaveTextContent("1 group of this statement will not be imported");
+    expect(notice).toHaveTextContent("1 announced payment of this statement will not be imported");
     expect(notice).toHaveTextContent("CPAM n° 951");
     expect(screen.getByRole("button", { name: "Validate" })).toBeEnabled();
   });

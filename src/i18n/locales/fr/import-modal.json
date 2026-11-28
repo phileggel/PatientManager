@@ -11,11 +11,11 @@
   "fund_reconciliation": {
     "title": "Rapprochement Caisse depuis un PDF",
     "description": "Téléchargez un relevé PDF de paiement pour rapprocher avec les actes en base de données.",
-    "dialog_title": "Sélectionner un relevé de caisse"
+    "dialog_title": "Sélectionner un relevé de paiements"
   },
   "bank_reconciliation": {
     "title": "Rapprochement Bancaire depuis un relevé PDF",
-    "description": "Téléchargez un relevé bancaire PDF pour rapprocher les virements avec les groupes de paiement.",
+    "description": "Téléchargez un relevé bancaire PDF pour rapprocher les virements avec les paiements de caisse annoncés.",
     "dialog_title": "Sélectionner un relevé bancaire"
   }
 }

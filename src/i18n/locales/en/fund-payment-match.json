@@ -23,11 +23,11 @@
       }
     },
     "section3": {
-      "heading": "Groups not imported",
+      "heading": "Announced payments not imported",
       "note": "Their total is negative or zero: the fund takes money back or offsets a payment. The import does not record these amounts; note them."
     },
     "section4": {
-      "heading": "Statement not read in full",
+      "heading": "Payment statement not read in full",
       "mismatched_row": "{{fund}} · {{date}} · stated total {{stated}} · sum of lines {{sum}}",
       "unparsed_one": "{{count}} line not read:",
       "unparsed_other": "{{count}} lines not read:",
@@ -73,8 +73,8 @@
       "banner": "{{count}} blocking issue(s) — validation is impossible until they are resolved manually."
     },
     "left_out_groups": {
-      "title_one": "{{count}} group of this statement will not be imported",
-      "title_other": "{{count}} groups of this statement will not be imported",
+      "title_one": "{{count}} announced payment of this statement will not be imported",
+      "title_other": "{{count}} announced payments of this statement will not be imported",
       "body_one": "Its total is negative or zero: the fund is taking money back. Note this amount, the import does not record it.",
       "body_other": "Their total is negative or zero: the fund is taking money back. Note these amounts, the import does not record them."
     },
@@ -97,9 +97,9 @@
       }
     },
     "reading_warnings": {
-      "title": "This statement was not read in full",
-      "mismatched_one": "{{count}} group whose total does not match its lines",
-      "mismatched_other": "{{count}} groups whose total does not match their lines",
+      "title": "This payment statement was not read in full",
+      "mismatched_one": "{{count}} announced payment whose total does not match its lines",
+      "mismatched_other": "{{count}} announced payments whose total does not match their lines",
       "mismatched_row": "{{fund}} · {{date}} · stated total {{stated}} · sum of lines {{sum}}",
       "unparsed_one": "{{count}} line could not be read",
       "unparsed_other": "{{count}} lines could not be read",
@@ -192,13 +192,13 @@
     }
   },
   "errors": {
-    "already_imported": "This statement appears to have already been imported ({{count}} payment groups already exist).",
-    "no_valid_candidates": "No payment groups to process.",
-    "no_valid_candidates_after_corrections": "No payment groups left to process after applying corrections.",
+    "already_imported": "This statement appears to have already been imported ({{count}} announced payments already exist).",
+    "no_valid_candidates": "No announced payments to process.",
+    "no_valid_candidates_after_corrections": "No announced payments left to process after applying corrections.",
     "invalid_date_range": "Invalid date range.",
     "pdf_path_rejected": "Could not open this PDF file.",
     "pdf_extraction_failed": "Could not read the contents of this PDF.",
-    "group_total_not_positive": "A group of the statement has a negative or zero total and cannot be imported. Close this window and run the statement's reconciliation again.",
+    "group_total_not_positive": "An announced payment of the statement has a negative or zero total and cannot be imported. Close this window and run the statement's reconciliation again.",
     "disputed_amount_out_of_range": "A disputed amount must be below the billed amount and not negative. Change the amounts typed for the dispute, then validate again.",
     "pdf_has_no_text": "This PDF contains no readable text: it was probably scanned or \"printed to PDF\". Download the original statement from the fund's website.",
     "database_error": "A database error occurred. Please try again.",

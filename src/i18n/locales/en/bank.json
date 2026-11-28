@@ -37,16 +37,16 @@
       "left_aside": "Left aside"
     },
     "error": {
-      "assignment_overflow": "The selected groups exceed the line amount.",
-      "group_not_eligible": "This group is not eligible for the line.",
-      "group_already_consumed": "This group is already assigned to another line.",
+      "assignment_overflow": "The selected announced payments exceed the line amount.",
+      "group_not_eligible": "This announced payment is not eligible for the line.",
+      "group_already_consumed": "This announced payment is already assigned to another line.",
       "procedure_not_eligible": "This procedure is not eligible for this line.",
       "procedure_already_consumed": "This procedure is already assigned to another line.",
       "unknown": "An unexpected error occurred."
     },
     "assign_groups": {
       "title": "Match the transfer",
-      "scope_fund": "Payment groups",
+      "scope_fund": "Announced payments",
       "scope_procedures": "Procedures",
       "no_procedures": "No open procedures for this fund.",
       "cancel": "Cancel",
@@ -56,12 +56,12 @@
       "window_empty": "No open procedure newer than {{days}} days for this fund.",
       "show_older": "Show the procedures older than {{days}} days",
       "exact_amount": "Exact amount",
-      "bordereau": "Payment group of {{date}}",
+      "bordereau": "Announced payment of {{date}}",
       "covered": "Covered",
       "covered_of": "{{covered}} of {{total}}",
       "remainder_note": "Uncovered remainder: {{amount}}. It will not be saved.",
       "overflow_note": "The selection exceeds the transfer by {{amount}}. Untick an item.",
-      "no_groups": "No open payment group for this fund. Try the procedures."
+      "no_groups": "No announced payment pending for this fund. Try the procedures."
     },
     "col": {
       "date": "Date",
@@ -105,7 +105,7 @@
         "cancel": "Cancel and abandon import"
       },
       "done": "{{count}} transfer(s) created successfully",
-      "done_description": "Transfers have been recorded and payment groups are now reconciled.",
+      "done_description": "Transfers have been recorded and announced payments are now received.",
       "error": "Error",
       "unknown_error": "An unexpected error occurred.",
       "unparsed_warning_one": "{{count}} statement line could not be read and is not shown below.",
@@ -128,14 +128,14 @@
     "bank_account": "Bank account",
     "select_bank_account": "Select bank account",
     "select_groups": {
-      "label": "Payment groups to reconcile",
-      "loading": "Loading groups...",
-      "empty": "No groups available within 7 days. Click \"Expand\" to see all groups.",
-      "empty_all": "No unreconciled groups found.",
+      "label": "Announced payments to reconcile",
+      "loading": "Loading announced payments...",
+      "empty": "No announced payment within 7 days. Click \"Expand\" to see them all.",
+      "empty_all": "No announced payment awaiting a wire.",
       "expand": "Expand search",
-      "current": "Currently linked groups",
+      "current": "Currently linked announced payments",
       "filter_placeholder": "Filter by fund (name or identifier)…",
-      "no_date": "Enter the date to see the groups of the 7 days, or broaden the search."
+      "no_date": "Enter the date to see the announced payments of the 7 days, or broaden the search."
     },
     "select_procedures": {
       "label": "Procedures to reconcile",
@@ -212,7 +212,7 @@
       "bank_account_required": "Bank account is required"
     },
     "scope": {
-      "groups": "Payment groups",
+      "groups": "Announced payments",
       "procedures": "Procedures"
     },
     "open_procedures": {
@@ -221,7 +221,7 @@
       "label": "Open procedures of the fund",
       "choose_fund": "Choose the fund to see its open procedures.",
       "loading": "Loading procedures...",
-      "note": "On save, a payment group of the fund is created with these procedures and settled by this wire."
+      "note": "On save, an announced payment of the fund is created with these procedures and received by this wire."
     }
   },
   "account": {
@@ -291,11 +291,11 @@
     "bank_account_holds_bank_entries": "This account holds entries and cannot be deleted",
     "transfer_not_found": "Bank transfer not found (id: {{id}})",
     "wrong_transfer_type": "This transfer's type does not match the requested operation",
-    "payment_group_not_found": "Fund payment group not found (id: {{id}})",
-    "payment_group_already_settled": "This fund payment group is already settled by a bank transfer (id: {{id}})",
+    "payment_group_not_found": "Announced fund payment not found (id: {{id}})",
+    "payment_group_already_settled": "This announced fund payment is already received by a bank transfer (id: {{id}})",
     "procedure_not_created": "This procedure is no longer in the created state (id: {{id}})",
     "procedure_not_open": "This procedure is no longer an open procedure of this fund (id: {{id}})",
-    "procedure_not_reconciled": "A group holds a procedure that is not reconciled: the wire cannot settle it (id: {{id}})",
+    "procedure_not_reconciled": "An announced payment holds a procedure that is not reconciled: the wire cannot settle it (id: {{id}})",
     "unexpected": "An unexpected error occurred",
     "database_error": "An unexpected database error occurred"
   },

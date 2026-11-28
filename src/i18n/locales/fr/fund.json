@@ -42,16 +42,16 @@
   "errors": {
     "fund_identifier_empty": "L'identifiant de la caisse ne peut pas être vide",
     "identifier_already_used": "Cet identifiant est déjà utilisé par une autre caisse.",
-    "in_use": "Cette caisse est utilisée par {{procedures}} acte(s) et {{groups}} groupe(s) de paiement, elle ne peut pas être supprimée.",
+    "in_use": "Cette caisse est utilisée par {{procedures}} acte(s) et {{groups}} paiement(s) annoncé(s), elle ne peut pas être supprimée.",
     "fund_name_empty": "Le nom de la caisse ne peut pas être vide",
     "fund_id_empty": "L'identifiant de la caisse ne peut pas être vide",
     "total_amount_not_positive": "Le montant total doit être supérieur à 0",
     "invalid_payment_date_format": "Format de date de paiement invalide (attendu : AAAA-MM-JJ)",
-    "refund_group_protected": "Ce groupe de paiement fait partie d'un remboursement et ne peut être supprimé qu'en annulant le remboursement.",
-    "fund_payment_group_id_empty": "L'identifiant du groupe de paiement ne peut pas être vide",
+    "refund_group_protected": "Ce paiement annoncé fait partie d'un remboursement et ne peut être supprimé qu'en annulant le remboursement.",
+    "fund_payment_group_id_empty": "L'identifiant du paiement annoncé ne peut pas être vide",
     "line_procedure_id_empty": "L'identifiant de l'acte ne peut pas être vide",
     "fund_not_found": "Caisse introuvable",
-    "payment_group_not_found": "Groupe de paiement introuvable (id : {{id}})",
+    "payment_group_not_found": "Paiement annoncé introuvable (id : {{id}})",
     "database_error": "Une erreur de base de données est survenue"
   }
 }

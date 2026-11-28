@@ -1,6 +1,6 @@
 {
   "add": {
-    "card_title": "Add Payment Group",
+    "card_title": "Add Announced Payment",
     "fund": "Fund *",
     "payment_date": "Payment Date *",
     "modify_selection": "Modify selection",
@@ -9,7 +9,7 @@
     "no_procedures_selected": "No procedures selected yet.",
     "create_button": "Create Payment",
     "creating": "Creating...",
-    "success": "Payment group created successfully!"
+    "success": "Announced payment created successfully!"
   },
   "action": {
     "edit_aria_label": "Edit payment for {{name}}",
@@ -23,12 +23,12 @@
     "procedures_required": "Please select at least one procedure"
   },
   "list": {
-    "title": "Payment Groups ({{count}})",
-    "search_placeholder": "Search groups...",
+    "title": "Announced Fund Payments ({{count}})",
+    "search_placeholder": "Search payments...",
     "loading": "Loading payments...",
-    "empty": "No payment groups found.",
+    "empty": "No announced payments found.",
     "row_edit_hint": "Double-click to edit",
-    "locked_hint": "Locked group — bank reconciliation completed",
+    "locked_hint": "Locked payment — received by a wire",
     "columns": {
       "fund": "Fund",
       "care_period": "Care period",
@@ -42,26 +42,26 @@
       "procedures_fetch_failed": "Could not load procedure dates — care period unavailable"
     },
     "delete": {
-      "title": "Delete Payment Group?",
-      "message": "Are you sure you want to delete the payment group for \"{{fundName}}\"? This action cannot be undone.",
+      "title": "Delete Announced Payment?",
+      "message": "Are you sure you want to delete the announced payment of \"{{fundName}}\"? This action cannot be undone.",
       "confirm": "Delete",
-      "success": "Payment group for \"{{fundName}}\" deleted successfully"
+      "success": "Announced payment of \"{{fundName}}\" deleted successfully"
     }
   },
   "edit": {
-    "title": "Edit Payment Group",
+    "title": "Edit Announced Payment",
     "fund_label": "Fund",
     "fund_identifier": "Identifier",
     "payment_date_label": "Payment Date",
     "procedures_selected_one": "{{count}} procedure selected",
     "procedures_selected_other": "{{count}} procedures selected",
     "total": "Total",
-    "no_procedures": "No procedures in this group",
+    "no_procedures": "No procedures in this payment",
     "add_procedures": "Add a procedure",
     "add_procedures_disabled_hint": "No procedures available for this fund",
     "cancel": "Cancel",
     "update": "Update",
-    "success": "Payment group updated successfully",
+    "success": "Announced payment updated successfully",
     "section_current": "Current procedures",
     "error_load_details": "Failed to load procedure details",
     "error_date_required": "Please enter a payment date",
@@ -86,9 +86,9 @@
     "error_load": "Failed to load available procedures"
   },
   "errors": {
-    "group_locked": "This payment group contains bank-reconciled procedures and cannot be changed.",
-    "refund_group_protected": "This payment group is part of a refund and can only be removed by cancelling the refund.",
-    "group_not_found": "This payment group no longer exists. Please refresh and try again.",
+    "group_locked": "This announced payment contains bank-reconciled procedures and cannot be changed.",
+    "refund_group_protected": "This announced payment is part of a refund and can only be removed by cancelling the refund.",
+    "group_not_found": "This announced payment no longer exists. Please refresh and try again.",
     "invalid_payment_date": "The payment date is invalid (expected YYYY-MM-DD).",
     "database_error": "An unexpected database error occurred. Please try again.",
     "unexpected": "An unexpected error occurred. Please try again."

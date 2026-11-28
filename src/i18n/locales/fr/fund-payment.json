@@ -1,6 +1,6 @@
 {
   "add": {
-    "card_title": "Ajouter un groupe de paiement",
+    "card_title": "Ajouter un paiement annoncé",
     "fund": "Caisse *",
     "payment_date": "Date de paiement *",
     "modify_selection": "Modifier la sélection",
@@ -9,7 +9,7 @@
     "no_procedures_selected": "Aucun acte sélectionné.",
     "create_button": "Créer le paiement",
     "creating": "Création...",
-    "success": "Groupe de paiement créé avec succès !"
+    "success": "Paiement annoncé créé avec succès !"
   },
   "action": {
     "edit_aria_label": "Modifier le paiement pour {{name}}",
@@ -23,12 +23,12 @@
     "procedures_required": "Veuillez sélectionner au moins un acte"
   },
   "list": {
-    "title": "Groupes de paiement ({{count}})",
-    "search_placeholder": "Rechercher des groupes...",
+    "title": "Paiements de caisse annoncés ({{count}})",
+    "search_placeholder": "Rechercher des paiements...",
     "loading": "Chargement des paiements...",
-    "empty": "Aucun groupe de paiement trouvé.",
+    "empty": "Aucun paiement annoncé trouvé.",
     "row_edit_hint": "Double-cliquer pour modifier",
-    "locked_hint": "Groupe verrouillé — rapprochement bancaire effectué",
+    "locked_hint": "Paiement verrouillé — reçu par un virement",
     "columns": {
       "fund": "Caisse",
       "care_period": "Période de soins",
@@ -42,26 +42,26 @@
       "procedures_fetch_failed": "Impossible de charger les dates des actes — période de soins indisponible"
     },
     "delete": {
-      "title": "Supprimer le groupe de paiement ?",
-      "message": "Êtes-vous sûr de vouloir supprimer le groupe de paiement pour « {{fundName}} » ? Cette action est irréversible.",
+      "title": "Supprimer le paiement annoncé ?",
+      "message": "Êtes-vous sûr de vouloir supprimer le paiement annoncé de « {{fundName}} » ? Cette action est irréversible.",
       "confirm": "Supprimer",
-      "success": "Groupe de paiement pour « {{fundName}} » supprimé avec succès"
+      "success": "Paiement annoncé de « {{fundName}} » supprimé avec succès"
     }
   },
   "edit": {
-    "title": "Modifier le groupe de paiement",
+    "title": "Modifier le paiement annoncé",
     "fund_label": "Caisse",
     "fund_identifier": "Identifiant",
     "payment_date_label": "Date de paiement",
     "procedures_selected_one": "{{count}} acte sélectionné",
     "procedures_selected_other": "{{count}} actes sélectionnés",
     "total": "Total",
-    "no_procedures": "Aucun acte dans ce groupe",
+    "no_procedures": "Aucun acte dans ce paiement",
     "add_procedures": "Ajouter un acte",
     "add_procedures_disabled_hint": "Aucun acte disponible pour cette caisse",
     "cancel": "Annuler",
     "update": "Mettre à jour",
-    "success": "Groupe de paiement mis à jour avec succès",
+    "success": "Paiement annoncé mis à jour avec succès",
     "section_current": "Actes en cours",
     "error_load_details": "Échec du chargement des détails des actes",
     "error_date_required": "Veuillez saisir une date de paiement",
@@ -86,9 +86,9 @@
     "error_load": "Échec du chargement des actes disponibles"
   },
   "errors": {
-    "group_locked": "Ce groupe de paiement contient des actes rapprochés en banque et ne peut pas être modifié.",
-    "refund_group_protected": "Ce groupe de paiement fait partie d'un remboursement et ne peut être supprimé qu'en annulant le remboursement.",
-    "group_not_found": "Ce groupe de paiement n'existe plus. Veuillez actualiser et réessayer.",
+    "group_locked": "Ce paiement annoncé contient des actes rapprochés en banque et ne peut pas être modifié.",
+    "refund_group_protected": "Ce paiement annoncé fait partie d'un remboursement et ne peut être supprimé qu'en annulant le remboursement.",
+    "group_not_found": "Ce paiement annoncé n'existe plus. Veuillez actualiser et réessayer.",
     "invalid_payment_date": "La date de paiement est invalide (format attendu : AAAA-MM-JJ).",
     "database_error": "Une erreur de base de données inattendue s'est produite. Veuillez réessayer.",
     "unexpected": "Une erreur inattendue s'est produite. Veuillez réessayer."
