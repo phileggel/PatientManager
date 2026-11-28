@@ -156,6 +156,8 @@ expect(gateway.deleteItem).not.toHaveBeenCalled();
 
 ## Backend Testing (Rust)
 
+In a test, an `expect` or `unwrap` binds its value before the assertion that reads it, never inside `assert_eq!` (owner, 2026-11-28, #785).
+
 ### Tier 1 — Unit tests (mock dependencies)
 
 **Location:** inline `#[cfg(test)] mod tests { ... }` at the bottom of service and orchestrator files.
@@ -176,8 +178,8 @@ async fn test_create_item_success() {
     let service = ItemService::new(Arc::new(repo));
     let result = service.create("example".to_string(), 100).await;
 
-    assert!(result.is_ok());
-    assert_eq!(result.unwrap().value, 100);
+    let item = result.expect("created");
+    assert_eq!(item.value, 100);
 }
 ```
 
