@@ -37,16 +37,16 @@
       "left_aside": "Laissée de côté"
     },
     "error": {
-      "assignment_overflow": "Les groupes sélectionnés dépassent le montant de la ligne.",
-      "group_not_eligible": "Ce groupe n'est pas éligible pour cette ligne.",
-      "group_already_consumed": "Ce groupe est déjà affecté à une autre ligne.",
+      "assignment_overflow": "Les paiements annoncés sélectionnés dépassent le montant de la ligne.",
+      "group_not_eligible": "Ce paiement annoncé n'est pas éligible pour cette ligne.",
+      "group_already_consumed": "Ce paiement annoncé est déjà affecté à une autre ligne.",
       "procedure_not_eligible": "Cet acte n'est pas éligible pour cette ligne.",
       "procedure_already_consumed": "Cet acte est déjà affecté à une autre ligne.",
       "unknown": "Une erreur inattendue s'est produite."
     },
     "assign_groups": {
       "title": "Rapprocher le virement",
-      "scope_fund": "Groupes de paiement",
+      "scope_fund": "Paiements annoncés",
       "scope_procedures": "Actes",
       "no_procedures": "Aucun acte ouvert pour cette caisse.",
       "cancel": "Annuler",
@@ -56,12 +56,12 @@
       "window_empty": "Aucun acte ouvert de moins de {{days}} jours pour cette caisse.",
       "show_older": "Afficher les actes de plus de {{days}} jours",
       "exact_amount": "Montant exact",
-      "bordereau": "Bordereau du {{date}}",
+      "bordereau": "Paiement annoncé du {{date}}",
       "covered": "Couvert",
       "covered_of": "{{covered}} sur {{total}}",
       "remainder_note": "Reliquat non couvert : {{amount}}. Il ne sera pas enregistré.",
       "overflow_note": "La sélection dépasse le virement de {{amount}}. Retirez un élément.",
-      "no_groups": "Aucun bordereau ouvert pour cette caisse. Essayez les actes."
+      "no_groups": "Aucun paiement annoncé en attente pour cette caisse. Essayez les actes."
     },
     "col": {
       "date": "Date",
@@ -105,7 +105,7 @@
         "cancel": "Annuler et abandonner l'import"
       },
       "done": "{{count}} virement(s) créé(s) avec succès",
-      "done_description": "Les virements ont été enregistrés et les groupes de paiement sont maintenant rapprochés.",
+      "done_description": "Les virements ont été enregistrés et les paiements annoncés sont maintenant reçus.",
       "error": "Erreur",
       "unknown_error": "Une erreur inattendue s'est produite.",
       "unparsed_warning_one": "{{count}} ligne du relevé n'a pas pu être lue et n'apparaît pas ci-dessous.",
@@ -128,14 +128,14 @@
     "bank_account": "Compte bancaire",
     "select_bank_account": "Sélectionner un compte bancaire",
     "select_groups": {
-      "label": "Groupes de paiement à rapprocher",
-      "loading": "Chargement des groupes...",
-      "empty": "Aucun groupe disponible dans les 7 jours. Cliquez sur « Élargir » pour voir tous les groupes.",
-      "empty_all": "Aucun groupe non rapproché trouvé.",
+      "label": "Paiements annoncés à rapprocher",
+      "loading": "Chargement des paiements annoncés...",
+      "empty": "Aucun paiement annoncé dans les 7 jours. Cliquez sur « Élargir » pour les voir tous.",
+      "empty_all": "Aucun paiement annoncé en attente de virement.",
       "expand": "Élargir la recherche",
-      "current": "Groupes actuellement liés",
+      "current": "Paiements annoncés actuellement liés",
       "filter_placeholder": "Filtrer par caisse (nom ou identifiant)…",
-      "no_date": "Saisissez la date pour voir les groupes des 7 jours, ou élargissez la recherche."
+      "no_date": "Saisissez la date pour voir les paiements annoncés des 7 jours, ou élargissez la recherche."
     },
     "select_procedures": {
       "label": "Actes à rapprocher",
@@ -212,7 +212,7 @@
       "bank_account_required": "Le compte bancaire est obligatoire"
     },
     "scope": {
-      "groups": "Groupes de paiement",
+      "groups": "Paiements annoncés",
       "procedures": "Actes"
     },
     "open_procedures": {
@@ -221,7 +221,7 @@
       "label": "Actes ouverts de la caisse",
       "choose_fund": "Choisissez la caisse pour voir ses actes ouverts.",
       "loading": "Chargement des actes...",
-      "note": "À l'enregistrement, un groupe de paiement de la caisse est créé avec ces actes et réglé par ce virement."
+      "note": "À l'enregistrement, un paiement annoncé de la caisse est créé avec ces actes et reçu par ce virement."
     }
   },
   "account": {
@@ -291,11 +291,11 @@
     "bank_account_holds_bank_entries": "Ce compte porte des opérations et ne peut pas être supprimé",
     "transfer_not_found": "Virement bancaire introuvable (id : {{id}})",
     "wrong_transfer_type": "Le type de ce virement ne correspond pas à l'opération demandée",
-    "payment_group_not_found": "Groupe de paiement de caisse introuvable (id : {{id}})",
-    "payment_group_already_settled": "Ce groupe de paiement de caisse est déjà rapproché d'un virement (id : {{id}})",
+    "payment_group_not_found": "Paiement de caisse annoncé introuvable (id : {{id}})",
+    "payment_group_already_settled": "Ce paiement de caisse annoncé est déjà reçu par un virement (id : {{id}})",
     "procedure_not_created": "Cet acte n'est plus à l'état créé (id : {{id}})",
     "procedure_not_open": "Cet acte n'est plus un acte ouvert de cette caisse (id : {{id}})",
-    "procedure_not_reconciled": "Un groupe contient un acte qui n'est pas rapproché : le virement ne peut pas le régler (id : {{id}})",
+    "procedure_not_reconciled": "Un paiement annoncé contient un acte qui n'est pas rapproché : le virement ne peut pas le régler (id : {{id}})",
     "unexpected": "Une erreur inattendue est survenue",
     "database_error": "Une erreur de base de données est survenue"
   },

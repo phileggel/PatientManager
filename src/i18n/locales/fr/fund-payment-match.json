@@ -23,15 +23,15 @@
       }
     },
     "section3": {
-      "heading": "Groupes non importés",
+      "heading": "Paiements annoncés non importés",
       "note": "Leur total est négatif ou nul : la caisse reprend ou compense une somme. L'import n'enregistre pas ces montants ; notez-les."
     },
     "section4": {
-      "heading": "Lecture incomplète du bordereau",
+      "heading": "Lecture incomplète du relevé de paiements",
       "mismatched_row": "{{fund}} · {{date}} · total indiqué {{stated}} · somme des lignes {{sum}}",
       "unparsed_one": "{{count}} ligne non lue :",
       "unparsed_other": "{{count}} lignes non lues :",
-      "note": "Montants à vérifier sur le bordereau : l'import n'enregistre que ce qu'il a lu."
+      "note": "Montants à vérifier sur le relevé de paiements : l'import n'enregistre que ce qu'il a lu."
     },
     "columns": {
       "date": "Date acte",
@@ -73,8 +73,8 @@
       "banner": "{{count}} anomalie(s) bloquante(s) — la validation est impossible tant qu'elles ne sont pas résolues manuellement."
     },
     "left_out_groups": {
-      "title_one": "{{count}} groupe de ce relevé ne sera pas importé",
-      "title_other": "{{count}} groupes de ce relevé ne seront pas importés",
+      "title_one": "{{count}} paiement annoncé de ce relevé ne sera pas importé",
+      "title_other": "{{count}} paiements annoncés de ce relevé ne seront pas importés",
       "body_one": "Son total est négatif ou nul : la caisse reprend une somme. Notez ce montant, l'import ne l'enregistre pas.",
       "body_other": "Leur total est négatif ou nul : la caisse reprend une somme. Notez ces montants, l'import ne les enregistre pas."
     },
@@ -97,13 +97,13 @@
       }
     },
     "reading_warnings": {
-      "title": "Ce bordereau n'a pas été lu en entier",
-      "mismatched_one": "{{count}} groupe dont le total ne correspond pas à ses lignes",
-      "mismatched_other": "{{count}} groupes dont le total ne correspond pas à leurs lignes",
+      "title": "Ce relevé de paiements n'a pas été lu en entier",
+      "mismatched_one": "{{count}} paiement annoncé dont le total ne correspond pas à ses lignes",
+      "mismatched_other": "{{count}} paiements annoncés dont le total ne correspond pas à leurs lignes",
       "mismatched_row": "{{fund}} · {{date}} · total indiqué {{stated}} · somme des lignes {{sum}}",
       "unparsed_one": "{{count}} ligne n'a pas pu être lue",
       "unparsed_other": "{{count}} lignes n'ont pas pu être lues",
-      "note": "Vérifiez ces montants sur le bordereau avant de valider : l'import n'enregistre que ce qu'il a lu."
+      "note": "Vérifiez ces montants sur le relevé de paiements avant de valider : l'import n'enregistre que ce qu'il a lu."
     }
   },
   "report": {
@@ -192,13 +192,13 @@
     }
   },
   "errors": {
-    "already_imported": "Ce relevé semble déjà avoir été importé ({{count}} groupes de paiement existent déjà).",
-    "no_valid_candidates": "Aucun groupe de paiement à traiter.",
-    "no_valid_candidates_after_corrections": "Aucun groupe de paiement à traiter après application des corrections.",
+    "already_imported": "Ce relevé semble déjà avoir été importé ({{count}} paiements annoncés existent déjà).",
+    "no_valid_candidates": "Aucun paiement annoncé à traiter.",
+    "no_valid_candidates_after_corrections": "Aucun paiement annoncé à traiter après application des corrections.",
     "invalid_date_range": "Plage de dates invalide.",
     "pdf_path_rejected": "Impossible d'ouvrir ce fichier PDF.",
     "pdf_extraction_failed": "Impossible de lire le contenu de ce PDF.",
-    "group_total_not_positive": "Un groupe du relevé a un total négatif ou nul et ne peut pas être importé. Fermez cette fenêtre et relancez le rapprochement du relevé.",
+    "group_total_not_positive": "Un paiement annoncé du relevé a un total négatif ou nul et ne peut pas être importé. Fermez cette fenêtre et relancez le rapprochement du relevé.",
     "disputed_amount_out_of_range": "Un montant contesté doit être inférieur au montant facturé et ne pas être négatif. Modifiez les montants saisis pour la contestation, puis validez à nouveau.",
     "pdf_has_no_text": "Ce PDF ne contient aucun texte lisible : il a probablement été scanné ou « imprimé en PDF ». Téléchargez le relevé d'origine depuis le site de la caisse.",
     "database_error": "Une erreur de base de données s'est produite. Veuillez réessayer.",

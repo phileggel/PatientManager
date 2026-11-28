@@ -3,7 +3,7 @@
     "title": "Record Overpayment",
     "confirm_title": "Confirm Refund",
     "cancel_title": "Cancel Refund",
-    "confirm_body": "This will create a negative bank transfer and fund payment group to offset the overpayment.",
+    "confirm_body": "This will create a negative bank transfer and announced payment to offset the overpayment.",
     "cancel_body": "This will permanently cancel the refund and revert the source procedure to its previous status.",
     "view_title": "Overpaid Procedure",
     "refund_view_title": "Overpayment Refund",

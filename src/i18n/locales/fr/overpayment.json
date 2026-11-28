@@ -3,7 +3,7 @@
     "title": "Enregistrer un trop-perçu",
     "confirm_title": "Confirmer le remboursement",
     "cancel_title": "Annuler le remboursement",
-    "confirm_body": "Cela créera un virement bancaire et un groupe de paiement négatifs pour compenser le trop-perçu.",
+    "confirm_body": "Cela créera un virement bancaire et un paiement annoncé négatifs pour compenser le trop-perçu.",
     "cancel_body": "Cela annulera définitivement le remboursement et rétablira le statut précédent de l'acte source.",
     "view_title": "Acte en trop-perçu",
     "refund_view_title": "Remboursement de trop-perçu",

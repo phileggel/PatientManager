@@ -6,7 +6,7 @@
     "funds": "Funds",
     "procedure_types": "Procedure Types",
     "excel_import": "Excel Import",
-    "fund_payment": "Fund Payment",
+    "fund_payment": "Announced Fund Payments",
     "reconciliation": "Fund Reconciliation",
     "direct_payments": "Direct payments",
     "fund_wires": "Fund wires",
@@ -27,7 +27,7 @@
     "subtitle": {
       "excel_import": "Upload an Excel file to import patients, funds, and procedures into the database.",
       "reconciliation": "Upload a PDF payment statement to reconcile with procedures in the database.",
-      "bank_statement": "Upload a bank statement PDF to reconcile transfers with fund payment groups."
+      "bank_statement": "Upload a bank statement PDF to reconcile transfers with announced fund payments."
     },
     "settings": "Settings",
     "bank_statement_label": "Statement labels",
