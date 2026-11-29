@@ -1,4 +1,6 @@
-use crate::context::procedure::{PaymentMethod, Procedure, ProcedureError, ProcedureStatus};
+use crate::context::procedure::{
+    PaymentMethod, Procedure, ProcedureError, ProcedureStatus, UnpaidProcedure,
+};
 use crate::shared::logger::BACKEND;
 use crate::use_cases::procedure_orchestration::{
     CreateProcedureRequest, DeletionOrchestrator, ProcedureEdit, ProcedureOrchestrationError,
@@ -114,6 +116,22 @@ pub async fn read_all_procedures(
             "Retrieved procedures successfully"
         );
     })
+}
+
+/// PRO-330 to PRO-333 — the unpaid procedures from one `YYYY-MM` month to another.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_unpaid_procedures(
+    from_month: String,
+    to_month: String,
+    service: State<'_, Arc<ProcedureOrchestrationService>>,
+) -> Result<Vec<UnpaidProcedure>, ProcedureOrchestrationError> {
+    service
+        .get_unpaid_procedures(&from_month, &to_month)
+        .await
+        .inspect(|unpaid| {
+            tracing::info!(target: BACKEND, count = unpaid.len(), "Unpaid procedures read");
+        })
 }
 
 /// Tauri command: Update an existing procedure

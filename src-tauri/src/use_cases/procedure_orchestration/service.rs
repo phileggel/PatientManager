@@ -7,6 +7,7 @@ use crate::context::patient::{Patient, PatientRepository, PatientService};
 use crate::context::procedure::{
     PaymentMethod, Procedure, ProcedureCandidate, ProcedureError, ProcedureRefundRepository,
     ProcedureService as ContextProcedureService, ProcedureStatus, ProcedureTypeRepository,
+    UnpaidProcedure,
 };
 use crate::shared::logger::BACKEND;
 
@@ -76,6 +77,18 @@ impl ProcedureOrchestrationService {
     /// Get all healthcare procedures (delegates to context service)
     pub async fn get_all_procedures(&self) -> Result<Vec<Procedure>, ProcedureOrchestrationError> {
         Ok(self.context_procedure_service.read_all_procedures().await?)
+    }
+
+    /// PRO-330 to PRO-333 — the unpaid procedures of a period.
+    pub async fn get_unpaid_procedures(
+        &self,
+        from_month: &str,
+        to_month: &str,
+    ) -> Result<Vec<UnpaidProcedure>, ProcedureOrchestrationError> {
+        Ok(self
+            .context_procedure_service
+            .read_unpaid_procedures(from_month, to_month)
+            .await?)
     }
 }
 

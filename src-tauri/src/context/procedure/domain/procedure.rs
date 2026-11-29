@@ -2,6 +2,8 @@ use std::str::FromStr;
 
 use anyhow::Result;
 use chrono::NaiveDate;
+
+use super::unpaid::AwaitedFrom;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
@@ -132,6 +134,17 @@ impl ProcedureStatus {
     ///
     /// NOTE: must stay in sync with `isBlockingStatus` in the frontend
     /// (`src/features/procedure/model/procedure-row.types.ts`).
+    /// PRO-330 — a status on which an amount may still be awaited.
+    pub fn is_unpaid(self) -> bool {
+        matches!(
+            self,
+            ProcedureStatus::None
+                | ProcedureStatus::Created
+                | ProcedureStatus::PartiallyReconciled
+                | ProcedureStatus::PartiallyFundPaid
+        )
+    }
+
     pub fn is_blocking(self) -> bool {
         matches!(
             self,
@@ -352,6 +365,29 @@ impl Procedure {
             paid_amount,
             payment_status,
         }
+    }
+
+    /// PRO-331 — what is still awaited on the procedure: billed minus paid, a
+    /// missing paid amount counting 0, never negative. Derived, never stored.
+    pub fn awaited_amount(&self) -> i64 {
+        (self.billed_amount - self.paid_amount.unwrap_or(0)).max(0)
+    }
+
+    /// PRO-332 — whom the awaited amount is awaited from: the procedure's fund
+    /// when it has one, else its patient. Derived, never stored.
+    pub fn awaited_from(&self) -> AwaitedFrom {
+        match &self.fund_id {
+            Some(fund_id) => AwaitedFrom::Fund {
+                fund_id: fund_id.clone(),
+            },
+            None => AwaitedFrom::Patient,
+        }
+    }
+
+    /// PRO-330 — an amount is still awaited on it: an unpaid status and an
+    /// awaited amount above 0.
+    pub fn is_unpaid(&self) -> bool {
+        self.payment_status.is_unpaid() && self.awaited_amount() > 0
     }
 
     /// Sets all payment-related fields together (payment_method, confirmed_payment_date, paid_amount)

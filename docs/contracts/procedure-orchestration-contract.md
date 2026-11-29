@@ -2,7 +2,7 @@
 
 > Domain: procedure-orchestration
 > Backend module: use_cases/procedure_orchestration
-> Last updated by: `procedure-orchestration` spec (#720), 2026-11-22
+> Last updated by: `procedure-orchestration` spec (#494), 2026-11-29
 
 ## Commands
 
@@ -13,6 +13,16 @@ Returns all procedures, by procedure date ascending (PRO-170; today unordered, t
 - **Args:** —
 - **Returns:** `Vec<Procedure>`
 - **Errors:** `DatabaseError`
+
+---
+
+### `get_unpaid_procedures` — PRO-330, PRO-331, PRO-332, PRO-333
+
+Returns the unpaid procedures from one month to another (PRO-330), by procedure date ascending (PRO-170), each with its awaited amount (PRO-331) and whom it is awaited from (PRO-332), both derived.
+
+- **Args:** `from_month: String, to_month: String` — each `YYYY-MM`
+- **Returns:** `Vec<UnpaidProcedure>`
+- **Errors:** `UnpaidPeriodInvalid` — a month that is not a valid `YYYY-MM` month, or a first month after the last (PRO-333); `DatabaseError`
 
 ---
 
@@ -48,7 +58,7 @@ Really deletes a procedure after checking it is not in a blocking status (PRO-03
 
 ### `get_unpaid_procedures_by_fund` — FPM-100, FPM-110
 
-Returns procedures in `Created` status for the given fund. Used to populate the procedure picker in the fund-payment group creation and edit flows (FPM-110 — only procedures from the chosen fund are offered).
+Returns procedures in `Created` status for the given fund — not the unpaid procedures of PRO-330, despite its name. Used to populate the procedure picker in the fund-payment group creation and edit flows (FPM-110 — only procedures from the chosen fund are offered).
 
 - **Args:** `fund_id: String`
 - **Returns:** `Vec<Procedure>`
@@ -67,6 +77,20 @@ Returns procedures by a list of IDs. Used by features that need to resolve proce
 ---
 
 ## Shared Types
+
+```rust
+// PRO-330 to PRO-332 — an unpaid procedure, read with what is awaited and from whom.
+struct UnpaidProcedure {
+    procedure: Procedure,
+    awaited_amount: i64,        // PRO-331, thousandths of a euro, above 0 (PRO-330)
+    awaited_from: AwaitedFrom,  // PRO-332
+}
+
+enum AwaitedFrom {              // on the wire: { "kind": "Fund", "fund_id": … } | { "kind": "Patient" }
+    Fund { fund_id: String },
+    Patient,
+}
+```
 
 ```rust
 struct Procedure {
@@ -169,3 +193,4 @@ A creation or deletion that fails raises neither (PRO-260A, PRO-270A).
 - 2026-11-15 — #606: `PatientUpdated` after the tracking writes of `add_procedure` and `delete_procedure` (PRO-260, PRO-270).
 - 2026-11-21 — #705: `add_procedure` and `delete_procedure` write the procedure and its patient's tracking together (PRO-260A, PRO-270A); `add_procedure` lists `DatabaseError`.
 - 2026-11-22 — #720: `read_all_procedures` and `read_procedures_by_ids` list `DatabaseError`; `add_procedure`'s `fund_id` is optional, as the command takes it.
+- 2026-11-29 — #494: `get_unpaid_procedures`, `UnpaidProcedure`, `AwaitedFrom`, the error `UnpaidPeriodInvalid` (PRO-330 to PRO-333).

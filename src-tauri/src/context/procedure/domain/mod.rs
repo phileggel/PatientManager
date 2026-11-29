@@ -1,6 +1,7 @@
 pub mod procedure;
 pub mod procedure_refund;
 pub mod procedure_type;
+pub mod unpaid;
 
 pub use procedure::{
     OpenProcedureCandidate, PaymentMethod, Procedure, ProcedureRepository, ProcedureStatus,
@@ -8,6 +9,7 @@ pub use procedure::{
 };
 pub use procedure_refund::{ProcedureRefund, ProcedureRefundRepository};
 pub use procedure_type::{ProcedureType, ProcedureTypeRepository};
+pub use unpaid::{unpaid_in, AwaitedFrom, UnpaidPeriod, UnpaidProcedure};
 
 #[cfg(test)]
 pub use procedure::MockProcedureRepository;

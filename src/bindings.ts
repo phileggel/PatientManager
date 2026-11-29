@@ -120,6 +120,17 @@ async readAllProcedures() : Promise<Result<Procedure[], ProcedureOrchestrationEr
 }
 },
 /**
+ * PRO-330 to PRO-333 — the unpaid procedures from one `YYYY-MM` month to another.
+ */
+async getUnpaidProcedures(fromMonth: string, toMonth: string) : Promise<Result<UnpaidProcedure[], ProcedureOrchestrationError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_unpaid_procedures", { fromMonth, toMonth }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Tauri command: Update an existing procedure
  */
 async updateProcedure(raw: RawProcedure) : Promise<Result<ProcedureEdit, ProcedureOrchestrationError>> {
@@ -1070,6 +1081,10 @@ export type AutoCorrection =
  * Amount actually paid by the fund (from PDF), in thousandths of a euro
  */
 paid_amount: number } }
+/**
+ * PRO-332 — whom an unpaid procedure's awaited amount is awaited from.
+ */
+export type AwaitedFrom = { kind: "Fund"; fund_id: string } | { kind: "Patient" }
 /**
  * Bank Account aggregate root
  * Represents a bank account used for transfers
@@ -2497,6 +2512,11 @@ export type ProcedureError =
  */
 { code: "ProcedureNotFound"; procedure_id: string } | 
 /**
+ * PRO-333: the unpaid procedures were asked for a period whose first month
+ * comes after its last, or for a month that is not a valid `YYYY-MM` month.
+ */
+{ code: "UnpaidPeriodInvalid" } | 
+/**
  * `ProcedureType::validate_fields` rejected an empty/whitespace name.
  */
 { code: "ProcedureTypeNameEmpty" } | 
@@ -2935,6 +2955,10 @@ backup_taken: boolean }
  * DGR-040 — the step of the start that failed.
  */
 export type StartupStage = "pending_import" | "open" | "backup" | "checksum_repair" | "repair" | "migration" | "other"
+/**
+ * PRO-330 to PRO-332 — an unpaid procedure, read with what is awaited and from whom.
+ */
+export type UnpaidProcedure = { procedure: Procedure; awaited_amount: number; awaited_from: AwaitedFrom }
 /**
  * Column-header strings for the unreconciled table (FPR-031). Fixed 4 columns.
  */

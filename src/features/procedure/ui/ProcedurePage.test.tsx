@@ -313,4 +313,36 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
       expect(toastService.show).toHaveBeenCalledWith("error", "Failed to delete procedure"),
     );
   });
+
+  test("#494: the unpaid switch lists the unpaid procedures the backend reads", async () => {
+    vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
+    const unpaid = (id: string) => ({
+      procedure: {
+        id,
+        patient_id: "p1",
+        fund_id: null,
+        procedure_type_id: "t1",
+        procedure_date: "2026-08-21",
+        billed_amount: 50000,
+        payment_method: "NONE",
+        fund_reconciliation_date: null,
+        confirmed_payment_date: null,
+        paid_amount: null,
+        payment_status: "CREATED",
+      } as unknown as Procedure,
+      awaited_amount: 50000,
+      awaited_from: { kind: "Patient" as const },
+    });
+    vi.mocked(gateway.getUnpaidProcedures).mockResolvedValue({
+      success: true,
+      data: [unpaid("u1"), unpaid("u2")],
+    });
+    render(<ProcedurePage />);
+    await waitFor(() => expect(screen.getByTestId("procedure-list")).toBeInTheDocument());
+
+    fireEvent.click(document.getElementById("procedure-unpaid-switch") as HTMLElement);
+
+    await waitFor(() => expect(screen.getByTestId("row-count").textContent).toBe("2"));
+    expect(gateway.getUnpaidProcedures).toHaveBeenCalled();
+  });
 });

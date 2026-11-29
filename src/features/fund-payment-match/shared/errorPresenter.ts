@@ -114,6 +114,8 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
       return { key: "fund-payment-match:errors.disputed_amount_out_of_range" };
 
     // --- shared infra catch-all (BC enums + Task all share this code) ---
+    // PRO-333 — a procedure read this feature never asks for.
+    case "UnpaidPeriodInvalid":
     case "DatabaseError":
       return { key: "fund-payment-match:errors.database_error" };
 

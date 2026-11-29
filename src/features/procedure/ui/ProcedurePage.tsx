@@ -8,6 +8,7 @@ import { toastService } from "@/ui/components/snackbar";
 import * as gateway from "../api/gateway";
 import { useProcedureData } from "../hooks/useProcedureData";
 import { useProcedurePeriod } from "../hooks/useProcedurePeriod";
+import { type MonthOfYear, useUnpaidProcedures } from "../hooks/useUnpaidProcedures";
 import {
   isBlockingStatus,
   isOverpaidStatus,
@@ -21,6 +22,31 @@ import { ProcedureFormModal } from "./procedure_form_modal/ProcedureFormModal";
 import { ProcedureList } from "./procedure_list/ProcedureList";
 
 const TAG = "[ProcedurePage]";
+
+type UnpaidPeriod = { from: MonthOfYear; to: MonthOfYear };
+
+const monthIndex = ({ month, year }: MonthOfYear) => year * 12 + month;
+
+const isMonth = (value: unknown): value is MonthOfYear =>
+  typeof value === "object" &&
+  value !== null &&
+  Number.isInteger((value as MonthOfYear).month) &&
+  Number.isInteger((value as MonthOfYear).year);
+
+/** #494 — the session's unpaid period, or January to this month when none is valid. */
+function readUnpaidPeriod(): UnpaidPeriod {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("procedureUnpaidPeriod") ?? "null");
+    if (isMonth(saved?.from) && isMonth(saved?.to)) return saved;
+  } catch {
+    // A value from another version: the default period below.
+  }
+  const now = new Date();
+  return {
+    from: { month: 1, year: now.getFullYear() },
+    to: { month: now.getMonth() + 1, year: now.getFullYear() },
+  };
+}
 
 export default function ProcedurePage() {
   const { t } = useTranslation("procedure");
@@ -41,6 +67,21 @@ export default function ProcedurePage() {
     return saved ? parseInt(saved, 10) : new Date().getFullYear();
   });
   const [rows, setRows] = useState<ProcedureRow[]>([]);
+  // #494 — the unpaid list and its period, kept for the session like the month (PRO-010).
+  const [unpaidOnly, setUnpaidOnly] = useState(
+    () => sessionStorage.getItem("procedureUnpaidOnly") === "true",
+  );
+  const [unpaidPeriod, setUnpaidPeriod] = useState<UnpaidPeriod>(readUnpaidPeriod);
+  // A first month after the last moves the other one with it: the period stays valid (PRO-333).
+  const changeUnpaidPeriod = useCallback((next: UnpaidPeriod) => {
+    setUnpaidPeriod((prev) => {
+      if (monthIndex(next.from) <= monthIndex(next.to)) return next;
+      return next.from !== prev.from
+        ? { from: next.from, to: next.from }
+        : { from: next.to, to: next.to };
+    });
+  }, []);
+  const [rowsVersion, setRowsVersion] = useState(0);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
 
@@ -59,6 +100,11 @@ export default function ProcedurePage() {
     sessionStorage.setItem("procedureSelectedYear", selectedYear.toString());
   }, [selectedMonth, selectedYear]);
 
+  useEffect(() => {
+    sessionStorage.setItem("procedureUnpaidOnly", String(unpaidOnly));
+    sessionStorage.setItem("procedureUnpaidPeriod", JSON.stringify(unpaidPeriod));
+  }, [unpaidOnly, unpaidPeriod]);
+
   // Initialize rows from backend data
   useEffect(() => {
     if (!isLoading) {
@@ -73,9 +119,27 @@ export default function ProcedurePage() {
     selectedYear,
   );
 
+  // #494 — the unpaid procedures of the period, read again whenever a procedure changes.
+  const { unpaid, loading: unpaidLoading } = useUnpaidProcedures(
+    unpaidOnly,
+    unpaidPeriod,
+    rowsVersion,
+  );
+  const unpaidRows = useMemo(() => {
+    const overdue = new Set(rows.filter((row) => row.isOverdue).map((row) => row.id));
+    return unpaid.map(
+      (item): ProcedureRow => ({
+        ...toProcedureRow(item.procedure, { patients, funds, procedureTypes }),
+        awaitedAmount: item.awaited_amount / 1000,
+        awaitedFrom: item.awaited_from,
+        isOverdue: overdue.has(item.procedure.id),
+      }),
+    );
+  }, [unpaid, rows, patients, funds, procedureTypes]);
+
   // Apply search + status filters on top of period filter (PRO-100)
   const filteredRows = useMemo(() => {
-    let result = periodFilteredRows;
+    let result = unpaidOnly ? unpaidRows : periodFilteredRows;
 
     const term = searchTerm.trim().toLowerCase();
     if (term) {
@@ -93,7 +157,7 @@ export default function ProcedurePage() {
     }
 
     return result;
-  }, [periodFilteredRows, searchTerm, selectedStatus]);
+  }, [unpaidOnly, unpaidRows, periodFilteredRows, searchTerm, selectedStatus]);
 
   const openCreateModal = useCallback(() => {
     setModalMode("create");
@@ -141,6 +205,7 @@ export default function ProcedurePage() {
     );
     // PRO-310 — the overdue mark is computed over the full set, as on first load.
     setRows(markOverdueRows(mappedRows));
+    setRowsVersion((version) => version + 1);
   }, [patients, funds, procedureTypes, t]);
 
   const handleConfirmDelete = useCallback(async () => {
@@ -225,6 +290,10 @@ export default function ProcedurePage() {
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         rows={filteredRows}
+        unpaidOnly={unpaidOnly}
+        onUnpaidOnlyChange={setUnpaidOnly}
+        unpaidPeriod={unpaidPeriod}
+        onUnpaidPeriodChange={changeUnpaidPeriod}
       />
 
       {/* Full-width procedure list (PRO-110) */}
@@ -232,6 +301,8 @@ export default function ProcedurePage() {
         <ProcedureList
           rows={filteredRows}
           isFiltered={searchTerm.trim().length > 0 || selectedStatus !== ""}
+          unpaid={unpaidOnly}
+          isLoading={unpaidOnly && unpaidLoading}
           onEdit={handleEdit}
           onDelete={handleDelete}
         />

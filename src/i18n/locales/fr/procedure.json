@@ -11,7 +11,8 @@
     "reserved_type_not_mutable": "Le type d'import réservé ne peut pas être modifié",
     "refund_reason_too_long": "Le motif de remboursement ne doit pas dépasser 255 caractères",
     "invalid_refund_date_format": "Date de remboursement invalide (format attendu AAAA-MM-JJ)",
-    "database_error": "Une erreur de base de données inattendue s'est produite"
+    "database_error": "Une erreur de base de données inattendue s'est produite",
+    "unpaid_period_invalid": "La période est invalide : le premier mois vient après le dernier."
   },
   "form": {
     "patient": "Patient",
@@ -59,7 +60,11 @@
     "reconciled_date": "Rapprochée Le",
     "confirmed_date": "Date Confirmée",
     "status": "Statut",
-    "empty": "Aucun acte pour cette période"
+    "empty": "Aucun acte pour cette période",
+    "awaited": "Reste dû",
+    "awaited_from": "Attendu de",
+    "awaited_from_patient": "Patient",
+    "awaited_from_fund": "Caisse {{code}}"
   },
   "status": {
     "none": "—",
@@ -81,11 +86,14 @@
   "filter": {
     "placeholder": "Filtrer par patient...",
     "empty_search": "Aucun résultat pour cette recherche",
-    "all_statuses": "Tous les statuts"
+    "all_statuses": "Tous les statuts",
+    "unpaid_only": "Impayés seulement"
   },
   "period": {
     "month": "Mois :",
-    "year": "Année :"
+    "year": "Année :",
+    "from": "Du",
+    "to": "au"
   },
   "summary": {
     "patients_tooltip": "Nombre de patients dans cette période",

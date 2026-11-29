@@ -84,6 +84,13 @@ mod tests {
             json!({ "code": "ProcedureNotFound", "procedure_id": "proc-1" }),
         );
 
+        // PRO-333 — a unit variant the presenters narrow on.
+        let period: ProcedureOrchestrationError = ProcedureError::UnpaidPeriodInvalid.into();
+        assert_eq!(
+            to_value(&period).unwrap(),
+            json!({ "code": "UnpaidPeriodInvalid" }),
+        );
+
         // Task variants with payloads.
         let patient: ProcedureOrchestrationError = ProcedureOrchestrationTask::PatientNotFound {
             patient_id: "pat-1".into(),

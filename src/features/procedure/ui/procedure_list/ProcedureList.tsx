@@ -10,11 +10,22 @@ import { useSortProcedureList } from "./useSortProcedureList";
 interface ProcedureListProps {
   rows: ProcedureRow[];
   isFiltered?: boolean;
+  /** #494 — the unpaid list: what is awaited and from whom, in place of the payment columns. */
+  unpaid?: boolean;
+  /** A read in flight: says so rather than an empty list. */
+  isLoading?: boolean;
   onEdit: (row: ProcedureRow) => void;
   onDelete: (id: string) => void;
 }
 
-export function ProcedureList({ rows, isFiltered, onEdit, onDelete }: ProcedureListProps) {
+export function ProcedureList({
+  rows,
+  isFiltered,
+  unpaid,
+  isLoading,
+  onEdit,
+  onDelete,
+}: ProcedureListProps) {
   const { t } = useTranslation("procedure");
   const { t: tc } = useTranslation("common");
   const { formatCurrency, formatDate } = useFormatters();
@@ -59,9 +70,18 @@ export function ProcedureList({ rows, isFiltered, onEdit, onDelete }: ProcedureL
                 />
               </div>
             </th>
-            <th className="m3-th w-24">{t("table.payment_method")}</th>
-            <th className="m3-th w-28">{t("table.reconciled_date")}</th>
-            <th className="m3-th w-28">{t("table.confirmed_date")}</th>
+            {unpaid ? (
+              <>
+                <th className="m3-th w-28">{t("table.awaited")}</th>
+                <th className="m3-th w-28">{t("table.awaited_from")}</th>
+              </>
+            ) : (
+              <>
+                <th className="m3-th w-24">{t("table.payment_method")}</th>
+                <th className="m3-th w-28">{t("table.reconciled_date")}</th>
+                <th className="m3-th w-28">{t("table.confirmed_date")}</th>
+              </>
+            )}
             <th className="m3-th w-28" onClick={() => handleSort("status")}>
               <div className="flex items-center gap-1">
                 {t("table.status")}
@@ -73,7 +93,13 @@ export function ProcedureList({ rows, isFiltered, onEdit, onDelete }: ProcedureL
         </thead>
 
         <tbody>
-          {sortedRows.length === 0 ? (
+          {isLoading ? (
+            <tr>
+              <td colSpan={12} className="m3-td text-center py-8 text-m3-on-surface-variant">
+                {t("state.loading")}
+              </td>
+            </tr>
+          ) : sortedRows.length === 0 ? (
             <tr>
               <td colSpan={12} className="m3-td text-center py-8">
                 {isFiltered ? t("filter.empty_search") : t("table.empty")}
@@ -102,15 +128,32 @@ export function ProcedureList({ rows, isFiltered, onEdit, onDelete }: ProcedureL
                     ? formatCurrency(Math.round(row.billedAmount * 1000))
                     : "—"}
                 </td>
-                <td className="m3-td w-24">
-                  {row.paymentMethod ? formatPaymentMethod(row.paymentMethod, t) : "—"}
-                </td>
-                <td className="m3-td w-28">
-                  {row.fundReconciliationDate ? formatDate(row.fundReconciliationDate) : "—"}
-                </td>
-                <td className="m3-td w-28">
-                  {row.confirmedPaymentDate ? formatDate(row.confirmedPaymentDate) : "—"}
-                </td>
+                {unpaid ? (
+                  <>
+                    <td className="m3-td w-28 font-semibold">
+                      {row.awaitedAmount != null
+                        ? formatCurrency(Math.round(row.awaitedAmount * 1000))
+                        : "—"}
+                    </td>
+                    <td className="m3-td w-28">
+                      {row.awaitedFrom?.kind === "Fund"
+                        ? t("table.awaited_from_fund", { code: row.fundIdentifier ?? "" })
+                        : t("table.awaited_from_patient")}
+                    </td>
+                  </>
+                ) : (
+                  <>
+                    <td className="m3-td w-24">
+                      {row.paymentMethod ? formatPaymentMethod(row.paymentMethod, t) : "—"}
+                    </td>
+                    <td className="m3-td w-28">
+                      {row.fundReconciliationDate ? formatDate(row.fundReconciliationDate) : "—"}
+                    </td>
+                    <td className="m3-td w-28">
+                      {row.confirmedPaymentDate ? formatDate(row.confirmedPaymentDate) : "—"}
+                    </td>
+                  </>
+                )}
                 <td className="m3-td w-28">
                   <StatusBadge status={row.status} />
                   {row.isOverdue && <span className="sr-only">{t("overdue.row_title")}</span>}

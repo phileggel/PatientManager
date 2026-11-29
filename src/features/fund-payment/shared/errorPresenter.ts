@@ -32,6 +32,8 @@ export function formatManualManagementError(err: FundPaymentManualManagementErro
       return { key: "fund-payment:errors.invalid_payment_date" };
 
     // --- shared infra catch-all (both BC enums share this code) ---
+    // PRO-333 — a procedure read this feature never asks for.
+    case "UnpaidPeriodInvalid":
     case "DatabaseError":
       return { key: "fund-payment:errors.database_error" };
 

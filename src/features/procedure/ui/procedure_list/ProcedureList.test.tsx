@@ -251,4 +251,40 @@ describe("ProcedureList", () => {
     fireEvent.doubleClick(screen.getByRole("button", { name: "Delete procedure" }));
     expect(onEdit).not.toHaveBeenCalled();
   });
+
+  test("#494: the unpaid list shows what is awaited and from whom, in place of the payment columns", () => {
+    const rows = [
+      makeProcedureRow({
+        rowId: "r1",
+        id: "r1",
+        fundIdentifier: "931",
+        awaitedAmount: 20,
+        awaitedFrom: { kind: "Fund", fund_id: "f-931" },
+      }),
+      makeProcedureRow({
+        rowId: "r2",
+        id: "r2",
+        awaitedAmount: 50,
+        awaitedFrom: { kind: "Patient" },
+      }),
+    ];
+
+    render(<ProcedureList rows={rows} unpaid onEdit={vi.fn()} onDelete={vi.fn()} />);
+
+    expect(screen.getByText("Still owed")).toBeInTheDocument();
+    expect(screen.queryByText("Confirmed Date")).toBeNull();
+    const cells = (id: string) =>
+      Array.from(document.getElementById(id)?.querySelectorAll("td") ?? []).map(
+        (td) => td.textContent,
+      );
+    expect(cells("procedure-row-r1")).toContain("Fund 931");
+    expect(cells("procedure-row-r2")).toContain("Patient");
+  });
+
+  test("#494: a read in flight says so rather than an empty list", () => {
+    render(<ProcedureList rows={[]} unpaid isLoading onEdit={vi.fn()} onDelete={vi.fn()} />);
+
+    expect(screen.getByText("Loading procedures...")).toBeInTheDocument();
+    expect(screen.queryByText("No procedures for this period")).toBeNull();
+  });
 });

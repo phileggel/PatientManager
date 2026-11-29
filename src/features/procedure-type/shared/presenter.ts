@@ -49,6 +49,8 @@ export function formatProcedureError(err: ProcedureError): {
     // Raised by a direct payment only (BSM-039).
     case "ProcedureStatusNotCreated":
     case "ProcedureStatusNotReconciled":
+    // PRO-333 — a procedure read this feature never asks for.
+    case "UnpaidPeriodInvalid":
     case "DatabaseError":
       return { key: "procedure-type:errors.database_error" };
   }
