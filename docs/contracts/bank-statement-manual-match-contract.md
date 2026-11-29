@@ -1,7 +1,7 @@
 # Contract — Bank Statement Manual Match
 
 > Domain: bank-statement-manual-match
-> Last updated by: `bank-statement-manual-match` spec (BSM-037A, R8, BSM-020, ticket #602)
+> Last updated by: `bank-statement-manual-match` spec (BSM-060, ticket #733), 2026-11-29
 
 > Wire errors are the composite `BankManualMatchError` (untagged union of `BankError`, `FundError`, `ProcedureError`, and the use-case `BankManualMatchTask`). Each variant serializes as `{ "code": "<Variant>", ... }`; the rows below list the codes reachable per command. `DatabaseError` is the shared infra catch-all and may surface on any command that touches a repository.
 
@@ -77,9 +77,19 @@ Returns the IDs of groups currently linked to a fund wire. Used alongside `get_f
 
 ---
 
+### `get_fund_wires` — BSM-060
+
+Returns every bank entry of type `FundWire`, each with the number of fund-payment groups it settles: its links (BSM-038), whatever the groups' status; a wire that settles none carries 0. Other bank entry types are not listed. The latest `transfer_date` comes first, as `read_all_bank_transfers` (`bank-contract.md`); each wire carries its own count.
+
+- **Args:** —
+- **Returns:** `Vec<FundWireSettlement>`
+- **Errors:** `DatabaseError`
+
+---
+
 ### `get_open_procedures_of_fund` — BSM-050
 
-Returns the open procedures of a fund (BAS-112's definition and order: the oldest procedure date first, then the procedure id), with no date bound: what a wire of a fund with no bordereau can settle. An unknown fund answers an empty list.
+Returns the open procedures of a fund (BAS-112's definition and order: the oldest procedure date first, then the procedure id), with no date bound: what a wire of a fund with no payment statement can settle. An unknown fund answers an empty list.
 
 - **Args:** `fund_id: String`
 - **Returns:** `Vec<FundWireProcedureCandidate>`
@@ -183,6 +193,12 @@ enum BankEntryType {
     FundOutgoingWire,   // reserved for overpayment refund (REF-080); not creatable in this flow (R2)
 }
 
+// BSM-060 — a fund's wire and the number of groups it settles, 0 when none.
+struct FundWireSettlement {
+    wire: BankEntry,
+    settled_group_count: u32,
+}
+
 // R6, R12, R21 — a fund-payment group eligible for a fund's wire
 struct FundGroupCandidate {
     group_id: String,
@@ -199,7 +215,7 @@ struct DirectPaymentProcedureCandidate {
     billed_amount: Option<i64>,  // absent if not yet set
 }
 
-// BSM-050 — an open procedure of a fund, for a wire with no bordereau
+// BSM-050 — an open procedure of a fund, for a wire with no payment statement
 struct FundWireProcedureCandidate {
     procedure_id: String,
     patient_name: String,    // the patient's display name; empty when the patient has none
@@ -241,6 +257,7 @@ An edit answered `Unchanged` (BSM-031), or a creation or edit refused or failed 
 
 ## Changelog
 
+- 2026-11-29 — #733: `get_fund_wires` and `FundWireSettlement` (BSM-060).
 - 2026-11-22 — #602: `create_fund_transfer` and `update_fund_transfer` answer `ProcedureStatusNotReconciled { procedure_id }` for a group holding a procedure neither reconciled nor partially reconciled (BSM-037A); `delete_fund_transfer` clears the confirmed payment date (R8). No signature change.
 - 2026-11-21 — #712: added `get_open_procedures_of_fund` (BSM-050) and `create_fund_wire_from_procedures` (BSM-051 to BSM-054), with `FundWireProcedureCandidate` and the `ProcedureNotOpen` code.
 - 2026-11-21 — #644: status, field and bank entry names as the glossary spells them; R12, R20 and R21 are now backend rules of the spec; `AmountNotPositive` is BSM-029; no signature change.

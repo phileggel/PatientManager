@@ -15,7 +15,12 @@ export interface SortConfig {
   direction: "asc" | "desc" | null;
 }
 
-export function useSortFundPaymentList(groups: FundPaymentRow[], searchTerm: string) {
+/** #733 — `pendingOnly` keeps the groups no bank entry settles, never a refund. */
+export function useSortFundPaymentList(
+  groups: FundPaymentRow[],
+  searchTerm: string,
+  pendingOnly = false,
+) {
   const [sortConfig, setSortConfig] = useState<SortConfig>({
     key: null,
     direction: null,
@@ -36,14 +41,14 @@ export function useSortFundPaymentList(groups: FundPaymentRow[], searchTerm: str
   };
 
   const sortedAndFilteredGroups = useMemo(() => {
-    let filtered = groups;
+    let filtered = pendingOnly ? groups.filter((group) => group.receipt === "pending") : groups;
 
     // Filter by search term (FPM-540): fund name, payment date,
     // or any date inside the displayed care period range (FPM-360).
     if (searchTerm.trim()) {
       const term = searchTerm.toLowerCase();
       const day = asIsoDay(term.trim());
-      filtered = groups.filter(
+      filtered = filtered.filter(
         (group) =>
           group.fundName.toLowerCase().includes(term) ||
           group.paymentDate.includes(term) ||
@@ -74,7 +79,7 @@ export function useSortFundPaymentList(groups: FundPaymentRow[], searchTerm: str
     }
 
     return filtered;
-  }, [groups, searchTerm, sortConfig]);
+  }, [groups, searchTerm, sortConfig, pendingOnly]);
 
   return {
     sortedAndFilteredGroups,

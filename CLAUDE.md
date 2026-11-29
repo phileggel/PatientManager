@@ -8,7 +8,7 @@ After cloning: `git config core.hooksPath .githooks` — the hooks refuse a comm
 
 ## Who decides what
 
-- The **human** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes, validates the vocabulary, and publishes **releases**.
+- The **human** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes, validates the domain terms (the glossary), and publishes **releases**.
 - The **agent** files the issues of every kind (GitHub issues on this project board — no commit touches the backlog), does the task end to end and merges on green. No pull request waits for a human.
 - The **harness** (`just harness` locally, the required checks in CI) proves the code.
 
@@ -46,7 +46,7 @@ A question only the human can answer is never guessed: headless, it goes on the 
 - **Workflow**: `/app:run-entry` runs one task end to end (`loop.md` § 1); `just run-entry` does it headless. `/flow:plan-batch` proposes the batch; the human approves it in chat. `/app:run-batch` runs it.
 - **Before implementing**, read the rules for the layers touched (`.claude/rules/` brings them in when a matching file is read; a new file triggers nothing, so this list is the fallback) — backend (`backend-rules`, `error-model`, `ddd-reference`), frontend (`frontend-rules`, `i18n-rules`, `visual-proof-rules`), E2E (`e2e-rules`), any test (`test-rules`), commits (`commit-rules`), a spec, contract or ADR (the `README.md` of `docs/spec/`, `docs/contracts/`, `docs/adr/`). When a rule changes, its doc changes in the same PR.
 - **Source docs** change in the task's PR: the spec, the contract, an ADR only for a hard technical choice (a functional decision goes in the spec or the glossary), `ARCHITECTURE.md` for a new module.
-- **Vocabulary**: `docs/ubiquitous-language.md` — confirmed terms in code, specs, comments and logs; never extend a discrepant one. Give it to every reviewer you launch, with the branch and the spec — never a description of the change.
+- **Vocabulary**: `docs/ubiquitous-language.md` — the domain terms only: names the code gives its types, methods and properties, which the specs' rules share; a screen label is none (its header). Confirmed before use in code, specs, comments and logs; never extend a discrepant one. Give it to every reviewer you launch, with the branch and the spec — never a description of the change.
 - **Scripts and hooks**: [`docs/agentic-setup.md`](docs/agentic-setup.md) says what each one is for and what it must never do; skills and agents, the plugins' own files.
 - **Agents**: the reviewer lanes `branch.sh files | review-lanes.sh` prints (none for documents that are not guides), again on the fixes until no 🔴 before the first push, CI's code lanes after (`loop.md` § 5, `docs/workflow.md` § Reviewers); `app:spec-reviewer`, `app:contract-reviewer`, `app:adr-reviewer` when their document changes; `app:spec-checker` once, with the lanes, when the code of a branch that touches or names a spec is finished; before every batch end, the release sweep with `app:spec-checker` on every spec the batch touched (`loop.md` § Release sweep).
 - **Task tracking**: `TaskCreate` / `TaskUpdate` for any task of more than one file or step; under `/app:run-batch`, the batch's list only.

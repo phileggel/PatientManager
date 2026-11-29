@@ -26,4 +26,8 @@ export interface FundPaymentRow {
   totalAmount: number;
   procedureCount: number;
   isLocked: boolean;
+  /** #733 — received (a bank entry settles it), pending, or a refund paid out. */
+  receipt: FundPaymentReceipt;
 }
+
+export type FundPaymentReceipt = "received" | "pending" | "refund";

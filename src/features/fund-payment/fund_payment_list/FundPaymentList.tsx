@@ -12,12 +12,26 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FundPaymentGroup } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { ConfirmationDialog, IconButton, SortIcon } from "@/ui/components";
+import {
+  CompactSelectField,
+  ConfirmationDialog,
+  IconButton,
+  SortIcon,
+  Tag,
+  type TagTone,
+} from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
 import { EditFundPaymentModal } from "../edit_fund_payment_modal/EditFundPaymentModal";
-import type { FundPaymentRow } from "../shared/types";
+import type { FundPaymentReceipt, FundPaymentRow } from "../shared/types";
 import { useFundPaymentList } from "./useFundPaymentList";
 import { useSortFundPaymentList } from "./useSortFundPaymentList";
+
+/** #733 — the colour of each receipt state (#692): done, needs action, set aside. */
+const RECEIPT_TONE: Record<FundPaymentReceipt, TagTone> = {
+  received: "done",
+  pending: "action",
+  refund: "aside",
+};
 
 export function FundPaymentList() {
   const { t } = useTranslation("fund-payment");
@@ -25,6 +39,7 @@ export function FundPaymentList() {
   const { formatCurrency, formatDate } = useFormatters();
   const { fundPaymentRows, groups, loading, deleteGroup } = useFundPaymentList();
   const [searchTerm, setSearchTerm] = useState("");
+  const [pendingOnly, setPendingOnly] = useState(false);
 
   useEffect(() => {
     logger.info("[FundPaymentList] Component mounted");
@@ -35,6 +50,7 @@ export function FundPaymentList() {
   const { sortedAndFilteredGroups, sortConfig, handleSort } = useSortFundPaymentList(
     fundPaymentRows,
     searchTerm,
+    pendingOnly,
   );
 
   const [editingPayment, setEditingPayment] = useState<FundPaymentGroup | null>(null);
@@ -68,18 +84,32 @@ export function FundPaymentList() {
     <div className="flex flex-col flex-1 min-h-0">
       <div className="flex items-center justify-between p-6">
         <h2 className="text-xl font-semibold text-m3-on-surface">
-          {t("list.title", { count: groups.length })}
+          {t("list.title", { count: sortedAndFilteredGroups.length })}
         </h2>
-        <div className="relative w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-60" size={18} />
-          <input
-            type="text"
-            aria-label={t("list.search_placeholder")}
-            placeholder={t("list.search_placeholder")}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="m3-input pl-10 w-full"
-          />
+        <div className="flex items-center gap-4">
+          <CompactSelectField
+            id="fund-payment-receipt-filter"
+            aria-label={t("list.filter.label")}
+            value={pendingOnly ? "pending" : ""}
+            onChange={(e) => setPendingOnly(e.target.value === "pending")}
+          >
+            <option value="">{t("list.filter.all")}</option>
+            <option value="pending">{t("list.filter.pending")}</option>
+          </CompactSelectField>
+          <div className="relative w-72">
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-60"
+              size={18}
+            />
+            <input
+              type="text"
+              aria-label={t("list.search_placeholder")}
+              placeholder={t("list.search_placeholder")}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="m3-input pl-10 w-full"
+            />
+          </div>
         </div>
       </div>
 
@@ -123,13 +153,14 @@ export function FundPaymentList() {
                   />
                 </div>
               </th>
+              <th className="m3-th">{t("list.columns.wire")}</th>
               <th className="m3-th text-right">{t("list.columns.actions")}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={5} className="m3-td text-center py-12">
+                <td colSpan={6} className="m3-td text-center py-12">
                   <span className="text-m3-on-surface-variant animate-pulse">
                     {t("list.loading")}
                   </span>
@@ -137,8 +168,8 @@ export function FundPaymentList() {
               </tr>
             ) : sortedAndFilteredGroups.length === 0 ? (
               <tr>
-                <td colSpan={5} className="m3-td text-center py-12 text-m3-on-surface-variant">
-                  {t("list.empty")}
+                <td colSpan={6} className="m3-td text-center py-12 text-m3-on-surface-variant">
+                  {pendingOnly || searchTerm.trim() ? t("list.no_match") : t("list.empty")}
                 </td>
               </tr>
             ) : (
@@ -175,6 +206,15 @@ export function FundPaymentList() {
                       {formatCurrency(group.totalAmount)}
                     </td>
                     <td className="m3-td text-m3-on-surface text-right">{group.procedureCount}</td>
+                    <td className="m3-td">
+                      <Tag
+                        id={`fund-payment-receipt-${group.id}`}
+                        tone={RECEIPT_TONE[group.receipt]}
+                        className="w-32"
+                      >
+                        {t(`list.receipt.${group.receipt}`)}
+                      </Tag>
+                    </td>
                     <td className="m3-td text-right">
                       <div className="flex items-center justify-end gap-1">
                         <IconButton

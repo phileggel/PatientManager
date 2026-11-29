@@ -153,8 +153,13 @@
         "date": "Date",
         "amount": "Amount",
         "payment_method": "Payment method",
-        "bank_account": "Bank account"
-      }
+        "bank_account": "Bank account",
+        "settled_payments": "Announced payments"
+      },
+      "settled_none": "No payment",
+      "settled_one": "{{count}} payment",
+      "settled_other": "{{count}} payments",
+      "no_match": "No wire matches."
     },
     "abandon": {
       "confirm": "Discard",
@@ -204,7 +209,12 @@
       "delete_title": "Delete fund wire?",
       "delete_message": "Are you sure you want to delete this fund wire? This action cannot be undone.",
       "abandon_title": "Discard this wire?",
-      "abandon_message": "The wire you entered will not be saved."
+      "abandon_message": "The wire you entered will not be saved.",
+      "filter": {
+        "label": "Filter wires",
+        "all": "All wires",
+        "none": "No announced payment"
+      }
     },
     "validate": {
       "date_required": "Transfer date is required",

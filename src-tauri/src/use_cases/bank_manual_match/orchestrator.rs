@@ -46,6 +46,14 @@ pub struct FundGroupCandidate {
     pub total_amount: i64,
 }
 
+/// BSM-060 — a fund's wire and the number of fund payment groups it settles (its
+/// links, whatever the groups' status), 0 when it settles none.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct FundWireSettlement {
+    pub wire: BankEntry,
+    pub settled_group_count: u32,
+}
+
 /// A procedure candidate for a direct payment (R14)
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct DirectPaymentProcedureCandidate {
@@ -55,7 +63,7 @@ pub struct DirectPaymentProcedureCandidate {
     pub billed_amount: i64,
 }
 
-/// An open procedure of a fund, for a wire with no bordereau (BSM-050)
+/// An open procedure of a fund, for a wire with no payment statement (BSM-050)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 pub struct FundWireProcedureCandidate {
     pub procedure_id: String,
@@ -324,7 +332,7 @@ impl BankManualMatchOrchestrator {
     }
 
     /// BSM-050 — The open procedures of a fund (BAS-112), oldest first: what
-    /// a wire of a fund with no bordereau can settle.
+    /// a wire of a fund with no payment statement can settle.
     pub async fn get_open_procedures_of_fund(
         &self,
         fund_id: &str,
@@ -786,6 +794,30 @@ impl BankManualMatchOrchestrator {
     // ======================================================================
     // Read helpers (for the frontend to display linked entities)
     // ======================================================================
+
+    /// BSM-060 — every fund's wire with the number of groups it settles, 0 included,
+    /// in the order the bank context reads them.
+    pub async fn get_fund_wires(&self) -> Result<Vec<FundWireSettlement>, BankManualMatchError> {
+        let wires = self.bank_transfer_service.read_all_transfers().await?;
+        let counts: std::collections::HashMap<String, u32> = self
+            .transfer_link_repo
+            .count_fund_groups_per_transfer()
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, err = ?e, "get_fund_wires: repository failed");
+                BankError::DatabaseError
+            })?
+            .into_iter()
+            .collect();
+        Ok(wires
+            .into_iter()
+            .filter(|wire| wire.transfer_type == BankEntryType::FundWire)
+            .map(|wire| FundWireSettlement {
+                settled_group_count: counts.get(&wire.id).copied().unwrap_or(0),
+                wire,
+            })
+            .collect())
+    }
 
     pub async fn get_transfer_fund_group_ids(
         &self,
@@ -1936,6 +1968,70 @@ mod tests {
             BankManualMatchError::Task(BankManualMatchTask::WrongTransferType)
         ));
 
+        Ok(())
+    }
+
+    /// BSM-060 — every fund's wire is read with the groups it settles; one that settles
+    /// none reads 0, and no other bank entry is listed.
+    #[tokio::test]
+    async fn test_bsm_060_every_fund_wire_is_read_with_the_groups_it_settles() -> anyhow::Result<()>
+    {
+        let pool = setup_db().await;
+        let (patient_id, fund_id, proc_type_id) = seed_base(&pool).await;
+        let (orchestrator, _, _) = make_components(&pool);
+        let mut group_ids = Vec::new();
+        for day in ["2026-03-09", "2026-03-10"] {
+            let proc_id = seed_procedure(
+                &pool,
+                &patient_id,
+                &proc_type_id,
+                day,
+                "RECONCILIATED",
+                50_000,
+            )
+            .await;
+            group_ids
+                .push(seed_fund_group(&pool, &fund_id, day, 50_000, &[proc_id], "ACTIVE").await);
+        }
+        let settling = orchestrator
+            .create_fund_transfer("bank-acc".to_string(), "2026-03-15".to_string(), group_ids)
+            .await?;
+        // A wire the #732 repair left with no group (BSM-038D).
+        sqlx::query(
+            "INSERT INTO bank_transfer (id, transfer_date, amount, transfer_type, bank_account_id)
+             VALUES ('orphan-wire', '2026-03-16', 50000, 'FUND', 'bank-acc')",
+        )
+        .execute(&pool)
+        .await?;
+        let paid = seed_procedure(
+            &pool,
+            &patient_id,
+            &proc_type_id,
+            "2026-03-11",
+            "CREATED",
+            30_000,
+        )
+        .await;
+        orchestrator
+            .create_direct_transfer(
+                "cash-account-default".to_string(),
+                "2026-03-15".to_string(),
+                BankEntryType::PatientCheck,
+                vec![paid],
+            )
+            .await?;
+
+        let wires = orchestrator.get_fund_wires().await?;
+
+        // The latest wire first (2026-03-16), as `read_all_bank_transfers` orders them.
+        let counts: Vec<(String, u32)> = wires
+            .into_iter()
+            .map(|w| (w.wire.id, w.settled_group_count))
+            .collect();
+        assert_eq!(
+            counts,
+            vec![("orphan-wire".to_string(), 0), (settling.transfer_id, 2)]
+        );
         Ok(())
     }
 }

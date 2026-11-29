@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankEntry } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { ConfirmationDialog, FAB, ManagerHeader } from "@/ui/components";
+import { CompactSelectField, ConfirmationDialog, FAB, ManagerHeader } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
 import { AddBankTransferModal } from "./add_bank_transfer_form/AddBankTransferModal";
 import { BankTransferList } from "./bank_transfer_list/BankTransferList";
@@ -25,7 +25,16 @@ export function BankEntryManager({ kind }: BankEntryManagerProps) {
   const { t } = useTranslation("bank");
   const [searchTerm, setSearchTerm] = useState("");
   const { isLoading, error, deleteTransfer } = useBankTransferOperations();
-  const { entries, count } = useBankEntryManager(kind, searchTerm);
+  // The filter belongs to the page it was set on: another kind starts unfiltered.
+  const [wireFilter, setWireFilter] = useState({ kind, noGroupOnly: false });
+  const noGroupOnly = wireFilter.kind === kind && wireFilter.noGroupOnly;
+  const setNoGroupOnly = (on: boolean) => setWireFilter({ kind, noGroupOnly: on });
+  const {
+    entries,
+    count,
+    settledGroupCounts,
+    loading: entriesLoading,
+  } = useBankEntryManager(kind, searchTerm, noGroupOnly);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editing, setEditing] = useState<BankEntry | null>(null);
   const [toDelete, setToDelete] = useState<BankEntry | null>(null);
@@ -62,12 +71,27 @@ export function BankEntryManager({ kind }: BankEntryManagerProps) {
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         searchPlaceholder={t(`transfer.${kind}.search_placeholder`)}
+        filter={
+          kind === "fund" && (
+            <CompactSelectField
+              id={`${idBase}-filter`}
+              aria-label={t("transfer.fund.filter.label")}
+              value={noGroupOnly ? "none" : ""}
+              onChange={(e) => setNoGroupOnly(e.target.value === "none")}
+            >
+              <option value="">{t("transfer.fund.filter.all")}</option>
+              <option value="none">{t("transfer.fund.filter.none")}</option>
+            </CompactSelectField>
+          )
+        }
       />
       <div className="flex-1 overflow-auto flex flex-col">
         <BankTransferList
           kind={kind}
           transfers={entries}
-          loading={isLoading}
+          settledGroupCounts={kind === "fund" ? settledGroupCounts : undefined}
+          isFiltered={noGroupOnly || searchTerm.trim() !== ""}
+          loading={isLoading || entriesLoading}
           onEdit={setEditing}
           onDelete={setToDelete}
         />

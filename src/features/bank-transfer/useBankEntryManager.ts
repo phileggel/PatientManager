@@ -1,20 +1,57 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { BankEntry, FundWireSettlement } from "@/bindings";
+import { logger } from "@/infra/logger";
+import { toastService } from "@/ui/components/snackbar";
 import { useFormatters } from "@/ui/format/formatters";
+import { getFundWires } from "./gateway";
+import { formatBankManualMatchError } from "./shared/errorPresenter";
 import { type BankEntryKind, entryKind, paymentMethodKey } from "./shared/presenter";
 import { useBankTransferController } from "./useBankTransferController";
 
 /**
  * #642 — the entries one page lists (direct payments or fund wires), narrowed by its
  * search on what a row shows: the date, the amount, the method or the account.
+ * #733 — the fund wires come with the groups each settles (BSM-060), read again
+ * whenever the entries change; `noGroupOnly` keeps the wires that settle none.
  */
-export function useBankEntryManager(kind: BankEntryKind, searchTerm: string) {
+export function useBankEntryManager(kind: BankEntryKind, searchTerm: string, noGroupOnly = false) {
   const { t } = useTranslation("bank");
   const { formatCurrency, formatDate } = useFormatters();
   const { transfers } = useBankTransferController();
+  const [fundWires, setFundWires] = useState<FundWireSettlement[]>([]);
+  const [fundWiresRead, setFundWiresRead] = useState(false);
+
+  useEffect(() => {
+    if (kind !== "fund") return;
+    // Read again on every change of the entries: a wire added, edited or deleted.
+    logger.debug("[useBankEntryManager] reading fund wires", { entries: transfers.length });
+    let cancelled = false;
+    void getFundWires().then((result) => {
+      if (cancelled) return;
+      setFundWiresRead(true);
+      if (result.success) setFundWires(result.data);
+      else {
+        logger.error("[useBankEntryManager] fund wires not read", { code: result.error.code });
+        const { key, params } = formatBankManualMatchError(result.error);
+        toastService.show("error", t(key, params));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, transfers, t]);
+
+  const settledGroupCounts = useMemo(
+    () => new Map(fundWires.map((w) => [w.wire.id, w.settled_group_count])),
+    [fundWires],
+  );
 
   const entries = useMemo(() => {
-    const own = transfers.filter((entry) => entryKind(entry) === kind);
+    const own: BankEntry[] =
+      kind === "fund"
+        ? fundWires.filter((w) => !noGroupOnly || w.settled_group_count === 0).map((w) => w.wire)
+        : transfers.filter((entry) => entryKind(entry) === kind);
     const term = searchTerm.trim().toLowerCase();
     if (!term) return own;
     return own.filter((entry) => {
@@ -26,7 +63,10 @@ export function useBankEntryManager(kind: BankEntryKind, searchTerm: string) {
       ];
       return shown.join(" ").toLowerCase().includes(term);
     });
-  }, [transfers, kind, searchTerm, formatDate, formatCurrency, t]);
+  }, [transfers, fundWires, kind, noGroupOnly, searchTerm, formatDate, formatCurrency, t]);
 
-  return { entries, count: entries.length };
+  // The fund page waits for its first read rather than showing an empty list.
+  const loading = kind === "fund" && !fundWiresRead;
+
+  return { entries, count: entries.length, settledGroupCounts, loading };
 }

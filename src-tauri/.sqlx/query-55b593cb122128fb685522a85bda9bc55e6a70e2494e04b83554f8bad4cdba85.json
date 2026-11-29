@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT bank_transfer_id, COUNT(*) AS \"group_count!: i64\"\n            FROM bank_transfer_fund_group_link\n            GROUP BY bank_transfer_id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "name": "bank_transfer_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bank_transfer_fund_group_link",
+            "name": "bank_transfer_id"
+          }
+        }
+      },
+      {
+        "name": "group_count!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "55b593cb122128fb685522a85bda9bc55e6a70e2494e04b83554f8bad4cdba85"
+}

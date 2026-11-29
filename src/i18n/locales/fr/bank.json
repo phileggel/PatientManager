@@ -153,8 +153,13 @@
         "date": "Date",
         "amount": "Montant",
         "payment_method": "Moyen de paiement",
-        "bank_account": "Compte bancaire"
-      }
+        "bank_account": "Compte bancaire",
+        "settled_payments": "Paiements annoncés"
+      },
+      "settled_none": "Aucun paiement",
+      "settled_one": "{{count}} paiement",
+      "settled_other": "{{count}} paiements",
+      "no_match": "Aucun virement ne correspond."
     },
     "abandon": {
       "confirm": "Abandonner",
@@ -204,7 +209,12 @@
       "delete_title": "Supprimer le virement de caisse ?",
       "delete_message": "Êtes-vous sûr de vouloir supprimer ce virement de caisse ? Cette action est irréversible.",
       "abandon_title": "Abandonner ce virement ?",
-      "abandon_message": "Le virement saisi ne sera pas enregistré."
+      "abandon_message": "Le virement saisi ne sera pas enregistré.",
+      "filter": {
+        "label": "Filtrer les virements",
+        "all": "Tous les virements",
+        "none": "Sans paiement annoncé"
+      }
     },
     "validate": {
       "date_required": "La date du virement est obligatoire",

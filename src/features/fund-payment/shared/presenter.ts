@@ -49,6 +49,13 @@ export const FundPaymentPresenter = {
       totalAmount: group.total_amount,
       procedureCount: group.lines.length,
       isLocked: group.is_locked ?? false,
+      // #733 — FPM-340: settled at the bank level is received; a refund is money paid out.
+      receipt:
+        group.origin === "REFUND"
+          ? "refund"
+          : group.status === "BANK_PAID"
+            ? "received"
+            : "pending",
     };
   },
   /**

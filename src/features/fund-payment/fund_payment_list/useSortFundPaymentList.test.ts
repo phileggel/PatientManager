@@ -15,6 +15,7 @@ function makeRow(overrides: Partial<FundPaymentRow> = {}): FundPaymentRow {
     totalAmount: 100,
     procedureCount: 2,
     isLocked: false,
+    receipt: "pending",
     ...overrides,
   };
 }
@@ -193,5 +194,21 @@ describe("useSortFundPaymentList — search filter", () => {
     const { result } = renderHook(() => useSortFundPaymentList(rows, "   "));
 
     expect(result.current.sortedAndFilteredGroups).toHaveLength(2);
+  });
+});
+
+describe("useSortFundPaymentList — #733 pending only", () => {
+  it("keeps only the groups no bank entry settles, never a refund", () => {
+    const rows = [
+      makeRow({ id: "received", rowId: "r1", receipt: "received" }),
+      makeRow({ id: "pending", rowId: "r2", receipt: "pending" }),
+      makeRow({ id: "refund", rowId: "r3", receipt: "refund" }),
+    ];
+
+    const all = renderHook(() => useSortFundPaymentList(rows, "")).result.current;
+    const pending = renderHook(() => useSortFundPaymentList(rows, "", true)).result.current;
+
+    expect(all.sortedAndFilteredGroups.map((g) => g.id)).toEqual(["received", "pending", "refund"]);
+    expect(pending.sortedAndFilteredGroups.map((g) => g.id)).toEqual(["pending"]);
   });
 });

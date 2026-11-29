@@ -131,7 +131,7 @@ A fund-payment group becomes locked as soon as one of its procedures reaches Sta
 | Group     | `status`                   | `BankPaid` → `Active`                                                   |
 | Group     | `is_locked`                | → false                                                                 |
 
-### A fund's wire with no bordereau (050–059)
+### A fund's wire with no payment statement (050–059)
 
 **BSM-050 — The open procedures of a fund (backend)**: The procedures offered for a wire recorded on open procedures (BSM-051) are the given fund's open procedures, defined and ordered as `bank-statement-auto-match` BAS-112 says — the oldest procedure date first, then the procedure's identifier; they are not bounded by the wire's date. A missing or unknown fund has none.
 
@@ -146,6 +146,10 @@ A fund-payment group becomes locked as soon as one of its procedures reaches Sta
 **BSM-055 — Once recorded, an ordinary wire (backend)**: A wire recorded under BSM-051 settles an ordinary group: it is edited and deleted as any fund's wire (R8 to R11), and deleting it leaves the group `Active` with its procedures `Reconciled` (R1's declared exception).
 
 **BSM-056 — Groups or open procedures, never both (backend)**: A wire is recorded on existing groups (R7) or on open procedures of any one fund (BSM-051): one recorded on open procedures is recorded on the group it creates alone.
+
+### What a wire settles (060–069)
+
+**BSM-060 — How many groups a wire settles (backend)**: Every fund's wire (`FundWire`) is read with the number of fund-payment groups it settles (BSM-038); a wire that settles none reads 0 (owner, 2026-11-21, #733). Whether a group is settled at the bank level is its status (`fund-payment-manual-match` FPM-340).
 
 ### Direct payments
 
@@ -219,7 +223,7 @@ A refused creation, edit or deletion changes nothing (BSM-034, BSM-040).
 - [ ] Where does BSM-029's refusal come among those of BSM-036, BSM-037, BSM-037A and BSM-039? Today after an unknown group or procedure.
 - [ ] After BSM-038D a wire's amount stands above the sum of its groups (R3): should the repair lower it? Today it does not.
 - [ ] A group whose links all point to bank entries that no longer exist loses them all (BSM-038B) and stays `BankPaid` with no bank entry: should it go back to `Active` (R8)? Today it does not.
-- [ ] Is the user told which wires the repair unlinked? Today only the log names them; #733 asks for a view of the wires with no group.
+- [ ] Is the user told which wires the repair unlinked? Today only the log names them; a wire it unlinked from every group reads 0 (BSM-060).
 - [ ] After BSM-038C, should the procedures' confirmed payment date follow the entry that goes on settling the group (BSM-035)? Today it is left as it is (BSM-038E).
 - [ ] A procedure that stops being open between BSM-053's check and the write (BSM-054) is still refused, by the procedure itself, with the error of BSM-039: should BSM-053's error answer instead?
 - [ ] In what order are the groups and procedures of R6, R12, R14 and R20 returned? Today the order is not set; the screens sort them.

@@ -8,6 +8,7 @@ import type {
   DirectPaymentProcedureCandidate,
   FundGroupCandidate,
   FundWireProcedureCandidate,
+  FundWireSettlement,
 } from "@/bindings";
 import { commands } from "@/bindings";
 import { logger } from "@/infra/logger";
@@ -90,6 +91,22 @@ export async function getUnsettledFundGroups(
     return { success: false, error: result.error };
   } catch (e) {
     logger.error("[bank-transfer] getUnsettledFundGroups exception", { error: e });
+    return { success: false, error: INFRA_FAILURE };
+  }
+}
+
+/** BSM-060 — every fund's wire with the number of groups it settles. */
+export async function getFundWires(): Promise<
+  ServiceResult<FundWireSettlement[], BankManualMatchError>
+> {
+  logger.debug("[bank-transfer] getFundWires");
+  try {
+    const result = await commands.getFundWires();
+    if (result.status === "ok") return { success: true, data: result.data };
+    logger.error("[bank-transfer] getFundWires failed", { code: result.error.code });
+    return { success: false, error: result.error };
+  } catch (e) {
+    logger.error("[bank-transfer] getFundWires exception", { error: e });
     return { success: false, error: INFRA_FAILURE };
   }
 }
