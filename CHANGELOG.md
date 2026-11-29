@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.0] - 2026-11-29
+
+### Added
+
+- list every unpaid procedure of a period, with what is still owed
+- see the wires that settle nothing, the payments not yet received
+- payment groups are now « paiements de caisse annoncés »
+
+### Fixed
+
+- a report sent to support no longer shows the user's home folder
+- an imported row's patient name is trimmed, a broken one reported
+
 ## [0.32.1] - 2026-11-28
 
 ### Fixed
