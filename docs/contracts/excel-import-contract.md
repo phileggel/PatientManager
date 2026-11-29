@@ -1,13 +1,13 @@
 # Contract — Excel Import
 
 > Domain: excel-import
-> Last updated by: excel-import spec, the default type never refused (#706), 2026-11-21
+> Last updated by: excel-import spec, a row's patient name and its report (#789), 2026-11-28
 
 ## Commands
 
-### `parse_excel_file` — R1, R2, R3, R4, R5, R6
+### `parse_excel_file` — R1, R2, R3, R4, R5, R6, EXI-020A, EXI-020B, EXI-030A, EXI-030B, EXI-030C, EXI-031, EXI-032, EXI-080
 
-Parses the Excel file at the given path, which must be an existing `.xlsx` file under the user's home directory. Reads `Patiente`, `Secu`, and monthly sheets. Assigns `temp_id` UUIDs to each entity (R5) and groups procedures by amount to derive `procedure_type_tmp_id` (R6). Validates SSNs (R3) and fund identifiers (R4). Returns skipped lines and missing sheets in `parsing_issues` (R2, R21). Each parse draws new `procedure_type_tmp_id` UUIDs, so a type mapping holds for the parse that produced it only (EXI-070).
+Parses the Excel file at the given path, which must be an existing `.xlsx` file under the user's home directory. Reads `Patiente`, `Secu`, and monthly sheets. Assigns `temp_id` UUIDs to each entity (R5) and groups procedures by amount to derive `procedure_type_tmp_id` (R6). Validates SSNs (R3; EXI-030A–C) and fund identifiers (R4). A monthly row finds its patient by its `CODE` and its name, compared trimmed at its ends and lowercased (EXI-031, EXI-032, EXI-080). Returns skipped lines and missing sheets in `parsing_issues` (R2, R21), each line once under the first cause of EXI-020A's order. On a monthly row, a patient name empty, whitespace only or an Excel error other than `#N/A` is `MissingPatientName`; on the `Patiente` sheet, an empty, whitespace-only or Excel-error name other than `#N/A` is too (EXI-020B). An `#N/A` name or an empty row is never reported (EXI-220). Each parse draws new `procedure_type_tmp_id` UUIDs, so a type mapping holds for the parse that produced it only (EXI-070).
 
 - **Args:** `file_path: String`
 - **Returns:** `ParseExcelResponse`
@@ -98,7 +98,7 @@ enum SkipReason {
     InsufficientColumns {
         needed: u32,
     },
-    MissingPatientName,
+    MissingPatientName,         // EXI-020A — empty, whitespace only, or an Excel error other than `#N/A`
     MissingFundIdentifier,
     MissingFundName,
     UnrecognizedDateFormat {
@@ -106,7 +106,7 @@ enum SkipReason {
     },
     MissingDate,                // EXI-020 — the date cell is empty
     PatientNotFound {
-        name: String,
+        name: String,           // the row's name, trimmed at its ends (EXI-080)
     },
     FundNotFound {
         identifier: String,
@@ -176,6 +176,8 @@ Each is raised after the commit, at most once per import; a failed import raises
 
 ## Changelog
 
+- 2026-11-28 — #789: `parse_excel_file` matches a row's patient by its name, trimmed at its ends (EXI-031, EXI-080), and reports as `MissingPatientName` a whitespace-only name and an Excel-error name other than `#N/A`, on the monthly sheets (EXI-020A) and the `Patiente` sheet (EXI-020B). No signature or type change.
+- 2026-11-28 — #751: `parse_excel_file` reads a `CODE` cell's SSN once every whitespace is removed (EXI-030), and a row whose valid SSN no patient holds finds a patient with no SSN by name (EXI-031, EXI-032). No signature or type change.
 - 2026-11-21 — #706: `execute_excel_import` says the default type is never refused (EXI-151).
 - 2026-11-15 — #621: `ProcedureTypeNotFound` (EXI-151); `SkipReason::MissingDate`, `UnmappedAmount`, `MonthBlocked`, `PatientNotResolved`; every skipped row of a selected sheet in `skipped_procedures`; EXI-161 blocks a month for a bank entry or a procedure refund too.
 - 2026-11-14 — #647: the spec holds business rules only; EXI-070 says a mapping holds for its parse, EXI-110 and EXI-130 back `execute_excel_import`; EXI-220's merged, sorted report is assembled on screen today, owed by #429. No signature, type or error change.
