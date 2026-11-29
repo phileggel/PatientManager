@@ -80,7 +80,11 @@ anyway and logs a warning.
 from a row only as an identifier, a count, a date, a type or a yes/no, and of an IBAN at most its
 last four characters; never a name, a social security number or an amount (owner, 2026-11-22,
 #730; an IBAN's last four as the backend's log rules allow). The backend writes its lines so; a
-report copies them as they are.
+report copies them as they are, but for DGR-032A.
+
+**DGR-032A — The home folder in a copied log line (backend)**: A report copies each log line with
+the user's home folder written `~`, in the diagnostic report and the start-up failure report alike;
+the log file itself keeps its lines as written (owner, 2026-11-29, #790).
 
 ### Start-up failure (040–049)
 
@@ -113,7 +117,7 @@ written as DGR-023 to DGR-027 say for the diagnostic report. It holds, in order:
 system and the architecture; the failure as DGR-041 gives it; and the log lines of the failed
 start-up (DGR-043A). It holds nothing read from the database (no migration history, check or
 count) and is plain text in English, not localised; its cause is the database's, the file
-system's or the application's text (DGR-025, DGR-041), its log lines what DGR-032 allows.
+system's or the application's text (DGR-025, DGR-041), its log lines as DGR-032 and DGR-032A say.
 
 **DGR-043A — The log part of the failure report (backend)**: The log part keeps the lines
 DGR-022 keeps, from the last line that opens a start-up, the one naming the application's
