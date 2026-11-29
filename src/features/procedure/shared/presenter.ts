@@ -77,6 +77,8 @@ export function formatProcedureOrchestrationError(err: ProcedureOrchestrationErr
     case "InvalidRefundDateFormat":
       return { key: "procedure:errors.invalid_refund_date_format" };
     // --- shared infra; a direct payment's refusal (BSM-039) is not raised here ---
+    case "UnpaidPeriodInvalid":
+      return { key: "procedure:errors.unpaid_period_invalid" };
     case "ProcedureStatusNotCreated":
     case "ProcedureStatusNotReconciled":
     case "DatabaseError":

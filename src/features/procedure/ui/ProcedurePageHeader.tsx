@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { CompactSelectField, SearchField } from "@/ui/components";
+import { CompactSelectField, SearchField, Switch } from "@/ui/components";
+import type { MonthOfYear } from "../hooks/useUnpaidProcedures";
 import type { ProcedureRow } from "../model/procedure-row.types";
 import { PeriodSelector } from "./PeriodSelector";
 import { SummaryStats } from "./SummaryStats";
@@ -15,6 +16,11 @@ interface ProcedurePageHeaderProps {
   searchTerm: string;
   onSearchChange: (term: string) => void;
   rows: ProcedureRow[];
+  /** #494 — the unpaid list: a period from one month to another instead of the month. */
+  unpaidOnly: boolean;
+  onUnpaidOnlyChange: (on: boolean) => void;
+  unpaidPeriod: { from: MonthOfYear; to: MonthOfYear };
+  onUnpaidPeriodChange: (period: { from: MonthOfYear; to: MonthOfYear }) => void;
 }
 
 /**
@@ -33,6 +39,10 @@ export function ProcedurePageHeader({
   searchTerm,
   onSearchChange,
   rows,
+  unpaidOnly,
+  onUnpaidOnlyChange,
+  unpaidPeriod,
+  onUnpaidPeriodChange,
 }: ProcedurePageHeaderProps) {
   const { t } = useTranslation("procedure");
 
@@ -42,13 +52,58 @@ export function ProcedurePageHeader({
       className="bg-m3-surface-container-low p-4 shrink-0 flex flex-col gap-3"
     >
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <PeriodSelector
-          selectedMonth={selectedMonth}
-          selectedYear={selectedYear}
-          yearRange={yearRange}
-          onMonthChange={onMonthChange}
-          onYearChange={onYearChange}
+        <Switch
+          id="procedure-unpaid-switch"
+          checked={unpaidOnly}
+          onChange={onUnpaidOnlyChange}
+          label={t("filter.unpaid_only")}
         />
+        {unpaidOnly ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span id="unpaid-from-label" className="text-sm font-medium text-m3-primary">
+              {t("period.from")}
+            </span>
+            <fieldset aria-labelledby="unpaid-from-label" className="m-0 min-w-0 border-0 p-0">
+              <PeriodSelector
+                idPrefix="unpaid-from-"
+                selectedMonth={unpaidPeriod.from.month}
+                selectedYear={unpaidPeriod.from.year}
+                yearRange={yearRange}
+                onMonthChange={(month) =>
+                  onUnpaidPeriodChange({ ...unpaidPeriod, from: { ...unpaidPeriod.from, month } })
+                }
+                onYearChange={(year) =>
+                  onUnpaidPeriodChange({ ...unpaidPeriod, from: { ...unpaidPeriod.from, year } })
+                }
+              />
+            </fieldset>
+            <span id="unpaid-to-label" className="text-sm font-medium text-m3-primary">
+              {t("period.to")}
+            </span>
+            <fieldset aria-labelledby="unpaid-to-label" className="m-0 min-w-0 border-0 p-0">
+              <PeriodSelector
+                idPrefix="unpaid-to-"
+                selectedMonth={unpaidPeriod.to.month}
+                selectedYear={unpaidPeriod.to.year}
+                yearRange={yearRange}
+                onMonthChange={(month) =>
+                  onUnpaidPeriodChange({ ...unpaidPeriod, to: { ...unpaidPeriod.to, month } })
+                }
+                onYearChange={(year) =>
+                  onUnpaidPeriodChange({ ...unpaidPeriod, to: { ...unpaidPeriod.to, year } })
+                }
+              />
+            </fieldset>
+          </div>
+        ) : (
+          <PeriodSelector
+            selectedMonth={selectedMonth}
+            selectedYear={selectedYear}
+            yearRange={yearRange}
+            onMonthChange={onMonthChange}
+            onYearChange={onYearChange}
+          />
+        )}
         <div className="flex grow basis-88 items-center gap-4">
           <CompactSelectField
             id="status-filter"

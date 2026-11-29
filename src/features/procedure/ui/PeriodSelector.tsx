@@ -9,6 +9,8 @@ interface PeriodSelectorProps {
   yearRange: { min: number; max: number };
   onMonthChange: (month: number) => void;
   onYearChange: (year: number) => void;
+  /** #494 — tells two selectors on one page apart (their ids). */
+  idPrefix?: string;
 }
 
 export function PeriodSelector({
@@ -17,6 +19,7 @@ export function PeriodSelector({
   yearRange,
   onMonthChange,
   onYearChange,
+  idPrefix = "",
 }: PeriodSelectorProps) {
   const { t } = useTranslation("procedure");
   const { locale } = useFormatters();
@@ -30,13 +33,13 @@ export function PeriodSelector({
     <div className="flex items-center gap-4">
       <div className="flex items-center gap-2">
         <label
-          htmlFor="month-selector"
+          htmlFor={`${idPrefix}month-selector`}
           className="text-sm font-medium text-m3-primary whitespace-nowrap"
         >
           {t("period.month")}
         </label>
         <CompactSelectField
-          id="month-selector"
+          id={`${idPrefix}month-selector`}
           value={selectedMonth}
           onChange={(e) => onMonthChange(Number(e.target.value))}
         >
@@ -50,13 +53,13 @@ export function PeriodSelector({
 
       <div className="flex items-center gap-2">
         <label
-          htmlFor="year-selector"
+          htmlFor={`${idPrefix}year-selector`}
           className="text-sm font-medium text-m3-primary whitespace-nowrap"
         >
           {t("period.year")}
         </label>
         <CompactSelectField
-          id="year-selector"
+          id={`${idPrefix}year-selector`}
           value={selectedYear}
           onChange={(e) => onYearChange(Number(e.target.value))}
         >

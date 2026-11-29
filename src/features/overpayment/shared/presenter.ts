@@ -42,6 +42,8 @@ export function formatOverpaymentError(err: OverpaymentError): {
     case "RefundReasonTooLong":
       return { key: "overpayment:errors.reason_too_long" };
     // --- shared infra + ProcedureError domain invariants (not reachable from overpayment) ---
+    // PRO-333 — a procedure read this feature never asks for.
+    case "UnpaidPeriodInvalid":
     case "DatabaseError":
     case "ProcedureInvalid":
     case "ProcedureStatusNotCreated":

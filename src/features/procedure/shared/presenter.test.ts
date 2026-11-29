@@ -186,6 +186,7 @@ describe("formatProcedureOrchestrationError - F27 Layer 3 (pure code → key map
       [{ code: "InvalidRefundDateFormat" }, "procedure:errors.invalid_refund_date_format"],
       [{ code: "ProcedureTypeInUse", procedure_count: 2 }, "procedure:errors.database_error"],
       [{ code: "DatabaseError" }, "procedure:errors.database_error"],
+      [{ code: "UnpaidPeriodInvalid" }, "procedure:errors.unpaid_period_invalid"],
     ];
     for (const [err, key] of cases) {
       expect(formatProcedureOrchestrationError(err)).toEqual({ key });

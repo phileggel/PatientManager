@@ -23,6 +23,7 @@ import {
   type ProcedureOrchestrationError,
   type ProcedureType,
   type RawProcedure,
+  type UnpaidProcedure,
 } from "@/bindings";
 import type { ServiceResult } from "@/types/api";
 
@@ -41,6 +42,16 @@ export async function readAllProcedures(): Promise<
   ServiceResult<Procedure[], ProcedureOrchestrationError>
 > {
   const result = await commands.readAllProcedures();
+  if (result.status === "ok") return { success: true, data: result.data };
+  return { success: false, error: result.error };
+}
+
+/** PRO-330 to PRO-333 — the unpaid procedures from one `YYYY-MM` month to another. */
+export async function getUnpaidProcedures(
+  fromMonth: string,
+  toMonth: string,
+): Promise<ServiceResult<UnpaidProcedure[], ProcedureOrchestrationError>> {
+  const result = await commands.getUnpaidProcedures(fromMonth, toMonth);
   if (result.status === "ok") return { success: true, data: result.data };
   return { success: false, error: result.error };
 }

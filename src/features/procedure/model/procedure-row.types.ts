@@ -1,4 +1,4 @@
-import type { Fund, Patient, ProcedureStatus, ProcedureType } from "@/bindings";
+import type { AwaitedFrom, Fund, Patient, ProcedureStatus, ProcedureType } from "@/bindings";
 
 export interface ProcedureRow {
   // Ui metadata
@@ -35,6 +35,9 @@ export interface ProcedureRow {
   // PRO-310 — derived UI flag: true when this CREATED procedure predates the
   // global reconciliation high-water mark. Emphasis only; never persisted.
   isOverdue: boolean;
+
+  // #494 — PRO-332: whom the awaited amount is awaited from, on the unpaid list only.
+  awaitedFrom?: AwaitedFrom;
 
   // Procedure database ID
   id?: string;

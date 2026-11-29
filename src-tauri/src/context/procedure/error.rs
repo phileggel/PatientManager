@@ -40,6 +40,11 @@ pub enum ProcedureError {
     #[error("Procedure not found: {procedure_id}")]
     ProcedureNotFound { procedure_id: String },
 
+    /// PRO-333: the unpaid procedures were asked for a period whose first month
+    /// comes after its last, or for a month that is not a valid `YYYY-MM` month.
+    #[error("Unpaid procedures period is invalid")]
+    UnpaidPeriodInvalid,
+
     // --- ProcedureType aggregate domain invariants ---
     /// `ProcedureType::validate_fields` rejected an empty/whitespace name.
     #[error("Procedure type name cannot be empty")]

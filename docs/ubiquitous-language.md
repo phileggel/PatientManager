@@ -125,6 +125,14 @@ The aggregate root of the procedure context. Represents a single healthcare proc
 - `payment_method`, `confirmed_payment_date`, `payment_status` — payment and reconciliation state.
   > Status: confirmed
 
+### Unpaid procedure
+
+A procedure on which something is still awaited, as `procedure-orchestration` PRO-330 defines it,
+read with its awaited amount and whom it is awaited from, its fund or its patient (PRO-331,
+PRO-332). Unlike an open procedure, it may already be in a fund-payment group.
+
+> Status: confirmed (owner, 2026-11-29, #494)
+
 ### Open procedure
 
 A procedure eligible for direct settlement from the bank reconciliation (`bank-statement-auto-match` BAS-112): its fund is known, its `payment_status` is `Created`, it belongs to no fund-payment-group line, and it carries a positive `billed_amount`. Used by the bank-born-group flow (BAS-115) for funds that never issue a payment statement.

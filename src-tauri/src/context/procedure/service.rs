@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use super::domain::{Procedure, ProcedureRepository, ProcedureType, ProcedureTypeRepository};
+use super::domain::{
+    unpaid_in, Procedure, ProcedureRepository, ProcedureType, ProcedureTypeRepository,
+    UnpaidPeriod, UnpaidProcedure,
+};
 use super::dto::RawProcedureType;
 use super::error::ProcedureError;
 use crate::shared::event_bus::{EventBus, ProcedureTypeUpdated, ProcedureUpdated};
@@ -151,6 +154,17 @@ impl ProcedureService {
             tracing::error!(target: BACKEND, err = ?e, "read_all_procedures: repository failed");
             ProcedureError::DatabaseError
         })
+    }
+
+    /// PRO-330 to PRO-333 — the unpaid procedures from one `YYYY-MM` month to another.
+    pub async fn read_unpaid_procedures(
+        &self,
+        from_month: &str,
+        to_month: &str,
+    ) -> Result<Vec<UnpaidProcedure>, ProcedureError> {
+        // PRO-333 — the period is checked before anything is read.
+        let period = UnpaidPeriod::read(from_month, to_month)?;
+        Ok(unpaid_in(self.read_all_procedures().await?, period))
     }
 
     /// Get multiple procedures by their IDs
@@ -883,6 +897,29 @@ mod tests {
             service.read_procedure("any").await,
             Err(ProcedureError::DatabaseError)
         ));
+    }
+
+    #[tokio::test]
+    async fn test_pro_333_a_refused_period_reads_no_procedure() {
+        let mut mock = MockProcedureRepository::new();
+        mock.expect_read_all_procedures().never();
+        let service = ProcedureService::new(Arc::new(mock), Arc::new(EventBus::new()));
+
+        let refused = service.read_unpaid_procedures("2026-05", "2026-03").await;
+
+        assert!(matches!(refused, Err(ProcedureError::UnpaidPeriodInvalid)));
+    }
+
+    #[tokio::test]
+    async fn test_pro_330_a_failed_read_of_the_unpaid_procedures_is_a_database_error() {
+        let mut mock = MockProcedureRepository::new();
+        mock.expect_read_all_procedures()
+            .returning(|| Err(anyhow!("conn refused")));
+        let service = ProcedureService::new(Arc::new(mock), Arc::new(EventBus::new()));
+
+        let failed = service.read_unpaid_procedures("2026-03", "2026-05").await;
+
+        assert!(matches!(failed, Err(ProcedureError::DatabaseError)));
     }
 
     #[tokio::test]

@@ -60,6 +60,8 @@ export function formatBankManualMatchError(err: BankManualMatchError): {
       return { key: "bank:errors.procedure_not_reconciled", params: { id: err.procedure_id } };
 
     // --- shared infra catch-all (Bank/Fund/Procedure all emit this) ---
+    // PRO-333 — a procedure read this feature never asks for.
+    case "UnpaidPeriodInvalid":
     case "DatabaseError":
       return { key: "bank:errors.database_error" };
 

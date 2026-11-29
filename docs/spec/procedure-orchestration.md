@@ -140,6 +140,14 @@ any patient whose `latest_procedure_type` references this type has
 
 **PRO-310 — Overdue (backend)**: A procedure is **overdue** when its `payment_status` is `Created` **and** its `procedure_date` is strictly earlier than the **reconciliation high-water mark** — the most recent `procedure_date` among all fund-reconciled procedures (`Reconciled`, `PartiallyReconciled`, `FundPaid`, `PartiallyFundPaid`, `ImportFundPaid`). The high-water mark is **global**: it is never scoped by patient or fund, and direct payments (`DirectlyPaid`, `ImportDirectlyPaid`) never contribute to it. Overdue is derived, never stored, and is not a `ProcedureStatus`: the procedure stays `Created` for every other purpose (reconciliation eligibility, deletion, editing). When no fund-reconciled procedure exists, nothing is overdue. A reverted reconciliation lowers the mark and the overdue set follows. `Overpaid` and `OverpaymentRefund` are deliberately excluded from the contributors — the former is a rare terminal overpayment end-state, the latter a synthetic mirror procedure, so neither defines the normal fund-payment frontier.
 
+**PRO-330 — The unpaid procedures of a period (backend)**: The unpaid procedures from one month to another are those whose `procedure_date` falls from the first day of the first month to the last day of the last month, both included, whose status is `None`, `Created`, `PartiallyReconciled` or `PartiallyFundPaid` (owner, 2026-11-01, #494), and whose awaited amount (PRO-331) is above 0 (owner, 2026-11-29, #494). They are listed in PRO-170's order.
+
+**PRO-331 — The awaited amount of a procedure (backend)**: Each unpaid procedure is read with its awaited amount, `max(0, billed_amount − paid_amount)`, a missing paid amount counting 0, as PRO-060 sums it. It is derived, never stored.
+
+**PRO-332 — Who is awaited (backend)**: Each unpaid procedure is read with who is awaited for it: its fund when it has one, also when the fund has paid part of it (owner, 2026-11-28, #494); the patient when it has none. It is derived, never stored.
+
+**PRO-333 — A reversed period (backend)**: Reading the unpaid procedures of a period whose first month comes after its last, or that names a month that is not a valid `YYYY-MM` month, is refused with a specific error.
+
 ---
 
 ## Status lifecycle
@@ -195,7 +203,7 @@ Whatever the status, a deletion is refused while a fund payment line, a bank ent
 
 ## Open Questions
 
-- [ ] PRO-060: the code counts a procedure with a paid status but no `paid_amount` as received in full — #379, with the owner.
+- [ ] PRO-060, PRO-331: the code counts a procedure with a paid status but no `paid_amount` as received in full, while PRO-331 counts it as 0 received — #379, with the owner.
 - [ ] PRO-230: the code has a positive-billed-amount guard the rule does not state — #379, with the owner.
 - [ ] PRO-250: an edit takes `payment_status` and the payment fields as sent, so it can move a procedure that is not blocked to any status, past the transitions other features own — #379, with the owner.
 - [ ] `billed_amount`: whether zero or a negative amount is refused, at creation and on edit (the code checks neither).

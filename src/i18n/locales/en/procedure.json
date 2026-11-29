@@ -11,7 +11,8 @@
     "reserved_type_not_mutable": "The reserved import type cannot be modified",
     "refund_reason_too_long": "Refund reason must not exceed 255 characters",
     "invalid_refund_date_format": "Invalid refund date (expected YYYY-MM-DD)",
-    "database_error": "An unexpected database error occurred"
+    "database_error": "An unexpected database error occurred",
+    "unpaid_period_invalid": "The period is invalid: its first month comes after its last."
   },
   "form": {
     "patient": "Patient",
@@ -59,7 +60,11 @@
     "reconciled_date": "Reconciled On",
     "confirmed_date": "Confirmed Date",
     "status": "Status",
-    "empty": "No procedures for this period"
+    "empty": "No procedures for this period",
+    "awaited": "Still owed",
+    "awaited_from": "Awaited from",
+    "awaited_from_patient": "Patient",
+    "awaited_from_fund": "Fund {{code}}"
   },
   "status": {
     "none": "—",
@@ -81,11 +86,14 @@
   "filter": {
     "placeholder": "Filter by patient...",
     "empty_search": "No results matching your search",
-    "all_statuses": "All statuses"
+    "all_statuses": "All statuses",
+    "unpaid_only": "Unpaid only"
   },
   "period": {
     "month": "Month:",
-    "year": "Year:"
+    "year": "Year:",
+    "from": "From",
+    "to": "to"
   },
   "summary": {
     "patients_tooltip": "Number of patients in this period",
