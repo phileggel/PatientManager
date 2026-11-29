@@ -636,7 +636,7 @@ impl ExcelParserService {
             return None;
         }
 
-        // EXI-080 — the name key is the name trimmed at its ends, then lowercased.
+        // EXI-080 — names are compared trimmed at their ends, then lowercased.
         let patient_name = row
             .get(idx.patient)
             .map(|c| c.to_string().trim().to_string())

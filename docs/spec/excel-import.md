@@ -37,13 +37,13 @@ All skipped lines are collected in a parsing report displayed to the user at the
 
 **EXI-030A — A valid SSN (backend)**: A valid SSN (13 digits) is the primary deduplication key.
 
-**EXI-030B — No SSN (backend)**: A missing, empty or whitespace-only SSN, or an Excel error value, deduplicates by the name key (EXI-080). An Excel error value is a cell that, trimmed of whitespace at its ends, is `#N/A` or starts with `#` and ends with `!` (`#REF!`, `#DIV/0!`); Excel's `#NAME?` is not one, and falls under EXI-030C.
+**EXI-030B — No SSN (backend)**: A missing, empty or whitespace-only SSN, or an Excel error value, deduplicates by name (EXI-080). An Excel error value is a cell that, trimmed of whitespace at its ends, is `#N/A` or starts with `#` and ends with `!` (`#REF!`, `#DIV/0!`); Excel's `#NAME?` is not one, and falls under EXI-030C.
 
-**EXI-030C — An invalid SSN (backend)**: An SSN provided but invalid: the cell trimmed of whitespace at its ends, every inner whitespace character kept, is stored in the name as `"{name} (code: {ssn})"` for traceability, and deduplication is by name key.
+**EXI-030C — An invalid SSN (backend)**: An SSN provided but invalid: the cell trimmed of whitespace at its ends, every inner whitespace character kept, is stored in the name as `"{name} (code: {ssn})"` for traceability, and deduplication is by name (EXI-080).
 
-**EXI-031 — A procedure row's patient (backend)**: A monthly sheet's row whose name EXI-020 does not skip finds its patient among the parsed ones by its `CODE` (EXI-010) and its name key (EXI-080; #789). A valid SSN (EXI-030A) finds the patient holding it, whatever the row's name, else EXI-032 applies. A `CODE` EXI-030B treats as missing finds the patient by name key. Any other `CODE` finds the patient by name key, else by `"{name} (code: …)"` as a name key, with the `CODE` in EXI-030C's form.
+**EXI-031 — A procedure row's patient (backend)**: A monthly sheet's row whose name EXI-020 does not skip finds its patient among the parsed ones by its `CODE` (EXI-010) and its name, compared as EXI-080 compares names (#789). A valid SSN (EXI-030A) finds the patient holding it, whatever the row's name, else EXI-032 applies. A `CODE` EXI-030B treats as missing finds the patient by name. Any other `CODE` finds the patient by name, else by `"{name} (code: …)"`, with the `CODE` in EXI-030C's form.
 
-**EXI-032 — An SSN no patient holds (backend)**: A row whose valid SSN no parsed patient holds finds, by its name key (EXI-080), a patient that has no SSN, never one holding another SSN (owner, 2026-11-28, #751). That patient takes no SSN from the row.
+**EXI-032 — An SSN no patient holds (backend)**: A row whose valid SSN no parsed patient holds finds, by its name (EXI-080), a patient that has no SSN, never one holding another SSN (owner, 2026-11-28, #751). That patient takes no SSN from the row.
 
 **EXI-040 (R4) — Fund validation (backend)**: The fund's identifier and name are required (non-empty). The address is optional. The parser skips a fund missing either and reports it. The deduplication key is the exact fund identifier.
 
@@ -57,7 +57,7 @@ All skipped lines are collected in a parsing report displayed to the user at the
 
 ### Deduplication
 
-**EXI-080 (R8) — Patient deduplication (backend)**: During parsing, patients are deduplicated in memory by SSN (if valid) or by name key: the name trimmed of whitespace at its ends and lowercased. At import-execution time, the database lookup follows the same priority:
+**EXI-080 (R8) — Patient deduplication (backend)**: During parsing, patients are deduplicated in memory by SSN (if valid) or by name; two names are the same when they are equal once trimmed of whitespace at their ends and lowercased. At import-execution time, the database lookup follows the same priority:
 
 - If the SSN is present and a patient with that SSN exists in the DB → reuse (no creation).
 - If the SSN is present but not found in the DB → create.
