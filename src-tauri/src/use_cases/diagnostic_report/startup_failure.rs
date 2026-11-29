@@ -74,13 +74,31 @@ impl StartupFailure {
     }
 }
 
-/// DGR-041 — a cause naming a file under the home folder names it from `~`, so the
-/// user's account name stays out of the page and the report.
-fn without_home(cause: String, home: Option<&Path>) -> String {
-    match home.map(|home| home.to_string_lossy()) {
-        Some(home) if !home.is_empty() => cause.replace(home.as_ref(), "~"),
-        _ => cause,
+/// DGR-041, DGR-032A — a text naming a file under the home folder names it from `~`,
+/// so the user's account name stays out of the page and the reports. The home is
+/// replaced only as a whole path part: `/home/ann` leaves `/home/anna` as it is.
+pub(super) fn without_home(text: String, home: Option<&Path>) -> String {
+    let Some(home) = home.map(|home| home.to_string_lossy()) else {
+        return text;
+    };
+    let home = home.trim_end_matches(['/', '\\']);
+    if home.is_empty() {
+        return text;
     }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.as_str();
+    while let Some(at) = rest.find(home) {
+        let after = &rest[at + home.len()..];
+        let whole = after
+            .chars()
+            .next()
+            .is_none_or(|c| !(c.is_alphanumeric() || matches!(c, '_' | '-' | '.')));
+        out.push_str(&rest[..at]);
+        out.push_str(if whole { "~" } else { home });
+        rest = after;
+    }
+    out.push_str(rest);
+    out
 }
 
 /// DGR-044A — the failure held since start-up, or the refusal when the start-up succeeded.
@@ -169,6 +187,22 @@ mod tests {
 
         assert_eq!(cause, "unable to open ~/.local/share/app.db");
         assert_eq!(without_home("no path".to_string(), None), "no path");
+    }
+
+    #[test]
+    fn test_dgr_032a_the_home_folder_is_replaced_as_a_whole_path_part_only() {
+        let home = Path::new("/home/ann/");
+
+        let text = without_home(
+            "copied /home/ann/a.db, kept /home/anna/b.db, ended /home/ann".to_string(),
+            Some(home),
+        );
+
+        assert_eq!(text, "copied ~/a.db, kept /home/anna/b.db, ended ~");
+        assert_eq!(
+            without_home("/x/y".to_string(), Some(Path::new("/"))),
+            "/x/y"
+        );
     }
 
     #[test]

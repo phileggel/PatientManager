@@ -78,7 +78,7 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
         "{}",
         START_LINE
     );
-    tracing::trace!(target: BACKEND, data_dir = ?dirs.local_data_dir, log_dir = ?dirs.log_dir, "Application directories");
+    tracing::trace!(target: BACKEND, data_dir = %dirs.local_data_dir.display(), log_dir = %dirs.log_dir.display(), "Application directories");
 
     // Check if database reset is requested (honoured in a debug build only, see `Database::new`)
     let is_db_reset = std::env::var("RESET_DATABASE")

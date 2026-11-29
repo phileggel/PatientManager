@@ -1,13 +1,14 @@
-//! The content of the diagnostic report (DGR-020 to DGR-025, DGR-030): the
-//! database's technical state comes from `DatabaseDiagnostics`, the log lines
-//! from the log file.
+//! The content of the diagnostic report (DGR-020 to DGR-025, DGR-030) and of the
+//! start-up failure report (DGR-043, DGR-043A): the database's technical state
+//! comes from `DatabaseDiagnostics`, the log lines from the log file (DGR-032A).
 
 use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::shared::db_diagnostics::DatabaseDiagnostics;
+use crate::shared::secure_path;
 
-use super::startup_failure::{StartupFailure, StartupStage};
+use super::startup_failure::{without_home, StartupFailure, StartupStage};
 
 /// How many trailing log lines the report carries (DGR-021).
 const LOG_LINES: usize = 200;
@@ -189,7 +190,8 @@ fn last_log_lines(log_file: &Path) -> anyhow::Result<Vec<String>> {
     Ok(lines.into_iter().skip(skipped).collect())
 }
 
-/// The lines the backend wrote (DGR-022), or `(no log file)` (DGR-021).
+/// The lines the backend wrote (DGR-022), the user's home folder written `~`
+/// (DGR-032A), or `(no log file)` (DGR-021).
 fn backend_log_lines(log_file: &Path) -> anyhow::Result<Vec<String>> {
     let bytes = match std::fs::read(log_file) {
         Ok(bytes) => bytes,
@@ -200,10 +202,11 @@ fn backend_log_lines(log_file: &Path) -> anyhow::Result<Vec<String>> {
         Err(e) => anyhow::bail!("the log file cannot be read ({})", e.kind()),
     };
     let text = String::from_utf8_lossy(&bytes);
+    let home = secure_path::user_home();
     Ok(text
         .lines()
         .filter(|line| is_backend_line(line))
-        .map(str::to_string)
+        .map(|line| without_home(line.to_string(), home.as_deref()))
         .collect())
 }
 
@@ -528,5 +531,49 @@ pub(crate) mod tests {
 
         assert!(report.contains("Stage: migration"));
         assert!(report.contains("(no log file)"));
+    }
+
+    /// A backend line naming a file under the user's home folder (DGR-032A).
+    fn home_line() -> (String, String) {
+        let home = secure_path::user_home().expect("a home folder");
+        let backup = home.join(".local/share/app/patient_manager.db.bak");
+        let line = format!(
+            "2026-01-01T10:00:01Z  INFO backend: Database backup complete backup_path={}",
+            backup.display()
+        );
+        (line, home.display().to_string())
+    }
+
+    #[tokio::test]
+    async fn test_dgr_032a_the_diagnostic_report_writes_the_home_folder_as_a_tilde() {
+        let database = FakeDatabase::healthy();
+        let dir = tempfile::tempdir().expect("tempdir");
+        let log = dir.path().join("app.log");
+        let (line, home) = home_line();
+        std::fs::write(&log, &line).expect("write log");
+
+        let report = build(&database, &log, "ABCD-EFGH").await;
+
+        assert!(report.contains("backup_path=~/.local/share/app/patient_manager.db.bak"));
+        assert!(!report.contains(&home), "no home folder in the report");
+        let on_disk = std::fs::read_to_string(&log).expect("read log");
+        assert_eq!(on_disk, line, "the log file keeps its line");
+    }
+
+    #[test]
+    fn test_dgr_032a_the_failure_report_writes_the_home_folder_as_a_tilde() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let log = dir.path().join("app.log");
+        let (line, home) = home_line();
+        std::fs::write(
+            &log,
+            format!("2026-01-01T10:00:00Z  INFO backend: {START_LINE}\n{line}\n"),
+        )
+        .expect("write log");
+
+        let report = build_startup_failure(&failure(), Some(&log), "ABCD-EFGH");
+
+        assert!(report.contains("backup_path=~/.local/share/app/patient_manager.db.bak"));
+        assert!(!report.contains(&home), "no home folder in the report");
     }
 }

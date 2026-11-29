@@ -1,11 +1,11 @@
 # Contract — Diagnostic Report
 
 > Domain: diagnostic-report
-> Last updated by: diagnostic-report spec
+> Last updated by: diagnostic-report spec, the home folder in copied log lines (#790), 2026-11-29
 
 ## Commands
 
-### `generate_diagnostic_report` — DGR-020, DGR-021, DGR-022, DGR-023, DGR-024, DGR-025, DGR-026, DGR-027
+### `generate_diagnostic_report` — DGR-020, DGR-021, DGR-022, DGR-023, DGR-024, DGR-025, DGR-026, DGR-027, DGR-032, DGR-032A
 
 Writes the diagnostic report to the given path and returns its support code. The path comes from
 a native save dialog and is validated as a `.txt` file in an existing folder under the user's
@@ -27,7 +27,7 @@ What failed at start-up, or `null` when the start-up succeeded.
 - **Errors:** none — it returns the failure held in memory since the start-up (DGR-040) and reads
   no database or file.
 
-### `generate_startup_failure_report` — DGR-020, DGR-043, DGR-043A, DGR-044A, DGR-023 to DGR-027
+### `generate_startup_failure_report` — DGR-020, DGR-023 to DGR-027, DGR-032, DGR-032A, DGR-043, DGR-043A, DGR-044A
 
 Writes the failure report to the given path, validated as `generate_diagnostic_report`'s, and
 returns its support code. A start-up that did not fail is refused first (DGR-044A): nothing is
@@ -78,6 +78,7 @@ not by a command (DGR-040).
 
 ## Changelog
 
+- 2026-11-29 — #790: both reports copy each log line with the user's home folder written `~` (DGR-032A). No signature, type or error change.
 - 2026-11-22 — #730: `get_startup_failure` and `generate_startup_failure_report`, with `StartupFailure`, `StartupStage` and the error `NoStartupFailure` (DGR-040 to DGR-045).
 - 2026-11-14 — #647: the result's comment cites DGR-020 alone (DGR-014, a screen clause, is vacant). No signature, type or error change.
 - 2026-10-24 — `generate_diagnostic_report`: a destination inside the app's data or log folder is `PathRejected`; the report is written beside the destination, then moved over it (DGR-027, #512).
