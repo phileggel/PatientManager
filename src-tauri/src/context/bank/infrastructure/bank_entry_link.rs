@@ -101,6 +101,23 @@ impl BankEntryLinkRepository for SqliteBankEntryLinkRepository {
         Self::link_fund_groups_in(&mut conn, bank_transfer_id, group_ids).await
     }
 
+    async fn count_fund_groups_per_transfer(&self) -> anyhow::Result<Vec<(String, u32)>> {
+        let rows = sqlx::query!(
+            r#"
+            SELECT bank_transfer_id, COUNT(*) AS "group_count!: i64"
+            FROM bank_transfer_fund_group_link
+            GROUP BY bank_transfer_id
+            "#,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .context("Failed to count fund group links")?;
+
+        rows.into_iter()
+            .map(|r| Ok((r.bank_transfer_id, u32::try_from(r.group_count)?)))
+            .collect()
+    }
+
     async fn get_fund_group_ids(&self, bank_transfer_id: &str) -> anyhow::Result<Vec<String>> {
         let rows = sqlx::query!(
             r#"

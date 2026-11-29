@@ -5,6 +5,16 @@ import { makeProcedure } from "@/tests/procedure.factory";
 import { FundPaymentPresenter } from "./presenter";
 
 describe("FundPaymentPresenter.toRow", () => {
+  it("#733: a group a bank entry settles is received, one not settled is pending, a refund is refunded", () => {
+    const received = makeFundPaymentGroup({ status: "BANK_PAID", is_locked: true });
+    const pending = makeFundPaymentGroup({ status: "ACTIVE" });
+    const refund = makeFundPaymentGroup({ status: "BANK_PAID", is_locked: true, origin: "REFUND" });
+
+    expect(FundPaymentPresenter.toRow(received, []).receipt).toBe("received");
+    expect(FundPaymentPresenter.toRow(pending, []).receipt).toBe("pending");
+    expect(FundPaymentPresenter.toRow(refund, []).receipt).toBe("refund");
+  });
+
   it("builds fundName from fund_identifier and name when fund is found", () => {
     const fund = makeFund({ id: "fund-1", fund_identifier: "440", name: "CPAM Loire" });
     const group = makeFundPaymentGroup({ fund_id: "fund-1", total_amount: 150000, lines: [] });

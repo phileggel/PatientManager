@@ -60,6 +60,7 @@ const makeRow = (
   totalAmount: 150000,
   procedureCount: 1,
   isLocked,
+  receipt: isLocked ? ("received" as const) : ("pending" as const),
 });
 
 describe("FundPaymentList", () => {
@@ -259,5 +260,29 @@ describe("FundPaymentList", () => {
       expect(deleteGroup).not.toHaveBeenCalled();
       expect(screen.queryByTestId("confirmation-dialog")).not.toBeInTheDocument();
     });
+  });
+
+  it("#733: tags each payment received or not yet received, and keeps only the pending ones on demand", async () => {
+    vi.mocked(useFundPaymentList).mockReturnValue({
+      fundPaymentRows: [makeRow("g1", true), makeRow("g2", false)],
+      groups: [makeGroup("g1", true), makeGroup("g2", false)],
+      loading: false,
+      deleteGroup: vi.fn(),
+    });
+    render(<FundPaymentList />);
+
+    expect(document.getElementById("fund-payment-receipt-g1")).toHaveTextContent("Received");
+    expect(document.getElementById("fund-payment-receipt-g2")).toHaveTextContent(
+      "Not yet received",
+    );
+
+    await userEvent.selectOptions(
+      document.getElementById("fund-payment-receipt-filter") as HTMLSelectElement,
+      "pending",
+    );
+
+    expect(document.getElementById("fund-payment-receipt-g1")).toBeNull();
+    expect(document.getElementById("fund-payment-receipt-g2")).not.toBeNull();
+    expect(screen.getByText("Announced Fund Payments (1)")).toBeInTheDocument();
   });
 });

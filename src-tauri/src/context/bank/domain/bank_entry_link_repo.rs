@@ -16,6 +16,10 @@ pub trait BankEntryLinkRepository: Send + Sync {
     /// Remove all fund group links for a bank transfer
     async fn unlink_all_fund_groups(&self, bank_transfer_id: &str) -> anyhow::Result<()>;
 
+    /// BSM-060 — how many fund payment groups each bank transfer settles, for the
+    /// transfers that settle at least one.
+    async fn count_fund_groups_per_transfer(&self) -> anyhow::Result<Vec<(String, u32)>>;
+
     /// Get the bank transfer ID linked to a fund payment group (if any)
     async fn get_transfer_for_fund_group(
         &self,

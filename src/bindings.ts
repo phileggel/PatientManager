@@ -738,6 +738,17 @@ async deleteDirectTransfer(transferId: string) : Promise<Result<null, BankManual
 }
 },
 /**
+ * BSM-060 — every fund's wire with the number of groups it settles.
+ */
+async getFundWires() : Promise<Result<FundWireSettlement[], BankManualMatchError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_fund_wires") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Return the fund group IDs linked to a FUND transfer.
  */
 async getTransferFundGroupIds(transferId: string) : Promise<Result<string[], BankManualMatchError>> {
@@ -2022,9 +2033,14 @@ export type FundPaymentReconciliationTask =
  */
 export type FundPaymentValidationStatus = "VALID" | "INVALID"
 /**
- * An open procedure of a fund, for a wire with no bordereau (BSM-050)
+ * An open procedure of a fund, for a wire with no payment statement (BSM-050)
  */
 export type FundWireProcedureCandidate = { procedure_id: string; patient_name: string; procedure_date: string; billed_amount: number }
+/**
+ * BSM-060 — a fund's wire and the number of fund payment groups it settles (its
+ * links, whatever the groups' status), 0 when it settles none.
+ */
+export type FundWireSettlement = { wire: BankEntry; settled_group_count: number }
 /**
  * Where a fund payment group comes from, set once at creation (REF-240).
  */

@@ -36,7 +36,8 @@
       "care_period_unavailable": "—",
       "amount": "Montant",
       "procedures": "Actes",
-      "actions": "Actions"
+      "actions": "Actions",
+      "wire": "Virement"
     },
     "errors": {
       "procedures_fetch_failed": "Impossible de charger les dates des actes — période de soins indisponible"
@@ -46,7 +47,18 @@
       "message": "Êtes-vous sûr de vouloir supprimer le paiement annoncé de « {{fundName}} » ? Cette action est irréversible.",
       "confirm": "Supprimer",
       "success": "Paiement annoncé de « {{fundName}} » supprimé avec succès"
-    }
+    },
+    "receipt": {
+      "received": "Reçu",
+      "pending": "Pas encore reçu",
+      "refund": "Remboursé"
+    },
+    "filter": {
+      "label": "Filtrer les paiements",
+      "all": "Tous les paiements",
+      "pending": "Pas encore reçus"
+    },
+    "no_match": "Aucun paiement ne correspond."
   },
   "edit": {
     "title": "Modifier le paiement annoncé",

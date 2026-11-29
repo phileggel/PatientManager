@@ -17,6 +17,11 @@ vi.mock("./add_bank_transfer_form/AddBankTransferModal", () => ({
 vi.mock("./edit_bank_transfer_modal/EditBankTransferModal", () => ({
   EditBankTransferModal: () => null,
 }));
+const getFundWires = vi.fn();
+vi.mock("./gateway", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./gateway")>()),
+  getFundWires: () => getFundWires(),
+}));
 
 import { BankEntryManager } from "./BankEntryManager";
 import { useBankTransferStore } from "./store";
@@ -61,5 +66,64 @@ describe("BankEntryManager (#642)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(deleteTransfer).not.toHaveBeenCalled();
+  });
+
+  it("#733 (BSM-060): shows how many announced payments each wire settles, and only the wires settling none on demand", async () => {
+    const settling = makeBankEntry({ id: "w-settling", transfer_date: "2026-11-24" });
+    const orphan = makeBankEntry({ id: "w-orphan", transfer_date: "2026-11-18" });
+    useBankTransferStore.setState({ transfers: [settling, orphan], loading: false, error: null });
+    getFundWires.mockResolvedValue({
+      success: true,
+      data: [
+        { wire: settling, settled_group_count: 2 },
+        { wire: orphan, settled_group_count: 0 },
+      ],
+    });
+    render(<BankEntryManager kind="fund" />);
+
+    await waitFor(() =>
+      expect(document.getElementById("fund-wire-settled-w-settling")).toHaveTextContent(
+        "2 payments",
+      ),
+    );
+    expect(document.getElementById("fund-wire-settled-w-orphan")).toHaveTextContent("No payment");
+
+    await userEvent.selectOptions(
+      document.getElementById("fund-wire-filter") as HTMLSelectElement,
+      "none",
+    );
+
+    expect(document.getElementById("fund-wire-row-w-settling")).toBeNull();
+    expect(document.getElementById("fund-wire-row-w-orphan")).not.toBeNull();
+  });
+
+  it("#733: says when the wires cannot be read, rather than listing none", async () => {
+    getFundWires.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
+    render(<BankEntryManager kind="fund" />);
+
+    await waitFor(() =>
+      expect(toastService.show).toHaveBeenCalledWith(
+        "error",
+        "An unexpected database error occurred",
+      ),
+    );
+  });
+
+  it("#733: a filter that keeps no wire says that none matches", async () => {
+    const settling = makeBankEntry({ id: "w-settling" });
+    useBankTransferStore.setState({ transfers: [settling], loading: false, error: null });
+    getFundWires.mockResolvedValue({
+      success: true,
+      data: [{ wire: settling, settled_group_count: 1 }],
+    });
+    render(<BankEntryManager kind="fund" />);
+    await waitFor(() => expect(document.getElementById("fund-wire-row-w-settling")).not.toBeNull());
+
+    await userEvent.selectOptions(
+      document.getElementById("fund-wire-filter") as HTMLSelectElement,
+      "none",
+    );
+
+    expect(screen.getByText("No wire matches.")).toBeInTheDocument();
   });
 });

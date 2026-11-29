@@ -8,6 +8,7 @@ use super::error::BankManualMatchError;
 use super::orchestrator::{
     BankEntryEdit, BankManualMatchOrchestrator, BankManualMatchResult,
     DirectPaymentProcedureCandidate, FundGroupCandidate, FundWireProcedureCandidate,
+    FundWireSettlement,
 };
 
 // ======================================================================
@@ -166,6 +167,15 @@ pub async fn delete_direct_transfer(
 // ======================================================================
 // Read helpers
 // ======================================================================
+
+/// BSM-060 — every fund's wire with the number of groups it settles.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_fund_wires(
+    orchestrator: State<'_, Arc<BankManualMatchOrchestrator>>,
+) -> Result<Vec<FundWireSettlement>, BankManualMatchError> {
+    orchestrator.get_fund_wires().await
+}
 
 /// Return the fund group IDs linked to a FUND transfer.
 #[tauri::command]

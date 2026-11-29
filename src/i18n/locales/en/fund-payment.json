@@ -36,7 +36,8 @@
       "care_period_unavailable": "—",
       "amount": "Amount",
       "procedures": "Procedures",
-      "actions": "Actions"
+      "actions": "Actions",
+      "wire": "Wire"
     },
     "errors": {
       "procedures_fetch_failed": "Could not load procedure dates — care period unavailable"
@@ -46,7 +47,18 @@
       "message": "Are you sure you want to delete the announced payment of \"{{fundName}}\"? This action cannot be undone.",
       "confirm": "Delete",
       "success": "Announced payment of \"{{fundName}}\" deleted successfully"
-    }
+    },
+    "receipt": {
+      "received": "Received",
+      "pending": "Not yet received",
+      "refund": "Refunded"
+    },
+    "filter": {
+      "label": "Filter payments",
+      "all": "All payments",
+      "pending": "Not yet received"
+    },
+    "no_match": "No payment matches."
   },
   "edit": {
     "title": "Edit Announced Payment",

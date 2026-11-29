@@ -15,5 +15,6 @@ pub use error::{BankManualMatchError, BankManualMatchTask};
 pub use orchestrator::{
     BankEntryEdit, BankManualMatchOrchestrator, BankManualMatchResult,
     DirectPaymentProcedureCandidate, FundGroupCandidate, FundWireProcedureCandidate,
+    FundWireSettlement,
 };
 pub use uow::{BankEntryOperation, BankEntryTransactionManager, BankEntryUnitOfWork};

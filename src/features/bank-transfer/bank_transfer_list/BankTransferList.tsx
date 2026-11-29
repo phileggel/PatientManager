@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankEntry } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { IconButton } from "@/ui/components";
+import { IconButton, Tag } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
 import { type BankEntryKind, paymentMethodKey } from "../shared/presenter";
 
@@ -13,6 +13,10 @@ interface BankTransferListProps {
   /** #642 — the page's kind: direct payments show their method, fund wires their account. */
   kind: BankEntryKind;
   transfers: BankEntry[];
+  /** #733 — fund wires only: how many groups each settles (BSM-060). */
+  settledGroupCounts?: Map<string, number>;
+  /** A filter or a search is on: an empty list says no entry matches. */
+  isFiltered?: boolean;
   loading: boolean;
   onEdit: (transfer: BankEntry) => void;
   onDelete: (transfer: BankEntry) => void;
@@ -21,6 +25,8 @@ interface BankTransferListProps {
 export function BankTransferList({
   kind,
   transfers,
+  settledGroupCounts,
+  isFiltered = false,
   loading,
   onEdit,
   onDelete,
@@ -48,13 +54,14 @@ export function BankTransferList({
                 ? t("transfer.list.columns.bank_account")
                 : t("transfer.list.columns.payment_method")}
             </th>
+            {isFund && <th className="m3-th">{t("transfer.list.columns.settled_payments")}</th>}
             <th className="m3-th text-right">{tCommon("table.actions")}</th>
           </tr>
         </thead>
         <tbody>
           {loading ? (
             <tr>
-              <td colSpan={4} className="m3-td text-center py-12">
+              <td colSpan={isFund ? 5 : 4} className="m3-td text-center py-12">
                 <span className="text-m3-on-surface-variant animate-pulse">
                   {t("transfer.list.loading")}
                 </span>
@@ -62,8 +69,11 @@ export function BankTransferList({
             </tr>
           ) : transfers.length === 0 ? (
             <tr>
-              <td colSpan={4} className="m3-td text-center py-12 text-m3-on-surface-variant">
-                {t(`transfer.${kind}.empty`)}
+              <td
+                colSpan={isFund ? 5 : 4}
+                className="m3-td text-center py-12 text-m3-on-surface-variant"
+              >
+                {isFiltered ? t("transfer.list.no_match") : t(`transfer.${kind}.empty`)}
               </td>
             </tr>
           ) : (
@@ -88,6 +98,14 @@ export function BankTransferList({
                     </td>
                   ) : (
                     <td className="m3-td text-m3-on-surface">{methodKey ? t(methodKey) : "—"}</td>
+                  )}
+                  {isFund && (
+                    <td className="m3-td">
+                      <SettledTag
+                        id={`fund-wire-settled-${transfer.id}`}
+                        count={settledGroupCounts?.get(transfer.id)}
+                      />
+                    </td>
                   )}
                   <td className="m3-td text-right">
                     <div className="flex items-center justify-end gap-1">
@@ -118,5 +136,16 @@ export function BankTransferList({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** #733 — how many groups a fund wire settles: green when some, orange when none. */
+function SettledTag({ id, count }: { id: string; count: number | undefined }) {
+  const { t } = useTranslation("bank");
+  if (count === undefined) return null;
+  return (
+    <Tag id={id} tone={count === 0 ? "action" : "done"} className="w-32">
+      {count === 0 ? t("transfer.list.settled_none") : t("transfer.list.settled", { count })}
+    </Tag>
   );
 }

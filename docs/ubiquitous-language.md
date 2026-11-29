@@ -62,7 +62,7 @@ code (`fund_identifier`) and a human-readable name.
 
 The true domain aggregate root for fund reimbursement. Represents the monthly reimbursement
 document summarising all payments received from all funds for a given month. Contains one or
-more `FundPaymentGroup`s. On screen, its PDF is a « relevé de paiements » (owner, 2026-11-28, #792).
+more `FundPaymentGroup`s.
 
 > Status: confirmed
 > ⚠️ Code discrepancy: does not exist yet in code. Currently `FundPaymentGroup` acts as the
@@ -73,8 +73,7 @@ more `FundPaymentGroup`s. On screen, its PDF is a « relevé de paiements » (ow
 An internal entity of `FundPayment`. An artificial but necessary subdivision grouping all
 payments from a single `Fund` on a specific date within a `FundPayment`. Contains one or
 more `FundPaymentLine`s. Transitions from `Active` to `BankPaid` once the corresponding
-bank transfer is matched. On screen, a « paiement de caisse annoncé », « Reçu » once `BankPaid`,
-« Pas encore reçu » while `Active` (owner, 2026-11-28, #792).
+bank transfer is matched.
 
 > Status: confirmed
 > ⚠️ Code discrepancy: currently modelled as an independent aggregate root with its own
@@ -128,7 +127,7 @@ The aggregate root of the procedure context. Represents a single healthcare proc
 
 ### Open procedure
 
-A procedure eligible for direct settlement from the bank reconciliation (`bank-statement-auto-match` BAS-112): its fund is known, its `payment_status` is `Created`, it belongs to no fund-payment-group line, and it carries a positive `billed_amount`. Used by the bank-born-group flow (BAS-115) for funds that never issue a bordereau.
+A procedure eligible for direct settlement from the bank reconciliation (`bank-statement-auto-match` BAS-112): its fund is known, its `payment_status` is `Created`, it belongs to no fund-payment-group line, and it carries a positive `billed_amount`. Used by the bank-born-group flow (BAS-115) for funds that never issue a payment statement.
 
 > Status: confirmed (2026-07-31)
 
