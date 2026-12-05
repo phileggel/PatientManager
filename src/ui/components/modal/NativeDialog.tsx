@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback, useEffect } from "react";
+import { Portal } from "@headlessui/react";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
 
 let openDialogCount = 0;
 
@@ -34,7 +35,9 @@ export function NativeDialog({
   "aria-labelledby": labelledBy,
   children,
 }: NativeDialogProps) {
+  const dialogRef = useRef<HTMLElement | null>(null);
   const ref = useCallback((node: HTMLDialogElement | null) => {
+    dialogRef.current = node;
     if (node && !node.open) {
       node.showModal();
     }
@@ -72,7 +75,10 @@ export function NativeDialog({
         }
       }}
     >
-      {children}
+      {/* #807 — a Headless UI list (a combobox's options) renders inside the
+          dialog: portaled to the page body, it sits under the top layer,
+          hidden and unclickable. */}
+      <Portal.Group target={dialogRef}>{children}</Portal.Group>
     </dialog>
   );
 }

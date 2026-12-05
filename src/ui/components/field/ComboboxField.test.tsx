@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { ModalContainer } from "../modal/ModalContainer";
 import { ComboboxField } from "./ComboboxField";
 
 const ITEMS = [{ id: "1", label: "Martin Claire" }];
@@ -57,5 +58,33 @@ describe("ComboboxField — hidden label (#697)", () => {
     const field = screen.getByLabelText("Caisse");
     expect(field).toBeInTheDocument();
     expect(document.querySelector('label[for="fund"]')?.className).toContain("sr-only");
+  });
+});
+
+describe("ComboboxField — in a modal (#807)", () => {
+  it("#807 — lists its options inside the open dialog, where a click picks one", async () => {
+    const onChange = vi.fn();
+    render(
+      <ModalContainer id="fund-modal" isOpen onClose={vi.fn()}>
+        <ComboboxField
+          id="fund"
+          label="Caisse"
+          items={[{ id: "f-1", fund_identifier: "301", name: "CPAM n°301" }]}
+          displayKey="name"
+          idKey="id"
+          searchKeys={["fund_identifier", "name"]}
+          value=""
+          onChange={onChange}
+        />
+      </ModalContainer>,
+    );
+
+    await userEvent.type(screen.getByLabelText("Caisse"), "301");
+    const option = await screen.findByRole("option", { name: "CPAM n°301" });
+
+    // Portaled to the page body, the list sits under the dialog's top layer.
+    expect(option.closest("dialog")?.id).toBe("fund-modal");
+    await userEvent.click(option);
+    expect(onChange).toHaveBeenCalledWith("f-1");
   });
 });
