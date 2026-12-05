@@ -335,7 +335,8 @@ describe("BankStatementModal — the abandon confirmation and the fixed height (
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("asks on a click outside the modal", async () => {
+  // #809 — a click outside no window closes it (owner, 2026-12-05): nothing to ask.
+  it("#809 — a click outside the modal neither asks nor closes", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     await renderReady(onClose);
@@ -343,7 +344,7 @@ describe("BankStatementModal — the abandon confirmation and the fixed height (
 
     await user.click(element("bank-statement-modal"));
 
-    expect(element("bank-statement-abandon-confirmation")).toBeTruthy();
+    expect(document.getElementById("bank-statement-abandon-confirmation")).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });
 

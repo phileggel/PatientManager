@@ -41,11 +41,14 @@ describe("NativeDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("closes on backdrop click (event targeting the dialog element itself)", () => {
+  // #809 — a click outside never closes a window: what was typed stays (owner, 2026-12-05).
+  it("#809 — stays open on a backdrop click (event targeting the dialog element itself)", () => {
     const onClose = vi.fn();
     renderDialog({ onClose });
-    fireEvent.click(screen.getByRole("dialog"));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    const dialog = screen.getByRole("dialog") as HTMLDialogElement;
+    fireEvent.click(dialog);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
   });
 
   it("does not close on clicks inside the panel", () => {
