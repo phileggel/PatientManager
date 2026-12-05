@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-05
+
+### Added
+
+- a text cut with « … » shows whole when the mouse rests on it
+
+### Fixed
+
+- a search field in a window lists its matches; a fund's id finds it
+- a click outside a window no longer closes it
+- the update button of a fund's edit window saves it
+
 ## [0.33.0] - 2026-11-29
 
 ### Added
