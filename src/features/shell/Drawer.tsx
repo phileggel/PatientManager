@@ -88,7 +88,10 @@ export const Drawer = ({
         </button>
         {isExpanded && (
           <div className="flex-1 min-w-0">
-            <h2 className="text-base font-medium leading-tight tracking-wide truncate">
+            <h2
+              className="text-base font-medium leading-tight tracking-wide truncate"
+              title={APP_NAME}
+            >
               {APP_NAME}
             </h2>
             <p className="text-xs font-normal opacity-90 mt-0.5">v{APP_VERSION}</p>

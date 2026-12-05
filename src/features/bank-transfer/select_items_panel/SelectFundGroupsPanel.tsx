@@ -52,7 +52,10 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
                   className="w-4 h-4 shrink-0"
                 />
                 <div className="flex flex-1 items-center justify-between gap-2 text-sm min-w-0">
-                  <span className="font-medium text-m3-on-surface truncate">
+                  <span
+                    className="font-medium text-m3-on-surface truncate"
+                    title={getFundName(group.fund_id)}
+                  >
                     {getFundName(group.fund_id)}
                   </span>
                   <span className="text-m3-on-surface-variant text-xs whitespace-nowrap">
@@ -108,7 +111,10 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
                 className="w-4 h-4 shrink-0"
               />
               <div className="flex flex-1 items-center justify-between gap-2 text-sm min-w-0">
-                <span className="font-medium text-m3-on-surface truncate">
+                <span
+                  className="font-medium text-m3-on-surface truncate"
+                  title={getFundName(group.fund_id)}
+                >
                   {getFundName(group.fund_id)}
                 </span>
                 <span className="text-m3-on-surface-variant text-xs whitespace-nowrap">

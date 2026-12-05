@@ -18,7 +18,16 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+import { APP_NAME } from "@/lib/version";
 import { Drawer } from "./Drawer";
+
+describe("Drawer — the app name (#810)", () => {
+  it("#810 — the app name, cut in a narrow drawer, is whole in its hover text", () => {
+    const { getByText } = render(<Drawer isExpanded={true} onToggle={vi.fn()} />);
+
+    expect(getByText(APP_NAME).getAttribute("title")).toBe(APP_NAME);
+  });
+});
 
 describe("Drawer — nav-settings entry (BAS-118B)", () => {
   it("renders the settings nav entry when onOpenSettings is provided", () => {

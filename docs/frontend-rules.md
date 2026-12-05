@@ -128,13 +128,13 @@ Widget-local runtime state (snackbar internals) stays with its widget in `ui/com
 - Remove listeners in the `useEffect` cleanup function
 - Prevents memory leaks when component unmounts
 
-**F10** — Logic MUST be in a dedicated hook colocated with the component:
-
-- state, useMemo, callbacks
+**F10** — Logic MUST be in a dedicated hook colocated with the component: state, useMemo, callbacks.
 
 **F11** — MUST respect M3 design and use generic `ui/components` when possible.
 
 **F12** — MUST NOT update a generic component for its own usage. Create a specific component if generic components are not appropriate.
+
+**F31** — An element carrying `truncate`, `line-clamp-*` or `text-ellipsis` MUST carry the full text it shows in `title` (owner, 2026-12-05, #810).
 
 **F25** — Primary interactive elements MUST render a stable `id` attribute: `aria-labelledby` and the E2E tests (E1–E4) rely on it.
 
