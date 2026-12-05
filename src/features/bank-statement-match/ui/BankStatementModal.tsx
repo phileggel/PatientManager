@@ -25,7 +25,7 @@ interface BankStatementModalProps {
  * labels, the matching and the recap (#692).
  *
  * #696 — the modal keeps one height through its steps, and once work was done
- * every way out (the close cross, Escape, a click outside, « Annuler ») asks
+ * every way out (the close cross, Escape, « Annuler ») asks
  * before dropping it.
  */
 export function BankStatementModal({ filePath, onClose }: BankStatementModalProps) {
