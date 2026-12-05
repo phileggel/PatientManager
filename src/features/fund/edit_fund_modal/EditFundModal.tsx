@@ -50,10 +50,23 @@ export function EditFundModal({ fund, isOpen, onClose }: EditFundModalProps) {
 
   const actions = (
     <>
-      <Button type="button" onClick={onClose} variant="secondary" disabled={loading}>
+      <Button
+        id="edit-fund-modal-cancel"
+        type="button"
+        onClick={onClose}
+        variant="secondary"
+        disabled={loading}
+      >
         {tc("action.cancel")}
       </Button>
-      <Button type="submit" variant="primary" loading={loading}>
+      {/* #808 — rendered in the dialog's footer, outside the form: `form` links it. */}
+      <Button
+        id="edit-fund-modal-submit"
+        type="submit"
+        form="edit-fund-form"
+        variant="primary"
+        loading={loading}
+      >
         {loading ? t("action.updating") : t("action.update")}
       </Button>
     </>
@@ -67,7 +80,7 @@ export function EditFundModal({ fund, isOpen, onClose }: EditFundModalProps) {
       title={t("action.edit_title")}
       actions={actions}
     >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <form id="edit-fund-form" onSubmit={handleSubmit} className="flex flex-col gap-6">
         <fieldset disabled={loading} className="disabled:opacity-50">
           <FundForm
             formData={formData}
