@@ -154,6 +154,7 @@ export function LabelAssociationScreen({
                     items={funds}
                     displayKey="name"
                     idKey="id"
+                    searchKeys={["fund_identifier", "name"]}
                     value={origin === "todo" || ignored ? "" : (row.fundId ?? "")}
                     onChange={(fundId) => link(row, fundId)}
                     placeholder={t("label_association.search_placeholder")}

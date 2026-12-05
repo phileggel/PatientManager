@@ -31,14 +31,22 @@ vi.mock("@/ui/components/field/ComboboxField", () => ({
     onChange,
     items,
     disabled,
+    searchKeys,
   }: {
     id: string;
     value: string;
     onChange: (id: string) => void;
     items: { id: string; name: string }[];
     disabled?: boolean;
+    searchKeys?: string[];
   }) => (
-    <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+    <select
+      id={id}
+      value={value}
+      disabled={disabled}
+      data-search-keys={searchKeys?.join(",")}
+      onChange={(e) => onChange(e.target.value)}
+    >
       <option value="">-</option>
       {items.map((item) => (
         <option key={item.id} value={item.id}>
@@ -249,6 +257,14 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
       bank_label: "TODO",
       assignment: { type: "Fund", fund_id: "fund-2" },
     });
+  });
+
+  it("#807 — searches a fund by its identifier as well as its name", () => {
+    renderScreen();
+
+    expect(
+      element("bank-statement-label-association-fund-TODO").getAttribute("data-search-keys"),
+    ).toBe("fund_identifier,name");
   });
 
   it("keeps « Continuer › » off while a label is to link, on once every label is decided", () => {
