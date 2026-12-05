@@ -130,6 +130,8 @@ export function LabelAssociationScreen({
               <div className="grid grid-cols-[minmax(0,1fr)_max-content_30ch_7rem] items-center gap-x-4">
                 <div className="flex min-w-0 flex-col">
                   <span
+                    id={`bank-statement-label-association-label-${slug}`}
+                    title={row.label}
                     className={`truncate italic ${ignored ? "text-m3-on-surface-variant/70 line-through" : "text-m3-on-surface-variant"}`}
                   >
                     {row.label}

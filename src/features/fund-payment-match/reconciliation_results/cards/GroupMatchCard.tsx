@@ -130,7 +130,10 @@ export function GroupMatchCard({
             >
               <div className="flex items-center gap-3">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-m3-on-surface truncate">
+                  <p
+                    className="text-sm font-medium text-m3-on-surface truncate"
+                    title={formatDate(m.procedure_date)}
+                  >
                     {formatDate(m.procedure_date)}
                   </p>
                 </div>

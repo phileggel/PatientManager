@@ -314,3 +314,15 @@ describe("GroupMatchCard — date and fund chips (FPA-140)", () => {
     expect(screen.queryByText("Amount mismatch")).not.toBeInTheDocument();
   });
 });
+
+describe("GroupMatchCard — a cut date (#810)", () => {
+  it("#810 — each procedure's date is whole in its hover text", () => {
+    renderCard(new Map());
+
+    const dates = Array.from(document.querySelectorAll("p[title]"));
+    expect(dates).toHaveLength(dbMatches.length);
+    for (const date of dates) {
+      expect(date.getAttribute("title")).toBe(date.textContent);
+    }
+  });
+});

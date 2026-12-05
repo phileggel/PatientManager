@@ -267,6 +267,14 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     ).toBe("fund_identifier,name");
   });
 
+  it("#810 — a cut label is whole in its hover text", () => {
+    renderScreen();
+
+    expect(element("bank-statement-label-association-label-TODO").getAttribute("title")).toBe(
+      "TODO",
+    );
+  });
+
   it("keeps « Continuer › » off while a label is to link, on once every label is decided", () => {
     const { unmount } = renderScreen();
     expect(
