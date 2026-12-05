@@ -6,7 +6,7 @@ interface NativeDialogProps {
   /** Stable id forwarded to the dialog root; F25. */
   id: string;
   onClose: () => void;
-  /** Blocks Escape and backdrop-click dismissal. */
+  /** Blocks Escape dismissal. */
   disableClose?: boolean;
   /** Panel styling applied to the <dialog> element itself, its background included (#693). */
   className: string;
@@ -19,7 +19,8 @@ interface NativeDialogProps {
  * via `showModal()`. The browser top layer paints above every z-index and
  * stacks nested dialogs by open order, so modal layering carries no z-index
  * at all. The platform also provides the backdrop (`::backdrop`) and inertness
- * of the page behind.
+ * of the page behind. A click outside the panel never closes it: what was
+ * typed stays (#809); Escape and the caller's own controls close it.
  *
  * Mounted ⇒ open: callers render it only while open (the legacy primitives'
  * `if (!isOpen) return null` contract), so the ref callback promotes the
@@ -54,7 +55,6 @@ export function NativeDialog({
   }, []);
 
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: backdrop-click dismissal; Escape is handled natively via onCancel
     <dialog
       id={id}
       ref={ref}
@@ -68,13 +68,6 @@ export function NativeDialog({
         // platform close the element out from under the `isOpen` prop.
         e.preventDefault();
         if (!disableClose) {
-          onClose();
-        }
-      }}
-      onClick={(e) => {
-        // A click on ::backdrop targets the <dialog> element itself; clicks
-        // inside the panel target descendants.
-        if (!disableClose && e.target === e.currentTarget) {
           onClose();
         }
       }}
