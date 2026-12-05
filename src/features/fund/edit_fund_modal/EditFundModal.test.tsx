@@ -5,6 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Fund } from "@/bindings";
 import { EditFundModal } from "./EditFundModal";
 
+const { mockHandleSubmit } = vi.hoisted(() => ({
+  mockHandleSubmit: vi.fn((e: Event) => {
+    e.preventDefault();
+  }),
+}));
+
 vi.mock("../shared/FundForm", () => ({
   FundForm: ({
     formData,
@@ -49,9 +55,7 @@ vi.mock("./useEditFundModal", () => ({
       errors: {},
       loading: false,
       handleChange,
-      handleSubmit: vi.fn((e) => {
-        e.preventDefault();
-      }),
+      handleSubmit: mockHandleSubmit,
     };
   },
 }));
@@ -66,7 +70,9 @@ interface DialogProps {
 }
 
 interface ButtonProps {
+  id?: string;
   type?: "button" | "submit" | "reset";
+  form?: string;
   onClick?: () => void;
   variant?: string;
   disabled?: boolean;
@@ -82,8 +88,8 @@ vi.mock("@/ui/components", () => ({
         <div>{actions}</div>
       </div>
     ) : null,
-  Button: ({ type, onClick, children, disabled }: ButtonProps) => (
-    <button type={type} onClick={onClick} disabled={disabled}>
+  Button: ({ id, type, form, onClick, children, disabled }: ButtonProps) => (
+    <button id={id} type={type} form={form} onClick={onClick} disabled={disabled}>
       {children}
     </button>
   ),
@@ -149,5 +155,15 @@ describe("EditFundModal", () => {
     await user.type(identifierInput, "NEW-001");
 
     expect(identifierInput.value).toBe("NEW-001");
+  });
+
+  it("#808 — a click on Update submits the form", async () => {
+    const user = userEvent.setup();
+
+    render(<EditFundModal fund={mockFund} isOpen={true} onClose={mockOnClose} />);
+
+    await user.click(screen.getByRole("button", { name: "Update" }));
+
+    expect(mockHandleSubmit).toHaveBeenCalledTimes(1);
   });
 });
