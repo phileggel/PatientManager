@@ -169,10 +169,7 @@ export function EditFundPaymentModal({
                 {t("edit.no_procedures")}
               </p>
             ) : (
-              <div
-                className="bg-m3-surface-container rounded-xl overflow-hidden"
-                aria-describedby={errors.procedures ? PROCEDURES_ERROR_ID : undefined}
-              >
+              <div className="bg-m3-surface-container rounded-xl overflow-hidden">
                 <div className="max-h-64 overflow-y-auto">
                   {listedProcedures.map(renderProcedureRow)}
                 </div>

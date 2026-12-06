@@ -855,10 +855,11 @@ mod tests {
 
     #[test]
     fn fpm_200_read_form_accepts_a_one_digit_month_and_day() {
-        assert_eq!(
-            FundPaymentGroup::read_form(Some("fund-1"), " 2026-3-5 ", 1).unwrap(),
-            NaiveDate::from_ymd_opt(2026, 3, 5).unwrap()
-        );
+        let expected = NaiveDate::from_ymd_opt(2026, 3, 5).expect("a real date");
+        assert!(matches!(
+            FundPaymentGroup::read_form(Some("fund-1"), " 2026-3-5 ", 1),
+            Ok(date) if date == expected
+        ));
     }
 
     #[test]
