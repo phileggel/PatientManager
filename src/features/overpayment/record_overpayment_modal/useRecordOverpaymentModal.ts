@@ -1,21 +1,25 @@
 /**
- * useRecordOverpaymentModal — state, validation, and submission for the Record Overpayment flow.
+ * useRecordOverpaymentModal — state and submission for the Record Overpayment flow.
  *
- * REF-030: refundDate must be present and not in the future.
- * REF-040: reason max 255 chars.
- * REF-060: transferType must be CreditCard, Check, or OutgoingWire.
- * REF-070: bankAccountId is required; pre-filled with the only account, or with the account
- * of the source's original transfer when several exist and it resolves.
+ * REF-045, REF-046: the form is sent as it is, first checked (nothing written), then
+ * recorded; every refusal shows under its field, cleared once that field is edited.
+ * REF-070: the account is pre-filled with the only one, or with the account of the
+ * source's original transfer when several exist and it resolves.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Procedure } from "@/bindings";
+import type { OverpaymentError, Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import * as gateway from "../gateway";
-import { formatOverpaymentError } from "../shared/presenter";
+import {
+  formatOverpaymentError,
+  type RefundField,
+  type RefundFieldErrors,
+  refundFieldErrorKeys,
+} from "../shared/presenter";
 
 const TAG = "[useRecordOverpaymentModal]";
 
@@ -25,13 +29,6 @@ function localToday(): string {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${month}-${day}`;
-}
-
-interface FieldErrors {
-  refundDate?: string;
-  transferType?: string;
-  bankAccountId?: string;
-  reason?: string;
 }
 
 interface UseRecordOverpaymentModalOptions {
@@ -57,8 +54,23 @@ export function useRecordOverpaymentModal({
   const [bankAccountId, setBankAccountId] = useState("");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [fieldErrors, setFieldErrors] = useState<RefundFieldErrors>({});
+
   const [showConfirmation, setShowConfirmation] = useState(false);
+
+  // REF-045 — each field's setter also clears its refusal; stable across renders.
+  const setters = useMemo(() => {
+    const edited = (field: RefundField, set: (value: string) => void) => (value: string) => {
+      set(value);
+      setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    };
+    return {
+      setRefundDate: edited("refundDate", setRefundDate),
+      setTransferType: edited("transferType", setTransferType),
+      setBankAccountId: edited("bankAccountId", setBankAccountId),
+      setReason: edited("reason", setReason),
+    };
+  }, []);
 
   // REF-070: the only account, or the source's original one; a choice already made stays.
   useEffect(() => {
@@ -92,72 +104,62 @@ export function useRecordOverpaymentModal({
     };
   }, [bankAccounts, sourceProcedure.id, t, tc]);
 
-  const validate = useCallback((): FieldErrors => {
-    const errors: FieldErrors = {};
+  const request = useMemo(
+    () => ({
+      source_procedure_id: sourceProcedure.id,
+      refund_date: refundDate,
+      transfer_type: transferType,
+      bank_account_id: bankAccountId,
+      reason: reason || null,
+    }),
+    [sourceProcedure.id, refundDate, transferType, bankAccountId, reason],
+  );
 
-    if (!refundDate) {
-      errors.refundDate = t("error.refund_date");
-    } else if (
-      refundDate > today ||
-      // REF-030: refundDate must not be before the source procedure's confirmed payment date
-      (sourceProcedure.confirmed_payment_date &&
-        refundDate < sourceProcedure.confirmed_payment_date)
-    ) {
-      errors.refundDate = t("error.refund_date");
-    }
+  /** A refusal under its fields, as a toast when it names none. */
+  const showRefusal = useCallback(
+    (error: OverpaymentError) => {
+      const keys = refundFieldErrorKeys(error);
+      if (keys) {
+        setFieldErrors(Object.fromEntries(Object.entries(keys).map(([f, key]) => [f, t(key)])));
+        return;
+      }
+      const { key, params } = formatOverpaymentError(error);
+      toastService.show("error", t(key, params));
+    },
+    [t],
+  );
 
-    if (!transferType) {
-      errors.transferType = t("error.payment_method");
-    }
-
-    if (!bankAccountId) {
-      errors.bankAccountId = t("error.bank_account");
-    }
-
-    if ([...reason].length > 255) {
-      errors.reason = t("error.reason_too_long");
-    }
-
-    return errors;
-  }, [
-    refundDate,
-    transferType,
-    bankAccountId,
-    reason,
-    t,
-    today,
-    sourceProcedure.confirmed_payment_date,
-  ]);
-
-  const handleSubmit = useCallback(() => {
-    const errors = validate();
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      return;
-    }
+  // REF-046 — the first step checks the form; nothing is written.
+  const handleSubmit = useCallback(async () => {
     setFieldErrors({});
-    setShowConfirmation(true);
-  }, [validate]);
+    setLoading(true);
+    try {
+      const result = await gateway.checkOverpayment(request);
+      if (result.success) {
+        setShowConfirmation(true);
+      } else {
+        showRefusal(result.error);
+      }
+    } catch (error) {
+      logger.error(`${TAG} Exception checking overpayment`, { error });
+      toastService.show("error", error instanceof Error ? error.message : tc("error.unknown"));
+    } finally {
+      setLoading(false);
+    }
+  }, [request, showRefusal, tc]);
 
   const handleConfirm = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await gateway.createOverpayment({
-        source_procedure_id: sourceProcedure.id,
-        refund_date: refundDate,
-        transfer_type: transferType,
-        bank_account_id: bankAccountId,
-        reason: reason || null,
-      });
+      const result = await gateway.createOverpayment(request);
 
       if (result.success) {
         toastService.show("success", t("success.created"));
         onSuccess();
         onClose();
       } else {
-        logger.error(`${TAG} Failed to create overpayment`, { error: result.error });
-        const { key, params } = formatOverpaymentError(result.error);
-        toastService.show("error", t(key, params));
+        // REF-045 — refused again: back to the details, each refusal under its field.
+        showRefusal(result.error);
       }
     } catch (error) {
       logger.error(`${TAG} Exception creating overpayment`, { error });
@@ -166,17 +168,7 @@ export function useRecordOverpaymentModal({
       setLoading(false);
       setShowConfirmation(false);
     }
-  }, [
-    sourceProcedure.id,
-    refundDate,
-    transferType,
-    bankAccountId,
-    reason,
-    t,
-    tc,
-    onSuccess,
-    onClose,
-  ]);
+  }, [request, showRefusal, t, tc, onSuccess, onClose]);
 
   const handleCancelConfirmation = useCallback(() => {
     setShowConfirmation(false);
@@ -185,13 +177,13 @@ export function useRecordOverpaymentModal({
   return {
     bankAccounts,
     refundDate,
-    setRefundDate,
+    setRefundDate: setters.setRefundDate,
     transferType,
-    setTransferType,
+    setTransferType: setters.setTransferType,
     bankAccountId,
-    setBankAccountId,
+    setBankAccountId: setters.setBankAccountId,
     reason,
-    setReason,
+    setReason: setters.setReason,
     loading,
     fieldErrors,
     showConfirmation,

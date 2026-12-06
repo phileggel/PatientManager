@@ -910,6 +910,17 @@ async dismissPatientDuplicate(firstPatientId: string, secondPatientId: string) :
 }
 },
 /**
+ * REF-046 — Check a refund without recording it: every REF-045 refusal at once.
+ */
+async checkOverpayment(request: CreateOverpaymentRequest) : Promise<Result<null, OverpaymentError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("check_overpayment", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * REF-050/REF-090-REF-160 — Create an overpayment refund for the given source procedure.
  */
 async createOverpayment(request: CreateOverpaymentRequest) : Promise<Result<null, OverpaymentError>> {
@@ -2219,6 +2230,43 @@ note: string; rows: string[] }
  */
 export type OverpaymentError = ProcedureError | OverpaymentTask
 /**
+ * Why a refund is refused (REF-045), each tied to its field; at most one
+ * date reason. Plain values, not errors: no `code` tag.
+ */
+export type OverpaymentInvalidReason = 
+/**
+ * The refund date is empty or blank.
+ */
+"DateMissing" | 
+/**
+ * Not a valid `YYYY-MM-DD` date; a one-digit month or day is accepted.
+ */
+"DateInvalid" | 
+/**
+ * After today's local date (REF-030).
+ */
+"DateInFuture" | 
+/**
+ * Before the source's `confirmed_payment_date` (REF-030).
+ */
+"DateBeforePayment" | 
+/**
+ * The transfer type is empty or blank.
+ */
+"TransferTypeMissing" | 
+/**
+ * A transfer type REF-060 does not accept.
+ */
+"TransferTypeRejected" | 
+/**
+ * The bank account is empty or blank (REF-070).
+ */
+"BankAccountMissing" | 
+/**
+ * Over 255 code points (REF-040).
+ */
+"ReasonTooLong"
+/**
  * Use-case-specific guards and catch-alls for the overpayment use case.
  * 
  * Tagged with `code` so each variant emits `{ "code": "..." }` on the wire.
@@ -2234,23 +2282,9 @@ export type OverpaymentTask =
  */
 { code: "SourceNotRefundable" } | 
 /**
- * REF-030 — refund_date is malformed, in the future, or before the
- * source procedure's confirmed_payment_date.
+ * REF-045 — every refused field of a refund at once, nothing written.
  */
-{ code: "InvalidRefundDate" } | 
-/**
- * REF-040 — reason string exceeds 255 characters.
- */
-{ code: "ReasonTooLong" } | 
-/**
- * REF-060 — transfer_type is not accepted for refunds ("Cash", "Fund",
- * or an unknown value).
- */
-{ code: "TransferTypeRejected" } | 
-/**
- * REF-070 — bank_account_id was provided as empty.
- */
-{ code: "BankAccountRequired" } | 
+{ code: "OverpaymentInvalid"; reasons: OverpaymentInvalidReason[] } | 
 /**
  * REF-070 — bank_account_id was provided but the account does not exist.
  */

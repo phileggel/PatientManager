@@ -140,6 +140,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             patient_duplicates::list_patient_duplicates,
             patient_duplicates::merge_patients,
             patient_duplicates::dismiss_patient_duplicate,
+            overpayment::check_overpayment,
             overpayment::create_overpayment,
             overpayment::cancel_overpayment,
             overpayment::get_procedure_refund_by_source,

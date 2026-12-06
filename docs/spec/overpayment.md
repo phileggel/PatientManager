@@ -42,6 +42,10 @@ Represents the link between the original paid procedure and the refund procedure
 
 **REF-040 — Reason Field Validation (backend)**: The `reason` field is optional, but if provided, it must not exceed 255 characters, counted in Unicode code points: one code point is one character, so a precomposed accented letter is one and a composed emoji or a decomposed letter is several. A longer reason is refused with a specific error.
 
+**REF-045 — Refund refusals, all at once (backend)**: Recording a refund is refused when its refund date is missing (a blank date counts as missing), not a valid date, in the future, or before the source's `confirmed_payment_date` (REF-030), each its own reason; when its payment method is missing or refused by REF-060, its bank account is missing (REF-070), or its reason is refused by REF-040. Every reason is given in one answer, each tied to its field, and nothing is written.
+
+**REF-046 — Checking a refund before recording it (backend)**: A refund can be checked without recording it: the answer gives every reason REF-045 would, or accepts the refund; nothing is written either way. A check does not judge an unknown or technical account: recording does (REF-070). An accepted check promises nothing: recording judges the refund again (owner, 2026-12-06, #353).
+
 ### Creation of Refund Records
 
 **REF-050 — Atomic Refund Creation (backend)**: Creating an overpayment is a single database transaction. If any step fails, the entire operation rolls back and no record is persisted. Not so yet: the code follows ADR-002 until #390 ships (owner, 2026-10-24).
@@ -119,6 +123,24 @@ If any step fails, the entire operation rolls back.
 
 ---
 
+## Examples
+
+Each example is a use case: what the user does, then what the backend answers.
+
+| ID       | Use case                                                                                                                                                                                    | Result                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| REF-045a | 1. The user opens the refund of Claire Moreau's paid procedure.<br>2. The user clears the date and leaves the payment method and the account empty.<br>3. The user confirms the first step. | Refused: the date, payment method and account messages at once; nothing is recorded.      |
+| REF-045b | 1. The user fills the date and the account.<br>2. The user leaves the payment method empty.<br>3. The user confirms the first step.                                                         | Refused: « Le moyen de paiement est requis. » under the payment method.                   |
+| REF-045c | 1. The user fills the other fields correctly.<br>2. The user clears the refund date.<br>3. The user confirms the first step.                                                                | Refused: « La date de remboursement est requise. » under the date.                        |
+| REF-045d | 1. The user fills the other fields correctly.<br>2. The user dates the refund tomorrow.<br>3. The user confirms the first step.                                                             | Refused: « La date ne doit pas être dans le futur. » under the date.                      |
+| REF-045e | 1. The user fills the other fields correctly.<br>2. The procedure was paid on 15/11/2026.<br>3. The user dates its refund 01/11/2026.<br>4. The user confirms the first step.               | Refused: « La date précède le paiement de l'acte. » under the date.                       |
+| REF-045f | 1. The user fills the other fields correctly.<br>2. The user types 31/02/2026, a day February does not have, as the refund date.<br>3. The user confirms the first step.                    | Refused: « Cette date n'existe pas. » under the date; nothing is recorded.                |
+| REF-045g | 1. The user fills the other fields correctly.<br>2. The user writes a reason of 256 characters.<br>3. The user confirms the first step.                                                     | Refused: « Le motif ne doit pas dépasser 255 caractères. » under the reason.              |
+| REF-046a | 1. The user fills every field correctly.<br>2. The user confirms the first step.                                                                                                            | Accepted: the summary opens; nothing is recorded until the final confirm.                 |
+| REF-046b | 1. The user fills everything but the bank account.<br>2. The user confirms the first step.                                                                                                  | Refused: « Le compte bancaire est requis. » under the account; the summary does not open. |
+
+---
+
 ## Workflow
 
 ```text
@@ -133,7 +155,13 @@ If any step fails, the entire operation rolls back.
   → Optional reason (REF-040)
           │
           ▼
+[Check — nothing written (REF-046)]
+  → Refused, every reason at once (REF-045) → the user corrects the fields
+  → Accepted → the user confirms
+          │
+          ▼
 [Validation and Creation — single transaction (REF-050)]
+  → Refused again (REF-010, REF-011, REF-045, REF-070) → back to the details
   → Create Refund Procedure (REF-090)
   → Create Refund Fund Payment Group (REF-100)
   → Create Refund Bank Transfer (REF-110)

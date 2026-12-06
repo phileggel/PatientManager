@@ -23,6 +23,18 @@ export async function createOverpayment(
   return { success: false, error: result.error };
 }
 
+/** REF-046 — the refund read as recording would, nothing written. */
+export async function checkOverpayment(
+  request: CreateOverpaymentRequest,
+): Promise<ServiceResult<null, OverpaymentError>> {
+  const result = await commands.checkOverpayment(request);
+  if (result.status === "ok") {
+    return { success: true, data: null };
+  }
+  logger.info("Overpayment refund refused by the check", { code: result.error.code });
+  return { success: false, error: result.error };
+}
+
 export async function cancelOverpayment(
   request: CancelOverpaymentRequest,
 ): Promise<ServiceResult<null, OverpaymentError>> {
