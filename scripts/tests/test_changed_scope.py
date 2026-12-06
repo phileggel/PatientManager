@@ -29,7 +29,7 @@ class ChangedScope(unittest.TestCase):
         self.assertEqual(scope("src/App.tsx", "src-tauri/src/lib.rs"), "both")
 
     def test_tooling_beside_docs_is_none_not_docs(self):
-        self.assertEqual(scope("README.md", ".github/workflows/e2e.yml"), "none")
+        self.assertEqual(scope("README.md", ".github/workflows/quality.yml"), "none")
 
     def test_nothing_is_none(self):
         self.assertEqual(scope(), "none")

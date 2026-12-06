@@ -11,7 +11,7 @@
 //
 // Run:
 //   npm run test:e2e          # local (headed window); Windows CI (release gate)
-//   npm run test:e2e:ci       # Linux CI (xvfb virtual display)
+//   npm run test:e2e:ci       # headless (xvfb virtual display); CI runs `just ci-e2e`
 import os from "os";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
@@ -42,8 +42,8 @@ const E2E_DB_PATH = resolve(os.tmpdir(), "patient_manager_e2e.db");
 
 // Failure-screenshot output. The `afterTest` hook below writes a PNG for every
 // failed test so CI runs can be diagnosed without re-running locally. The
-// directory is git-ignored; the E2E workflows upload it as an artifact on
-// failure (.github/workflows/e2e.yml, and release.yml on Windows).
+// directory is git-ignored; CI keeps it as an artifact on failure (`just
+// ci-e2e` copies it to e2e-output/ for the shared E2E job; release.yml on Windows).
 const SCREENSHOT_DIR = resolve(__dirname, "screenshots/e2e-failures");
 
 let tauriDriver: ChildProcess;

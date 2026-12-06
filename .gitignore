@@ -71,9 +71,10 @@ preview.html
 src/__preview__/
 screenshots/**/.console-errors.json
 
-# E2E failure screenshots — written by wdio.conf.ts afterTest hook, uploaded as
-# CI artifacts on failure (see .github/workflows/e2e.yml). Never committed.
+# E2E failure screenshots — written by wdio.conf.ts afterTest hook; `just ci-e2e`
+# copies them to e2e-output/, which the shared CI keeps as an artifact. Never committed.
 screenshots/e2e-failures/
+e2e-output/
 
 # Reviewer agent reports — written by the reviewer-* agents in CI, where the pull
 # request comment is built from them (the `app` plugin's `protocol.md`). Never committed.

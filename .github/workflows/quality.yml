@@ -17,10 +17,10 @@ concurrency:
   group: quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
+  # This project's own checks, next to the shared ones (tauri-ci knows no agent tooling).
   pr-checks:
     name: PR checks (commit-msg hygiene + repo invariants)
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
@@ -115,167 +115,13 @@ jobs:
         # Same command as `just test-scripts`; the repository's own scripts are under test.
         run: python3 -m unittest discover -s scripts/tests -p "test_*.py"
 
-  scope:
-    name: Which layers the change touches
+  # The shared quality checks (phileggel/tauri-ci): Frontend, Backend with the Rust
+  # coverage, E2E, summed in `quality / Quality`. Each runs a `ci-*` recipe of the
+  # justfile, which holds this project's floors and B47.
+  quality:
     if: github.event.action != 'closed'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 2
-    outputs:
-      frontend: ${{ steps.scope.outputs.frontend }}
-      backend: ${{ steps.scope.outputs.backend }}
-      docs: ${{ steps.scope.outputs.docs }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Which layers the change touches
-        # A pull request runs a layer's tests (with coverage) only when it
-        # touched that layer; docs-only runs none; tooling/workflow changes run
-        # both. Lint, types and the build run on every job; a push to main
-        # measures both layers.
-        id: scope
-        shell: bash
-        env:
-          BASE: ${{ github.base_ref }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT" == "pull_request" ]]; then
-            scope=$(git diff --name-only "origin/$BASE...HEAD" | bash scripts/changed-scope.sh)
-          else
-            scope=both
-          fi
-          echo "scope=$scope"
-          echo "frontend=$([[ "$scope" == frontend || "$scope" == both || "$scope" == none ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "backend=$([[ "$scope" == backend || "$scope" == both || "$scope" == none ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "docs=$([[ "$scope" == docs ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
-  frontend:
-    name: Frontend — quality + coverage
-    needs: scope
-    # A docs-only change (Markdown, docs/, screenshots/) cannot move lint, types
-    # or the build: the job is skipped, which `merge.py` counts as passing.
-    if: github.event.action != 'closed' && needs.scope.outputs.docs != 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
-        with:
-          node-version: 22
-          cache: npm
-      - name: Install dependencies
-        run: npm ci
-      - name: Quality checks (lint + biome + tsc + build)
-        # --skip-tests: the suite runs once, under coverage, in the next step.
-        run: python3 scripts/check.py --frontend --skip-tests
-      - name: Tests with coverage (instrumented)
-        if: needs.scope.outputs.frontend == 'true'
-        run: npm run test:coverage
-      - name: Upload to Codecov
-        # Before the floor, so a drop still reaches Codecov's trend.
-        if: needs.scope.outputs.frontend == 'true'
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/frontend/lcov.info
-          flags: frontend
-          fail_ci_if_error: false
-      - name: Coverage floor — feature code
-        # coverage-gates.json: a ratchet, raised with the coverage, never lowered.
-        if: needs.scope.outputs.frontend == 'true'
-        run: python3 scripts/coverage-gate.py --frontend
-
-  backend:
-    name: Backend — quality + coverage
-    needs: scope
-    # A docs-only change (Markdown, docs/, screenshots/) cannot move lint, types
-    # or the build: the job is skipped, which `merge.py` counts as passing.
-    if: github.event.action != 'closed' && needs.scope.outputs.docs != 'true'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    env:
-      CARGO_INCREMENTAL: "0"
-      RUSTFLAGS: "-C debuginfo=0"
-      # Absolute path so every step (cwd=repo root or src-tauri) resolves the
-      # same DB. The SQLx prepare check (`cargo sqlx prepare --check`) needs a
-      # live DB connection even in --check mode.
-      DATABASE_URL: "sqlite:${{ github.workspace }}/src-tauri/.local/dev_check.sqlite"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          # llvm-tools-preview: the profiler runtime cargo llvm-cov drives.
-          components: rustfmt, clippy, llvm-tools-preview
-      - name: Cache Rust
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
-        with:
-          workspaces: src-tauri
-          prefix-key: linux-rust
-      - name: Cache sqlx-cli binaries
-        # sqlx-cli has no prebuilt binary: install-action compiles it (~2 min).
-        # It installs two programs: `sqlx` (database setup) and `cargo-sqlx`
-        # (`cargo sqlx prepare --check` in check.py); both must be cached.
-        id: cache-sqlx-cli
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
-        with:
-          path: |
-            ~/.cargo/bin/sqlx
-            ~/.cargo/bin/cargo-sqlx
-          key: sqlx-cli-0.8.6-both-${{ runner.os }}
-      - name: Install sqlx-cli
-        # Pinned to a full SHA — mutable tags are a supply-chain risk.
-        # sqlx-cli version matches `sqlx` in Cargo.lock (0.8.6).
-        if: steps.cache-sqlx-cli.outputs.cache-hit != 'true'
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
-        with:
-          tool: sqlx-cli@0.8.6
-      - name: Setup sqlx-check DB
-        working-directory: src-tauri
-        run: |
-          mkdir -p .local
-          sqlx database setup
-      - name: Quality checks (sqlx + clippy + fmt)
-        # --skip-tests: the suite runs once, under llvm-cov, two steps below.
-        run: python3 scripts/check.py --backend --skip-tests
-      - name: Core builds without Tauri
-        # B47: without the `app` feature the crate still builds, warning-free, and
-        # no Tauri crate is in its dependency tree. Same script as `just harness`.
-        run: bash scripts/core-without-tauri.sh
-      - name: Install cargo-llvm-cov and just
-        # Pinned to a full SHA — mutable tags are a supply-chain risk
-        if: needs.scope.outputs.backend == 'true'
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
-        with:
-          tool: cargo-llvm-cov@0.8.7,just
-      # Single source of truth: `just coverage-be` is the same recipe developers
-      # run locally (--lib --tests --features dev-fixtures + the shared ignore
-      # list + inline test stripping), so CI/Codecov and local coverage cannot
-      # drift. The binaries are instrumented at compile time and the suite runs
-      # as usual, so the run costs about the tests' own time once warm.
-      - name: Tests with coverage (llvm-cov)
-        if: needs.scope.outputs.backend == 'true'
-        run: just coverage-be
-      - name: Upload to Codecov
-        # Before the floor, so a drop still reaches Codecov's trend.
-        if: needs.scope.outputs.backend == 'true'
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/backend/lcov.info
-          flags: backend
-          fail_ci_if_error: false
-      - name: Coverage floor — logic code
-        # coverage-gates.json: domain, services and use cases; wire adapters
-        # (api.rs) do not count. A ratchet, raised with the coverage, never lowered.
-        if: needs.scope.outputs.backend == 'true'
-        run: python3 scripts/coverage-gate.py --backend
+    uses: phileggel/tauri-ci/.github/workflows/quality.yml@9dd0788730195cfc522fca5271216c3df14f9eb5  # v0.4.1
+    permissions:
+      contents: read
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
