@@ -23,6 +23,21 @@ pub async fn create_overpayment(
     orchestrator.create_overpayment(request).await
 }
 
+/// REF-046 — Check a refund without recording it: every REF-045 refusal at once.
+#[tauri::command]
+#[specta::specta]
+pub async fn check_overpayment(
+    request: CreateOverpaymentRequest,
+    orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
+) -> Result<(), OverpaymentError> {
+    tracing::info!(
+        target: BACKEND,
+        source_procedure_id = %request.source_procedure_id,
+        "Processing check_overpayment command"
+    );
+    orchestrator.check_overpayment(request).await
+}
+
 /// REF-210 — Cancel an overpayment refund (reverse creation cascade).
 #[tauri::command]
 #[specta::specta]

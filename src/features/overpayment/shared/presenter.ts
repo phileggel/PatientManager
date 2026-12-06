@@ -1,4 +1,4 @@
-import type { OverpaymentError } from "@/bindings";
+import type { OverpaymentError, OverpaymentInvalidReason } from "@/bindings";
 
 /**
  * Layer 3 of the F27 typed-error pipeline for the overpayment use case.
@@ -20,14 +20,6 @@ export function formatOverpaymentError(err: OverpaymentError): {
       return { key: "overpayment:errors.source_procedure_not_found" };
     case "SourceNotRefundable":
       return { key: "overpayment:errors.source_not_refundable" };
-    case "InvalidRefundDate":
-      return { key: "overpayment:errors.invalid_refund_date" };
-    case "ReasonTooLong":
-      return { key: "overpayment:errors.reason_too_long" };
-    case "TransferTypeRejected":
-      return { key: "overpayment:errors.transfer_type_rejected" };
-    case "BankAccountRequired":
-      return { key: "overpayment:errors.bank_account_required" };
     case "BankAccountNotFound":
       return { key: "overpayment:errors.bank_account_not_found" };
     case "SourceHasNoFund":
@@ -42,6 +34,8 @@ export function formatOverpaymentError(err: OverpaymentError): {
     case "RefundReasonTooLong":
       return { key: "overpayment:errors.reason_too_long" };
     // --- shared infra + ProcedureError domain invariants (not reachable from overpayment) ---
+    // REF-045 — shown under the fields (`refundFieldErrorKeys`), never as a toast.
+    case "OverpaymentInvalid":
     // PRO-333 — a procedure read this feature never asks for.
     case "UnpaidPeriodInvalid":
     case "DatabaseError":
@@ -55,4 +49,30 @@ export function formatOverpaymentError(err: OverpaymentError): {
     case "ReservedTypeNotMutable":
       return { key: "overpayment:errors.database_error" };
   }
+}
+
+/** A refund form's fields that a refusal names (REF-045). */
+export type RefundField = "refundDate" | "transferType" | "bankAccountId" | "reason";
+
+/** A text per refused field: its i18n key here, its translated message in the form's state. */
+export type RefundFieldErrors = Partial<Record<RefundField, string>>;
+
+const FIELD_KEYS: Record<OverpaymentInvalidReason, [RefundField, string]> = {
+  DateMissing: ["refundDate", "overpayment:error.refund_date_required"],
+  DateInvalid: ["refundDate", "overpayment:error.refund_date_invalid"],
+  DateInFuture: ["refundDate", "overpayment:error.refund_date_future"],
+  DateBeforePayment: ["refundDate", "overpayment:error.refund_date_before_payment"],
+  TransferTypeMissing: ["transferType", "overpayment:error.payment_method"],
+  TransferTypeRejected: ["transferType", "overpayment:errors.transfer_type_rejected"],
+  BankAccountMissing: ["bankAccountId", "overpayment:error.bank_account"],
+  ReasonTooLong: ["reason", "overpayment:error.reason_too_long"],
+};
+
+/**
+ * The message keys of a refused refund, one per refused field (REF-045);
+ * null when the refusal is not about the form's fields.
+ */
+export function refundFieldErrorKeys(err: OverpaymentError): RefundFieldErrors | null {
+  if (err.code !== "OverpaymentInvalid") return null;
+  return Object.fromEntries(err.reasons.map((reason) => FIELD_KEYS[reason]));
 }

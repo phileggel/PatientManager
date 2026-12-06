@@ -19,23 +19,11 @@ pub enum OverpaymentTask {
     #[error("Source procedure is not eligible for a refund")]
     SourceNotRefundable,
 
-    /// REF-030 — refund_date is malformed, in the future, or before the
-    /// source procedure's confirmed_payment_date.
-    #[error("Invalid refund date")]
-    InvalidRefundDate,
-
-    /// REF-040 — reason string exceeds 255 characters.
-    #[error("Reason must not exceed 255 characters")]
-    ReasonTooLong,
-
-    /// REF-060 — transfer_type is not accepted for refunds ("Cash", "Fund",
-    /// or an unknown value).
-    #[error("Transfer type is not accepted for refunds")]
-    TransferTypeRejected,
-
-    /// REF-070 — bank_account_id was provided as empty.
-    #[error("Bank account ID is required")]
-    BankAccountRequired,
+    /// REF-045 — every refused field of a refund at once, nothing written.
+    #[error("Refund refused: {reasons:?}")]
+    OverpaymentInvalid {
+        reasons: Vec<OverpaymentInvalidReason>,
+    },
 
     /// REF-070 — bank_account_id was provided but the account does not exist.
     #[error("Bank account not found: {id}")]
@@ -55,6 +43,28 @@ pub enum OverpaymentTask {
     /// Logged at the call site; the wire surface carries no detail.
     #[error("An unexpected database error occurred")]
     DatabaseError,
+}
+
+/// Why a refund is refused (REF-045), each tied to its field; at most one
+/// date reason. Plain values, not errors: no `code` tag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+pub enum OverpaymentInvalidReason {
+    /// The refund date is empty or blank.
+    DateMissing,
+    /// Not a valid `YYYY-MM-DD` date; a one-digit month or day is accepted.
+    DateInvalid,
+    /// After today's local date (REF-030).
+    DateInFuture,
+    /// Before the source's `confirmed_payment_date` (REF-030).
+    DateBeforePayment,
+    /// The transfer type is empty or blank.
+    TransferTypeMissing,
+    /// A transfer type REF-060 does not accept.
+    TransferTypeRejected,
+    /// The bank account is empty or blank (REF-070).
+    BankAccountMissing,
+    /// Over 255 code points (REF-040).
+    ReasonTooLong,
 }
 
 /// Composite error for the overpayment use case.
@@ -120,24 +130,24 @@ mod tests {
             json!({ "code": "SourceHasNoFund", "id": "proc-1" }),
         );
 
+        // REF-045 — every reason at once, as plain values.
+        let invalid: OverpaymentError = OverpaymentTask::OverpaymentInvalid {
+            reasons: vec![
+                OverpaymentInvalidReason::DateMissing,
+                OverpaymentInvalidReason::BankAccountMissing,
+            ],
+        }
+        .into();
+        assert_eq!(
+            to_value(&invalid).unwrap(),
+            json!({ "code": "OverpaymentInvalid", "reasons": ["DateMissing", "BankAccountMissing"] }),
+        );
+
         // Unit variants must still emit their code (never null).
         let cases: &[(&str, OverpaymentError)] = &[
             (
                 "SourceNotRefundable",
                 OverpaymentTask::SourceNotRefundable.into(),
-            ),
-            (
-                "InvalidRefundDate",
-                OverpaymentTask::InvalidRefundDate.into(),
-            ),
-            ("ReasonTooLong", OverpaymentTask::ReasonTooLong.into()),
-            (
-                "TransferTypeRejected",
-                OverpaymentTask::TransferTypeRejected.into(),
-            ),
-            (
-                "BankAccountRequired",
-                OverpaymentTask::BankAccountRequired.into(),
             ),
             (
                 "RefundRecordNotFound",

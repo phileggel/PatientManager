@@ -218,7 +218,8 @@ export function RecordOverpaymentModal({
               type="button"
               onClick={handleSubmit}
               variant="primary"
-              disabled={!refundDate || !transferType || !bankAccountId || loading}
+              loading={loading}
+              disabled={loading}
               className="flex-1"
             >
               {t("action.confirm_refund")}

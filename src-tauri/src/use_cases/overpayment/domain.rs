@@ -1,14 +1,21 @@
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::context::bank::BankEntryType;
 use crate::context::procedure::ProcedureStatus;
+
+use super::error::{OverpaymentInvalidReason, OverpaymentTask};
+
+/// REF-040 — a reason's limit, in code points.
+const MAX_REASON_CHARS: usize = 255;
 
 /// Request DTO for creating an overpayment refund (REF-050 through REF-160).
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct CreateOverpaymentRequest {
     pub source_procedure_id: String,
-    /// ISO date string (YYYY-MM-DD) — validated against REF-030.
+    /// ISO date string (YYYY-MM-DD) — read per REF-045 (REF-030).
     pub refund_date: String,
     /// Domain enum name: "CreditCard", "Check", or "OutgoingWire" (REF-060).
     pub transfer_type: String,
@@ -16,6 +23,85 @@ pub struct CreateOverpaymentRequest {
     pub bank_account_id: String,
     /// Optional free-text reason, max 255 chars (REF-040).
     pub reason: Option<String>,
+}
+
+/// A refund form as the use case read it (REF-045).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReadRefund {
+    pub refund_date: NaiveDate,
+    pub transfer_type: BankEntryType,
+}
+
+impl CreateOverpaymentRequest {
+    /// REF-045 — the form read, or every refused field at once. `paid_on` is
+    /// the source's `confirmed_payment_date`; `today` the local date (REF-030).
+    pub fn read(
+        &self,
+        paid_on: Option<NaiveDate>,
+        today: NaiveDate,
+    ) -> Result<ReadRefund, OverpaymentTask> {
+        let mut reasons = Vec::new();
+        let date = self.refund_date.trim();
+        let parsed = read_date(date);
+        if date.is_empty() {
+            reasons.push(OverpaymentInvalidReason::DateMissing);
+        } else {
+            match parsed {
+                None => reasons.push(OverpaymentInvalidReason::DateInvalid),
+                Some(d) if d > today => reasons.push(OverpaymentInvalidReason::DateInFuture),
+                Some(d) if paid_on.is_some_and(|paid| d < paid) => {
+                    reasons.push(OverpaymentInvalidReason::DateBeforePayment)
+                }
+                Some(_) => {}
+            }
+        }
+        let transfer_type = self.transfer_type.trim();
+        let accepted = transfer_type_of(transfer_type);
+        if transfer_type.is_empty() {
+            reasons.push(OverpaymentInvalidReason::TransferTypeMissing);
+        } else if accepted.is_none() {
+            reasons.push(OverpaymentInvalidReason::TransferTypeRejected);
+        }
+        if self.bank_account_id.trim().is_empty() {
+            reasons.push(OverpaymentInvalidReason::BankAccountMissing);
+        }
+        if self
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.chars().count() > MAX_REASON_CHARS)
+        {
+            reasons.push(OverpaymentInvalidReason::ReasonTooLong);
+        }
+        match (parsed, accepted) {
+            (Some(refund_date), Some(transfer_type)) if reasons.is_empty() => Ok(ReadRefund {
+                refund_date,
+                transfer_type,
+            }),
+            _ => Err(OverpaymentTask::OverpaymentInvalid { reasons }),
+        }
+    }
+}
+
+/// A four-digit year, then a month and a day of one or two digits (as the
+/// bank entry and fund payment forms read theirs, BSM-020, FPM-200).
+fn read_date(date: &str) -> Option<NaiveDate> {
+    let shaped = matches!(
+        date.split('-').map(str::len).collect::<Vec<_>>().as_slice(),
+        [4, 1..=2, 1..=2]
+    );
+    (shaped && date.chars().all(|c| c.is_ascii_digit() || c == '-'))
+        .then(|| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
+        .flatten()
+}
+
+/// REF-060 — the transfer types a refund accepts.
+fn transfer_type_of(name: &str) -> Option<BankEntryType> {
+    match name {
+        "CreditCard" => Some(BankEntryType::PatientCreditCard),
+        "Check" => Some(BankEntryType::PatientCheck),
+        "OutgoingWire" => Some(BankEntryType::FundOutgoingWire),
+        _ => None,
+    }
 }
 
 /// Request DTO for cancelling an overpayment (REF-210).
@@ -36,4 +122,57 @@ pub struct ProcedureRefundInfo {
     pub refund_date: String,
     pub reason: Option<String>,
     pub previous_payment_status: ProcedureStatus,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn form(date: &str, reason: Option<String>) -> CreateOverpaymentRequest {
+        CreateOverpaymentRequest {
+            source_procedure_id: "source-1".to_string(),
+            refund_date: date.to_string(),
+            transfer_type: "Check".to_string(),
+            bank_account_id: "account-1".to_string(),
+            reason,
+        }
+    }
+
+    fn day(d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 6, d).expect("a real date")
+    }
+
+    #[test]
+    fn ref_030_a_refund_dated_today_or_on_the_payment_day_is_read() {
+        let paid_on = Some(day(10));
+        for date in ["2026-06-15", "2026-06-10"] {
+            assert!(form(date, None).read(paid_on, day(15)).is_ok(), "{date}");
+        }
+    }
+
+    #[test]
+    fn ref_045_a_date_reason_comes_with_the_other_fields_reasons() {
+        let mut req = form("2026-06-16", Some("x".repeat(256)));
+        req.transfer_type = "Cash".to_string();
+        assert!(matches!(
+            req.read(None, day(15)),
+            Err(OverpaymentTask::OverpaymentInvalid { reasons }) if reasons == [
+                OverpaymentInvalidReason::DateInFuture,
+                OverpaymentInvalidReason::TransferTypeRejected,
+                OverpaymentInvalidReason::ReasonTooLong,
+            ]
+        ));
+    }
+
+    #[test]
+    fn ref_040_the_limit_counts_characters_not_bytes() {
+        assert!(form("2026-06-15", Some("😀".repeat(255)))
+            .read(None, day(15))
+            .is_ok());
+        assert!(matches!(
+            form("2026-06-15", Some("😀".repeat(256))).read(None, day(15)),
+            Err(OverpaymentTask::OverpaymentInvalid { reasons })
+                if reasons == [OverpaymentInvalidReason::ReasonTooLong]
+        ));
+    }
 }
