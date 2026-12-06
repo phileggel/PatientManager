@@ -8,7 +8,7 @@
  * react-i18next is mocked to echo keys, so assertions read stable keys.
  */
 
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BankStatementCorrection, BankStatementLine, Fund } from "@/bindings";
@@ -20,41 +20,6 @@ vi.mock("react-i18next", () => ({
       opts ? `${key}:${JSON.stringify(opts)}` : key,
     i18n: { language: "fr" },
   }),
-}));
-
-// ADR-004 — the HeadlessUI combobox is not reliably drivable in jsdom; a
-// native select stands in for it, its own behaviour left to its suite.
-vi.mock("@/ui/components/field/ComboboxField", () => ({
-  ComboboxField: ({
-    id,
-    value,
-    onChange,
-    items,
-    disabled,
-    searchKeys,
-  }: {
-    id: string;
-    value: string;
-    onChange: (id: string) => void;
-    items: { id: string; name: string }[];
-    disabled?: boolean;
-    searchKeys?: string[];
-  }) => (
-    <select
-      id={id}
-      value={value}
-      disabled={disabled}
-      data-search-keys={searchKeys?.join(",")}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      <option value="">-</option>
-      {items.map((item) => (
-        <option key={item.id} value={item.id}>
-          {item.name}
-        </option>
-      ))}
-    </select>
-  ),
 }));
 
 import { LabelAssociationScreen } from "./LabelAssociationScreen";
@@ -155,6 +120,17 @@ function element(id: string): HTMLElement {
   return found;
 }
 
+// The real ComboboxField (#807, #820): the user types, then clicks the option it lists.
+async function pickFund(
+  user: ReturnType<typeof userEvent.setup>,
+  fieldId: string,
+  typed: string,
+  option: string,
+) {
+  await user.type(element(fieldId), typed);
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
 describe("LabelAssociationScreen — step 2 (#697)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -250,7 +226,12 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     const onApplyCorrection = vi.fn().mockResolvedValue(true);
     renderScreen({ onApplyCorrection });
 
-    await user.selectOptions(element("bank-statement-label-association-fund-TODO"), "fund-2");
+    await pickFund(
+      user,
+      "bank-statement-label-association-fund-TODO",
+      "Mutuelle",
+      "Mutuelle Générale",
+    );
 
     expect(onApplyCorrection).toHaveBeenCalledWith({
       type: "LinkFund",
@@ -259,12 +240,18 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     });
   });
 
-  it("#807 — searches a fund by its identifier as well as its name", () => {
-    renderScreen();
+  it("#807 — searches a fund by its identifier as well as its name", async () => {
+    const user = userEvent.setup();
+    const onApplyCorrection = vi.fn().mockResolvedValue(true);
+    renderScreen({ onApplyCorrection });
 
-    expect(
-      element("bank-statement-label-association-fund-TODO").getAttribute("data-search-keys"),
-    ).toBe("fund_identifier,name");
+    await pickFund(user, "bank-statement-label-association-fund-TODO", "93", "Mutuelle Générale");
+
+    expect(onApplyCorrection).toHaveBeenCalledWith({
+      type: "LinkFund",
+      bank_label: "TODO",
+      assignment: { type: "Fund", fund_id: "fund-2" },
+    });
   });
 
   it("#810 — a cut label is whole in its hover text", () => {

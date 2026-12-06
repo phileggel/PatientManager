@@ -131,7 +131,7 @@ export async function seedPatient(name: string): Promise<void> {
  * Seed a procedure directly via Tauri invoke, bypassing ComboboxField.
  *
  * ComboboxField cannot be automated in WebDriver (isTrusted + floating-ui portal —
- * see ADR 004). This helper creates a procedure at the Tauri command layer so
+ * see e2e-rules E14). This helper creates a procedure at the Tauri command layer so
  * downstream tests (payment, reconciliation, overpayment) can assume a pre-existing
  * procedure without any UI interaction.
  *

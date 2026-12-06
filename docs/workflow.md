@@ -44,7 +44,7 @@ tests never run in a hook (hooks export `GIT_DIR`). CI runs through `phileggel/t
 - **Lint, format, types, build** — `scripts/check.py`, every PR.
 - **Core without the desktop shell** — `scripts/core-without-tauri.sh`, when the backend
   changes: the crate builds with no Tauri dependency (B47).
-- **Architecture rules A1–A9, B18, B24** — `scripts/arch-check.py`.
+- **Architecture rules A1–A10, B18, B24** — `scripts/arch-check.py`.
 - **Doc map and rule homes** — `scripts/rule-homes.py`: every Markdown file in a
   location of `docs/README.md`, every rule ID defined once.
 - **Guide ceilings** (owner, 2026-10-11) — the guides are `CLAUDE.md`, this document,

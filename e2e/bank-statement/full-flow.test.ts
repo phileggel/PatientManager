@@ -12,20 +12,17 @@
  * first: the backend only opens a statement from there.
  */
 
-import { $, browser } from "@wdio/globals";
 import assert from "node:assert";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { $, browser } from "@wdio/globals";
 import { clearE2eOverrides, setE2eOverrides } from "../helpers/e2e";
 import { tauriInvoke } from "../helpers/tauri-invoke";
 
 const FIXTURE = fileURLToPath(
-  new URL(
-    "../../src-tauri/tests/fixtures/bank_pdf/happy_path_multi_label.pdf",
-    import.meta.url,
-  ),
+  new URL("../../src-tauri/tests/fixtures/bank_pdf/happy_path_multi_label.pdf", import.meta.url),
 );
 // The fixture's header IBAN and its three credit lines (see its .expected.json).
 const FIXTURE_IBAN = "FR7600000000000000000000000";
@@ -90,7 +87,7 @@ describe("Bank statement reconciliation — full flow from a statement PDF", () 
     // #697 — the label starts linked (« Reconnu »): its link is saved by a first
     // validate of a one-line statement that matches nothing (BAS-035), so no
     // bank entry is created. The fund field is a ComboboxField, which WebDriver
-    // cannot drive (ADR-004's carve-out).
+    // cannot drive (e2e-rules E14).
     await invokeOk("validate_bank_statement_reconciliation", {
       bankAccountId: account.id,
       parseResult: {
@@ -101,7 +98,11 @@ describe("Bank statement reconciliation — full flow from a statement PDF", () 
         unparsed_count: 0,
       },
       corrections: [
-        { type: "LinkFund", bank_label: MATCHED_LABEL, assignment: { type: "Fund", fund_id: fundId } },
+        {
+          type: "LinkFund",
+          bank_label: MATCHED_LABEL,
+          assignment: { type: "Fund", fund_id: fundId },
+        },
       ],
     });
     transfersBefore = (await invokeOk<unknown[]>("read_all_bank_transfers", {})).length;
@@ -137,9 +138,13 @@ describe("Bank statement reconciliation — full flow from a statement PDF", () 
     }
 
     // The linked label is recognized; ignore the two others with their switch, continue.
-    await $(`#bank-statement-label-association-chip-${MATCHED_LABEL}`).waitForExist({ timeout: 10000 });
+    await $(`#bank-statement-label-association-chip-${MATCHED_LABEL}`).waitForExist({
+      timeout: 10000,
+    });
     assert.equal(
-      await $(`#bank-statement-label-association-ignore-${MATCHED_LABEL}`).getAttribute("aria-checked"),
+      await $(`#bank-statement-label-association-ignore-${MATCHED_LABEL}`).getAttribute(
+        "aria-checked",
+      ),
       "false",
       "the recognized label is not ignored",
     );

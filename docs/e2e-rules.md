@@ -136,3 +136,7 @@ A test cannot drive a native dialog, so a gateway answers in its place.
 
 The E2E build MUST keep an `identifier` of its own in `src-tauri/tauri.e2e.conf.json`, so its
 data and log folders never overlap the real application's: `PATIENT_MANAGER_E2E_DB` moves the database only.
+
+## E14 — An E2E test never drives a `ComboboxField`
+
+WebKit's WebDriver does not send the trusted events the HeadlessUI combobox needs (ADR-005): a test that needs a procedure seeds it with `seedProcedure` (`e2e/helpers/seed.ts`); the combobox itself is proved by tests that render the real one (`test-rules.md` § Mocking gateway modules, #820).

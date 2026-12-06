@@ -4,7 +4,7 @@
 
 | Tier                    | What                         | Location                                                     | Mocks?                        |
 | ----------------------- | ---------------------------- | ------------------------------------------------------------ | ----------------------------- |
-| Frontend                | Component and hook behavior  | colocated `*.test.ts(x)` next to the file                    | Gateway mocked                |
+| Frontend                | Component and hook behavior  | colocated `*.test.ts(x)` next to the file                    | Gateway and snackbar store    |
 | BE Tier 1 — Unit        | Service / orchestrator logic | inline `#[cfg(test)] mod tests` in the same `.rs` file       | All deps mocked (mockall)     |
 | BE Tier 2 — Repository  | SQL queries and persistence  | inline `#[cfg(test)] mod tests` in the repository `.rs` file | None — real in-memory SQLite  |
 | BE Tier 3 — Integration | Spec-driven end-to-end flows | `src-tauri/tests/` (separate binary)                         | None — real services + SQLite |
@@ -33,6 +33,8 @@ Do **not** write tests for:
 - Trivial getters or constructors
 
 ### Mocking gateway modules
+
+A test mocks the gateway and the snackbar store, never a rendered `ui/` component (owner, 2026-12-05, #820; `just arch-check` A10).
 
 Always mock at the **module level** with `vi.mock`, before importing the hook under test. Use `vi.hoisted` for mocks that need to be referenced in setup callbacks.
 

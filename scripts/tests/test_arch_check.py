@@ -246,5 +246,30 @@ class SubmitNamesItsForm(unittest.TestCase):
         self.assertIn("A9 src/features/fund/edit_fund_modal/EditFundModal.tsx:6", hits[0])
 
 
+class ScreenTestsRenderTheRealUi(unittest.TestCase):
+    """A10 (#820): a test mocks the gateway and the snackbar store, never a rendered `ui/` component (#807, #808)."""
+
+    def test_820_a10_a_mocked_ui_component_is_found_on_its_line(self):
+        source = 'import { x } from "y";\nvi.mock("@/ui/components", () => ({ Dialog: () => null }));\n'
+        self.assertEqual(arch.mocked_ui_components(source), [2])
+        self.assertEqual(arch.mocked_ui_components('vi.mock("@/ui/components/field/ComboboxField", () => ({}));\n'), [1])
+
+    def test_820_a10_the_snackbar_store_and_a_gateway_may_be_mocked(self):
+        allowed = 'vi.mock("@/ui/components/snackbar", () => ({ toastService: { show: vi.fn() } }));\nvi.mock("../gateway");\n'
+        self.assertEqual(arch.mocked_ui_components(allowed), [])
+
+    def test_820_a10_the_scan_names_the_test_and_line(self):
+        with tempfile.TemporaryDirectory() as root:
+            features = Path(root) / "src" / "features"
+            path = features / "fund" / "fund_list" / "FundList.test.tsx"
+            path.parent.mkdir(parents=True)
+            path.write_text('vi.mock("@/ui/components", async () => ({}));\n', encoding="utf-8")
+            (features / "fund" / "fund_list" / "FundList.tsx").write_text('vi.mock("@/ui/components");\n', encoding="utf-8")
+            with unittest.mock.patch.object(arch, "ROOT", Path(root)), unittest.mock.patch.object(arch, "FRONTEND", Path(root) / "src"):
+                hits = arch.a10_tests_render_the_real_ui()
+        self.assertEqual(len(hits), 1)
+        self.assertIn("A10 src/features/fund/fund_list/FundList.test.tsx:1", hits[0])
+
+
 if __name__ == "__main__":
     unittest.main()

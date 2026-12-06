@@ -9,33 +9,6 @@ vi.mock("../edit_procedure_type_modal/EditProcedureTypeModal", () => ({
   EditProcedureTypeModal: () => null,
 }));
 
-interface ConfirmationDialogProps {
-  isOpen: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
-  title: string;
-  message: string;
-}
-
-vi.mock("@/ui/components", async () => {
-  const actual = await vi.importActual("@/ui/components");
-  return {
-    ...actual,
-    ConfirmationDialog: ({ isOpen, onConfirm, onCancel, title }: ConfirmationDialogProps) =>
-      isOpen ? (
-        <div data-testid="confirmation-dialog">
-          <h2>{title}</h2>
-          <button type="button" onClick={onCancel}>
-            Cancel
-          </button>
-          <button type="button" onClick={onConfirm}>
-            Delete
-          </button>
-        </div>
-      ) : null,
-  };
-});
-
 const mockProcedureTypeRows = [
   // defaultAmount is in thousandths (presenter passes through from backend)
   { rowId: "1", id: "pt1", name: "Consultation", defaultAmount: 50000, category: "Basic" },

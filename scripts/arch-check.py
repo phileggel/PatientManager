@@ -27,13 +27,15 @@ the project docs already state (CLAUDE.md, docs/frontend-rules.md):
       display state and stay in hooks (owner, 2026-10-05)
   A9  a submit button outside its `<form>` names it with `form=`, or a click
       submits nothing (frontend-rules F32, #808)
+  A10 a test mocks the gateway and the snackbar store, never a rendered `ui/`
+      component: a stand-in hid #807 and #808 (test-rules, #820)
   B18 a use case never imports another use case (`crate::use_cases::<other>`)
       outside its test modules (docs/backend-rules.md)
   B24 a use case names no sqlx type outside its test modules; its unit of work
       file, `sqlx_uow.rs`, is the one exception (B26)
 
 A1, A2, A6, A7, A8, B18 and B24 have debt today: it is frozen per file in the allowlist.
-A3, A4, A5 and A9 hold everywhere and fail on the first violation.
+A3, A4, A5, A9 and A10 hold everywhere and fail on the first violation.
 
 Known blind spots (line-based matching): a `Result<…, String>` wrapped over
 several lines (A4); a test gate other than a bare `#[cfg(test)]` line, e.g.
@@ -49,6 +51,8 @@ current layout — moving `shell/` to the top-level bucket (F0) must update
 built in a variable or another component and rendered inside a form is flagged (name
 its form, or write it in place); one a portal renders outside the form it is written
 in is not; a `<form>` closes at the first `</form>` after it.
+A10 reads `vi.mock("@/ui/components…")` only: a `vi.doMock` or a relative path into
+`ui/` passes unseen.
 
 The allowlist is a ratchet: a count above its recorded value fails, a count
 below it fails too until `--write-allowlist` lowers the record. Nothing is
@@ -85,6 +89,9 @@ LITERAL_ATTRIBUTE = re.compile(r'(?<![\w-])(aria-label|placeholder|title|label)=
 # A9 — the tags that can submit a form, and their submit type.
 SUBMIT_CAPABLE = ("Button", "IconButton", "button")
 SUBMIT = re.compile(r"""\btype=(?:"submit"|\{\s*"submit"\s*\})""")
+# A10 — a `vi.mock` of a `ui/` module; the snackbar store is a side-effect sink, not a rendered component.
+MOCKED_UI = re.compile(r"""vi\.mock\(\s*["'](@/ui/components[^"']*)["']""")
+UI_MOCKS_ALLOWED = ("@/ui/components/snackbar",)
 IMPORT = re.compile(r'(?:from\s+|import\()\s*"([^"]+)"')
 # A8 — the kinds of feature `.ts` file that render, hold UI state or talk to the backend.
 DISPLAY_FILE = re.compile(r"^(index|gateway|types)\.ts$|[sS]tore\.ts$|\.types\.ts$|\.styles\.ts$|[pP]resenter\.ts$")
@@ -361,6 +368,26 @@ def a9_submit_names_its_form() -> list[str]:
     return hits
 
 
+def mocked_ui_components(source: str) -> list[int]:
+    """Lines of the `vi.mock` calls that replace a rendered `ui/` component (A10)."""
+    source = code_only(source)
+    return [
+        source.count("\n", 0, match.start()) + 1
+        for match in MOCKED_UI.finditer(source)
+        if match.group(1) not in UI_MOCKS_ALLOWED
+    ]
+
+
+def a10_tests_render_the_real_ui() -> list[str]:
+    hits = []
+    for path in sorted(FRONTEND.rglob("*.ts*")):
+        if path.suffix not in (".ts", ".tsx") or not is_test(path) or "node_modules" in path.parts:
+            continue
+        for number in mocked_ui_components(path.read_text(encoding="utf-8")):
+            hits.append(f"A10 {rel(path)}:{number}: a test replaces a rendered ui/ component — render the real one (#820)")
+    return hits
+
+
 def is_logic_file(path: Path) -> bool:
     """True for a feature `.ts` file that is none of the display kinds (A8)."""
     if path.suffix != ".ts" or is_test(path) or "__fixtures__" in path.parts:
@@ -490,6 +517,7 @@ def main() -> int:
     )
     hits += ratchet_files("A8", state["frontend_logic_files"], recorded.get("frontend_logic_files", []))
     hits += a9_submit_names_its_form()
+    hits += a10_tests_render_the_real_ui()
     hits += ratchet_counts(
         "B18", "lines importing another use case", state["use_case_imports"], recorded.get("use_case_imports", {})
     )
@@ -503,7 +531,7 @@ def main() -> int:
             print(f"   {hit}")
         return 1
     print(
-        "✅ architecture check: A1–A9, B18 and B24 hold (frozen debt: "
+        "✅ architecture check: A1–A10, B18 and B24 hold (frozen debt: "
         f"{sum(recorded.get('commands_outside_gateways', {}).values())} gateway bypasses, "
         f"{len(recorded.get('cross_feature_imports', []))} cross-feature imports, "
         f"{sum(recorded.get('missing_ids', {}).values())} id-less tags, "
