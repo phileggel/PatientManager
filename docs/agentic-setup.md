@@ -55,8 +55,6 @@ reads each generic piece against its line. A piece is a list item opened by its 
   here per piece, one ceiling per guide. Never: judges what a document says.
 - `scripts/privacy-check.py` — keeps private data out of logs, files and commit
   messages. Never: prints the data it found.
-- `scripts/review-stop-reason.py` — why a reviewer session stopped in CI. Never: fails its job.
-- `scripts/review-criticals.py` — a report's critical count. Never: counts a report with no count as clean.
 - `scripts/usage_log.py` — one line per run of a tool, locally. Never: in CI, nor the data.
 - `scripts/usage-log.sh` — the same line for a shell script. Never: changes its exit code.
 
@@ -74,8 +72,6 @@ reads each generic piece against its line. A piece is a list item opened by its 
 The pieces only this repository has: the tools of its build.
 
 - `.claude/hooks/session-start.sh` — installs a web session's toolchain. Never: the app's data.
-- `.claude/hooks/review-report-required.sh` — sends a CI reviewer back to save its
-  report. Never: a local session, or a second time.
 - `scripts/start-app.sh` — starts the application in development mode. Never: touches the installed application's data.
 - `scripts/publish-release.sh` — the owner publishes the newest draft, its tag and run checked, on a yes. Never: run by the agent, or without a terminal.
 - `scripts/core-without-tauri.sh` — proves the core builds without the desktop shell

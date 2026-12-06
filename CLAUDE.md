@@ -12,7 +12,7 @@ After cloning: `git config core.hooksPath .githooks` — the hooks refuse a comm
 - The **agent** files the issues of every kind (GitHub issues on this project board — no commit touches the backlog), does the task end to end and merges on green. No pull request waits for a human.
 - The **harness** (`just harness` locally, the required checks in CI) proves the code.
 
-A question only the human can answer is never guessed: headless, it goes on the issue with `needs-owner`; in chat, through `AskUserQuestion`, one per call, with the context to answer it cold — before the work, and during it for what that reading could not show (`method.md` § 2). A trivial choice is the agent's, only an ambiguity or a deep choice the owner's; state assumptions and name what is unclear.
+A question only the human can answer is never guessed: it goes through `AskUserQuestion`, one per call, with the context to answer it cold — before the work, and during it for what that reading could not show (`method.md` § 2). A trivial choice is the agent's, only an ambiguity or a deep choice the owner's; state assumptions and name what is unclear.
 
 ## Core rules
 
@@ -32,7 +32,7 @@ A question only the human can answer is never guessed: headless, it goes on the 
 
 ## Opening and closing a piece of work
 
-**Opening brief** — four lines before the first edit (first message in chat; top of the PR body headless):
+**Opening brief** — four lines before the first edit, in the first message:
 
     **Task**     — the issue (ticket #123) or the request, in one line
     **Scope**    — the commit type and the layers (backend / frontend / E2E / docs / CI)
@@ -43,7 +43,7 @@ A question only the human can answer is never guessed: headless, it goes on the 
 
 ## Where things are
 
-- **Workflow**: `/app:run-entry` runs one task end to end (`loop.md` § 1); `just run-entry` does it headless. `/flow:plan-batch` proposes the batch; the human approves it in chat. `/app:run-batch` runs it.
+- **Workflow**: `/app:run-entry` runs one task end to end (`loop.md` § 1). `/flow:plan-batch` proposes the batch; the human approves it in chat. `/app:run-batch` runs it.
 - **Before implementing**, read the rules for the layers touched (`.claude/rules/` brings them in when a matching file is read; a new file triggers nothing, so this list is the fallback) — backend (`backend-rules`, `error-model`, `ddd-reference`), frontend (`frontend-rules`, `i18n-rules`, `visual-proof-rules`), E2E (`e2e-rules`), any test (`test-rules`), commits (`commit-rules`), a spec, contract or ADR (the `README.md` of `docs/spec/`, `docs/contracts/`, `docs/adr/`). When a rule changes, its doc changes in the same PR.
 - **Source docs** change in the task's PR: the spec, the contract, an ADR only for a hard technical choice (a functional decision goes in the spec or the glossary), `ARCHITECTURE.md` for a new module.
 - **Vocabulary**: `docs/ubiquitous-language.md` — the domain terms only: names the code gives its types, methods and properties, which the specs' rules share; a screen label is none (its header). Confirmed before use in code, specs, comments and logs; never extend a discrepant one. Give it to every reviewer you launch, with the branch and the spec — never a description of the change.
