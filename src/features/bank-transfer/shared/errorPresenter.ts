@@ -72,6 +72,7 @@ export function formatBankManualMatchError(err: BankManualMatchError): {
     case "ProtectedTechnicalAccount":
     case "BankAccountHoldsBankEntries":
     // --- FundError domain invariants (not expected in this flow) ---
+    case "FundPaymentGroupInvalid":
     case "FundInvalid":
     case "FundNotFound":
     case "IdentifierAlreadyUsed":

@@ -24,6 +24,7 @@ import { ProcedureSelectionModal } from "../select_procedure_modal/SelectProcedu
 import { useEditFundPaymentModal } from "./useEditFundPaymentModal";
 
 const EMPTY_IDS: string[] = [];
+const PROCEDURES_ERROR_ID = "fund-payment-edit-procedures-error";
 
 export interface EditFundPaymentModalProps {
   isOpen: boolean;
@@ -44,6 +45,7 @@ export function EditFundPaymentModal({
   const {
     paymentDate,
     setPaymentDate,
+    errors,
     listedProcedures,
     proceduresForModal,
     selectedIds,
@@ -150,6 +152,7 @@ export function EditFundPaymentModal({
             value={paymentDate}
             onChange={(e) => setPaymentDate(e.target.value)}
             disabled={loading || isReadOnly}
+            error={errors.paymentDate}
           />
 
           {/* Section: Current procedures */}
@@ -166,11 +169,19 @@ export function EditFundPaymentModal({
                 {t("edit.no_procedures")}
               </p>
             ) : (
-              <div className="bg-m3-surface-container rounded-xl overflow-hidden">
+              <div
+                className="bg-m3-surface-container rounded-xl overflow-hidden"
+                aria-describedby={errors.procedures ? PROCEDURES_ERROR_ID : undefined}
+              >
                 <div className="max-h-64 overflow-y-auto">
                   {listedProcedures.map(renderProcedureRow)}
                 </div>
               </div>
+            )}
+            {errors.procedures && (
+              <p id={PROCEDURES_ERROR_ID} role="alert" className="text-xs text-m3-error ml-1">
+                {errors.procedures}
+              </p>
             )}
           </section>
 
@@ -227,7 +238,7 @@ export function EditFundPaymentModal({
                 variant="primary"
                 size="sm"
                 loading={loading}
-                disabled={loading || !paymentDate.trim() || selectedIds.size === 0}
+                disabled={loading}
               >
                 {t("edit.update")}
               </Button>

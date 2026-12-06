@@ -120,6 +120,7 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
       return { key: "fund-payment-match:errors.database_error" };
 
     // --- FundError domain invariants (not expected in this flow) ---
+    case "FundPaymentGroupInvalid":
     case "FundInvalid":
     case "FundNotFound":
     case "IdentifierAlreadyUsed":

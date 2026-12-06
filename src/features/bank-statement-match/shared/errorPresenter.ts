@@ -39,6 +39,7 @@ export function formatBankStatementError(err: BankStatementReconciliationError):
     case "BankAccountHoldsBankEntries":
     case "TransferNotFound":
     // --- FundError (reachable via read_all_funds / read_all_groups) ---
+    case "FundPaymentGroupInvalid":
     case "FundInvalid":
     case "FundIdEmpty":
     case "TotalAmountNotPositive":

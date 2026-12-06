@@ -110,6 +110,7 @@ export function presentReconciliationError(err: BankStatementReconciliationError
     case "BankAccountHoldsBankEntries":
     case "TransferNotFound":
     // --- FundError ---
+    case "FundPaymentGroupInvalid":
     case "FundInvalid":
     case "FundNotFound":
     case "IdentifierAlreadyUsed":

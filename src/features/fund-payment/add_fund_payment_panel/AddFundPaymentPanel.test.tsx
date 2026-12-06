@@ -1,9 +1,12 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Fund } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
+import { createFundPayment } from "../gateway";
 import { AddFundPaymentPanel } from "./AddFundPaymentPanel";
+
+vi.mock("../gateway", () => ({ createFundPayment: vi.fn() }));
 
 const mockFunds: Fund[] = [
   {
@@ -24,6 +27,31 @@ describe("AddFundPaymentPanel", () => {
   beforeEach(() => {
     // Setup store with mock funds
     useCacheStore.setState({ funds: mockFunds });
+  });
+
+  it("FPM-200: « Créer le paiement » is enabled on an empty form", () => {
+    render(<AddFundPaymentPanel />);
+
+    expect(screen.getByRole("button", { name: /Create Payment/i })).toBeEnabled();
+  });
+
+  it("FPM-200b: the procedures refusal takes the hint's place, tied to its button", async () => {
+    vi.mocked(createFundPayment).mockResolvedValue({
+      success: false,
+      error: { code: "FundPaymentGroupInvalid", reasons: ["NothingSelected"] },
+    });
+    render(<AddFundPaymentPanel />);
+    expect(screen.getByText("No procedures selected yet.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Create Payment/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Please select at least one procedure",
+    );
+    expect(screen.queryByText("No procedures selected yet.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Select procedures/i })).toHaveAccessibleDescription(
+      "Please select at least one procedure",
+    );
   });
 
   it("renders form with fund selector and date picker", () => {

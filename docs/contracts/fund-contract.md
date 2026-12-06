@@ -1,8 +1,8 @@
 # Contract — Fund
 
 > Domain: fund
-> Backend module: context/fund; `delete_fund` in use_cases/procedure_orchestration
-> Last updated by: `procedure-orchestration` spec, PRO-291 (#590), 2026-11-08
+> Backend module: context/fund; `delete_fund` in use_cases/procedure_orchestration; the group commands in use_cases/fund_payment_manual_management
+> Last updated by: `fund-payment-manual-match` spec, FPM-200, FPM-300A, FPM-300B (#352), 2026-12-06
 
 ## Commands
 
@@ -60,29 +60,29 @@ Returns all fund-payment groups with their lines and derived `is_locked` state. 
 
 ---
 
-### `create_fund_payment_group` — FPM R3, R4, R5, R8
+### `create_fund_payment_group` — FPM-200, R4, R5, R8
 
-Creates a fund-payment group with the given procedures. Validates that fund, date, and at least one procedure are provided (FPM R3). Computes `total_amount` as the sum of `procedure_amount` of selected procedures (FPM R4). Each added procedure moves to `Reconciliated`; `confirmed_payment_date` is set to the group payment date; `actual_payment_amount` is set to the procedure amount (FPM R8).
+Creates a fund-payment group with the given procedures. Refuses a missing fund, a missing or invalid payment date and an empty selection, all at once, and writes nothing then (FPM-200); a date with a one-digit month or day is stored as `YYYY-MM-DD`. An unknown fund or procedure, or a blank procedure id, is not judged yet (#548): it answers `DatabaseError`. Computes `total_amount` as the sum of `billed_amount` of selected procedures (FPM R4). Each added procedure moves to `Reconciled`; `fund_reconciliation_date` is set to the group payment date; `paid_amount` is set to the procedure amount (FPM R8).
 
 - **Args:** `fund_id: String, payment_date: String, procedure_ids: Vec<String>`
 - **Returns:** `FundPaymentGroup`
-- **Errors:** `FundNotFound`, `ProcedureNotFound`, `ProcedureNotInCreatedStatus`, `NoProceduresSelected`, `InvalidDateFormat`
+- **Errors:** `FundPaymentGroupInvalid { reasons }` (FPM-200), `DatabaseError`
 
 ---
 
-### `update_fund_payment_group_with_procedures` — FPM R4, R6, R7, R8, R9
+### `update_fund_payment_group_with_procedures` — FPM-300A, FPM-300B, R4, R6, R7, R8, R9
 
-Updates the payment date and/or procedure composition of an existing group. Removed procedures revert to `Created` (FPM R7); added procedures move to `Reconciliated` (FPM R8). Total recomputed (FPM R4). Blocked if the group is `BankPayed` (FPM R9).
+Updates the payment date and/or procedure composition of an existing group. Removed procedures revert to `Created` (FPM R7); added procedures move to `Reconciled` (FPM R8). Total recomputed (FPM R4). The date is read and stored as `create_fund_payment_group` says. Refuses a missing or invalid payment date and an empty selection, all at once (FPM-300A), an unknown group, and a group `BankPaid` (FPM R9); the field refusals and `GroupLocked` come in either order (#352), `PaymentGroupNotFound` before `GroupLocked`; the code judges the form first today. A date (in its stored form) and procedures (as a set, order aside) equal to the stored group's are answered `Unchanged`, decided after `PaymentGroupNotFound` and `GroupLocked`, before any write: nothing written, no event published (FPM-300B). An unknown procedure is not judged yet (#548): it answers `DatabaseError`, a blank procedure id `LineProcedureIdEmpty`, the procedures possibly written already.
 
 - **Args:** `group_id: String, payment_date: String, procedure_ids: Vec<String>`
-- **Returns:** `FundPaymentGroup`
-- **Errors:** `GroupNotFound`, `GroupLocked`, `ProcedureNotFound`, `ProcedureNotInCreatedStatus`, `InvalidDateFormat`
+- **Returns:** `FundPaymentGroupEdit`
+- **Errors:** `FundPaymentGroupInvalid { reasons }` (FPM-300A), `PaymentGroupNotFound { fund_payment_group_id }`, `GroupLocked`, `LineProcedureIdEmpty` (#548), `DatabaseError`
 
 ---
 
 ### `delete_fund_payment_group` — FPM R9, R11, REF-240
 
-Really deletes the group and its lines, and resets all linked procedures to `Created`, clearing their `fund_reconciliation_date` and `paid_amount`. Blocked if the group is `BankPayed` (FPM R9). Also rejects deletion of a group whose `origin` is `Refund` (REF-240), whoever calls the use case.
+Really deletes the group and its lines, and resets all linked procedures to `Created`, clearing their `fund_reconciliation_date` and `paid_amount`. Blocked if the group is `BankPaid` (FPM R9). Also rejects deletion of a group whose `origin` is `Refund` (REF-240), whoever calls the use case.
 
 - **Args:** `group_id: String`
 - **Returns:** `()`
@@ -103,6 +103,21 @@ struct Fund {
 // One per invalid field of a fund form, inside `FundInvalid { reasons }`
 enum FundInvalidReason { IdentifierEmpty, NameEmpty }
 
+// FPM-200, FPM-300A — one per refused field, inside `FundPaymentGroupInvalid { reasons }`;
+// at most one of DateMissing / DateInvalid
+enum FundPaymentGroupInvalidReason {
+    FundMissing,      // empty or blank; creation only
+    DateMissing,      // empty or blank
+    DateInvalid,      // not a valid YYYY-MM-DD date; a one-digit month or day is accepted
+    NothingSelected,  // no procedure
+}
+
+// FPM-300B — what an edit did; wire: { outcome: "Updated", group } | { outcome: "Unchanged" }
+enum FundPaymentGroupEdit {
+    Updated { group: FundPaymentGroup },
+    Unchanged,  // nothing written, no event published
+}
+
 // FPM R10 — a fund-payment group aggregate
 struct FundPaymentGroup {
     id: String,
@@ -111,7 +126,7 @@ struct FundPaymentGroup {
     total_amount: i64,      // sum of procedure amounts; recomputed on every change (FPM R4)
     lines: Vec<FundPaymentLine>,
     status: FundPaymentGroupStatus,
-    is_locked: bool,        // derived from status; true when BankPayed (FPM R10)
+    is_locked: bool,        // derived from status; true when BankPaid (FPM R10)
     origin: GroupOrigin,    // set once at creation (REF-240)
 }
 
@@ -124,22 +139,25 @@ struct FundPaymentLine {
     procedure_id: String,
 }
 
+// wire: "ACTIVE" | "BANK_PAID"
 enum FundPaymentGroupStatus {
-    Active,    // editable
-    BankPayed, // locked — a bank transfer has been confirmed for this group
+    Active,   // editable
+    BankPaid, // locked — a bank transfer has been confirmed for this group
 }
 ```
 
 ## Events
 
-| Event              | Trigger                                                                                                                                                    |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ProcedureUpdated` | After `create_fund_payment_group`, `update_fund_payment_group_with_procedures`, `delete_fund_payment_group` — procedure statuses and payment fields change |
-| `FundUpdated`      | After `add_fund`, `update_fund`, `delete_fund`                                                                                                             |
-| `PatientUpdated`   | After `delete_fund` (PRO-290)                                                                                                                              |
+| Event                     | Trigger                                                                                                                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ProcedureUpdated`        | After `create_fund_payment_group`, `update_fund_payment_group_with_procedures`, `delete_fund_payment_group` — procedure statuses and payment fields change; none after a refusal or an edit answered `Unchanged` |
+| `FundPaymentGroupUpdated` | After `create_fund_payment_group`, `update_fund_payment_group_with_procedures`, `delete_fund_payment_group`; none after a refusal or an edit answered `Unchanged`                                                |
+| `FundUpdated`             | After `add_fund`, `update_fund`, `delete_fund`                                                                                                                                                                   |
+| `PatientUpdated`          | After `delete_fund` (PRO-290)                                                                                                                                                                                    |
 
 ## Changelog
 
+- 2026-12-06 — Modified by `fund-payment-manual-match` spec (FPM-200, FPM-300A, FPM-300B, #352): `create_fund_payment_group` and `update_fund_payment_group_with_procedures` refuse every invalid field at once (`FundPaymentGroupInvalid { reasons }`); the edit returns `FundPaymentGroupEdit`, `Unchanged` for an edit that changes nothing. Errors listed as the code sends them: `FundNotFound`, `ProcedureNotFound`, `ProcedureNotInCreatedStatus`, `NoProceduresSelected` and `InvalidDateFormat` were never sent and are gone; `PaymentGroupNotFound { fund_payment_group_id }`, `DatabaseError` and, on the update, `LineProcedureIdEmpty` (#548) are listed; `BankPayed` corrected to `BankPaid`, as the wire sends `BANK_PAID`.
 - 2026-11-07 — Modified by `fund-payment-manual-match` spec (FPM-400, #586): `delete_fund_payment_group` really deletes the group; no signature change.
 - 2026-11-02 — Modified by `fund-payment-manual-match` spec (FPM-400, #585): `delete_fund_payment_group` really deletes the group's lines; no signature change.
 - 2026-10-18 — Modified by `overpayment` spec (REF-240, ticket #355): `FundPaymentGroup` carries `origin` (`GroupOrigin`); `delete_fund_payment_group` answers `RefundGroupProtected` from the use case, its errors listed as the code sends them

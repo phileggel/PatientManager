@@ -1,4 +1,5 @@
-use chrono::NaiveDate;
+use serde::Serialize;
+use specta::Type;
 use std::sync::Arc;
 
 use crate::context::fund::{FundError, FundPaymentGroup, FundPaymentService};
@@ -7,6 +8,16 @@ use crate::shared::event_bus::{EventBus, FundPaymentGroupUpdated, ProcedureUpdat
 use crate::shared::logger::BACKEND;
 
 use super::error::{FundPaymentManualManagementError, FundPaymentManualManagementTask};
+
+/// What an edit of a fund payment group did (FPM-300B).
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(tag = "outcome")]
+pub enum FundPaymentGroupEdit {
+    /// The group was written.
+    Updated { group: FundPaymentGroup },
+    /// The date and the procedures equal the stored ones: nothing written.
+    Unchanged,
+}
 
 /// Orchestrator for manual CRUD on fund payment groups (FundPaymentManager page)
 ///
@@ -60,6 +71,12 @@ impl FundPaymentManualManagementOrchestrator {
             "Creating manual fund payment group"
         );
 
+        // FPM-200 — every refused field at once, before anything is read or written;
+        // the date is stored in full (`2026-3-5` → `2026-03-05`).
+        let parsed_payment_date =
+            FundPaymentGroup::read_form(Some(&fund_id), &payment_date, procedure_ids.len())?;
+        let payment_date = parsed_payment_date.format("%Y-%m-%d").to_string();
+
         // Step 1: Load procedures and calculate total_amount (R4)
         let procedures = self
             .procedure_service
@@ -67,9 +84,6 @@ impl FundPaymentManualManagementOrchestrator {
             .await?;
 
         let total_amount: i64 = procedures.iter().map(|p| p.billed_amount).sum();
-
-        let parsed_payment_date = NaiveDate::parse_from_str(&payment_date, "%Y-%m-%d")
-            .map_err(|_| FundError::InvalidPaymentDateFormat)?;
 
         // Step 2: Create the group (silent — we publish at the end)
         let group = self
@@ -123,7 +137,7 @@ impl FundPaymentManualManagementOrchestrator {
         group_id: String,
         payment_date: String,
         new_procedure_ids: Vec<String>,
-    ) -> Result<FundPaymentGroup, FundPaymentManualManagementError> {
+    ) -> Result<FundPaymentGroupEdit, FundPaymentManualManagementError> {
         tracing::info!(
             target: BACKEND,
             group_id = %group_id,
@@ -131,6 +145,12 @@ impl FundPaymentManualManagementOrchestrator {
             procedure_count = new_procedure_ids.len(),
             "Updating manual fund payment group"
         );
+
+        // FPM-300A — every refused field at once, before anything is read; an
+        // edit keeps its fund (FPM-300).
+        let parsed_payment_date =
+            FundPaymentGroup::read_form(None, &payment_date, new_procedure_ids.len())?;
+        let payment_date = parsed_payment_date.format("%Y-%m-%d").to_string();
 
         // Step 1: Load existing group
         let group = self
@@ -159,6 +179,12 @@ impl FundPaymentManualManagementOrchestrator {
 
         if is_locked {
             return Err(FundPaymentManualManagementTask::GroupLocked.into());
+        }
+
+        // FPM-300B — nothing written, no event published.
+        if group.is_unchanged_by(parsed_payment_date, &new_procedure_ids) {
+            tracing::info!(target: BACKEND, group_id = %group_id, "Fund payment group edit changes nothing");
+            return Ok(FundPaymentGroupEdit::Unchanged);
         }
 
         // Step 2: Detect removed and added procedure IDs
@@ -199,9 +225,6 @@ impl FundPaymentManualManagementOrchestrator {
 
         // Step 4: Set added procedures → Reconciled (R8)
         if !added_ids.is_empty() {
-            let parsed_payment_date = NaiveDate::parse_from_str(&payment_date, "%Y-%m-%d")
-                .map_err(|_| FundError::InvalidPaymentDateFormat)?;
-
             let added_procedures = self
                 .procedure_service
                 .read_procedures_by_ids(added_ids.clone())
@@ -261,7 +284,9 @@ impl FundPaymentManualManagementOrchestrator {
             .event_bus
             .publish::<FundPaymentGroupUpdated>(FundPaymentGroupUpdated);
 
-        Ok(updated_group)
+        Ok(FundPaymentGroupEdit::Updated {
+            group: updated_group,
+        })
     }
 
     /// Delete a fund payment group and clean up associated procedures
@@ -463,7 +488,7 @@ mod tests {
             .update_group(
                 "nonexistent-group".to_string(),
                 "2026-01-15".to_string(),
-                vec![],
+                vec!["proc-1".to_string()],
             )
             .await;
         assert!(

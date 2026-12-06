@@ -1,9 +1,11 @@
+use std::collections::HashSet;
+
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
 
-use crate::context::fund::error::{FundError, FundInvalidReason};
+use crate::context::fund::error::{FundError, FundInvalidReason, FundPaymentGroupInvalidReason};
 
 /// Fund aggregate root
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -271,6 +273,51 @@ impl FundPaymentGroup {
     pub fn revert_bank_payment(&mut self) {
         self.status = FundPaymentGroupStatus::Active;
         self.is_locked = false;
+    }
+
+    /// What a fund payment form sent, as the domain reads it (FPM-200,
+    /// FPM-300A): the payment date parsed, or every refused field at once.
+    /// The fund is judged only when the form sends one (`Some`): a creation.
+    pub fn read_form(
+        fund_id: Option<&str>,
+        payment_date: &str,
+        selected_count: usize,
+    ) -> Result<NaiveDate, FundError> {
+        let mut reasons = Vec::new();
+        if fund_id.is_some_and(|id| id.trim().is_empty()) {
+            reasons.push(FundPaymentGroupInvalidReason::FundMissing);
+        }
+        let date = payment_date.trim();
+        // FPM-200 — four-digit year, then a month and a day of one or two digits
+        // (the bank entry forms read theirs alike, BSM-020): chrono alone would
+        // also take a short year, a sign or inner spaces.
+        let shaped = matches!(
+            date.split('-').map(str::len).collect::<Vec<_>>().as_slice(),
+            [4, 1..=2, 1..=2]
+        );
+        let parsed = (shaped && date.chars().all(|c| c.is_ascii_digit() || c == '-'))
+            .then(|| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
+            .flatten();
+        if date.is_empty() {
+            reasons.push(FundPaymentGroupInvalidReason::DateMissing);
+        } else if parsed.is_none() {
+            reasons.push(FundPaymentGroupInvalidReason::DateInvalid);
+        }
+        if selected_count == 0 {
+            reasons.push(FundPaymentGroupInvalidReason::NothingSelected);
+        }
+        match parsed {
+            Some(date) if reasons.is_empty() => Ok(date),
+            _ => Err(FundError::FundPaymentGroupInvalid { reasons }),
+        }
+    }
+
+    /// FPM-300B — an edit to the same date and the same procedures, in any
+    /// order, changes nothing.
+    pub fn is_unchanged_by(&self, payment_date: NaiveDate, procedure_ids: &[String]) -> bool {
+        let stored: HashSet<&str> = self.lines.iter().map(|l| l.procedure_id.as_str()).collect();
+        let sent: HashSet<&str> = procedure_ids.iter().map(String::as_str).collect();
+        self.payment_date == payment_date && stored == sent
     }
 
     fn parse_payment_date(payment_date: &str) -> Result<NaiveDate, FundError> {
@@ -766,5 +813,76 @@ mod tests {
             matches!(result, Err(FundError::LineProcedureIdEmpty)),
             "{result:?}"
         );
+    }
+
+    // --- FundPaymentGroup::read_form (FPM-200, FPM-300A) ---
+
+    fn form_reasons(result: Result<NaiveDate, FundError>) -> Vec<FundPaymentGroupInvalidReason> {
+        match result {
+            Err(FundError::FundPaymentGroupInvalid { reasons }) => reasons,
+            other => panic!("expected FundPaymentGroupInvalid, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn fpm_200_read_form_gives_every_refused_field_at_once() {
+        assert_eq!(
+            form_reasons(FundPaymentGroup::read_form(Some(" "), "", 0)),
+            vec![
+                FundPaymentGroupInvalidReason::FundMissing,
+                FundPaymentGroupInvalidReason::DateMissing,
+                FundPaymentGroupInvalidReason::NothingSelected,
+            ]
+        );
+    }
+
+    #[test]
+    fn fpm_200_read_form_refuses_a_date_that_does_not_exist_or_is_misshapen() {
+        for date in [
+            "2026-02-31",
+            "26-01-15",
+            "2026-01-15x",
+            "2026 -1-15",
+            "15/01/2026",
+        ] {
+            assert_eq!(
+                form_reasons(FundPaymentGroup::read_form(Some("fund-1"), date, 1)),
+                vec![FundPaymentGroupInvalidReason::DateInvalid],
+                "{date}"
+            );
+        }
+    }
+
+    #[test]
+    fn fpm_200_read_form_accepts_a_one_digit_month_and_day() {
+        assert_eq!(
+            FundPaymentGroup::read_form(Some("fund-1"), " 2026-3-5 ", 1).unwrap(),
+            NaiveDate::from_ymd_opt(2026, 3, 5).unwrap()
+        );
+    }
+
+    #[test]
+    fn fpm_300a_read_form_does_not_judge_an_edit_s_fund() {
+        assert_eq!(
+            form_reasons(FundPaymentGroup::read_form(None, "2026-01-15", 0)),
+            vec![FundPaymentGroupInvalidReason::NothingSelected]
+        );
+        assert!(FundPaymentGroup::read_form(None, "2026-01-15", 2).is_ok());
+    }
+
+    #[test]
+    fn fpm_300b_an_edit_to_the_same_date_and_procedures_in_any_order_changes_nothing() {
+        let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let g = FundPaymentGroup::new(
+            "fund-1".to_string(),
+            "2026-01-15".to_string(),
+            10000,
+            ids(&["p1", "p2"]),
+        )
+        .unwrap();
+        let date = NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
+        assert!(g.is_unchanged_by(date, &ids(&["p2", "p1"])));
+        assert!(!g.is_unchanged_by(date, &ids(&["p1"])));
+        assert!(!g.is_unchanged_by(date.succ_opt().unwrap(), &ids(&["p1", "p2"])));
     }
 }

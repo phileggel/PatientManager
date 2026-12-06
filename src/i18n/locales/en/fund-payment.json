@@ -20,6 +20,7 @@
     "select_fund": "Select a fund",
     "fund_required": "Fund is required",
     "payment_date_required": "Payment date is required",
+    "payment_date_invalid": "This date does not exist.",
     "procedures_required": "Please select at least one procedure"
   },
   "list": {
@@ -76,8 +77,6 @@
     "success": "Announced payment updated successfully",
     "section_current": "Current procedures",
     "error_load_details": "Failed to load procedure details",
-    "error_date_required": "Please enter a payment date",
-    "error_procedure_required": "Please select at least one procedure",
     "error_unknown": "An unexpected error occurred",
     "locked_badge": "Locked — read only",
     "close": "Close"

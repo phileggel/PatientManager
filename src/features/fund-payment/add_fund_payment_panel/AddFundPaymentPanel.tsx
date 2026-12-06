@@ -8,6 +8,8 @@ import { useFormatters } from "@/ui/format/formatters";
 import { ProcedureSelectionModal } from "../select_procedure_modal/SelectProcedureModal";
 import { useAddFundPaymentPanel } from "./useAddFundPaymentPanel";
 
+const PROCEDURES_ERROR_ID = "fund-payment-add-procedures-error";
+
 /**
  * AddFundPaymentPanel - Smart Component
  *
@@ -23,7 +25,6 @@ import { useAddFundPaymentPanel } from "./useAddFundPaymentPanel";
  */
 export function AddFundPaymentPanel() {
   const { t } = useTranslation("fund-payment");
-  const { t: tc } = useTranslation("common");
   const { formatCurrency } = useFormatters();
 
   useEffect(() => {
@@ -53,8 +54,9 @@ export function AddFundPaymentPanel() {
     const result = await handleCreatePayment();
     if (result?.success) {
       toastService.show("success", t("add.success"));
-    } else {
-      toastService.show("error", result?.error || tc("error.unknown"));
+    } else if (result?.error) {
+      // FPM-200 — a refused field shows under it, not in a message.
+      toastService.show("error", result.error);
     }
   };
 
@@ -100,13 +102,20 @@ export function AddFundPaymentPanel() {
                 type="button"
                 onClick={handleOpenSelection}
                 disabled={isSubmitting}
+                aria-describedby={errors.procedures ? PROCEDURES_ERROR_ID : undefined}
                 variant="secondary"
                 className="flex-1"
               >
                 {hasSelection ? t("add.modify_selection") : t("add.select_procedures")}
               </Button>
               {errors.procedures && (
-                <p className="text-xs text-m3-error mt-1 ml-1">{errors.procedures}</p>
+                <p
+                  id={PROCEDURES_ERROR_ID}
+                  role="alert"
+                  className="text-xs text-m3-error mt-1 ml-1"
+                >
+                  {errors.procedures}
+                </p>
               )}
 
               {/* Selection summary - moved here, closer to select button */}
@@ -124,16 +133,19 @@ export function AddFundPaymentPanel() {
                   </span>
                 </div>
               ) : (
-                <p className="text-xs text-m3-on-surface-variant ml-1">
-                  {t("add.no_procedures_selected")}
-                </p>
+                /* FPM-200 — the refusal takes the hint's place. */
+                !errors.procedures && (
+                  <p className="text-xs text-m3-on-surface-variant ml-1">
+                    {t("add.no_procedures_selected")}
+                  </p>
+                )
               )}
             </div>
 
             <Button
               type="button"
               onClick={handleCreatePaymentWithFeedback}
-              disabled={isSubmitting || !selectedFundId || !paymentDate || !hasSelection}
+              disabled={isSubmitting}
               loading={isSubmitting}
               variant="primary"
               icon={<Plus size={18} />}

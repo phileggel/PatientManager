@@ -19,8 +19,8 @@ use chrono::NaiveDate;
 use patient_manager_app::{
     context::{
         fund::{
-            FundError, FundPaymentGroup, FundPaymentService, FundService,
-            SqliteFundPaymentRepository, SqliteFundRepository,
+            FundError, FundPaymentGroup, FundPaymentGroupInvalidReason, FundPaymentService,
+            FundService, SqliteFundPaymentRepository, SqliteFundRepository,
         },
         patient::{PatientService, SqlitePatientRepository},
         procedure::{
@@ -28,9 +28,10 @@ use patient_manager_app::{
             SqliteProcedureRepository, SqliteProcedureTypeRepository,
         },
     },
-    shared::event_bus::EventBus,
+    shared::event_bus::{EventBus, FundPaymentGroupUpdated, ProcedureUpdated},
     use_cases::fund_payment_manual_management::{
-        FundPaymentManualManagementError, FundPaymentManualManagementOrchestrator,
+        FundPaymentGroupEdit, FundPaymentManualManagementError,
+        FundPaymentManualManagementOrchestrator,
     },
 };
 use sqlx::sqlite::SqlitePoolOptions;
@@ -48,6 +49,7 @@ struct Ctx {
     fund_id: String,
     proc_type_id: String,
     pool: SqlitePool,
+    bus: Arc<EventBus>,
 }
 
 async fn build_ctx() -> Ctx {
@@ -81,7 +83,7 @@ async fn build_ctx() -> Ctx {
     let orchestrator = Arc::new(FundPaymentManualManagementOrchestrator::new(
         procedure_service.clone(),
         fund_payment_service.clone(),
-        bus,
+        bus.clone(),
     ));
 
     let patient = patient_service
@@ -108,6 +110,7 @@ async fn build_ctx() -> Ctx {
         fund_id: fund.id,
         proc_type_id: pt.id,
         pool,
+        bus,
     }
 }
 
@@ -184,21 +187,235 @@ async fn manual_create_with_valid_inputs_creates_group_and_reconciles() -> anyho
     Ok(())
 }
 
-/// FPM-200 — An unparseable payment date is rejected.
+/// The reasons of a form refusal, or a panic naming what came instead.
+fn refused<T: std::fmt::Debug>(
+    result: Result<T, FundPaymentManualManagementError>,
+) -> Vec<FundPaymentGroupInvalidReason> {
+    match result {
+        Err(FundPaymentManualManagementError::Fund(FundError::FundPaymentGroupInvalid {
+            reasons,
+        })) => reasons,
+        other => panic!("expected FundPaymentGroupInvalid, got {other:?}"),
+    }
+}
+
+/// The group an edit wrote, or a panic naming what came instead.
+fn written(edit: FundPaymentGroupEdit) -> FundPaymentGroup {
+    match edit {
+        FundPaymentGroupEdit::Updated { group } => group,
+        FundPaymentGroupEdit::Unchanged => panic!("expected Updated, got Unchanged"),
+    }
+}
+
+/// FPM-200b — A creation with nothing filled is refused for the fund, the
+/// date and the selection in one answer, and nothing is written.
 #[tokio::test]
-async fn manual_create_with_invalid_date_returns_error() -> anyhow::Result<()> {
+async fn fpm_200b_an_empty_creation_is_refused_for_every_field_at_once() -> anyhow::Result<()> {
     let ctx = build_ctx().await;
 
-    let result = ctx
-        .orchestrator
-        .create_group(ctx.fund_id.clone(), "not-a-date".to_string(), vec![])
-        .await;
+    let reasons = refused(
+        ctx.orchestrator
+            .create_group(String::new(), "  ".to_string(), vec![])
+            .await,
+    );
 
-    assert!(result.is_err());
-    assert!(result
-        .unwrap_err()
-        .to_string()
-        .contains("Invalid payment date"));
+    assert_eq!(
+        reasons,
+        vec![
+            FundPaymentGroupInvalidReason::FundMissing,
+            FundPaymentGroupInvalidReason::DateMissing,
+            FundPaymentGroupInvalidReason::NothingSelected,
+        ]
+    );
+    assert!(ctx.fund_payment_service.read_all_groups().await?.is_empty());
+    Ok(())
+}
+
+/// FPM-200a, FPM-200c — A fund set back to none, or a date cleared, is refused
+/// alone under its field; the rest of the form is kept, nothing is created.
+#[tokio::test]
+async fn fpm_200a_200c_a_missing_fund_or_date_is_refused_alone() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let proc_id = create_procedure(&ctx, 60_000, ProcedureStatus::Created).await;
+
+    let no_fund = refused(
+        ctx.orchestrator
+            .create_group(
+                String::new(),
+                "2026-11-20".to_string(),
+                vec![proc_id.clone()],
+            )
+            .await,
+    );
+    let no_date = refused(
+        ctx.orchestrator
+            .create_group(ctx.fund_id.clone(), String::new(), vec![proc_id])
+            .await,
+    );
+
+    assert_eq!(no_fund, vec![FundPaymentGroupInvalidReason::FundMissing]);
+    assert_eq!(no_date, vec![FundPaymentGroupInvalidReason::DateMissing]);
+    assert!(ctx.fund_payment_service.read_all_groups().await?.is_empty());
+    Ok(())
+}
+
+/// FPM-200d — A date February does not have is refused under the date; the
+/// selected procedure stays `Created`.
+#[tokio::test]
+async fn fpm_200d_a_date_that_does_not_exist_is_refused() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let proc_id = create_procedure(&ctx, 60_000, ProcedureStatus::Created).await;
+
+    let reasons = refused(
+        ctx.orchestrator
+            .create_group(
+                ctx.fund_id.clone(),
+                "2026-02-31".to_string(),
+                vec![proc_id.clone()],
+            )
+            .await,
+    );
+
+    assert_eq!(reasons, vec![FundPaymentGroupInvalidReason::DateInvalid]);
+    let procs = ctx
+        .procedure_service
+        .read_procedures_by_ids(vec![proc_id])
+        .await?;
+    assert!(matches!(procs[0].payment_status, ProcedureStatus::Created));
+    assert!(ctx.fund_payment_service.read_all_groups().await?.is_empty());
+    Ok(())
+}
+
+/// FPM-200 — A month or a day of one digit is accepted and kept as
+/// `YYYY-MM-DD`.
+#[tokio::test]
+async fn fpm_200_a_one_digit_month_and_day_are_kept_in_full() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let proc_id = create_procedure(&ctx, 60_000, ProcedureStatus::Created).await;
+
+    let group = ctx
+        .orchestrator
+        .create_group(ctx.fund_id.clone(), "2026-3-5".to_string(), vec![proc_id])
+        .await?;
+
+    assert_eq!(
+        group.payment_date,
+        NaiveDate::from_ymd_opt(2026, 3, 5).unwrap()
+    );
+    Ok(())
+}
+
+/// A stored group of two procedures to edit, dated 2026-01-15.
+async fn seeded_group(ctx: &Ctx) -> anyhow::Result<(FundPaymentGroup, String, String)> {
+    let proc_a = create_procedure(ctx, 60_000, ProcedureStatus::Created).await;
+    let proc_b = create_procedure(ctx, 40_000, ProcedureStatus::Created).await;
+    let group = ctx
+        .orchestrator
+        .create_group(
+            ctx.fund_id.clone(),
+            "2026-01-15".to_string(),
+            vec![proc_a.clone(), proc_b.clone()],
+        )
+        .await?;
+    Ok((group, proc_a, proc_b))
+}
+
+/// FPM-300Aa — An edit with its date cleared is refused under the date; the
+/// group stays as it was.
+#[tokio::test]
+async fn fpm_300aa_an_edit_without_a_date_is_refused() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, proc_a, proc_b) = seeded_group(&ctx).await?;
+
+    let reasons = refused(
+        ctx.orchestrator
+            .update_group(group.id.clone(), String::new(), vec![proc_a, proc_b])
+            .await,
+    );
+
+    assert_eq!(reasons, vec![FundPaymentGroupInvalidReason::DateMissing]);
+    let stored = ctx
+        .fund_payment_service
+        .read_group(&group.id)
+        .await?
+        .expect("group kept");
+    assert_eq!(
+        stored.payment_date,
+        NaiveDate::from_ymd_opt(2026, 1, 15).unwrap()
+    );
+    Ok(())
+}
+
+/// FPM-300Ab — An edit with every procedure unticked is refused under the
+/// list; both procedures stay in the group, `Reconciled`.
+#[tokio::test]
+async fn fpm_300ab_an_edit_with_nothing_selected_is_refused() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, proc_a, proc_b) = seeded_group(&ctx).await?;
+
+    let reasons = refused(
+        ctx.orchestrator
+            .update_group(group.id.clone(), "2026-01-15".to_string(), vec![])
+            .await,
+    );
+
+    assert_eq!(
+        reasons,
+        vec![FundPaymentGroupInvalidReason::NothingSelected]
+    );
+    let stored = ctx
+        .fund_payment_service
+        .read_group(&group.id)
+        .await?
+        .expect("group kept");
+    assert_eq!(stored.lines.len(), 2);
+    let procs = ctx
+        .procedure_service
+        .read_procedures_by_ids(vec![proc_a, proc_b])
+        .await?;
+    assert!(procs
+        .iter()
+        .all(|p| matches!(p.payment_status, ProcedureStatus::Reconciled)));
+    Ok(())
+}
+
+/// FPM-300Ba, FPM-300Bb — An edit with the same date and the same procedures,
+/// in another order and with a one-digit month and day, is answered
+/// unchanged: no event is published.
+#[tokio::test]
+async fn fpm_300b_an_edit_that_changes_nothing_is_answered_unchanged() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, proc_a, proc_b) = seeded_group(&ctx).await?;
+    let mut procedures_changed = ctx.bus.subscribe::<ProcedureUpdated>().unwrap();
+    let mut groups_changed = ctx.bus.subscribe::<FundPaymentGroupUpdated>().unwrap();
+
+    let same = ctx
+        .orchestrator
+        .update_group(
+            group.id.clone(),
+            "2026-01-15".to_string(),
+            vec![proc_a.clone(), proc_b.clone()],
+        )
+        .await?;
+    let reordered = ctx
+        .orchestrator
+        .update_group(
+            group.id.clone(),
+            "2026-1-15".to_string(),
+            vec![proc_b, proc_a],
+        )
+        .await?;
+
+    assert!(matches!(same, FundPaymentGroupEdit::Unchanged));
+    assert!(matches!(reordered, FundPaymentGroupEdit::Unchanged));
+    assert!(
+        procedures_changed.try_recv().is_err(),
+        "no ProcedureUpdated"
+    );
+    assert!(
+        groups_changed.try_recv().is_err(),
+        "no FundPaymentGroupUpdated"
+    );
     Ok(())
 }
 
@@ -231,7 +448,8 @@ async fn manual_update_remove_reverts_procedure_to_created() -> anyhow::Result<(
             "2026-01-15".to_string(),
             vec![proc_a.clone()],
         )
-        .await?;
+        .await
+        .map(written)?;
 
     assert_eq!(updated.total_amount, 70_000, "group total recomputed (R4)");
 
@@ -294,7 +512,8 @@ async fn manual_update_add_flips_procedure_to_reconciled() -> anyhow::Result<()>
             "2026-01-20".to_string(),
             vec![proc_existing, proc_new.clone()],
         )
-        .await?;
+        .await
+        .map(written)?;
 
     assert_eq!(updated.total_amount, 75_000, "group total recomputed (R4)");
 

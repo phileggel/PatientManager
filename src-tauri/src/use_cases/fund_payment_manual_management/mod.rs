@@ -16,4 +16,4 @@ pub mod error;
 pub mod orchestrator;
 
 pub use error::{FundPaymentManualManagementError, FundPaymentManualManagementTask};
-pub use orchestrator::FundPaymentManualManagementOrchestrator;
+pub use orchestrator::{FundPaymentGroupEdit, FundPaymentManualManagementOrchestrator};

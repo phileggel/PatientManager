@@ -20,6 +20,7 @@
     "select_fund": "Sélectionner une caisse",
     "fund_required": "La caisse est obligatoire",
     "payment_date_required": "La date de paiement est obligatoire",
+    "payment_date_invalid": "Cette date n'existe pas.",
     "procedures_required": "Veuillez sélectionner au moins un acte"
   },
   "list": {
@@ -76,8 +77,6 @@
     "success": "Paiement annoncé mis à jour avec succès",
     "section_current": "Actes en cours",
     "error_load_details": "Échec du chargement des détails des actes",
-    "error_date_required": "Veuillez saisir une date de paiement",
-    "error_procedure_required": "Veuillez sélectionner au moins un acte",
     "error_unknown": "Une erreur inattendue s'est produite",
     "locked_badge": "Verrouillé — lecture seule",
     "close": "Fermer"

@@ -54,8 +54,10 @@ export function formatFundError(err: FundError): {
         key: "fund:errors.payment_group_not_found",
         params: { id: err.fund_payment_group_id },
       };
-    // Raised by a bank entry's settlement only (BSM-037), never by the fund flows.
+    // Raised by a bank entry's settlement only (BSM-037), never by the fund flows;
+    // a fund payment form's refusals (FPM-200) belong to the fund-payment feature.
     case "BankPaymentAlreadyConfirmed":
+    case "FundPaymentGroupInvalid":
     case "DatabaseError":
       return { key: "fund:errors.database_error" };
   }
