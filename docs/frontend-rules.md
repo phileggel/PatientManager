@@ -136,6 +136,8 @@ Widget-local runtime state (snackbar internals) stays with its widget in `ui/com
 
 **F31** — An element carrying `truncate`, `line-clamp-*` or `text-ellipsis` MUST carry the full text it shows in `title` (owner, 2026-12-05, #810).
 
+**F32** — A submit button outside its `<form>` (a `Dialog` or `ModalContainer` footer) MUST name it with `form="<form id>"`: without it a click submits nothing (owner, 2026-12-05, #808, #819; `just arch-check` A9).
+
 **F25** — Primary interactive elements MUST render a stable `id` attribute: `aria-labelledby` and the E2E tests (E1–E4) rely on it.
 
 Scope (mandatory):

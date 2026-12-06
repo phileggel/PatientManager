@@ -25,13 +25,15 @@ the project docs already state (CLAUDE.md, docs/frontend-rules.md):
       presenter or a style file is a logic file: no new one may appear.
       Sorting a list by a clicked column and filtering it by a search box are
       display state and stay in hooks (owner, 2026-10-05)
+  A9  a submit button outside its `<form>` names it with `form=`, or a click
+      submits nothing (frontend-rules F32, #808)
   B18 a use case never imports another use case (`crate::use_cases::<other>`)
       outside its test modules (docs/backend-rules.md)
   B24 a use case names no sqlx type outside its test modules; its unit of work
       file, `sqlx_uow.rs`, is the one exception (B26)
 
 A1, A2, A6, A7, A8, B18 and B24 have debt today: it is frozen per file in the allowlist.
-A3, A4 and A5 hold everywhere and fail on the first violation.
+A3, A4, A5 and A9 hold everywhere and fail on the first violation.
 
 Known blind spots (line-based matching): a `Result<…, String>` wrapped over
 several lines (A4); a test gate other than a bare `#[cfg(test)]` line, e.g.
@@ -43,7 +45,10 @@ comment later on that line is kept rather than stripped (errs towards counting).
 A7 read string literals on purpose (A7 flags their text); a `<button` inside a
 string would be flagged by A5. The composition root is `features/shell/`, the
 current layout — moving `shell/` to the top-level bucket (F0) must update
-`COMPOSITION_ROOT` in the same change.
+`COMPOSITION_ROOT` in the same change. A9 reads the file's text: a submit button
+built in a variable or another component and rendered inside a form is flagged (name
+its form, or write it in place); one a portal renders outside the form it is written
+in is not; a `<form>` closes at the first `</form>` after it.
 
 The allowlist is a ratchet: a count above its recorded value fails, a count
 below it fails too until `--write-allowlist` lowers the record. Nothing is
@@ -77,6 +82,9 @@ RAW_INTERACTIVE = re.compile(r"<(button|input|select|textarea|a)[\s>/]")
 # are absent on purpose: they hold element ids, not text. `label` is the ui/
 # components' visible-label prop.
 LITERAL_ATTRIBUTE = re.compile(r'(?<![\w-])(aria-label|placeholder|title|label)="[^"]*[A-Za-z]{3,}')
+# A9 — the tags that can submit a form, and their submit type.
+SUBMIT_CAPABLE = ("Button", "IconButton", "button")
+SUBMIT = re.compile(r"""\btype=(?:"submit"|\{\s*"submit"\s*\})""")
 IMPORT = re.compile(r'(?:from\s+|import\()\s*"([^"]+)"')
 # A8 — the kinds of feature `.ts` file that render, hold UI state or talk to the backend.
 DISPLAY_FILE = re.compile(r"^(index|gateway|types)\.ts$|[sS]tore\.ts$|\.types\.ts$|\.styles\.ts$|[pP]resenter\.ts$")
@@ -287,8 +295,8 @@ def a5_no_raw_interactive() -> list[str]:
     return hits
 
 
-def opening_tags(source: str, names: tuple[str, ...]):
-    """Yield (line_number, component, tag_text) for each JSX opening tag of `names`."""
+def tag_spans(source: str, names: tuple[str, ...]):
+    """Yield (start, end, component) for each JSX opening tag of `names`, `end` past its `>`."""
     pattern = re.compile(r"<(%s)\b" % "|".join(names))
     for match in pattern.finditer(source):
         index = match.end()
@@ -302,7 +310,13 @@ def opening_tags(source: str, names: tuple[str, ...]):
             elif char == ">" and depth == 0:
                 break
             index += 1
-        yield source.count("\n", 0, match.start()) + 1, match.group(1), source[match.start() : index + 1]
+        yield match.start(), index + 1, match.group(1)
+
+
+def opening_tags(source: str, names: tuple[str, ...]):
+    """Yield (line_number, component, tag_text) for each JSX opening tag of `names`."""
+    for start, end, name in tag_spans(source, names):
+        yield source.count("\n", 0, start) + 1, name, source[start:end]
 
 
 def a6_missing_ids() -> dict[str, int]:
@@ -320,6 +334,31 @@ def a6_missing_ids() -> dict[str, int]:
             if not re.search(r"\bid=", tag) and "{..." not in tag:
                 counts[rel(path)] = counts.get(rel(path), 0) + 1
     return counts
+
+
+def submits_outside_form(source: str) -> list[int]:
+    """Lines of the submit buttons that sit in no `<form>` element and carry no `form=` (A9)."""
+    source = code_only(source)
+    forms = [(match.start(), source.find("</form>", match.start())) for match in re.finditer(r"<form\b", source)]
+    forms = [(start, len(source) if end < 0 else end) for start, end in forms]
+    lines = []
+    for start, end, _ in tag_spans(source, SUBMIT_CAPABLE):
+        tag = source[start:end]
+        if not SUBMIT.search(tag) or re.search(r"\bform=", tag):
+            continue
+        if not any(form_start < start < form_end for form_start, form_end in forms):
+            lines.append(source.count("\n", 0, start) + 1)
+    return lines
+
+
+def a9_submit_names_its_form() -> list[str]:
+    hits = []
+    for path in frontend_sources(FEATURES):
+        if path.suffix != ".tsx":
+            continue
+        for number in submits_outside_form(path.read_text(encoding="utf-8")):
+            hits.append(f"A9 {rel(path)}:{number}: a submit button outside its <form> — name it with form= (F32)")
+    return hits
 
 
 def is_logic_file(path: Path) -> bool:
@@ -450,6 +489,7 @@ def main() -> int:
         "A7", "literal attribute texts", state["literal_attributes"], recorded.get("literal_attributes", {})
     )
     hits += ratchet_files("A8", state["frontend_logic_files"], recorded.get("frontend_logic_files", []))
+    hits += a9_submit_names_its_form()
     hits += ratchet_counts(
         "B18", "lines importing another use case", state["use_case_imports"], recorded.get("use_case_imports", {})
     )
@@ -463,7 +503,7 @@ def main() -> int:
             print(f"   {hit}")
         return 1
     print(
-        "✅ architecture check: A1–A8, B18 and B24 hold (frozen debt: "
+        "✅ architecture check: A1–A9, B18 and B24 hold (frozen debt: "
         f"{sum(recorded.get('commands_outside_gateways', {}).values())} gateway bypasses, "
         f"{len(recorded.get('cross_feature_imports', []))} cross-feature imports, "
         f"{sum(recorded.get('missing_ids', {}).values())} id-less tags, "
