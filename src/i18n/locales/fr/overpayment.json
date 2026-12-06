@@ -36,7 +36,10 @@
   "error": {
     "create": "Échec de l'enregistrement du remboursement.",
     "cancel": "Échec de l'annulation du remboursement.",
-    "refund_date": "La date de remboursement est requise et ne doit pas être dans le futur.",
+    "refund_date_required": "La date de remboursement est requise.",
+    "refund_date_invalid": "Cette date n'existe pas.",
+    "refund_date_future": "La date ne doit pas être dans le futur.",
+    "refund_date_before_payment": "La date précède le paiement de l'acte.",
     "payment_method": "Le moyen de paiement est requis.",
     "bank_account": "Le compte bancaire est requis.",
     "reason_too_long": "Le motif ne doit pas dépasser 255 caractères."
@@ -47,7 +50,6 @@
     "invalid_refund_date": "Date de remboursement invalide.",
     "reason_too_long": "Le motif ne doit pas dépasser 255 caractères.",
     "transfer_type_rejected": "Ce moyen de paiement n'est pas accepté pour les remboursements.",
-    "bank_account_required": "Un compte bancaire est requis.",
     "bank_account_not_found": "Compte bancaire introuvable.",
     "source_has_no_fund": "L'acte source n'a pas de caisse associée.",
     "refund_record_not_found": "Aucun remboursement de trop-perçu trouvé pour cet acte.",

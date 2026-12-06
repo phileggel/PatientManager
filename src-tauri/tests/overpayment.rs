@@ -24,10 +24,13 @@ use patient_manager_app::{
     },
     shared::event_bus::EventBus,
     shared::uow::SqlxTransactionManager,
-    use_cases::overpayment::{CreateOverpaymentRequest, OverpaymentOrchestrator},
+    use_cases::overpayment::{
+        error::{OverpaymentInvalidReason, OverpaymentTask},
+        CreateOverpaymentRequest, OverpaymentError, OverpaymentOrchestrator,
+    },
     use_cases::procedure_orchestration::ProcedureOrchestrationService,
 };
-use sqlx::sqlite::SqlitePoolOptions;
+use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 
 const BILLED: i64 = 56_000;
 
@@ -45,6 +48,7 @@ struct Ctx {
     fund_id: String,
     proc_type_id: String,
     account_id: String,
+    pool: SqlitePool,
 }
 
 async fn build_ctx() -> Ctx {
@@ -162,6 +166,7 @@ async fn build_ctx_paid_as(status: &str) -> Ctx {
         fund_id: fund.id,
         proc_type_id: procedure_type.id,
         account_id: account.id,
+        pool,
     }
 }
 
@@ -423,4 +428,211 @@ async fn ref_130_210_a_partially_paid_source_gets_its_status_back() -> anyhow::R
         .expect("the source procedure");
     assert_eq!(source.payment_status, ProcedureStatus::PartiallyFundPaid);
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// REF-045, REF-046 — every refusal at once, a check that writes nothing
+// ---------------------------------------------------------------------------
+
+fn request(ctx: &Ctx, date: &str, transfer_type: &str, account: &str) -> CreateOverpaymentRequest {
+    CreateOverpaymentRequest {
+        source_procedure_id: ctx.source_id.clone(),
+        refund_date: date.to_string(),
+        transfer_type: transfer_type.to_string(),
+        bank_account_id: account.to_string(),
+        reason: None,
+    }
+}
+
+fn reasons(result: Result<(), OverpaymentError>) -> Vec<OverpaymentInvalidReason> {
+    match result {
+        Err(OverpaymentError::Task(OverpaymentTask::OverpaymentInvalid { reasons })) => reasons,
+        other => panic!("expected OverpaymentInvalid, got {other:?}"),
+    }
+}
+
+/// Nothing written: the source keeps its status and has no refund record.
+async fn assert_nothing_written(ctx: &Ctx) -> anyhow::Result<()> {
+    let source = ctx
+        .procedure_service
+        .read_procedure(&ctx.source_id)
+        .await?
+        .expect("the source");
+    assert_eq!(source.payment_status, ProcedureStatus::FundPaid);
+    assert!(ctx
+        .refund_repo
+        .find_by_source_procedure_id(&ctx.source_id)
+        .await?
+        .is_none());
+    Ok(())
+}
+
+/// REF-045a — A refund with nothing filled is refused for the date, the
+/// payment method and the account at once; nothing is written.
+#[tokio::test]
+async fn ref_045a_an_empty_refund_is_refused_for_every_field_at_once() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+
+    let refused = reasons(
+        ctx.orchestrator
+            .create_overpayment(request(&ctx, " ", "", ""))
+            .await,
+    );
+
+    assert_eq!(
+        refused,
+        vec![
+            OverpaymentInvalidReason::DateMissing,
+            OverpaymentInvalidReason::TransferTypeMissing,
+            OverpaymentInvalidReason::BankAccountMissing,
+        ]
+    );
+    assert_nothing_written(&ctx).await
+}
+
+/// One refused field alone, the rest filled: its reason only, nothing written.
+async fn refused_alone(
+    edit: impl FnOnce(&mut CreateOverpaymentRequest),
+    expected: OverpaymentInvalidReason,
+) -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    sqlx::query(r#"UPDATE "procedure" SET confirmed_payment_date = ? WHERE id = ?"#)
+        .bind("2026-01-20")
+        .bind(&ctx.source_id)
+        .execute(&ctx.pool)
+        .await?;
+    let mut req = request(&ctx, "2026-02-01", "Check", &ctx.account_id);
+    edit(&mut req);
+    assert_eq!(
+        reasons(ctx.orchestrator.create_overpayment(req).await),
+        vec![expected]
+    );
+    assert_nothing_written(&ctx).await
+}
+
+/// REF-045b — No payment method.
+#[tokio::test]
+async fn ref_045b_no_payment_method_is_refused() -> anyhow::Result<()> {
+    refused_alone(
+        |r| r.transfer_type.clear(),
+        OverpaymentInvalidReason::TransferTypeMissing,
+    )
+    .await
+}
+
+/// REF-045c — A blank refund date.
+#[tokio::test]
+async fn ref_045c_a_blank_date_is_refused() -> anyhow::Result<()> {
+    refused_alone(
+        |r| r.refund_date = " ".into(),
+        OverpaymentInvalidReason::DateMissing,
+    )
+    .await
+}
+
+/// REF-045d — A refund dated in the future.
+#[tokio::test]
+async fn ref_045d_a_future_date_is_refused() -> anyhow::Result<()> {
+    refused_alone(
+        |r| r.refund_date = "2999-01-01".into(),
+        OverpaymentInvalidReason::DateInFuture,
+    )
+    .await
+}
+
+/// REF-045e — A refund dated before the source's payment.
+#[tokio::test]
+async fn ref_045e_a_date_before_the_payment_is_refused() -> anyhow::Result<()> {
+    refused_alone(
+        |r| r.refund_date = "2026-01-10".into(),
+        OverpaymentInvalidReason::DateBeforePayment,
+    )
+    .await
+}
+
+/// REF-045f — A day February does not have.
+#[tokio::test]
+async fn ref_045f_a_date_that_does_not_exist_is_refused() -> anyhow::Result<()> {
+    refused_alone(
+        |r| r.refund_date = "2026-02-31".into(),
+        OverpaymentInvalidReason::DateInvalid,
+    )
+    .await
+}
+
+/// REF-045g — A reason of 256 characters.
+#[tokio::test]
+async fn ref_045g_a_reason_of_256_characters_is_refused() -> anyhow::Result<()> {
+    refused_alone(
+        |r| r.reason = Some("x".repeat(256)),
+        OverpaymentInvalidReason::ReasonTooLong,
+    )
+    .await
+}
+
+/// REF-045 — A payment method REF-060 does not accept.
+#[tokio::test]
+async fn ref_045_a_rejected_payment_method_is_refused() -> anyhow::Result<()> {
+    refused_alone(
+        |r| r.transfer_type = "Cash".into(),
+        OverpaymentInvalidReason::TransferTypeRejected,
+    )
+    .await
+}
+
+/// REF-045 — A date with blanks around it or a one-digit month and day is
+/// recorded as read, on every record the cascade writes.
+#[tokio::test]
+async fn ref_045_a_date_is_recorded_as_read() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+
+    ctx.orchestrator
+        .create_overpayment(request(&ctx, " 2026-2-1 ", "Check", &ctx.account_id))
+        .await?;
+
+    let record = ctx
+        .refund_repo
+        .find_by_source_procedure_id(&ctx.source_id)
+        .await?
+        .expect("a refund record");
+    assert_eq!(record.refund_date, refund_date());
+    let transfer = ctx
+        .bank_entry_service
+        .read_transfer(&record.refund_bank_transfer_id)
+        .await?
+        .expect("the refund transfer");
+    assert_eq!(transfer.transfer_date, refund_date());
+    Ok(())
+}
+
+/// REF-046a, REF-046b — A check accepts a valid refund or names every refusal;
+/// it writes nothing either way and does not judge an unknown account.
+#[tokio::test]
+async fn ref_046a_046b_a_check_writes_nothing() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+
+    ctx.orchestrator
+        .check_overpayment(request(&ctx, "2026-02-01", "Check", &ctx.account_id))
+        .await?;
+    ctx.orchestrator
+        .check_overpayment(request(&ctx, "2026-02-01", "Check", "no-such-account"))
+        .await?;
+    let refused = reasons(
+        ctx.orchestrator
+            .check_overpayment(request(&ctx, "2026-02-01", "Check", ""))
+            .await,
+    );
+
+    assert_eq!(refused, vec![OverpaymentInvalidReason::BankAccountMissing]);
+    let unknown_source = CreateOverpaymentRequest {
+        source_procedure_id: "no-such-procedure".to_string(),
+        ..request(&ctx, "2026-02-01", "Check", &ctx.account_id)
+    };
+    assert!(matches!(
+        ctx.orchestrator.check_overpayment(unknown_source).await,
+        Err(OverpaymentError::Task(
+            OverpaymentTask::SourceProcedureNotFound { .. }
+        ))
+    ));
+    assert_nothing_written(&ctx).await
 }

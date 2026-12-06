@@ -1,12 +1,13 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { BankAccount, OverpaymentError } from "@/bindings";
+import type { BankAccount, OverpaymentError, OverpaymentInvalidReason } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { makeProcedure } from "@/tests/procedure.factory";
 import { toastService } from "@/ui/components/snackbar";
 import { useRecordOverpaymentModal } from "./useRecordOverpaymentModal";
 
 vi.mock("../gateway", () => ({
+  checkOverpayment: vi.fn(),
   createOverpayment: vi.fn(),
   cancelOverpayment: vi.fn(),
   getProcedureRefundBySource: vi.fn(),
@@ -16,7 +17,14 @@ vi.mock("../gateway", () => ({
 
 import * as gateway from "../gateway";
 
+const mockCheck = vi.mocked(gateway.checkOverpayment);
 const mockCreate = vi.mocked(gateway.createOverpayment);
+
+/** The backend's REF-045 refusal. */
+const refusal = (...reasons: OverpaymentInvalidReason[]) => ({
+  success: false as const,
+  error: { code: "OverpaymentInvalid" as const, reasons },
+});
 const mockSourceAccount = vi.mocked(gateway.getSourceBankAccount);
 const mockToast = vi.mocked(toastService.show);
 
@@ -125,87 +133,93 @@ describe("useRecordOverpaymentModal", () => {
     }
   });
 
-  it("REF-030: accepts a refund dated today and one dated the confirmed payment date", () => {
-    const today = new Date(2026, 5, 15, 12);
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(today);
-    try {
-      const { result } = makeHook({ ...SOURCE_PROCEDURE, confirmed_payment_date: "2026-06-10" });
-      for (const date of ["2026-06-15", "2026-06-10"]) {
-        act(() => result.current.setRefundDate(date));
-        act(() => result.current.handleSubmit());
-        expect(result.current.fieldErrors.refundDate).toBeUndefined();
-      }
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("REF-040: counts characters, so 255 emoji pass and the 256th does not", () => {
-    useCacheStore.setState({ bankAccounts: [MOCK_ACCOUNT] });
+  it("REF-045a: an empty form is sent, and each refusal shows under its field", async () => {
+    mockCheck.mockResolvedValue(
+      refusal("DateMissing", "TransferTypeMissing", "BankAccountMissing"),
+    );
     const { result } = makeHook();
-    act(() => result.current.setReason("😀".repeat(255)));
-    act(() => result.current.handleSubmit());
-    expect(result.current.fieldErrors.reason).toBeUndefined();
+    act(() => result.current.setRefundDate(""));
 
-    act(() => result.current.setReason("😀".repeat(256)));
-    act(() => result.current.handleSubmit());
-    expect(result.current.fieldErrors.reason).toBeTruthy();
-  });
+    await act(async () => result.current.handleSubmit());
 
-  it("handleSubmit sets fieldErrors when transferType and bankAccountId are missing", () => {
-    const { result } = makeHook();
-    act(() => result.current.handleSubmit());
-    expect(result.current.fieldErrors.transferType).toBeTruthy();
-    expect(result.current.fieldErrors.bankAccountId).toBeTruthy();
+    expect(mockCheck).toHaveBeenCalledWith({
+      source_procedure_id: "proc-1",
+      refund_date: "",
+      transfer_type: "",
+      bank_account_id: "",
+      reason: null,
+    });
+    expect(result.current.fieldErrors).toEqual({
+      refundDate: "Refund date is required.",
+      transferType: "Payment method is required.",
+      bankAccountId: "Bank account is required.",
+    });
     expect(result.current.showConfirmation).toBe(false);
   });
 
-  it("handleSubmit sets fieldErrors.refundDate when date is in the future", () => {
-    const now = new Date();
-    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    const tomorrow = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
+  it("REF-045: a refusal goes from under its field once that field is edited", async () => {
+    mockCheck.mockResolvedValue(refusal("DateInFuture", "ReasonTooLong"));
     const { result } = makeHook();
-    act(() => {
-      result.current.setRefundDate(tomorrow);
-      result.current.setTransferType("CreditCard");
-      result.current.setBankAccountId("ba-1");
+    await act(async () => result.current.handleSubmit());
+    expect(result.current.fieldErrors).toEqual({
+      refundDate: "The date must not be in the future.",
+      reason: "Reason must not exceed 255 characters.",
     });
-    act(() => result.current.handleSubmit());
-    expect(result.current.fieldErrors.refundDate).toBeTruthy();
-    expect(result.current.showConfirmation).toBe(false);
+
+    act(() => result.current.setRefundDate("2026-01-02"));
+
+    expect(result.current.fieldErrors).toEqual({
+      reason: "Reason must not exceed 255 characters.",
+    });
   });
 
-  it("handleSubmit sets fieldErrors.reason when reason exceeds 255 chars", () => {
+  it("REF-046a: an accepted check opens the summary, nothing recorded", async () => {
+    mockCheck.mockResolvedValue({ success: true, data: null });
     const { result } = makeHook();
     act(() => {
       result.current.setTransferType("CreditCard");
       result.current.setBankAccountId("ba-1");
-      result.current.setReason("x".repeat(256));
     });
-    act(() => result.current.handleSubmit());
-    expect(result.current.fieldErrors.reason).toBeTruthy();
-  });
 
-  it("handleSubmit sets showConfirmation=true when all fields are valid", () => {
-    const { result } = makeHook();
-    act(() => {
-      result.current.setTransferType("CreditCard");
-      result.current.setBankAccountId("ba-1");
-    });
-    act(() => result.current.handleSubmit());
+    await act(async () => result.current.handleSubmit());
+
+    expect(mockCheck).toHaveBeenCalledWith(
+      expect.objectContaining({ transfer_type: "CreditCard" }),
+    );
     expect(result.current.showConfirmation).toBe(true);
-    expect(Object.keys(result.current.fieldErrors)).toHaveLength(0);
+    expect(result.current.fieldErrors).toEqual({});
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("REF-046b: a refused check names the account, the summary stays shut", async () => {
+    mockCheck.mockResolvedValue(refusal("BankAccountMissing"));
+    const { result } = makeHook();
+
+    await act(async () => result.current.handleSubmit());
+
+    expect(result.current.fieldErrors).toEqual({ bankAccountId: "Bank account is required." });
+    expect(result.current.showConfirmation).toBe(false);
+  });
+
+  it("REF-045: a refusal on recording goes back to the details, under the field", async () => {
+    mockCheck.mockResolvedValue({ success: true, data: null });
+    mockCreate.mockResolvedValue(refusal("DateBeforePayment"));
+    const { result, onSuccess } = makeHook();
+    await act(async () => result.current.handleSubmit());
+
+    await act(async () => result.current.handleConfirm());
+
+    expect(result.current.showConfirmation).toBe(false);
+    expect(result.current.fieldErrors).toEqual({
+      refundDate: "The date is before the procedure's payment.",
+    });
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
   });
 
   it("handleConfirm calls onSuccess and onClose when gateway returns success", async () => {
     mockCreate.mockResolvedValue({ success: true, data: null });
     const { result, onSuccess, onClose } = makeHook();
-    act(() => {
-      result.current.setTransferType("CreditCard");
-      result.current.setBankAccountId("ba-1");
-    });
-    act(() => result.current.handleSubmit());
     await act(async () => {
       await result.current.handleConfirm();
     });
@@ -239,23 +253,6 @@ describe("useRecordOverpaymentModal", () => {
     expect(result.current.loading).toBe(false);
   });
 
-  it("handleSubmit sets fieldErrors.refundDate when date is before confirmed_payment_date (REF-030)", () => {
-    const confirmedProc = makeProcedure({
-      id: "proc-1",
-      confirmed_payment_date: "2024-03-15",
-      fund_reconciliation_date: "2024-01-05",
-    });
-    const { result } = makeHook(confirmedProc);
-    act(() => {
-      result.current.setRefundDate("2024-03-10"); // before confirmed 2024-03-15
-      result.current.setTransferType("CreditCard");
-      result.current.setBankAccountId("ba-1");
-    });
-    act(() => result.current.handleSubmit());
-    expect(result.current.fieldErrors.refundDate).toBeTruthy();
-    expect(result.current.showConfirmation).toBe(false);
-  });
-
   it("handleConfirm shows unknown error toast when a non-Error exception is thrown", async () => {
     mockCreate.mockRejectedValue("plain string rejection");
     const { result, onSuccess } = makeHook();
@@ -267,13 +264,10 @@ describe("useRecordOverpaymentModal", () => {
     expect(result.current.loading).toBe(false);
   });
 
-  it("handleCancelConfirmation resets showConfirmation to false", () => {
+  it("handleCancelConfirmation resets showConfirmation to false", async () => {
+    mockCheck.mockResolvedValue({ success: true, data: null });
     const { result } = makeHook();
-    act(() => {
-      result.current.setTransferType("CreditCard");
-      result.current.setBankAccountId("ba-1");
-    });
-    act(() => result.current.handleSubmit());
+    await act(async () => result.current.handleSubmit());
     expect(result.current.showConfirmation).toBe(true);
     act(() => result.current.handleCancelConfirmation());
     expect(result.current.showConfirmation).toBe(false);

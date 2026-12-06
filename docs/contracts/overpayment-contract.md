@@ -1,7 +1,7 @@
 # Contract — Overpayment
 
 > Domain: overpayment
-> Last updated by: overpayment spec
+> Last updated by: overpayment spec, REF-045, REF-046 (#353), 2026-12-06
 
 ## Commands
 
@@ -16,11 +16,21 @@ Atomic transaction (not yet: ADR-002 until #390). Creates the full refund chain 
 5. `ProcedureRefund` link (REF-130)
 6. Source procedure status → `Overpaid` (REF-160)
 
-Validates eligibility (REF-010), refund date (REF-030), reason length (REF-040), payment method (REF-060), and bank account presence (REF-070). If any step fails, all changes roll back. REF-020 (full-amount constraint) is structurally enforced: `CreateOverpaymentRequest` carries no client-submitted amount — the refund always equals `source.billed_amount`, making partial refunds impossible by construction.
+Refuses an unknown or ineligible source (REF-010); the refund date (REF-030), payment method (REF-060), bank account presence (REF-070) and reason (REF-040), every reason at once and before anything is written (REF-045); an unknown or technical account (REF-070). The order between these three is not fixed (#353); the code judges the source, then the form, then the account today. A date with a one-digit month or day is read as `YYYY-MM-DD`. If a later step fails, all changes roll back. REF-020 (full-amount constraint) is structurally enforced: `CreateOverpaymentRequest` carries no client-submitted amount — the refund always equals `source.billed_amount`, making partial refunds impossible by construction.
 
 - **Args:** `CreateOverpaymentRequest`
 - **Returns:** `()`
-- **Errors:** `SourceProcedureNotFound`, `SourceNotRefundable` (REF-010), `InvalidRefundDate` (REF-030), `ReasonTooLong` (REF-040), `TransferTypeRejected` (REF-060), `BankAccountRequired` (REF-070), `BankAccountNotFound` (REF-070), `SourceHasNoFund`
+- **Errors:** `SourceProcedureNotFound`, `SourceNotRefundable` (REF-010), `OverpaymentInvalid { reasons }` (REF-045), `BankAccountNotFound` (REF-070), `SourceHasNoFund` (REF-011), `DatabaseError`
+
+---
+
+### `check_overpayment` — REF-046
+
+Reads a refund as `create_overpayment` would and writes nothing: refuses an unknown source, then gives every REF-045 reason at once, or accepts. It does not judge the source's eligibility (REF-010, REF-011) or an unknown or technical account (REF-070): recording does, and judges the refund again.
+
+- **Args:** `CreateOverpaymentRequest`
+- **Returns:** `()`
+- **Errors:** `SourceProcedureNotFound`, `OverpaymentInvalid { reasons }` (REF-045), `DatabaseError`
 
 ---
 
@@ -70,10 +80,22 @@ Returns the `ProcedureRefundInfo` for a given refund procedure ID. Used by the `
 // REF-050 — request to create a full overpayment refund
 struct CreateOverpaymentRequest {
     source_procedure_id: String,
-    refund_date: String,          // ISO date YYYY-MM-DD; validated per REF-030
+    refund_date: String,          // ISO date YYYY-MM-DD; read per REF-045 (REF-030)
     transfer_type: String,        // domain enum name: "CreditCard", "Check", or "OutgoingWire" (REF-060)
     bank_account_id: String,      // resolved per REF-070
     reason: Option<String>,       // max 255 chars (REF-040)
+}
+
+// REF-045 — `OverpaymentInvalid { reasons: Vec<OverpaymentInvalidReason> }`: why a refund is refused, each tied to its field; at most one date reason
+enum OverpaymentInvalidReason {
+    DateMissing,          // refund_date empty or blank
+    DateInvalid,          // not a valid YYYY-MM-DD date; a one-digit month or day is accepted
+    DateInFuture,         // after today's local date (REF-030)
+    DateBeforePayment,    // before the source's confirmed_payment_date (REF-030)
+    TransferTypeMissing,  // transfer_type empty or blank
+    TransferTypeRejected, // not one REF-060 accepts
+    BankAccountMissing,   // bank_account_id empty or blank (REF-070)
+    ReasonTooLong,        // over 255 code points (REF-040)
 }
 
 // REF-210 — request to cancel an overpayment; always by source_procedure_id
@@ -94,13 +116,14 @@ struct ProcedureRefundInfo {
 
 ## Events
 
-| Event              | Trigger                                                                                                        |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `ProcedureUpdated` | After `create_overpayment` — source procedure moves to `Overpaid`; refund procedure created (REF-160, REF-090) |
-| `ProcedureUpdated` | After `cancel_overpayment` — source procedure reverts; refund procedure deleted (REF-210)                      |
+| Event              | Trigger                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ProcedureUpdated` | After `create_overpayment` — source procedure moves to `Overpaid`; refund procedure created (REF-160, REF-090); none after a refusal or a `check_overpayment` |
+| `ProcedureUpdated` | After `cancel_overpayment` — source procedure reverts; refund procedure deleted (REF-210)                                                                     |
 
 ## Changelog
 
+- 2026-12-06 — #353, REF-045, REF-046: `create_overpayment` gives every form refusal at once (`OverpaymentInvalid { reasons }`), replacing `InvalidRefundDate`, `ReasonTooLong`, `TransferTypeRejected` and `BankAccountRequired`; `DatabaseError` and REF-011 listed. Added `check_overpayment`.
 - 2026-11-21 — #644: the refund group's status is spelled `BankPaid`, as the glossary.
 - 2026-11-14 — #646: REF-200 is the edit rule of a refund procedure (REF-190 vacant); `get_procedure_refund_by_refund_procedure` cites REF-210, `get_source_bank_account` REF-075; `get_procedure_refund_by_source` has no rule and no caller, its removal owed. No signature, type or error change.
 - 2026-11-01 — The cascades' atomicity marked as not yet shipped (ADR-002 until #390).

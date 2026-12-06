@@ -13,7 +13,7 @@ use crate::context::procedure::{
 };
 use crate::shared::logger::BACKEND;
 
-use super::domain::{CreateOverpaymentRequest, ProcedureRefundInfo};
+use super::domain::{CreateOverpaymentRequest, ProcedureRefundInfo, ReadRefund};
 use super::error::{OverpaymentError, OverpaymentTask};
 
 /// Orchestrator for the overpayment refund feature (REF).
@@ -44,6 +44,24 @@ impl OverpaymentOrchestrator {
             transfer_link_repo,
             procedure_refund_repo,
         }
+    }
+
+    /// REF-046 — reads a refund as `create_overpayment` would and writes
+    /// nothing: every REF-045 refusal at once, or accepted. Eligibility and the
+    /// account's existence are judged by recording (REF-010, REF-011, REF-070).
+    pub async fn check_overpayment(
+        &self,
+        req: CreateOverpaymentRequest,
+    ) -> Result<(), OverpaymentError> {
+        let source = self
+            .procedure_service
+            .read_procedure(&req.source_procedure_id)
+            .await?
+            .ok_or_else(|| OverpaymentTask::SourceProcedureNotFound {
+                id: req.source_procedure_id.clone(),
+            })?;
+        req.read(source.confirmed_payment_date, Local::now().date_naive())?;
+        Ok(())
     }
 
     /// Create an overpayment refund record (REF-050 to REF-160).
@@ -84,35 +102,15 @@ impl OverpaymentOrchestrator {
         // Step 2 — Full refund only: amount must equal source amount (REF-020)
         let source_amount = source.billed_amount;
 
-        // Step 3 — Validate refund_date (REF-030)
-        let refund_date = chrono::NaiveDate::parse_from_str(&req.refund_date, "%Y-%m-%d")
-            .map_err(|_| OverpaymentTask::InvalidRefundDate)?;
-
-        let today = Local::now().date_naive();
-        if refund_date > today {
-            return Err(OverpaymentTask::InvalidRefundDate.into());
-        }
-
-        if let Some(confirmed) = source.confirmed_payment_date {
-            if refund_date < confirmed {
-                return Err(OverpaymentTask::InvalidRefundDate.into());
-            }
-        }
-
-        // Step 4 — Validate reason max 255 chars (REF-040)
-        if let Some(ref reason) = req.reason {
-            if reason.chars().count() > 255 {
-                return Err(OverpaymentTask::ReasonTooLong.into());
-            }
-        }
-
-        // Step 5 — Validate transfer type (REF-060)
-        let transfer_type = parse_transfer_type(&req.transfer_type)?;
-
-        // Step 6 — Validate bank account is provided (REF-070)
-        if req.bank_account_id.is_empty() {
-            return Err(OverpaymentTask::BankAccountRequired.into());
-        }
+        // Steps 3 to 6 — REF-045: the date (REF-030), the transfer type (REF-060),
+        // the account's presence (REF-070) and the reason (REF-040), every refusal
+        // at once, before anything is written.
+        let ReadRefund {
+            refund_date,
+            transfer_type,
+        } = req.read(source.confirmed_payment_date, Local::now().date_naive())?;
+        // The date as read, never the raw text (a blank around it, a one-digit month).
+        let read_date = refund_date.format("%Y-%m-%d").to_string();
         let bank_account = self
             .bank_account_service
             .read_account(&req.bank_account_id)
@@ -190,7 +188,7 @@ impl OverpaymentOrchestrator {
         let transfer_id = uuid::Uuid::new_v4().to_string();
         let refund_transfer = BankEntry::restore(
             transfer_id,
-            req.refund_date.clone(),
+            read_date.clone(),
             -source_amount,
             transfer_type,
             bank_account,
@@ -220,7 +218,7 @@ impl OverpaymentOrchestrator {
             refund_procedure.id.clone(),
             refund_group.id.clone(),
             refund_transfer.id.clone(),
-            req.refund_date.clone(),
+            read_date,
             req.reason.clone(),
             previous_payment_status,
         )?;
@@ -478,18 +476,6 @@ impl OverpaymentOrchestrator {
     }
 }
 
-/// Parse a transfer_type string from the frontend into a `BankEntryType`.
-/// Accepted values: "CreditCard", "Check", "OutgoingWire" (REF-060).
-/// "Cash" and "Fund" are explicitly rejected.
-fn parse_transfer_type(s: &str) -> Result<BankEntryType, OverpaymentTask> {
-    match s {
-        "CreditCard" => Ok(BankEntryType::PatientCreditCard),
-        "Check" => Ok(BankEntryType::PatientCheck),
-        "OutgoingWire" => Ok(BankEntryType::FundOutgoingWire),
-        _ => Err(OverpaymentTask::TransferTypeRejected),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -502,6 +488,7 @@ mod tests {
         MockProcedureRefundRepository, MockProcedureRepository, ProcedureRefund,
     };
     use crate::shared::event_bus::EventBus;
+    use crate::use_cases::overpayment::error::OverpaymentInvalidReason;
     use crate::use_cases::overpayment::error::{OverpaymentError, OverpaymentTask};
     use chrono::NaiveDate;
     use std::sync::Arc;
@@ -855,6 +842,16 @@ mod tests {
         )
     }
 
+    /// The reasons of a REF-045 refusal.
+    fn refused(err: &OverpaymentError) -> Vec<OverpaymentInvalidReason> {
+        match err {
+            OverpaymentError::Task(OverpaymentTask::OverpaymentInvalid { reasons }) => {
+                reasons.clone()
+            }
+            other => panic!("expected OverpaymentInvalid, got {other:?}"),
+        }
+    }
+
     fn base_request() -> CreateOverpaymentRequest {
         CreateOverpaymentRequest {
             source_procedure_id: "source-proc-1".to_string(),
@@ -913,47 +910,38 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn create_overpayment_invalid_date_format_returns_ref_030() {
+    async fn create_overpayment_a_date_that_does_not_exist_is_refused_ref_045() {
         let orchestrator = make_orchestrator(Some(fund_paid_procedure()));
         let mut req = base_request();
         req.refund_date = "not-a-date".to_string();
         let err = orchestrator.create_overpayment(req).await.unwrap_err();
         assert!(
-            matches!(
-                err,
-                OverpaymentError::Task(OverpaymentTask::InvalidRefundDate)
-            ),
-            "expected InvalidRefundDate (REF-030), got: {err}"
+            refused(&err) == [OverpaymentInvalidReason::DateInvalid],
+            "expected DateInvalid (REF-045), got: {err}"
         );
     }
 
     #[tokio::test]
-    async fn create_overpayment_future_date_returns_ref_030() {
+    async fn create_overpayment_a_future_date_is_refused_ref_045() {
         let orchestrator = make_orchestrator(Some(fund_paid_procedure()));
         let mut req = base_request();
         req.refund_date = "2099-01-01".to_string();
         let err = orchestrator.create_overpayment(req).await.unwrap_err();
         assert!(
-            matches!(
-                err,
-                OverpaymentError::Task(OverpaymentTask::InvalidRefundDate)
-            ),
-            "expected InvalidRefundDate (REF-030 future), got: {err}"
+            refused(&err) == [OverpaymentInvalidReason::DateInFuture],
+            "expected DateInFuture (REF-045), got: {err}"
         );
     }
 
     #[tokio::test]
-    async fn create_overpayment_date_before_confirmed_payment_returns_ref_030() {
+    async fn create_overpayment_a_date_before_the_payment_is_refused_ref_045() {
         let orchestrator = make_orchestrator(Some(fund_paid_procedure()));
         let mut req = base_request();
         req.refund_date = "2024-01-05".to_string(); // before confirmed_payment_date 2024-01-10
         let err = orchestrator.create_overpayment(req).await.unwrap_err();
         assert!(
-            matches!(
-                err,
-                OverpaymentError::Task(OverpaymentTask::InvalidRefundDate)
-            ),
-            "expected InvalidRefundDate (REF-030 before-confirmed), got: {err}"
+            refused(&err) == [OverpaymentInvalidReason::DateBeforePayment],
+            "expected DateBeforePayment (REF-045), got: {err}"
         );
     }
 
@@ -1150,10 +1138,8 @@ mod tests {
         let orchestrator = make_success_orchestrator();
         let mut req = base_request();
         req.reason = Some("é".repeat(256));
-        assert!(matches!(
-            orchestrator.create_overpayment(req).await.unwrap_err(),
-            OverpaymentError::Task(OverpaymentTask::ReasonTooLong)
-        ));
+        let err = orchestrator.create_overpayment(req).await.unwrap_err();
+        assert_eq!(refused(&err), [OverpaymentInvalidReason::ReasonTooLong]);
 
         let mut req = base_request();
         req.reason = Some("é".repeat(255));
@@ -1164,44 +1150,38 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn create_overpayment_reason_too_long_returns_ref_040() {
+    async fn create_overpayment_a_long_reason_is_refused_ref_045() {
         let orchestrator = make_orchestrator(Some(fund_paid_procedure()));
         let mut req = base_request();
         req.reason = Some("x".repeat(256));
         let err = orchestrator.create_overpayment(req).await.unwrap_err();
         assert!(
-            matches!(err, OverpaymentError::Task(OverpaymentTask::ReasonTooLong)),
-            "expected ReasonTooLong (REF-040), got: {err}"
+            refused(&err) == [OverpaymentInvalidReason::ReasonTooLong],
+            "expected ReasonTooLong (REF-045), got: {err}"
         );
     }
 
     #[tokio::test]
-    async fn create_overpayment_invalid_transfer_type_returns_ref_060() {
+    async fn create_overpayment_a_rejected_transfer_type_is_refused_ref_045() {
         let orchestrator = make_orchestrator(Some(fund_paid_procedure()));
         let mut req = base_request();
         req.transfer_type = "Cash".to_string();
         let err = orchestrator.create_overpayment(req).await.unwrap_err();
         assert!(
-            matches!(
-                err,
-                OverpaymentError::Task(OverpaymentTask::TransferTypeRejected)
-            ),
-            "expected TransferTypeRejected (REF-060), got: {err}"
+            refused(&err) == [OverpaymentInvalidReason::TransferTypeRejected],
+            "expected TransferTypeRejected (REF-045), got: {err}"
         );
     }
 
     #[tokio::test]
-    async fn create_overpayment_empty_bank_account_id_returns_ref_070() {
+    async fn create_overpayment_no_bank_account_is_refused_ref_045() {
         let orchestrator = make_orchestrator(Some(fund_paid_procedure()));
         let mut req = base_request();
         req.bank_account_id = String::new();
         let err = orchestrator.create_overpayment(req).await.unwrap_err();
         assert!(
-            matches!(
-                err,
-                OverpaymentError::Task(OverpaymentTask::BankAccountRequired)
-            ),
-            "expected BankAccountRequired (REF-070), got: {err}"
+            refused(&err) == [OverpaymentInvalidReason::BankAccountMissing],
+            "expected BankAccountMissing (REF-045), got: {err}"
         );
     }
 
@@ -1347,48 +1327,6 @@ mod tests {
             .await
             .unwrap();
         assert!(result.is_none());
-    }
-
-    #[test]
-    fn parse_transfer_type_credit_card() {
-        assert_eq!(
-            parse_transfer_type("CreditCard").unwrap(),
-            BankEntryType::PatientCreditCard
-        );
-    }
-
-    #[test]
-    fn parse_transfer_type_check() {
-        assert_eq!(
-            parse_transfer_type("Check").unwrap(),
-            BankEntryType::PatientCheck
-        );
-    }
-
-    #[test]
-    fn parse_transfer_type_outgoing_wire() {
-        assert_eq!(
-            parse_transfer_type("OutgoingWire").unwrap(),
-            BankEntryType::FundOutgoingWire
-        );
-    }
-
-    #[test]
-    fn parse_transfer_type_rejects_cash_with_ref_060() {
-        let err = parse_transfer_type("Cash").unwrap_err();
-        assert_eq!(err, OverpaymentTask::TransferTypeRejected);
-    }
-
-    #[test]
-    fn parse_transfer_type_rejects_fund_with_ref_060() {
-        let err = parse_transfer_type("Fund").unwrap_err();
-        assert_eq!(err, OverpaymentTask::TransferTypeRejected);
-    }
-
-    #[test]
-    fn parse_transfer_type_rejects_unknown_value_with_ref_060_and_value() {
-        let err = parse_transfer_type("Venmo").unwrap_err();
-        assert_eq!(err, OverpaymentTask::TransferTypeRejected);
     }
 
     // --- create_overpayment success path (steps 7-12) ---

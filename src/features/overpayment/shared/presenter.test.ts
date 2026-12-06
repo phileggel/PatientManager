@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OverpaymentError } from "@/bindings";
-import { formatOverpaymentError } from "./presenter";
+import { formatOverpaymentError, refundFieldErrorKeys } from "./presenter";
 
 /**
  * Layer 3 (F27 typed-error pipeline): pure code → i18n key mapping for the
@@ -20,34 +20,6 @@ describe("formatOverpaymentError", () => {
     const err: OverpaymentError = { code: "SourceNotRefundable" };
     expect(formatOverpaymentError(err)).toEqual({
       key: "overpayment:errors.source_not_refundable",
-    });
-  });
-
-  it("maps InvalidRefundDate (REF-030) to its key", () => {
-    const err: OverpaymentError = { code: "InvalidRefundDate" };
-    expect(formatOverpaymentError(err)).toEqual({
-      key: "overpayment:errors.invalid_refund_date",
-    });
-  });
-
-  it("maps ReasonTooLong (REF-040) to its key", () => {
-    const err: OverpaymentError = { code: "ReasonTooLong" };
-    expect(formatOverpaymentError(err)).toEqual({
-      key: "overpayment:errors.reason_too_long",
-    });
-  });
-
-  it("maps TransferTypeRejected (REF-060) to its key", () => {
-    const err: OverpaymentError = { code: "TransferTypeRejected" };
-    expect(formatOverpaymentError(err)).toEqual({
-      key: "overpayment:errors.transfer_type_rejected",
-    });
-  });
-
-  it("maps BankAccountRequired (REF-070) to its key", () => {
-    const err: OverpaymentError = { code: "BankAccountRequired" };
-    expect(formatOverpaymentError(err)).toEqual({
-      key: "overpayment:errors.bank_account_required",
     });
   });
 
@@ -94,5 +66,26 @@ describe("formatOverpaymentError", () => {
     expect(formatOverpaymentError(err)).toEqual({
       key: "overpayment:errors.database_error",
     });
+  });
+});
+
+describe("refundFieldErrorKeys (REF-045)", () => {
+  it.each([
+    ["DateMissing", "refundDate", "overpayment:error.refund_date_required"],
+    ["DateInvalid", "refundDate", "overpayment:error.refund_date_invalid"],
+    ["DateInFuture", "refundDate", "overpayment:error.refund_date_future"],
+    ["DateBeforePayment", "refundDate", "overpayment:error.refund_date_before_payment"],
+    ["TransferTypeMissing", "transferType", "overpayment:error.payment_method"],
+    ["TransferTypeRejected", "transferType", "overpayment:errors.transfer_type_rejected"],
+    ["BankAccountMissing", "bankAccountId", "overpayment:error.bank_account"],
+    ["ReasonTooLong", "reason", "overpayment:error.reason_too_long"],
+  ] as const)("places %s under %s", (reason, field, key) => {
+    expect(refundFieldErrorKeys({ code: "OverpaymentInvalid", reasons: [reason] })).toEqual({
+      [field]: key,
+    });
+  });
+
+  it("names no field for another refusal", () => {
+    expect(refundFieldErrorKeys({ code: "SourceNotRefundable" })).toBeNull();
   });
 });
