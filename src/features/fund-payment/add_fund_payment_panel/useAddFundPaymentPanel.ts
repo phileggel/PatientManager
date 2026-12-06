@@ -4,9 +4,12 @@ import type { Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { createFundPayment } from "../gateway";
-import { formatManualManagementError } from "../shared/errorPresenter";
+import {
+  formatManualManagementError,
+  type PaymentFieldErrors,
+  paymentFieldErrorKeys,
+} from "../shared/errorPresenter";
 import { FundPaymentPresenter } from "../shared/presenter";
-import { type PaymentFormErrors, validatePaymentForm } from "../shared/validatePayment";
 
 export function useAddFundPaymentPanel() {
   const { t } = useTranslation("fund-payment");
@@ -17,7 +20,7 @@ export function useAddFundPaymentPanel() {
   // form states
   const [selectedFundId, setSelectedFundId] = useState("");
   const [paymentDate, setPaymentDate] = useState("");
-  const [errors, setErrors] = useState<PaymentFormErrors>({});
+  const [errors, setErrors] = useState<PaymentFieldErrors>({});
 
   // modal states
   const [selectedProcedures, setSelectedProcedures] = useState<Procedure[]>([]);
@@ -61,22 +64,17 @@ export function useAddFundPaymentPanel() {
     }
   };
 
-  // Open the selection modal with validation
+  // The picker lists a fund's procedures up to the date: it opens once both are
+  // chosen (display state; the backend judges the form on save, FPM-200).
   const handleOpenSelection = (e?: SyntheticEvent) => {
     e?.preventDefault();
-
-    // Validate fund and date (not procedures yet)
-    const newErrors = validatePaymentForm(selectedFundId, paymentDate, hasSelection, false, {
-      fundRequired: t("form.fund_required"),
-      paymentDateRequired: t("form.payment_date_required"),
-      proceduresRequired: t("form.procedures_required"),
-    });
-    setErrors(newErrors);
-
-    if (Object.keys(newErrors).length === 0) {
+    const missing: PaymentFieldErrors = {
+      ...(selectedFundId ? {} : { fund: t("form.fund_required") }),
+      ...(paymentDate ? {} : { paymentDate: t("form.payment_date_required") }),
+    };
+    setErrors(missing);
+    if (Object.keys(missing).length === 0) {
       setIsModalOpen(true);
-    } else {
-      logger.warn("Cannot open modal: validation failed", { errors: newErrors });
     }
   };
 
@@ -91,21 +89,9 @@ export function useAddFundPaymentPanel() {
     logger.info("Procedures selected for payment", { count: procedures.length });
   };
 
-  // Creation with full validation
+  // FPM-200 — the form is sent as it is; the backend refuses every invalid field at once.
   const handleCreatePayment = async () => {
-    // Validate all fields including procedures
-    const newErrors = validatePaymentForm(selectedFundId, paymentDate, hasSelection, true, {
-      fundRequired: t("form.fund_required"),
-      paymentDateRequired: t("form.payment_date_required"),
-      proceduresRequired: t("form.procedures_required"),
-    });
-    setErrors(newErrors);
-
-    if (Object.keys(newErrors).length > 0) {
-      logger.warn("Cannot create payment: validation failed", { errors: newErrors });
-      return { success: false };
-    }
-
+    setErrors({});
     setIsSubmitting(true);
 
     try {
@@ -117,6 +103,13 @@ export function useAddFundPaymentPanel() {
         setSelectedProcedures([]);
         setErrors({});
         return { success: true };
+      }
+      const fieldKeys = paymentFieldErrorKeys(result.error);
+      if (fieldKeys) {
+        setErrors(
+          Object.fromEntries(Object.entries(fieldKeys).map(([field, key]) => [field, t(key)])),
+        );
+        return { success: false };
       }
       return { success: false, error: t(formatManualManagementError(result.error).key) };
     } catch (error) {

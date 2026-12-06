@@ -29,7 +29,7 @@ A group becomes locked as soon as one of its procedures reaches Stage 2 (see FPM
 
 ### Group creation (200–220)
 
-**FPM-200 (R3) — Required fields (frontend + backend)**: Creating a group requires: a fund, a valid payment date, and at least one selected procedure. These three conditions are checked before submission.
+**FPM-200 (R3) — Creation refusals, all at once (backend)**: Creating a group is refused when its fund is missing, its payment date is missing (a blank date counts as missing), its payment date is not a valid `YYYY-MM-DD` date (a month or day of one digit is accepted: `2026-3-5` is kept as `2026-03-05`), or no procedure is selected. Every reason is given in one answer, each tied to its field, and nothing is written.
 
 **FPM-210 (R4) — Computed total amount (backend)**: The group's total amount is always equal to the sum of the `procedure_amount` of the associated procedures. It is not entered manually and is recomputed on every change to the procedure list. In the manual flow, since `actual_payment_amount` is populated with `procedure_amount` on add (see FPM-320), the invariant `total_amount = Σ actual_payment_amount` is also guaranteed.
 
@@ -38,6 +38,10 @@ A group becomes locked as soon as one of its procedures reaches Stage 2 (see FPM
 ### Group edit (300–350)
 
 **FPM-300 (R6) — Editable fields (frontend + backend)**: The payment date and the procedure list can be edited. The fund associated with the group cannot be changed. The total amount is not editable — it is always recomputed automatically (see FPM-210).
+
+**FPM-300A — Edit refusals, all at once (backend)**: Editing a group is refused when its payment date is missing (a blank date counts as missing), its payment date is not a valid `YYYY-MM-DD` date (read as FPM-200 says), or no procedure is selected. Every reason is given in one answer, each tied to its field, and nothing is written. The fund is not part of an edit (FPM-300).
+
+**FPM-300B — An unchanged edit (backend)**: An edit nothing refuses whose payment date and procedures (as a set, order aside) equal the stored group's is answered unchanged: nothing is written and neither `ProcedureUpdated` nor `FundPaymentGroupUpdated` is published. A month or day of one digit is compared as FPM-200 keeps it.
 
 **FPM-310 (R7) — Removing a procedure (backend)**: When a procedure is removed from the group at validation time, its line is really deleted, its status reverts to `Created`, its actual payment amount (`actual_payment_amount`) and its `fund_reconciliation_date` are cleared, and the group total is recomputed accordingly.
 
@@ -77,6 +81,23 @@ A group becomes locked as soon as one of its procedures reaches Stage 2 (see FPM
 
 ---
 
+## Examples
+
+Each example is a use case: what the user does, then what the backend answers.
+
+| ID        | Use case                                                                                                                                               | Result                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| FPM-200a  | 1. The user chooses CPAM Paris, 20/11/2026 and two procedures.<br>2. The user sets the fund back to « Sélectionner une caisse ».<br>3. The user saves. | Refused: « La caisse est obligatoire » under the fund; no payment is created.                            |
+| FPM-200b  | The user saves the add panel with nothing filled.                                                                                                      | Refused: three messages at once, under the fund, the date and the procedures; nothing is created.        |
+| FPM-200c  | 1. The user chooses CPAM Paris, 20/11/2026 and two procedures.<br>2. The user clears the date.<br>3. The user saves.                                   | Refused: « La date de paiement est obligatoire » under the date.                                         |
+| FPM-200d  | 1. The user types 31/02/2026, a day February does not have, as the payment date.<br>2. The user saves.                                                 | Refused: « Cette date n'existe pas. » under the date; nothing is created.                                |
+| FPM-300Aa | 1. The user opens a CPAM payment.<br>2. The user clears its date.<br>3. The user updates.                                                              | Refused: « La date de paiement est obligatoire » under the date; the payment stays as it was.            |
+| FPM-300Ab | 1. The user opens a CPAM payment.<br>2. The user unticks both its procedures.<br>3. The user updates.                                                  | Refused: « Veuillez sélectionner au moins un acte » under the list; both procedures stay in the payment. |
+| FPM-300Ba | 1. The user opens a CPAM payment.<br>2. The user changes nothing.<br>3. The user updates.                                                              | Answered unchanged: nothing is saved; the window closes with no message.                                 |
+| FPM-300Bb | 1. The user opens a CPAM payment.<br>2. The user unticks a procedure.<br>3. The user ticks it again.<br>4. The user updates.                           | Answered unchanged: nothing is saved; the window closes with no message.                                 |
+
+---
+
 ## Workflow
 
 ### Creation
@@ -91,11 +112,8 @@ A group becomes locked as soon as one of its procedures reaches Stage 2 (see FPM
   → User selection (with real-time summary)
           │
           ▼
-[Form submission]
-  → Check: fund, date, at least one selected procedure
-          │
-          ▼
 [Group creation (backend)]
+  → Refused, every reason at once: fund, date, at least one procedure (FPM-200)
   → Compute total amount (sum of procedures)
   → Persist group and lines
   → Added procedures → status Reconciliated + fund_reconciliation_date + actual_payment_amount
@@ -120,6 +138,8 @@ A group becomes locked as soon as one of its procedures reaches Stage 2 (see FPM
           │
           ▼
 [Validation (backend)]
+  → Refused, every reason at once: date, at least one procedure (FPM-300A)
+  → Same date and procedures → unchanged, nothing written (FPM-300B)
   → Removed procedures → status Created, actual_payment_amount and fund_reconciliation_date cleared
   → Added procedures → status Reconciliated (see FPM-320), fund_reconciliation_date and actual_payment_amount set
   → Total recomputed (sum of remaining + added procedures)
@@ -150,4 +170,5 @@ A group becomes locked as soon as one of its procedures reaches Stage 2 (see FPM
 
 ## Open Questions
 
-None — all questions have been resolved.
+- [ ] A procedure repeated in a creation or edit selection: counted once, or refused? Neither is judged today (#548).
+- [ ] At creation, do the field refusals (FPM-200) come before or after an ineligible procedure (FPM-100, FPM-110)? The latter is not judged today (#548).

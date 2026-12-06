@@ -14,7 +14,11 @@ import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { getFundPaymentGroupEditData, updatePaymentGroupWithProcedures } from "../gateway";
-import { formatManualManagementError } from "../shared/errorPresenter";
+import {
+  formatManualManagementError,
+  type PaymentFieldErrors,
+  paymentFieldErrorKeys,
+} from "../shared/errorPresenter";
 import { FundPaymentPresenter } from "../shared/presenter";
 
 export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClose: () => void) {
@@ -37,6 +41,13 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [isSelectModalOpen, setIsSelectModalOpen] = useState(false);
+  // FPM-300A — the translated refusal under each field, cleared once that field is edited.
+  const [errors, setErrors] = useState<PaymentFieldErrors>({});
+
+  const editPaymentDate = useCallback((value: string) => {
+    setPaymentDate(value);
+    setErrors((prev) => ({ ...prev, paymentDate: undefined }));
+  }, []);
 
   const selectedFund = useMemo(() => {
     const fund = funds.find((f) => f.id === paymentFundId);
@@ -65,6 +76,7 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
         const result = await getFundPaymentGroupEditData(paymentId, paymentFundId);
         if (result.success) {
           setPaymentDate(paymentInitialDate);
+          setErrors({});
           setCurrentProcedures(result.data.current_procedures);
           setAvailableProcedures(result.data.available_procedures);
           setSelectedIds(new Set(result.data.current_procedures.map((p) => p.id)));
@@ -83,6 +95,7 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
   }, [paymentId, paymentFundId, paymentInitialDate, t]);
 
   const toggleId = useCallback((id: string) => {
+    setErrors((prev) => ({ ...prev, procedures: undefined }));
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -106,6 +119,7 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
         ...currentProcedures.map((p) => p.id),
       ]);
       const newOnes = procedures.filter((p) => !existingIds.has(p.id));
+      setErrors((prev) => ({ ...prev, procedures: undefined }));
       setAddedProcedures((prev) => [...prev, ...newOnes]);
       setSelectedIds((prev) => {
         const next = new Set(prev);
@@ -128,18 +142,8 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
   const handleSubmit = useCallback(
     async (e: FormEvent) => {
       e.preventDefault();
-
-      if (!paymentDate.trim()) {
-        toastService.show("error", t("edit.error_date_required"));
-        return;
-      }
-
-      if (selectedIds.size === 0) {
-        toastService.show("error", t("edit.error_procedure_required"));
-        return;
-      }
-
       if (!paymentId) return;
+      setErrors({});
 
       const selectedProcedures = allProcedures.filter((p) => selectedIds.has(p.id));
 
@@ -158,8 +162,19 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
         );
 
         if (result.success) {
-          toastService.show("success", t("edit.success"));
+          // FPM-300B — an edit that changes nothing closes with no message.
+          if (result.data.outcome === "Updated") {
+            toastService.show("success", t("edit.success"));
+          }
           onClose();
+          return;
+        }
+        // FPM-300A — the form is sent as it is; each refusal shows under its field.
+        const fieldKeys = paymentFieldErrorKeys(result.error);
+        if (fieldKeys) {
+          setErrors(
+            Object.fromEntries(Object.entries(fieldKeys).map(([field, key]) => [field, t(key)])),
+          );
         } else {
           toastService.show("error", t(formatManualManagementError(result.error).key));
         }
@@ -181,7 +196,8 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
 
   return {
     paymentDate,
-    setPaymentDate,
+    setPaymentDate: editPaymentDate,
+    errors,
     // FPM-510 — the group's procedures and those just added, all listed (#622).
     listedProcedures: allProcedures,
     proceduresForModal,

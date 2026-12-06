@@ -274,6 +274,10 @@ describe("useAddFundPaymentPanel", () => {
   });
 
   it("handleConfirmSelection clears procedures error when procedures are provided", async () => {
+    mockCreate.mockResolvedValue({
+      success: false,
+      error: { code: "FundPaymentGroupInvalid", reasons: ["NothingSelected"] },
+    });
     const proc = makeProcedure({ id: "p1" });
     const { result } = renderHook(() => useAddFundPaymentPanel());
 
@@ -281,7 +285,7 @@ describe("useAddFundPaymentPanel", () => {
       result.current.setSelectedFundId("f1");
       result.current.setPaymentDate("2026-01-15");
     });
-    // trigger procedures error via handleCreatePayment (no procedures selected)
+    // the backend refuses the empty selection (FPM-200)
     await act(async () => {
       await result.current.handleCreatePayment();
     });
@@ -292,13 +296,42 @@ describe("useAddFundPaymentPanel", () => {
     expect(result.current.errors.procedures).toBeUndefined();
   });
 
-  it("handleCreatePayment returns success:false and sets errors when validation fails", async () => {
+  it("FPM-200b: an empty form is sent, and each refusal shows under its field", async () => {
+    mockCreate.mockResolvedValue({
+      success: false,
+      error: {
+        code: "FundPaymentGroupInvalid",
+        reasons: ["FundMissing", "DateMissing", "NothingSelected"],
+      },
+    });
     const { result } = renderHook(() => useAddFundPaymentPanel());
 
     const outcome = await act(async () => result.current.handleCreatePayment());
 
+    expect(mockCreate).toHaveBeenCalledWith("", "", []);
     expect(outcome).toEqual({ success: false });
-    expect(result.current.errors.fund).toBeTruthy();
+    expect(result.current.errors).toEqual({
+      fund: "Fund is required",
+      paymentDate: "Payment date is required",
+      procedures: "Please select at least one procedure",
+    });
+  });
+
+  it("FPM-200d: a date that does not exist shows under the date", async () => {
+    mockCreate.mockResolvedValue({
+      success: false,
+      error: { code: "FundPaymentGroupInvalid", reasons: ["DateInvalid"] },
+    });
+    const { result } = renderHook(() => useAddFundPaymentPanel());
+    act(() => {
+      result.current.setSelectedFundId("f1");
+      result.current.setPaymentDate("31/02/2026");
+      result.current.handleConfirmSelection([makeProcedure({ id: "p1" })]);
+    });
+
+    await act(async () => result.current.handleCreatePayment());
+
+    expect(result.current.errors).toEqual({ paymentDate: "This date does not exist." });
   });
 
   it("handleCreatePayment resets state and returns success:true on gateway success", async () => {

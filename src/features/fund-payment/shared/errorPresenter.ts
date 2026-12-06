@@ -1,4 +1,4 @@
-import type { FundPaymentManualManagementError } from "@/bindings";
+import type { FundPaymentGroupInvalidReason, FundPaymentManualManagementError } from "@/bindings";
 
 /**
  * Layer 3 of the F27 typed-error pipeline for manual fund-payment management.
@@ -38,6 +38,8 @@ export function formatManualManagementError(err: FundPaymentManualManagementErro
       return { key: "fund-payment:errors.database_error" };
 
     // --- FundError domain invariants (not expected in this flow) ---
+    // FPM-200, FPM-300A — shown under the fields (`paymentFieldErrorKeys`), never as a toast.
+    case "FundPaymentGroupInvalid":
     case "FundInvalid":
     case "FundNotFound":
     case "IdentifierAlreadyUsed":
@@ -60,4 +62,28 @@ export function formatManualManagementError(err: FundPaymentManualManagementErro
     case "InvalidRefundDateFormat":
       return { key: "fund-payment:errors.unexpected" };
   }
+}
+
+/** A fund payment form's fields that a refusal names (FPM-200, FPM-300A). */
+export type PaymentField = "fund" | "paymentDate" | "procedures";
+
+/** A text per refused field: its i18n key here, its translated message in a form's state. */
+export type PaymentFieldErrors = Partial<Record<PaymentField, string>>;
+
+const FIELD_KEYS: Record<FundPaymentGroupInvalidReason, [PaymentField, string]> = {
+  FundMissing: ["fund", "fund-payment:form.fund_required"],
+  DateMissing: ["paymentDate", "fund-payment:form.payment_date_required"],
+  DateInvalid: ["paymentDate", "fund-payment:form.payment_date_invalid"],
+  NothingSelected: ["procedures", "fund-payment:form.procedures_required"],
+};
+
+/**
+ * The message keys of a refused fund payment form, one per refused field
+ * (FPM-200, FPM-300A); null when the refusal is not about the form's fields.
+ */
+export function paymentFieldErrorKeys(
+  err: FundPaymentManualManagementError,
+): PaymentFieldErrors | null {
+  if (err.code !== "FundPaymentGroupInvalid") return null;
+  return Object.fromEntries(err.reasons.map((reason) => FIELD_KEYS[reason]));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FundPaymentManualManagementError } from "@/bindings";
-import { formatManualManagementError } from "./errorPresenter";
+import { formatManualManagementError, paymentFieldErrorKeys } from "./errorPresenter";
 
 describe("formatManualManagementError", () => {
   it("maps the use-case guards + reachable lookups to specific keys", () => {
@@ -24,5 +24,24 @@ describe("formatManualManagementError", () => {
         "fund-payment:errors.unexpected",
       );
     }
+  });
+});
+
+describe("paymentFieldErrorKeys (FPM-200, FPM-300A)", () => {
+  it("places each refusal under its field", () => {
+    expect(
+      paymentFieldErrorKeys({
+        code: "FundPaymentGroupInvalid",
+        reasons: ["FundMissing", "DateInvalid", "NothingSelected"],
+      }),
+    ).toEqual({
+      fund: "fund-payment:form.fund_required",
+      paymentDate: "fund-payment:form.payment_date_invalid",
+      procedures: "fund-payment:form.procedures_required",
+    });
+  });
+
+  it("names no field for another refusal", () => {
+    expect(paymentFieldErrorKeys({ code: "GroupLocked" })).toBeNull();
   });
 });

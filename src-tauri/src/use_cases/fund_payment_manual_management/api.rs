@@ -5,7 +5,7 @@ use specta::Type;
 use tauri::State;
 
 use super::error::FundPaymentManualManagementError;
-use super::FundPaymentManualManagementOrchestrator;
+use super::{FundPaymentGroupEdit, FundPaymentManualManagementOrchestrator};
 use crate::context::fund::FundPaymentGroup;
 use crate::context::procedure::Procedure;
 use crate::shared::logger::BACKEND;
@@ -81,7 +81,7 @@ pub async fn update_fund_payment_group_with_procedures(
     payment_date: String,
     procedure_ids: Vec<String>,
     orchestrator: State<'_, Arc<FundPaymentManualManagementOrchestrator>>,
-) -> Result<FundPaymentGroup, FundPaymentManualManagementError> {
+) -> Result<FundPaymentGroupEdit, FundPaymentManualManagementError> {
     tracing::info!(
         target: BACKEND,
         group_id = %group_id,
@@ -93,9 +93,6 @@ pub async fn update_fund_payment_group_with_procedures(
     orchestrator
         .update_group(group_id, payment_date, procedure_ids)
         .await
-        .inspect(|group| {
-            tracing::info!(target: BACKEND, group_id = %group.id, "Fund payment group updated successfully");
-        })
 }
 
 /// Tauri command: Get edit data for a fund payment group

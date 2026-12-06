@@ -1,6 +1,7 @@
 import {
   commands,
   type FundPaymentGroup,
+  type FundPaymentGroupEdit,
   type FundPaymentGroupEditData,
   type FundPaymentManualManagementError,
   type Procedure,
@@ -91,7 +92,7 @@ export async function updatePaymentGroupWithProcedures(
   groupId: string,
   paymentDate: string,
   selectedProcedures: Procedure[],
-): Promise<ServiceResult<FundPaymentGroup, FundPaymentManualManagementError>> {
+): Promise<ServiceResult<FundPaymentGroupEdit, FundPaymentManualManagementError>> {
   logger.info("Updating payment group with selected procedures", {
     groupId,
     paymentDate,
@@ -105,8 +106,9 @@ export async function updatePaymentGroupWithProcedures(
   );
 
   if (result.status === "ok") {
-    logger.info("Payment group updated via orchestrator", {
-      id: result.data.id,
+    logger.info("Payment group edit answered", {
+      id: groupId,
+      outcome: result.data.outcome,
       count: selectedProcedures.length,
     });
     return { success: true, data: result.data };

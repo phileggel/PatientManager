@@ -16,6 +16,13 @@ pub enum FundError {
     FundInvalid { reasons: Vec<FundInvalidReason> },
 
     // --- FundPaymentGroup aggregate domain invariants ---
+    /// `FundPaymentGroup::read_form` (FPM-200, FPM-300A): every refused field
+    /// of a fund payment form at once.
+    #[error("Fund payment form refused: {reasons:?}")]
+    FundPaymentGroupInvalid {
+        reasons: Vec<FundPaymentGroupInvalidReason>,
+    },
+
     /// `FundPaymentGroup::confirm_bank_payment`: a bank entry already settled
     /// the group, or it is locked (BSM-037).
     #[error("Bank payment already confirmed for fund payment group: {fund_payment_group_id}")]
@@ -76,6 +83,20 @@ pub enum FundInvalidReason {
     NameEmpty,
 }
 
+/// Why a fund payment form is refused, one per refused field (FPM-200,
+/// FPM-300A); at most one of `DateMissing` / `DateInvalid`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+pub enum FundPaymentGroupInvalidReason {
+    /// No fund, or a blank one (a creation only: an edit keeps its fund).
+    FundMissing,
+    /// No payment date, or a blank one.
+    DateMissing,
+    /// A payment date that is not a valid YYYY-MM-DD date.
+    DateInvalid,
+    /// No procedure selected.
+    NothingSelected,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,6 +129,16 @@ mod tests {
         assert_eq!(
             to_value(FundError::TotalAmountNotPositive).unwrap(),
             json!({ "code": "TotalAmountNotPositive" }),
+        );
+        assert_eq!(
+            to_value(FundError::FundPaymentGroupInvalid {
+                reasons: vec![
+                    FundPaymentGroupInvalidReason::FundMissing,
+                    FundPaymentGroupInvalidReason::DateInvalid,
+                ],
+            })
+            .unwrap(),
+            json!({ "code": "FundPaymentGroupInvalid", "reasons": ["FundMissing", "DateInvalid"] }),
         );
         assert_eq!(
             to_value(FundError::InvalidPaymentDateFormat).unwrap(),

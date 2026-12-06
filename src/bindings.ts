@@ -408,7 +408,7 @@ async createFundPaymentGroup(fundId: string, paymentDate: string, procedureIds: 
  * - Recalculates total_amount
  * - Rejects if any procedure is bank-reconciled (FundPaid/PartiallyFundPaid)
  */
-async updateFundPaymentGroupWithProcedures(groupId: string, paymentDate: string, procedureIds: string[]) : Promise<Result<FundPaymentGroup, FundPaymentManualManagementError>> {
+async updateFundPaymentGroupWithProcedures(groupId: string, paymentDate: string, procedureIds: string[]) : Promise<Result<FundPaymentGroupEdit, FundPaymentManualManagementError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_fund_payment_group_with_procedures", { groupId, paymentDate, procedureIds }) };
 } catch (e) {
@@ -1806,6 +1806,11 @@ export type FundError =
  */
 { code: "FundInvalid"; reasons: FundInvalidReason[] } | 
 /**
+ * `FundPaymentGroup::read_form` (FPM-200, FPM-300A): every refused field
+ * of a fund payment form at once.
+ */
+{ code: "FundPaymentGroupInvalid"; reasons: FundPaymentGroupInvalidReason[] } | 
+/**
  * `FundPaymentGroup::confirm_bank_payment`: a bank entry already settled
  * the group, or it is locked (BSM-037).
  */
@@ -1909,6 +1914,18 @@ matched_amount: number;
  */
 is_fully_covered: boolean }
 /**
+ * What an edit of a fund payment group did (FPM-300B).
+ */
+export type FundPaymentGroupEdit = 
+/**
+ * The group was written.
+ */
+{ outcome: "Updated"; group: FundPaymentGroup } | 
+/**
+ * The date and the procedures equal the stored ones: nothing written.
+ */
+{ outcome: "Unchanged" }
+/**
  * Response for the edit modal: procedures in the group + procedures available to add
  */
 export type FundPaymentGroupEditData = { 
@@ -1920,6 +1937,27 @@ current_procedures: Procedure[];
  * Created procedures for the same fund not yet in the group
  */
 available_procedures: Procedure[] }
+/**
+ * Why a fund payment form is refused, one per refused field (FPM-200,
+ * FPM-300A); at most one of `DateMissing` / `DateInvalid`.
+ */
+export type FundPaymentGroupInvalidReason = 
+/**
+ * No fund, or a blank one (a creation only: an edit keeps its fund).
+ */
+"FundMissing" | 
+/**
+ * No payment date, or a blank one.
+ */
+"DateMissing" | 
+/**
+ * A payment date that is not a valid YYYY-MM-DD date.
+ */
+"DateInvalid" | 
+/**
+ * No procedure selected.
+ */
+"NothingSelected"
 /**
  * Status of a fund payment group in the bank reconciliation lifecycle
  */
