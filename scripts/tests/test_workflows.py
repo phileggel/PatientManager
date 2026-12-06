@@ -33,5 +33,34 @@ class ClosedRuns(unittest.TestCase):
         self.assertFalse(KEYED_ON_THE_PULL_REQUEST.search("  group: q-${{ github.ref }}-${{ github.event.pull_request.number }}"))
 
 
+# A checkout step whose `ref` is the pull request's base commit.
+CHECKS_OUT_THE_BASE = re.compile(
+    r"uses:\s*actions/checkout@\S+.*\n(\s+#.*\n)*\s+with:\s*\n(\s+\w[\w-]*:.*\n)*?\s+ref:\s*\$\{\{\s*github\.event\.pull_request\.base\.sha\s*\}\}"
+)
+
+
+class DescriptionCheck(unittest.TestCase):
+    def test_806_the_description_is_judged_by_the_base_branch_s_privacy_check(self):
+        """A pull request that edits `privacy-check.py` must not be judged by its own edit:
+        the workflow checks out the base commit before it runs the check (#806)."""
+        text = (WORKFLOWS / "pr-description.yml").read_text(encoding="utf-8")
+        self.assertRegex(text, CHECKS_OUT_THE_BASE)
+        self.assertIn("github.event.pull_request.body", text)
+
+    def test_806_the_pattern_tells_the_base_from_the_merge_commit(self):
+        base = (
+            "      - uses: actions/checkout@abc  # v7\n"
+            "        with:\n"
+            "          persist-credentials: false\n"
+            "          ref: ${{ github.event.pull_request.base.sha }}\n"
+        )
+        self.assertRegex(base, CHECKS_OUT_THE_BASE)
+        self.assertNotRegex("      - uses: actions/checkout@abc  # v7\n      - name: x\n", CHECKS_OUT_THE_BASE)
+        self.assertNotRegex(
+            "      - uses: actions/checkout@abc\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n",
+            CHECKS_OUT_THE_BASE,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

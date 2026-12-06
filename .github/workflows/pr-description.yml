@@ -27,7 +27,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      # The base branch's check judges the description: a pull request that edits
+      # privacy-check.py is not judged by its own edit (#806).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
       - name: No SSN or IBAN in the description
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
