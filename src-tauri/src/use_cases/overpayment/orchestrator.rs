@@ -488,8 +488,9 @@ mod tests {
         MockProcedureRefundRepository, MockProcedureRepository, ProcedureRefund,
     };
     use crate::shared::event_bus::EventBus;
-    use crate::use_cases::overpayment::error::OverpaymentInvalidReason;
-    use crate::use_cases::overpayment::error::{OverpaymentError, OverpaymentTask};
+    use crate::use_cases::overpayment::error::{
+        OverpaymentError, OverpaymentInvalidReason, OverpaymentTask,
+    };
     use chrono::NaiveDate;
     use std::sync::Arc;
 

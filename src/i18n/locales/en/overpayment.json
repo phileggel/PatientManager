@@ -36,7 +36,7 @@
   "error": {
     "create": "Failed to record the refund.",
     "cancel": "Failed to cancel the refund.",
-    "refund_date_required": "Refund date is required.",
+    "refund_date_required": "Repayment date is required.",
     "refund_date_invalid": "This date does not exist.",
     "refund_date_future": "The date must not be in the future.",
     "refund_date_before_payment": "The date is before the procedure's payment.",

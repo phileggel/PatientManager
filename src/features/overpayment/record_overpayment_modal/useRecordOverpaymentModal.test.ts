@@ -150,7 +150,7 @@ describe("useRecordOverpaymentModal", () => {
       reason: null,
     });
     expect(result.current.fieldErrors).toEqual({
-      refundDate: "Refund date is required.",
+      refundDate: "Repayment date is required.",
       transferType: "Payment method is required.",
       bankAccountId: "Bank account is required.",
     });
