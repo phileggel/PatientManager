@@ -38,7 +38,8 @@ covers it and says so (owner, 2026-11-22, #749).
 
 `just harness` runs it locally without coverage, scoped to the layers the branch touched;
 `--coverage` adds the floors of `coverage-gates.json`, before a first push. The script unit
-tests never run in a hook (hooks export `GIT_DIR`). Beside the loop's checks:
+tests never run in a hook (hooks export `GIT_DIR`). CI runs through `phileggel/tauri-ci` and the
+`ci-*` recipes; a gap there is a tauri-ci issue (owner, #821). Beside the loop's checks:
 
 - **Lint, format, types, build** — `scripts/check.py`, every PR.
 - **Core without the desktop shell** — `scripts/core-without-tauri.sh`, when the backend
@@ -97,9 +98,8 @@ and the files `guide-ceilings.json`, `.claude/rules/*.md` and `.claude/hooks/*.s
 - a ceiling in `guide-ceilings.json` raised without the owner's yes 🔴; the deny list losing a prohibition of `CLAUDE.md` § Core rules 1 🔴;
 - `Bash(python3 -c *)` / `Bash(python3 - *)` are accepted, never widened; another spelling
   slipping past a deny rule is no finding, the list is a net under the rule (owner, 2026-10-11);
-- `dtolnay/rust-toolchain@<channel>` may stay unpinned;
 - a source scanner (`arch-check.py`, `privacy-check.py`, `rule-homes.py`) stripping
   comments differently across its rules 🟡; local and CI running different checks for one
-  scope (`scoped-checks.sh`, `harness.sh`, `quality.yml`) 🟡, 🔴 when a hook skips one CI requires;
+  scope (`scoped-checks.sh`, `harness.sh`, the `ci-*` recipes) 🟡, 🔴 when a hook skips one CI requires;
 - a GNU-only flag or format in `scripts/` or `.githooks/` (`sed -i` with no suffix,
   `grep -P`, `date +%N`, `xargs -r`) 🟡 — a finding here, unlike the plugin's own lane (owner, 2026-10-26).

@@ -1,63 +1,17 @@
 name: Security Audit
 
+# The shared audit (phileggel/tauri-ci): `npm audit --audit-level=moderate --omit=dev`
+# and `cargo audit` in src-tauri, in one `audit / Audit` check. This project keeps the
+# trigger.
 on:
   schedule:
     - cron: "0 8 * * 1" # every Monday at 08:00 UTC
   workflow_dispatch: # allow manual trigger
 
-concurrency:
-  group: security-audit
-  cancel-in-progress: false
-
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  npm-audit:
-    name: npm audit
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  audit:
+    uses: phileggel/tauri-ci/.github/workflows/security-audit.yml@9dd0788730195cfc522fca5271216c3df14f9eb5  # v0.4.1
     permissions:
       contents: read
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
-        with:
-          node-version: 22
-
-      - name: Run npm audit
-        shell: bash
-        # --audit-level=moderate: fail on moderate, high, and critical CVEs.
-        # Low-severity issues are informational only and do not block.
-        # --omit=dev: skip devDependencies — Tauri ships no devDeps in the
-        # production bundle, so dev-only advisories are not release blockers.
-        # CI/dev exposure is tracked separately.
-        # No `npm ci` needed — `npm audit` reads package-lock.json directly.
-        run: npm audit --audit-level=moderate --omit=dev
-
-  cargo-audit:
-    name: cargo audit
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install cargo-audit
-        # Pinned to a full SHA — mutable tags are a supply-chain risk
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f
-        with:
-          tool: cargo-audit
-
-      - name: Run cargo audit
-        shell: bash
-        working-directory: src-tauri
-        run: cargo audit

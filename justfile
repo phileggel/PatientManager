@@ -6,8 +6,8 @@ set positional-arguments
 
 # The throwaway database the SQLx tooling connects to (schema only, never the
 # application's database: the app reads no DATABASE_URL). Same path as
-# scripts/check.py (SQLX_CHECK_DB) and CI (quality.yml). Set DATABASE_URL to
-# point the recipes elsewhere.
+# scripts/check.py (SQLX_CHECK_DB). Set DATABASE_URL to point the recipes
+# elsewhere, as CI does (tauri-ci's setup-sqlx).
 sqlx_db_url := env("DATABASE_URL", "sqlite:" + justfile_directory() + "/src-tauri/.local/dev_check.sqlite")
 
 # List all available commands
@@ -138,3 +138,28 @@ coverage-gate *ARGS:
 
 # Generate both coverage reports
 coverage: coverage-fe coverage-be
+
+# The ci-* recipes are the contract with the shared CI (phileggel/tauri-ci, quality.yml); each job's set-up is its.
+
+# Frontend job (Node, `npm ci` done): lint, types, build, then the tests under coverage and their floor
+ci-frontend:
+    python3 scripts/check.py --frontend --skip-tests
+    npm run test:coverage
+    python3 scripts/coverage-gate.py --frontend
+
+# Backend job (Rust, Linux packages, DATABASE_URL on the migrations' database): fmt, clippy, sqlx check, B47
+ci-backend:
+    python3 scripts/check.py --backend --skip-tests
+    bash scripts/core-without-tauri.sh
+
+# Backend job, after ci-backend (cargo-llvm-cov installed): the Rust tests under coverage, and their floor
+ci-coverage: coverage-be
+    python3 scripts/coverage-gate.py --backend
+
+# wdio.conf.ts builds the app in onPrepare; the shared E2E job keeps e2e-output/.
+# E2E job (Rust, Node, the database, WebKitWebDriver, Xvfb, tauri-driver): the app driven on a virtual display, failure screenshots to e2e-output/
+ci-e2e:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    trap 'if [ -d screenshots/e2e-failures ]; then mkdir -p e2e-output && cp -R screenshots/e2e-failures e2e-output/; fi' EXIT
+    env -u WAYLAND_DISPLAY GDK_BACKEND=x11 dbus-run-session -- xvfb-run --auto-servernum npm run test:e2e

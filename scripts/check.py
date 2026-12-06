@@ -49,7 +49,7 @@ SKIP_SQLX_ABSENT = f"{BACKEND_DIR}/.sqlx/ absent"
 # The throwaway database `cargo sqlx prepare --check` connects to. It holds the
 # schema only and is never the application's database: the app opens its own
 # file in its data directory and reads no DATABASE_URL. Same path as the
-# justfile (`sqlx_db_url`) and CI (quality.yml); `just clean-db` creates it.
+# justfile (`sqlx_db_url`); CI names its own in DATABASE_URL; `just clean-db` creates it.
 SQLX_CHECK_DB = Path(BACKEND_DIR) / ".local" / "dev_check.sqlite"
 
 
