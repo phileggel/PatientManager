@@ -61,7 +61,7 @@ privacy-check:
 _used RECIPE:
     @python3 scripts/usage_log.py used {{RECIPE}}
 
-# Architecture rules A1–A8, B18 and B24 (scripts/arch-check.py); --write-allowlist only lowers the frozen debt
+# Architecture rules A1–A9, B18 and B24 (scripts/arch-check.py); --write-allowlist only lowers the frozen debt
 arch-check *ARGS:
     python3 scripts/arch-check.py {{ARGS}}
 

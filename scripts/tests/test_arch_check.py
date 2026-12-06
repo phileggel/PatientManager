@@ -195,5 +195,56 @@ class FrontendLogic(unittest.TestCase):
                 self.assertEqual(arch.write_allowlist({**state, "frontend_logic_files": []}, {"frontend_logic_files": ["src/features/x.ts"]}), 0)
 
 
+class SubmitNamesItsForm(unittest.TestCase):
+    """A9 (#819): a submit button outside its `<form>` names it with `form=`, or a click submits nothing (#808)."""
+
+    # #808's shape: the footer's submit is a Dialog action, rendered outside the form.
+    DIALOG_808 = (
+        "export function EditFundModal() {\n"
+        "  return (\n"
+        "    <Dialog\n"
+        '      id="edit-fund-dialog"\n'
+        "      actions={\n"
+        '        <Button id="edit-fund-save" type="submit">\n'
+        '          {t("save")}\n'
+        "        </Button>\n"
+        "      }\n"
+        "    >\n"
+        '      <form id="edit-fund-form" onSubmit={handleSubmit}>\n'
+        '        <TextField id="fund-name" />\n'
+        "      </form>\n"
+        "    </Dialog>\n"
+        "  );\n"
+        "}\n"
+    )
+
+    def test_819_a9_the_808_shape_is_found_on_its_line(self):
+        self.assertEqual(arch.submits_outside_form(self.DIALOG_808), [6])
+
+    def test_819_a9_the_808_shape_with_form_passes(self):
+        named = self.DIALOG_808.replace('type="submit">', 'type="submit" form="edit-fund-form">')
+        self.assertEqual(arch.submits_outside_form(named), [])
+
+    def test_819_a9_a_submit_inside_its_form_and_a_plain_button_pass(self):
+        inside = '<form id="f" onSubmit={s}>\n  <TextField id="x" />\n  <Button id="ok" type="submit">Ok</Button>\n</form>\n'
+        self.assertEqual(arch.submits_outside_form(inside), [])
+        self.assertEqual(arch.submits_outside_form('<Button id="next" type="button" onClick={go}>Next</Button>\n'), [])
+
+    def test_819_a9_a_submit_after_its_form_closes_is_found(self):
+        after = '<form id="f">\n  <TextField id="x" />\n</form>\n<Button id="ok" type="submit">Ok</Button>\n'
+        self.assertEqual(arch.submits_outside_form(after), [4])
+
+    def test_819_a9_the_scan_names_the_file_and_line(self):
+        with tempfile.TemporaryDirectory() as root:
+            features = Path(root) / "src" / "features"
+            path = features / "fund" / "edit_fund_modal" / "EditFundModal.tsx"
+            path.parent.mkdir(parents=True)
+            path.write_text(self.DIALOG_808, encoding="utf-8")
+            with unittest.mock.patch.object(arch, "ROOT", Path(root)), unittest.mock.patch.object(arch, "FEATURES", features):
+                hits = arch.a9_submit_names_its_form()
+        self.assertEqual(len(hits), 1)
+        self.assertIn("A9 src/features/fund/edit_fund_modal/EditFundModal.tsx:6", hits[0])
+
+
 if __name__ == "__main__":
     unittest.main()
