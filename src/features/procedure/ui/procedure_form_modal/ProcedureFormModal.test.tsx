@@ -24,51 +24,7 @@ vi.mock("@/ui/components/snackbar", () => ({
   toastService: { show: vi.fn() },
 }));
 
-// Replace complex HeadlessUI / portal-based UI components with simple test doubles.
-// ComboboxField: HeadlessUI state machine is not reliably triggerable in jsdom
-//   (same root cause as E2E — isTrusted, floating-ui portal).
-// DateField: custom calendar uses createPortal and layout-dependent positioning.
-// ModalContainer: HeadlessUI Dialog focus-trap interferes with userEvent.
-vi.mock("@/ui/components", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/ui/components")>();
-  return {
-    ...actual,
-    ModalContainer: ({
-      isOpen,
-      children,
-    }: {
-      isOpen: boolean;
-      onClose: () => void;
-      children: React.ReactNode;
-      maxWidth?: string;
-      titleId?: string;
-    }) => (isOpen ? <div role="dialog">{children}</div> : null),
-    // biome-ignore lint/suspicious/noExplicitAny: simplified test double for a generic component
-    ComboboxField: ({ id, value, onChange, items, displayKey, idKey, label, error }: any) => (
-      <div>
-        <label htmlFor={id}>{label}</label>
-        <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="">-</option>
-          {(items as Record<string, unknown>[]).map((item) => (
-            <option key={String(item[idKey])} value={String(item[idKey])}>
-              {String(item[displayKey])}
-            </option>
-          ))}
-        </select>
-        {error && <p role="alert">{error}</p>}
-      </div>
-    ),
-    // biome-ignore lint/suspicious/noExplicitAny: simplified test double
-    DateField: ({ id, label, value, onChange, error }: any) => (
-      <div>
-        <label htmlFor={id}>{label}</label>
-        <input id={id} type="text" value={value ?? ""} onChange={onChange} />
-        {error && <p role="alert">{error}</p>}
-      </div>
-    ),
-  };
-});
-
+// The nested windows are other features' screens, tested by their own suites.
 vi.mock("../form/CreatePatientForm", () => ({ CreatePatientForm: () => null }));
 vi.mock("@/features/overpayment/cancel_refund_dialog/CancelRefundDialog", () => ({
   CancelRefundDialog: () => null,
@@ -131,6 +87,17 @@ beforeEach(() => {
   });
 });
 
+// The real ComboboxField (#807): the user types, then clicks the option it lists.
+async function pick(label: string, typed: string, option: string) {
+  await userEvent.type(screen.getByLabelText(label), typed);
+  await userEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+// The real DateField shows and reads the date as fr-FR (dd/mm/yyyy).
+function enterDate(display: string) {
+  fireEvent.change(screen.getByLabelText("Procedure Date"), { target: { value: display } });
+}
+
 function renderCreate(onClose = vi.fn()) {
   return render(<ProcedureFormModal mode="create" isOpen onClose={onClose} />);
 }
@@ -138,21 +105,19 @@ function renderCreate(onClose = vi.fn()) {
 // --- Tests ---
 
 describe("ProcedureFormModal — create mode (ComboboxField wiring)", () => {
-  it("renders patient ComboboxField populated with store patients", () => {
+  it("renders patient ComboboxField populated with store patients", async () => {
     renderCreate();
     // Patient label comes from formatPatientLabel: "name (ssn)"
-    const patientSelect = screen.getByLabelText("Patient");
-    expect(patientSelect).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Patient"), "Marie");
     expect(
-      screen.getByRole("option", { name: "Marie Dupont (1234567890123)" }),
+      await screen.findByRole("option", { name: "Marie Dupont (1234567890123)" }),
     ).toBeInTheDocument();
   });
 
-  it("renders fund ComboboxField populated with store funds", () => {
+  it("renders fund ComboboxField populated with store funds", async () => {
     renderCreate();
-    const fundSelect = screen.getByLabelText("Fund");
-    expect(fundSelect).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "CPAM" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Fund"), "CP");
+    expect(await screen.findByRole("option", { name: "CPAM" })).toBeInTheDocument();
   });
 
   it("PRO-126: Save is enabled in edit mode with the type cleared", async () => {
@@ -170,11 +135,9 @@ describe("ProcedureFormModal — create mode (ComboboxField wiring)", () => {
     const user = userEvent.setup();
     renderCreate();
 
-    await user.selectOptions(screen.getByLabelText("Patient"), "p1");
+    await pick("Patient", "Marie", "Marie Dupont (1234567890123)");
     await user.selectOptions(screen.getByLabelText("Procedure Type"), "pt1");
-    fireEvent.change(screen.getByLabelText("Procedure Date"), {
-      target: { value: "2026-05-01" },
-    });
+    enterDate("01/05/2026");
 
     await user.click(screen.getByRole("button", { name: "Add Procedure" }));
 
@@ -193,12 +156,10 @@ describe("ProcedureFormModal — create mode (ComboboxField wiring)", () => {
     const user = userEvent.setup();
     renderCreate();
 
-    await user.selectOptions(screen.getByLabelText("Patient"), "p1");
-    await user.selectOptions(screen.getByLabelText("Fund"), "f1");
+    await pick("Patient", "Marie", "Marie Dupont (1234567890123)");
+    await pick("Fund", "CP", "CPAM");
     await user.selectOptions(screen.getByLabelText("Procedure Type"), "pt1");
-    fireEvent.change(screen.getByLabelText("Procedure Date"), {
-      target: { value: "2026-05-01" },
-    });
+    enterDate("01/05/2026");
 
     await user.click(screen.getByRole("button", { name: "Add Procedure" }));
 

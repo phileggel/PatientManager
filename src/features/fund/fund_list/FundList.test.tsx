@@ -8,33 +8,6 @@ vi.mock("../edit_fund_modal/EditFundModal", () => ({
   EditFundModal: () => null,
 }));
 
-interface ConfirmationDialogProps {
-  isOpen: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
-  title: string;
-  message: string;
-}
-
-vi.mock("@/ui/components", async () => {
-  const actual = await vi.importActual("@/ui/components");
-  return {
-    ...actual,
-    ConfirmationDialog: ({ isOpen, onConfirm, onCancel, title }: ConfirmationDialogProps) =>
-      isOpen ? (
-        <div data-testid="confirmation-dialog">
-          <h2>{title}</h2>
-          <button type="button" onClick={onCancel}>
-            Cancel
-          </button>
-          <button type="button" onClick={onConfirm}>
-            Delete
-          </button>
-        </div>
-      ) : null,
-  };
-});
-
 const mockFundRows = [
   { rowId: "1", id: "f1", fundIdentifier: "cpam_001", fundName: "CPAM" },
   { rowId: "2", id: "f2", fundIdentifier: "mgen_001", fundName: "MGEN" },

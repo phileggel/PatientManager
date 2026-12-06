@@ -1,7 +1,7 @@
 # ADR 004 — E2E / RTL test boundary for HeadlessUI ComboboxField
 
 **Date**: 2026-05-02
-**Status**: Accepted
+**Status**: Retired — `docs/test-rules.md` and `docs/e2e-rules.md` E14 hold its rules (owner, 2026-12-06, #820)
 
 ## Context
 

@@ -60,41 +60,6 @@ vi.mock("./useEditFundModal", () => ({
   },
 }));
 
-interface DialogProps {
-  id?: string;
-  isOpen: boolean;
-  children: React.ReactNode;
-  actions: React.ReactNode;
-  title?: string;
-  onClose?: () => void;
-}
-
-interface ButtonProps {
-  id?: string;
-  type?: "button" | "submit" | "reset";
-  form?: string;
-  onClick?: () => void;
-  variant?: string;
-  disabled?: boolean;
-  loading?: boolean;
-  children?: React.ReactNode;
-}
-
-vi.mock("@/ui/components", () => ({
-  Dialog: ({ id, isOpen, children, actions }: DialogProps) =>
-    isOpen ? (
-      <div id={id} role="dialog">
-        <div>{children}</div>
-        <div>{actions}</div>
-      </div>
-    ) : null,
-  Button: ({ id, type, form, onClick, children, disabled }: ButtonProps) => (
-    <button id={id} type={type} form={form} onClick={onClick} disabled={disabled}>
-      {children}
-    </button>
-  ),
-}));
-
 describe("EditFundModal", () => {
   const mockFund: Fund = {
     id: "f1",
@@ -110,25 +75,21 @@ describe("EditFundModal", () => {
   });
 
   it("renders dialog when isOpen is true and fund is present", () => {
-    const { container } = render(
-      <EditFundModal fund={mockFund} isOpen={true} onClose={mockOnClose} />,
-    );
+    render(<EditFundModal fund={mockFund} isOpen={true} onClose={mockOnClose} />);
 
-    expect(container.querySelector('[role="dialog"]')).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("does not render when isOpen is false", () => {
-    const { container } = render(
-      <EditFundModal fund={mockFund} isOpen={false} onClose={mockOnClose} />,
-    );
+    render(<EditFundModal fund={mockFund} isOpen={false} onClose={mockOnClose} />);
 
-    expect(container.querySelector('[role="dialog"]')).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("does not render when fund is null", () => {
-    const { container } = render(<EditFundModal fund={null} isOpen={true} onClose={mockOnClose} />);
+    render(<EditFundModal fund={null} isOpen={true} onClose={mockOnClose} />);
 
-    expect(container.querySelector('[role="dialog"]')).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("populates form with fund data", () => {

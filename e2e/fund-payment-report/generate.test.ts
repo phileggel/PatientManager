@@ -7,7 +7,7 @@
  * Approach — Option B (direct invoke):
  *   The full UI flow that reaches the report step requires selecting a PDF file
  *   via the native OS file dialog, which is outside WebDriver's reach (same
- *   category as the ComboboxField carve-out in ADR-004). These tests therefore
+ *   category as the ComboboxField carve-out of e2e-rules E14). These tests therefore
  *   call the Tauri command directly via `browser.execute(invoke(...))`,
  *   exercising the real running binary and proving the IPC contract works
  *   end-to-end (real Rust renderer, real font loading, real validation).

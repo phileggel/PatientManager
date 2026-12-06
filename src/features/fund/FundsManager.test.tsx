@@ -4,16 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FundsManager } from "./FundsManager";
 
 // Mock child components
-interface ManagerLayoutProps {
-  title: string;
-  table: React.ReactNode;
-  sidePanelContent: React.ReactNode;
-  sidePanelTitle: string;
-  searchTerm: string;
-  onSearchChange: (term: string) => void;
-  searchPlaceholder: string;
-}
-
 vi.mock("./fund_list/FundList", () => ({
   FundList: ({ searchTerm }: { searchTerm: string }) => {
     const funds = [
@@ -39,33 +29,6 @@ vi.mock("./fund_list/FundList", () => ({
 
 vi.mock("./add_fund_panel/AddFundPanel", () => ({
   AddFundPanel: () => <div>AddFundPanel</div>,
-}));
-
-vi.mock("@/ui/components/ManagerLayout", () => ({
-  ManagerLayout: ({
-    title,
-    table,
-    sidePanelContent,
-    sidePanelTitle,
-    searchTerm,
-    onSearchChange,
-    searchPlaceholder,
-  }: ManagerLayoutProps) => (
-    <div>
-      <h1>{title}</h1>
-      <input
-        type="text"
-        placeholder={searchPlaceholder}
-        value={searchTerm}
-        onChange={(e) => onSearchChange(e.target.value)}
-      />
-      <div data-testid="table">{table}</div>
-      <div data-testid="side-panel">
-        <h2>{sidePanelTitle}</h2>
-        {sidePanelContent}
-      </div>
-    </div>
-  ),
 }));
 
 vi.mock("./useFundManager", () => ({

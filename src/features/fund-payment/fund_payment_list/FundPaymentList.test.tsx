@@ -12,33 +12,6 @@ vi.mock("../edit_fund_payment_modal/EditFundPaymentModal", () => ({
   EditFundPaymentModal: () => null,
 }));
 
-interface ConfirmationDialogProps {
-  isOpen: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
-  title: string;
-  message: string;
-}
-
-vi.mock("@/ui/components", async () => {
-  const actual = await vi.importActual("@/ui/components");
-  return {
-    ...actual,
-    ConfirmationDialog: ({ isOpen, title, onConfirm, onCancel }: ConfirmationDialogProps) =>
-      isOpen ? (
-        <div data-testid="confirmation-dialog">
-          {title}
-          <button type="button" onClick={onConfirm}>
-            stub-confirm
-          </button>
-          <button type="button" onClick={onCancel}>
-            stub-cancel
-          </button>
-        </div>
-      ) : null,
-  };
-});
-
 import { makeFundPaymentGroup } from "@/tests/fund-payment.factory";
 import { useFundPaymentList } from "./useFundPaymentList";
 
@@ -227,26 +200,28 @@ describe("FundPaymentList", () => {
       renderWithDelete(deleteGroup);
 
       await user.click(screen.getByRole("button", { name: /delete payment for CPAM - Test/i }));
-      expect(screen.getByTestId("confirmation-dialog")).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Delete Announced Payment?" })).toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: "stub-confirm" }));
+      await user.click(screen.getByRole("button", { name: "Delete" }));
 
       expect(deleteGroup).toHaveBeenCalledWith("g1", "CPAM - Test");
       await waitFor(() => {
-        expect(screen.queryByTestId("confirmation-dialog")).not.toBeInTheDocument();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       });
     });
 
-    it("keeps the dialog open when deleteGroup reports failure, so the user can retry", async () => {
+    // #831 — the real ConfirmationDialog closes itself after onConfirm without awaiting it:
+    // this fails until #831 is fixed, and `it.fails` turns red the day it is.
+    it.fails("keeps the dialog open when deleteGroup reports failure, so the user can retry", async () => {
       const user = userEvent.setup();
       const deleteGroup = vi.fn().mockResolvedValue(false);
       renderWithDelete(deleteGroup);
 
       await user.click(screen.getByRole("button", { name: /delete payment for CPAM - Test/i }));
-      await user.click(screen.getByRole("button", { name: "stub-confirm" }));
+      await user.click(screen.getByRole("button", { name: "Delete" }));
 
       expect(deleteGroup).toHaveBeenCalledWith("g1", "CPAM - Test");
-      expect(screen.getByTestId("confirmation-dialog")).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Delete Announced Payment?" })).toBeInTheDocument();
     });
 
     it("cancel closes the dialog without calling deleteGroup", async () => {
@@ -255,10 +230,10 @@ describe("FundPaymentList", () => {
       renderWithDelete(deleteGroup);
 
       await user.click(screen.getByRole("button", { name: /delete payment for CPAM - Test/i }));
-      await user.click(screen.getByRole("button", { name: "stub-cancel" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
 
       expect(deleteGroup).not.toHaveBeenCalled();
-      expect(screen.queryByTestId("confirmation-dialog")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
   });
 
