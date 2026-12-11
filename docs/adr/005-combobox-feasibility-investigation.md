@@ -11,7 +11,7 @@
 `ProcedureFormModal`: patient selection in create mode (with inline patient creation),
 patient selection in edit mode, and fund selection in create mode. All three are
 single-select, synchronous (Zustand store), and use plain-string item rendering.
-The testing problem documented in ADR 004 — HeadlessUI's `isTrusted` requirement plus
+The testing problem documented in ADR 004 (retired on 2026-12-06, #820; its rules are in `docs/test-rules.md` and `docs/e2e-rules.md` E14) — HeadlessUI's `isTrusted` requirement plus
 floating-ui portal clipping — is real and confirmed by code inspection. A custom
 non-portaled replacement built on `react-aria` would solve the E2E gap, but it runs
 directly into the modal's `overflow: hidden` constraint, adds a new dependency, and
@@ -95,7 +95,7 @@ cover: store population, disabled submit logic, full field submit, fund inclusio
 and error state. These tests would need no changes if ComboboxField is replaced by
 any component with an identical prop surface.
 
-**E2E — `e2e/helpers/seed.ts`**: No procedure seed helper exists. `seedBankAccount`,
+**E2E — `e2e/helpers/seed.ts`**: No procedure seed helper exists (as of 2026-05-02; `seedProcedure` exists since, see `docs/e2e-rules.md` E14). `seedBankAccount`,
 `seedProcedureType`, and `seedPatient` are implemented but all three avoid ComboboxField
 interaction. No E2E test currently creates or edits a procedure.
 
@@ -303,8 +303,8 @@ combobox work begins.
 - `src/features/procedure/ui/procedure_form_modal/ProcedureFormModal.test.tsx:42–54` — ComboboxField mock
 - `src/ui/components/modal/ModalContainer.tsx:67` — `overflow-hidden` constraint
 - `src/features/procedure/ui/form/CreatePatientForm.tsx:1` — remaining HeadlessUI Dialog usage
-- `e2e/helpers/seed.ts` — no procedure seed helper exists
-- `docs/adr/004-e2e-rtl-test-boundary-combobox.md` — prior decision
+- `e2e/helpers/seed.ts` — no procedure seed helper exists (on 2026-05-02; `seedProcedure` has existed since, `docs/e2e-rules.md` E14)
+- `docs/adr/004-e2e-rtl-test-boundary-combobox.md` — prior decision, retired on 2026-12-06 (#820): its rules live in `docs/test-rules.md` and `docs/e2e-rules.md` E14
 
 ### ADR 004 discrepancy
 
