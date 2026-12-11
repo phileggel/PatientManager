@@ -79,6 +79,12 @@ interface ConfirmationDialogProps {
   confirmLabel: string;
   cancelLabel: string;
   variant?: "default" | "danger";
+  /**
+   * Closes the dialog after `onConfirm` (default), which is not awaited. `false`
+   * leaves closing to the caller, which keeps it open when its action fails, for a
+   * retry (#831).
+   */
+  closeOnConfirm?: boolean;
 }
 
 export function ConfirmationDialog({
@@ -91,6 +97,7 @@ export function ConfirmationDialog({
   confirmLabel,
   cancelLabel,
   variant = "default",
+  closeOnConfirm = true,
 }: ConfirmationDialogProps) {
   const actions = (
     <div className="flex items-center justify-end gap-3">
@@ -102,7 +109,7 @@ export function ConfirmationDialog({
         variant={variant === "danger" ? "danger" : "primary"}
         onClick={() => {
           onConfirm();
-          onCancel();
+          if (closeOnConfirm) onCancel();
         }}
       >
         {confirmLabel}

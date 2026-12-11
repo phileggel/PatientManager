@@ -8,7 +8,7 @@
  */
 
 import { Edit, Eye, Lock, Search, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FundPaymentGroup } from "@/bindings";
 import { logger } from "@/infra/logger";
@@ -56,6 +56,8 @@ export function FundPaymentList() {
   const [editingPayment, setEditingPayment] = useState<FundPaymentGroup | null>(null);
   const [isEditingReadOnly, setIsEditingReadOnly] = useState(false);
   const [deleteData, setDeleteData] = useState<{ id: string; fundName: string } | null>(null);
+  // #831: the dialog stays open while the delete runs; a second confirm sends nothing.
+  const deleting = useRef(false);
 
   const openModal = (group: FundPaymentGroup, readOnly: boolean) => {
     setEditingPayment(group);
@@ -267,11 +269,17 @@ export function FundPaymentList() {
         id="delete-fund-payment-confirmation"
         isOpen={!!deleteData}
         onCancel={() => setDeleteData(null)}
+        closeOnConfirm={false}
         onConfirm={async () => {
-          if (deleteData) {
+          if (deleteData && !deleting.current) {
             // Toasts live in the hook; keep the dialog open on failure for a retry.
-            const deleted = await deleteGroup(deleteData.id, deleteData.fundName);
-            if (deleted) setDeleteData(null);
+            deleting.current = true;
+            try {
+              const deleted = await deleteGroup(deleteData.id, deleteData.fundName);
+              if (deleted) setDeleteData(null);
+            } finally {
+              deleting.current = false;
+            }
           }
         }}
         title={t("list.delete.title")}
