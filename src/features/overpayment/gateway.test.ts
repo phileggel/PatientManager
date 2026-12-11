@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, type OverpaymentError, type ProcedureRefundInfo } from "@/bindings";
 import {
   cancelOverpayment,
+  checkOverpayment,
   createOverpayment,
   getProcedureRefundByRefundProcedure,
   getProcedureRefundBySource,
@@ -20,6 +21,7 @@ vi.mock("@/bindings", async () => {
     ...actual,
     commands: {
       createOverpayment: vi.fn(),
+      checkOverpayment: vi.fn(),
       cancelOverpayment: vi.fn(),
       getProcedureRefundBySource: vi.fn(),
       getProcedureRefundByRefundProcedure: vi.fn(),
@@ -80,6 +82,38 @@ describe("createOverpayment", () => {
       reason: null,
     });
     expect(result).toEqual({ success: false, error: { code: "DatabaseError" } });
+  });
+});
+
+describe("checkOverpayment", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const request = {
+    source_procedure_id: "proc-1",
+    refund_date: "2024-03-01",
+    transfer_type: "Check",
+    bank_account_id: "account-1",
+    reason: null,
+  };
+
+  it("REF-046: forwards the refusal and its reasons verbatim", async () => {
+    vi.mocked(commands.checkOverpayment).mockResolvedValue({
+      status: "error",
+      error: { code: "OverpaymentInvalid", reasons: ["DateMissing", "BankAccountMissing"] },
+    });
+    const result = await checkOverpayment(request);
+    expect(commands.checkOverpayment).toHaveBeenCalledWith(request);
+    expect(result).toEqual({
+      success: false,
+      error: { code: "OverpaymentInvalid", reasons: ["DateMissing", "BankAccountMissing"] },
+    });
+  });
+
+  it("REF-046: returns success with null data when the check passes", async () => {
+    vi.mocked(commands.checkOverpayment).mockResolvedValue({ status: "ok", data: null });
+    const result = await checkOverpayment(request);
+    expect(commands.checkOverpayment).toHaveBeenCalledWith(request);
+    expect(result).toEqual({ success: true, data: null });
   });
 });
 
