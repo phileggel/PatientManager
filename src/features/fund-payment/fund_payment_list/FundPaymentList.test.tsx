@@ -210,9 +210,8 @@ describe("FundPaymentList", () => {
       });
     });
 
-    // #831 — the real ConfirmationDialog closes itself after onConfirm without awaiting it:
-    // this fails until #831 is fixed, and `it.fails` turns red the day it is.
-    it.fails("keeps the dialog open when deleteGroup reports failure, so the user can retry", async () => {
+    // #831 — a failed delete keeps the dialog open for a retry.
+    it("keeps the dialog open when deleteGroup reports failure, so the user can retry", async () => {
       const user = userEvent.setup();
       const deleteGroup = vi.fn().mockResolvedValue(false);
       renderWithDelete(deleteGroup);
@@ -222,6 +221,20 @@ describe("FundPaymentList", () => {
 
       expect(deleteGroup).toHaveBeenCalledWith("g1", "CPAM - Test");
       expect(screen.getByRole("dialog", { name: "Delete Announced Payment?" })).toBeInTheDocument();
+    });
+
+    it("#831: a second confirm while the delete runs sends nothing more", async () => {
+      const user = userEvent.setup();
+      let finish: (deleted: boolean) => void = () => {};
+      const deleteGroup = vi.fn().mockReturnValue(new Promise<boolean>((r) => (finish = r)));
+      renderWithDelete(deleteGroup);
+
+      await user.click(screen.getByRole("button", { name: /delete payment for CPAM - Test/i }));
+      await user.click(screen.getByRole("button", { name: "Delete" }));
+      await user.click(screen.getByRole("button", { name: "Delete" }));
+      finish(false);
+
+      expect(deleteGroup).toHaveBeenCalledTimes(1);
     });
 
     it("cancel closes the dialog without calling deleteGroup", async () => {
