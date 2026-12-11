@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use super::bank_account::{BankAccount, CARD_ACCOUNT_ID, CASH_ACCOUNT_ID, CHECK_ACCOUNT_ID};
 use crate::context::bank::error::{BankEntryInvalidReason, BankError};
+use crate::shared::domain::iso_date::read_iso_date;
 
 /// Payment type for bank transfers
 ///
@@ -181,15 +182,8 @@ impl BankEntry {
             reasons.push(BankEntryInvalidReason::AccountMissing);
         }
         let date = transfer_date.trim();
-        // BSM-020 — four-digit year, then a month and a day of one or two digits:
-        // chrono alone would also take a short year, a sign or inner spaces.
-        let shaped = matches!(
-            date.split('-').map(str::len).collect::<Vec<_>>().as_slice(),
-            [4, 1..=2, 1..=2]
-        );
-        let parsed = (shaped && date.chars().all(|c| c.is_ascii_digit() || c == '-'))
-            .then(|| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
-            .flatten();
+        // BSM-020: the date every form reads alike.
+        let parsed = read_iso_date(date);
         if date.is_empty() {
             reasons.push(BankEntryInvalidReason::DateMissing);
         } else if parsed.is_none() {
