@@ -1,7 +1,7 @@
-# Dependabot keeps SHA-pinned GitHub Actions current. Without this config the
-# SHA pins in .github/workflows/*.yml would freeze at their landing version and
-# silently miss patches in the actions themselves — defeating the point of
-# pinning. Weekly + grouped keeps PR noise low (one PR/week max for all bumps).
+# Dependabot keeps the SHA-pinned GitHub Actions current, phileggel/tauri-ci included
+# (its tags are how this project learns of a new shared CI), and proposes npm and Cargo
+# updates between dependency audits. Weekly and grouped: at most one PR per ecosystem and
+# kind a week, a major in a group of its own.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -12,3 +12,26 @@ updates:
       all-actions:
         patterns:
           - "*"
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+      npm-major:
+        update-types: ["major"]
+  - package-ecosystem: "cargo"
+    directory: "/src-tauri"
+    schedule:
+      interval: "weekly"
+    # Pre-release crates, moved by hand together (#473).
+    ignore:
+      - dependency-name: "specta"
+      - dependency-name: "specta-typescript"
+      - dependency-name: "tauri-specta"
+    groups:
+      cargo-minor-and-patch:
+        update-types: ["minor", "patch"]
+      cargo-major:
+        update-types: ["major"]

@@ -7,7 +7,7 @@
 //   cargo install tauri-driver
 //   sudo apt-get install -y webkitgtk-webdriver   # Linux: provides WebKitWebDriver (webkit2gtk-driver before Ubuntu 26.04)
 //   Windows: the msedgedriver matching the WebView2 runtime, on PATH or named
-//   in TAURI_NATIVE_DRIVER (release.yml downloads it).
+//   in TAURI_NATIVE_DRIVER (the shared CI puts it on PATH).
 //
 // Run:
 //   npm run test:e2e          # local (headed window); Windows CI (release gate)
@@ -43,7 +43,7 @@ const E2E_DB_PATH = resolve(os.tmpdir(), "patient_manager_e2e.db");
 // Failure-screenshot output. The `afterTest` hook below writes a PNG for every
 // failed test so CI runs can be diagnosed without re-running locally. The
 // directory is git-ignored; CI keeps it as an artifact on failure (`just
-// ci-e2e` copies it to e2e-output/ for the shared E2E job; release.yml on Windows).
+// ci-e2e` copies it to e2e-output/ for the shared E2E job, on Linux and Windows).
 const SCREENSHOT_DIR = resolve(__dirname, "screenshots/e2e-failures");
 
 let tauriDriver: ChildProcess;
@@ -59,7 +59,7 @@ export const config: Options.Testrunner = {
 
   framework: "mocha",
   specs: ["./e2e/**/*.test.ts"],
-  // E2E_BAIL=1 stops the run at the first failing file (the Windows release gate).
+  // E2E_BAIL=1 stops the run at the first failing file (the Windows E2E job).
   bail: process.env.E2E_BAIL === "1" ? 1 : 0,
   maxInstances: 1,
   capabilities: [
