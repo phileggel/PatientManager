@@ -379,6 +379,84 @@ async fn fpm_300ab_an_edit_with_nothing_selected_is_refused() -> anyhow::Result<
     Ok(())
 }
 
+/// FPM-300A — An edit to a date that does not exist is refused under the
+/// date; the group keeps its date.
+#[tokio::test]
+async fn fpm_300a_an_edit_to_a_date_that_does_not_exist_is_refused() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, proc_a, proc_b) = seeded_group(&ctx).await?;
+
+    let reasons = refused(
+        ctx.orchestrator
+            .update_group(
+                group.id.clone(),
+                "2026-02-31".to_string(),
+                vec![proc_a.clone(), proc_b.clone()],
+            )
+            .await,
+    );
+
+    assert_eq!(reasons, vec![FundPaymentGroupInvalidReason::DateInvalid]);
+    let stored = ctx
+        .fund_payment_service
+        .read_group(&group.id)
+        .await?
+        .expect("group kept");
+    assert_eq!(
+        stored.payment_date,
+        NaiveDate::from_ymd_opt(2026, 1, 15).unwrap()
+    );
+    let procs = ctx
+        .procedure_service
+        .read_procedures_by_ids(vec![proc_a, proc_b])
+        .await?;
+    assert!(procs
+        .iter()
+        .all(|p| matches!(p.payment_status, ProcedureStatus::Reconciled)));
+    Ok(())
+}
+
+/// FPM-300A — An edit with no date and nothing selected is refused for both
+/// at once; the group keeps its date and its two procedures, `Reconciled`.
+#[tokio::test]
+async fn fpm_300a_an_edit_without_a_date_or_a_procedure_is_refused_for_both() -> anyhow::Result<()>
+{
+    let ctx = build_ctx().await;
+    let (group, proc_a, proc_b) = seeded_group(&ctx).await?;
+
+    let reasons = refused(
+        ctx.orchestrator
+            .update_group(group.id.clone(), String::new(), vec![])
+            .await,
+    );
+
+    assert_eq!(
+        reasons,
+        vec![
+            FundPaymentGroupInvalidReason::DateMissing,
+            FundPaymentGroupInvalidReason::NothingSelected,
+        ]
+    );
+    let stored = ctx
+        .fund_payment_service
+        .read_group(&group.id)
+        .await?
+        .expect("group kept");
+    assert_eq!(
+        stored.payment_date,
+        NaiveDate::from_ymd_opt(2026, 1, 15).unwrap()
+    );
+    assert_eq!(stored.lines.len(), 2);
+    let procs = ctx
+        .procedure_service
+        .read_procedures_by_ids(vec![proc_a, proc_b])
+        .await?;
+    assert!(procs
+        .iter()
+        .all(|p| matches!(p.payment_status, ProcedureStatus::Reconciled)));
+    Ok(())
+}
+
 /// FPM-300Ba, FPM-300Bb — An edit with the same date and the same procedures,
 /// in another order and with a one-digit month and day, is answered
 /// unchanged: no event is published.
