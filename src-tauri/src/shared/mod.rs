@@ -1,3 +1,4 @@
+pub mod domain;
 mod infrastructure;
 
 pub use infrastructure::db_diagnostics;

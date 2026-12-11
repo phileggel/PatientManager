@@ -4,6 +4,7 @@ use specta::Type;
 
 use crate::context::bank::BankEntryType;
 use crate::context::procedure::ProcedureStatus;
+use crate::shared::domain::iso_date::read_iso_date;
 
 use super::error::{OverpaymentInvalidReason, OverpaymentTask};
 
@@ -42,7 +43,7 @@ impl CreateOverpaymentRequest {
     ) -> Result<ReadRefund, OverpaymentTask> {
         let mut reasons = Vec::new();
         let date = self.refund_date.trim();
-        let parsed = read_date(date);
+        let parsed = read_iso_date(date);
         if date.is_empty() {
             reasons.push(OverpaymentInvalidReason::DateMissing);
         } else {
@@ -80,18 +81,6 @@ impl CreateOverpaymentRequest {
             _ => Err(OverpaymentTask::OverpaymentInvalid { reasons }),
         }
     }
-}
-
-/// A four-digit year, then a month and a day of one or two digits (as the
-/// bank entry and fund payment forms read theirs, BSM-020, FPM-200).
-fn read_date(date: &str) -> Option<NaiveDate> {
-    let shaped = matches!(
-        date.split('-').map(str::len).collect::<Vec<_>>().as_slice(),
-        [4, 1..=2, 1..=2]
-    );
-    (shaped && date.chars().all(|c| c.is_ascii_digit() || c == '-'))
-        .then(|| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
-        .flatten()
 }
 
 /// REF-060 — the transfer types a refund accepts.

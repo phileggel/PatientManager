@@ -6,6 +6,7 @@ use specta::Type;
 use uuid::Uuid;
 
 use crate::context::fund::error::{FundError, FundInvalidReason, FundPaymentGroupInvalidReason};
+use crate::shared::domain::iso_date::read_iso_date;
 
 /// Fund aggregate root
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -288,16 +289,8 @@ impl FundPaymentGroup {
             reasons.push(FundPaymentGroupInvalidReason::FundMissing);
         }
         let date = payment_date.trim();
-        // FPM-200 — four-digit year, then a month and a day of one or two digits
-        // (the bank entry forms read theirs alike, BSM-020): chrono alone would
-        // also take a short year, a sign or inner spaces.
-        let shaped = matches!(
-            date.split('-').map(str::len).collect::<Vec<_>>().as_slice(),
-            [4, 1..=2, 1..=2]
-        );
-        let parsed = (shaped && date.chars().all(|c| c.is_ascii_digit() || c == '-'))
-            .then(|| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
-            .flatten();
+        // FPM-200: the date every form reads alike.
+        let parsed = read_iso_date(date);
         if date.is_empty() {
             reasons.push(FundPaymentGroupInvalidReason::DateMissing);
         } else if parsed.is_none() {
@@ -320,6 +313,10 @@ impl FundPaymentGroup {
         self.payment_date == payment_date && stored == sent
     }
 
+    /// The constructors' own guard while they take the date as text. Every caller
+    /// passes a date already read (`read_form`, or a `NaiveDate` formatted), so it
+    /// cannot fail from a form; taking a `NaiveDate` instead, with the error only
+    /// this raises, is #845.
     fn parse_payment_date(payment_date: &str) -> Result<NaiveDate, FundError> {
         NaiveDate::parse_from_str(payment_date, "%Y-%m-%d")
             .map_err(|_| FundError::InvalidPaymentDateFormat)
