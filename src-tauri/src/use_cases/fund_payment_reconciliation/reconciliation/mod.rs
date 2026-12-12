@@ -1,7 +1,7 @@
 /// Reconciliation orchestration and matching logic
-pub mod anomaly_detector;
-pub mod perfect_match_checker;
-pub mod reconciliation_pass;
+pub(super) mod anomaly_detector;
+pub(super) mod perfect_match_checker;
+pub(super) mod reconciliation_pass;
 
-pub use perfect_match_checker::PerfectMatchChecker;
-pub use reconciliation_pass::ReconciliationPass;
+pub(super) use perfect_match_checker::PerfectMatchChecker;
+pub(super) use reconciliation_pass::ReconciliationPass;

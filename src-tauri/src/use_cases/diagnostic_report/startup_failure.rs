@@ -103,7 +103,7 @@ pub(super) fn without_home(text: String, home: Option<&Path>) -> String {
 
 /// DGR-044A — the failure held since start-up, or the refusal when the start-up succeeded.
 #[cfg(any(feature = "app", test))]
-pub fn held_or_refused<T>(held: Option<T>) -> Result<T, DiagnosticReportError> {
+pub(super) fn held_or_refused<T>(held: Option<T>) -> Result<T, DiagnosticReportError> {
     held.ok_or(DiagnosticReportError::NoStartupFailure)
 }
 

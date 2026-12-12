@@ -224,6 +224,41 @@ struct WorkingLine {
     suggested_fund_name: Option<String>,
 }
 
+/// A line as the saved mappings leave it, before any match (BAS-061).
+fn seed_line(
+    idx: usize,
+    cl: &BankStatementCreditLine,
+    repos: &BankStatementReconciliationRepos<'_>,
+) -> WorkingLine {
+    let mapping = repos.mappings.iter().find(|m| m.bank_label == cl.label);
+    let (fund_id, rejected) = match mapping {
+        Some(m) => match &m.fund_id {
+            Some(fid) => (Some(fid.clone()), false),
+            None => (None, true), // NULL fund_id = rejected (BAS-030).
+        },
+        None => (None, false),
+    };
+    // BAS-032 — for an unmapped label (no saved mapping), run the
+    // heuristic to surface a suggestion for the link-fund modal.
+    let (suggested_fund_id, suggested_fund_name) = match mapping {
+        None => suggest_fund(&cl.label, repos.funds),
+        Some(_) => (None, None),
+    };
+    WorkingLine {
+        line_id: format!("line-{idx}"),
+        line_date: NaiveDate::parse_from_str(&cl.date, "%Y-%m-%d").ok(),
+        credit_line: cl.clone(),
+        fund_id,
+        rejected,
+        assigned_group_ids: Vec::new(),
+        assigned_procedure_ids: Vec::new(),
+        auto_match_overridden: false,
+        remainder_acknowledged: false,
+        suggested_fund_id,
+        suggested_fund_name,
+    }
+}
+
 /// Compute the full reconciliation as a pure function of the parsed
 /// statement plus an ordered list of user corrections (BAS-064).
 ///
@@ -238,35 +273,7 @@ pub fn compute_reconciliation(
         .credit_lines
         .iter()
         .enumerate()
-        .map(|(idx, cl)| {
-            let mapping = repos.mappings.iter().find(|m| m.bank_label == cl.label);
-            let (fund_id, rejected) = match mapping {
-                Some(m) => match &m.fund_id {
-                    Some(fid) => (Some(fid.clone()), false),
-                    None => (None, true), // NULL fund_id = rejected (BAS-030).
-                },
-                None => (None, false),
-            };
-            // BAS-032 — for an unmapped label (no saved mapping), run the
-            // heuristic to surface a suggestion for the link-fund modal.
-            let (suggested_fund_id, suggested_fund_name) = match mapping {
-                None => suggest_fund(&cl.label, repos.funds),
-                Some(_) => (None, None),
-            };
-            WorkingLine {
-                line_id: format!("line-{idx}"),
-                line_date: NaiveDate::parse_from_str(&cl.date, "%Y-%m-%d").ok(),
-                credit_line: cl.clone(),
-                fund_id,
-                rejected,
-                assigned_group_ids: Vec::new(),
-                assigned_procedure_ids: Vec::new(),
-                auto_match_overridden: false,
-                remainder_acknowledged: false,
-                suggested_fund_id,
-                suggested_fund_name,
-            }
-        })
+        .map(|(idx, line)| seed_line(idx, line, repos))
         .collect();
 
     // `consumed` tracks every group already assigned to a line (BAS-067);

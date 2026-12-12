@@ -5,7 +5,7 @@ use crate::use_cases::fund_payment_reconciliation::dto::{DbMatch, NormalizedPdfL
 use std::collections::{HashMap, HashSet};
 
 /// Determines if a reconciliation match is "perfect" (no further user action needed)
-pub struct PerfectMatchChecker;
+pub(crate) struct PerfectMatchChecker;
 
 impl PerfectMatchChecker {
     /// Check if a set of matches is perfect
@@ -13,7 +13,7 @@ impl PerfectMatchChecker {
     /// 1. Sum of matched amounts equals PDF amount exactly
     /// 2. No anomalies detected
     /// 3. ALL available procedures for this SSN/period are covered
-    pub fn is_perfect_match(
+    pub(crate) fn is_perfect_match(
         normalized: &NormalizedPdfLine,
         db_matches: &[DbMatch],
         pool: &HashMap<String, Vec<Procedure>>,

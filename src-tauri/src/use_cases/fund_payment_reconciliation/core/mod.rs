@@ -1,6 +1,6 @@
 /// Core reconciliation algorithm (pure matching logic)
-pub mod processor;
-pub mod types;
+pub(super) mod processor;
+pub(super) mod types;
 
-pub use processor::ReconciliationProcessor;
-pub use types::{InternalAmount, MAX_GROUP_CANDIDATES};
+pub(super) use processor::ReconciliationProcessor;
+pub(super) use types::{InternalAmount, MAX_GROUP_CANDIDATES};

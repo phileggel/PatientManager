@@ -24,6 +24,87 @@ struct RowLookups<'a> {
     fund_by_identifier: &'a HashMap<String, String>,
 }
 
+/// A date cell in ISO: an Excel serial number first, then a text date.
+fn iso_date(cell: &str) -> Option<String> {
+    cell.parse::<f64>()
+        .ok()
+        .and_then(convert_excel_date_to_iso)
+        .or_else(|| parse_text_date_to_iso(cell))
+}
+
+/// The cells of a monthly-sheet row the parse reads, as typed unless said.
+struct RowCells {
+    /// Trimmed (EXI-080).
+    patient_name: String,
+    /// Trimmed; empty for a patient without a fund.
+    fund_identifier: String,
+    amount_str: String,
+    date_cell: String,
+    payment_method: Option<String>,
+    confirmed_payment_date_cell: String,
+    paid_amount: Option<i64>,
+    awaited_amount: Option<i64>,
+}
+
+impl RowCells {
+    fn read(row: &[calamine::Data], idx: &ColIdx) -> Self {
+        // EXI-080 — names are compared trimmed at their ends, then lowercased.
+        let patient_name = row
+            .get(idx.patient)
+            .map(|c| c.to_string().trim().to_string())
+            .unwrap_or_default();
+        let fund_identifier_raw = row.get(idx.fund).map(|c| c.to_string()).unwrap_or_default();
+        // Treat NO_FUND_PLACEHOLDER as no fund (patient without fund).
+        let fund_identifier = match fund_identifier_raw.trim() {
+            s if s.is_empty() || s == codec::NO_FUND_PLACEHOLDER => String::new(),
+            id => id.to_string(),
+        };
+        let amount_str = row
+            .get(idx.amount)
+            .map(|c| c.to_string())
+            .unwrap_or_default();
+        let date_cell = row.get(idx.date).map(|c| c.to_string()).unwrap_or_default();
+
+        // Extract payment fields using dynamic indices
+        let payment_method = row
+            .get(idx.payment_method)
+            .map(|c| c.to_string())
+            .and_then(|s| {
+                let trimmed = s.trim();
+                if trimmed.is_empty() {
+                    None
+                } else {
+                    Some(trimmed.to_string())
+                }
+            });
+        let confirmed_payment_date_cell = row
+            .get(idx.confirmed_payment_date)
+            .map(|c| c.to_string())
+            .unwrap_or_default();
+        let paid_amount = row
+            .get(idx.paid_amount)
+            .map(|c| c.to_string())
+            .and_then(|s| s.trim().parse::<f64>().ok())
+            .map(|v| (v * 1000.0).round() as i64);
+        let awaited_amount = row
+            .get(idx.awaited_amount)
+            .map(|c| c.to_string())
+            .and_then(|s| s.trim().parse::<f64>().ok())
+            .map(|v| (v * 1000.0).round() as i64);
+
+        Self {
+            patient_name,
+            fund_identifier,
+            amount_str,
+            date_cell,
+            payment_method,
+            confirmed_payment_date_cell,
+            paid_amount,
+            awaited_amount,
+        }
+    }
+}
+
 /// Dynamic column index mapping for monthly procedure sheets.
 ///
 /// Supports two formats detected from the header row (ligne 2):
@@ -607,140 +688,15 @@ impl ExcelParserService {
         Ok(procedures)
     }
 
-    /// EXI-020, EXI-040 — one monthly-sheet row: its procedure, or `None` with
-    /// the reason pushed to `parsing_issues` (an empty or `#N/A` row is dropped
-    /// silently, EXI-220).
-    fn procedure_from_row(
-        row: &[calamine::Data],
-        idx: &ColIdx,
-        canonical_month: &str,
-        row_number: u32,
-        lookups: &RowLookups,
-        parsing_issues: &mut ParsingIssues,
-    ) -> Option<ExcelProcedure> {
-        // EXI-020A — a row too short for its date column is reported, unless
-        // empty or its name is `#N/A`.
-        if row.len() < idx.date + 1 {
-            let n_a = row
-                .get(idx.patient)
-                .is_some_and(|c| Self::is_n_a(&c.to_string()));
-            if !n_a && row.iter().any(|c| !c.to_string().trim().is_empty()) {
-                parsing_issues.skipped_rows.push(SkippedRow {
-                    sheet: canonical_month.to_string(),
-                    row_number,
-                    reason: SkipReason::InsufficientColumns {
-                        needed: (idx.date + 1) as u32,
-                    },
-                });
-            }
-            return None;
-        }
-
-        // EXI-080 — names are compared trimmed at their ends, then lowercased.
-        let patient_name = row
-            .get(idx.patient)
-            .map(|c| c.to_string().trim().to_string())
-            .unwrap_or_default();
-        let fund_identifier_raw = row.get(idx.fund).map(|c| c.to_string()).unwrap_or_default();
-        // Treat NO_FUND_PLACEHOLDER as no fund (patient without fund).
-        let fund_identifier = match fund_identifier_raw.trim() {
-            s if s.is_empty() || s == codec::NO_FUND_PLACEHOLDER => String::new(),
-            id => id.to_string(),
-        };
-        let amount_str = row
-            .get(idx.amount)
-            .map(|c| c.to_string())
-            .unwrap_or_default();
-        let date_cell = row.get(idx.date).map(|c| c.to_string()).unwrap_or_default();
-
-        // Extract payment fields using dynamic indices
-        let payment_method = row
-            .get(idx.payment_method)
-            .map(|c| c.to_string())
-            .and_then(|s| {
-                let trimmed = s.trim();
-                if trimmed.is_empty() {
-                    None
-                } else {
-                    Some(trimmed.to_string())
-                }
-            });
-        let confirmed_payment_date_cell = row
-            .get(idx.confirmed_payment_date)
-            .map(|c| c.to_string())
-            .unwrap_or_default();
-        let paid_amount = row
-            .get(idx.paid_amount)
-            .map(|c| c.to_string())
-            .and_then(|s| s.trim().parse::<f64>().ok())
-            .map(|v| (v * 1000.0).round() as i64);
-        let awaited_amount = row
-            .get(idx.awaited_amount)
-            .map(|c| c.to_string())
-            .and_then(|s| s.trim().parse::<f64>().ok())
-            .map(|v| (v * 1000.0).round() as i64);
-
-        // EXI-220 — an empty row, or one whose patient is `#N/A`, is dropped unreported.
-        let trimmed_date = date_cell.trim();
-        if [patient_name.as_str(), amount_str.as_str(), trimmed_date]
-            .iter()
-            .all(|s| s.trim().is_empty())
-            || Self::is_n_a(&patient_name)
-        {
-            return None;
-        }
-
-        // Convert date: try Excel serial number first, then text fallback
-        let procedure_date = trimmed_date
-            .parse::<f64>()
-            .ok()
-            .and_then(convert_excel_date_to_iso)
-            .or_else(|| parse_text_date_to_iso(trimmed_date));
-
-        // EXI-020 — a missing or unparseable date skips the row, reported.
-        let Some(procedure_date) = procedure_date else {
-            let reason = if trimmed_date.is_empty() {
-                SkipReason::MissingDate
-            } else {
-                SkipReason::UnrecognizedDateFormat {
-                    value: trimmed_date.to_string(),
-                }
-            };
-            tracing::warn!(
-                target: BACKEND,
-                month = canonical_month,
-                row = row_number,
-                reason_code = reason.code(),
-                "Skipping row: no usable date"
-            );
-            parsing_issues.skipped_rows.push(SkippedRow {
-                sheet: canonical_month.to_string(),
-                row_number,
-                reason,
-            });
-            return None;
-        };
-
-        // Convert confirmed_payment_date: try Excel serial number first, then
-        // text fallback; a cell that parses as neither is kept verbatim so the
-        // import's EXI-280 gate reports it.
-        let trimmed_cpd = confirmed_payment_date_cell.trim();
-        let confirmed_payment_date = trimmed_cpd
-            .parse::<f64>()
-            .ok()
-            .and_then(convert_excel_date_to_iso)
-            .or_else(|| parse_text_date_to_iso(trimmed_cpd))
-            .or_else(|| (!trimmed_cpd.is_empty()).then(|| trimmed_cpd.to_string()));
-
-        // Look up patient temp_id:
-        // 1. By SSN (col 0) — primary, avoids name variation issues
-        // 2. By name (case-insensitive) — fallback for patients without valid SSN
-        // 3. By name + "(code: SSN)" — fallback for invalid-SSN patients
-        let row_ssn = row.first().map(|c| c.to_string()).unwrap_or_default();
-        // Trimmed, inner spaces kept: the `(code: …)` key below is the cell as
-        // typed (EXI-030); `valid_ssn` removes every space itself.
-        let row_ssn = row_ssn.trim();
-        let patient_temp_id = if let Some(ssn) = Self::valid_ssn(row_ssn) {
+    /// Look up patient temp_id:
+    /// 1. By SSN (col 0) — primary, avoids name variation issues
+    /// 2. By name (case-insensitive) — fallback for patients without valid SSN
+    /// 3. By name + "(code: SSN)" — fallback for invalid-SSN patients
+    ///
+    /// `row_ssn` is trimmed, its inner spaces kept: the `(code: …)` key is the cell as
+    /// typed (EXI-030); `valid_ssn` removes every space itself.
+    fn patient_temp_id(row_ssn: &str, patient_name: &str, lookups: &RowLookups) -> Option<String> {
+        if let Some(ssn) = Self::valid_ssn(row_ssn) {
             // EXI-032 — an SSN no patient holds falls back to the name, for a
             // patient without an SSN only: one of the same name holding
             // another SSN never takes it.
@@ -764,7 +720,107 @@ impl ExcelParserService {
                         None
                     }
                 })
+        }
+    }
+
+    /// Reports a row the parse leaves out. The log has the reason's code only: its
+    /// payload may hold the patient's name.
+    fn skip_row(issues: &mut ParsingIssues, month: &str, row_number: u32, reason: SkipReason) {
+        let reason_code = reason.code();
+        match reason {
+            SkipReason::MissingDate | SkipReason::UnrecognizedDateFormat { .. } => {
+                tracing::warn!(target: BACKEND, month, row = row_number, reason_code, "Skipping row")
+            }
+            _ => {
+                tracing::debug!(target: BACKEND, month, row = row_number, reason_code, "Skipping row")
+            }
+        }
+        issues.skipped_rows.push(SkippedRow {
+            sheet: month.to_string(),
+            row_number,
+            reason,
+        });
+    }
+
+    /// EXI-020A — a row too short for its date column is reported, unless empty or
+    /// its name is `#N/A`.
+    fn skip_short_row(
+        row: &[calamine::Data],
+        idx: &ColIdx,
+        month: &str,
+        row_number: u32,
+        issues: &mut ParsingIssues,
+    ) {
+        let n_a = row
+            .get(idx.patient)
+            .is_some_and(|c| Self::is_n_a(&c.to_string()));
+        if !n_a && row.iter().any(|c| !c.to_string().trim().is_empty()) {
+            let needed = (idx.date + 1) as u32;
+            let reason = SkipReason::InsufficientColumns { needed };
+            Self::skip_row(issues, month, row_number, reason);
+        }
+    }
+
+    /// EXI-020, EXI-040 — one monthly-sheet row: its procedure, or `None` with
+    /// the reason pushed to `parsing_issues` (an empty or `#N/A` row is dropped
+    /// silently, EXI-220).
+    fn procedure_from_row(
+        row: &[calamine::Data],
+        idx: &ColIdx,
+        canonical_month: &str,
+        row_number: u32,
+        lookups: &RowLookups,
+        parsing_issues: &mut ParsingIssues,
+    ) -> Option<ExcelProcedure> {
+        if row.len() < idx.date + 1 {
+            Self::skip_short_row(row, idx, canonical_month, row_number, parsing_issues);
+            return None;
+        }
+
+        let RowCells {
+            patient_name,
+            fund_identifier,
+            amount_str,
+            date_cell,
+            payment_method,
+            confirmed_payment_date_cell,
+            paid_amount,
+            awaited_amount,
+        } = RowCells::read(row, idx);
+
+        // EXI-220 — an empty row, or one whose patient is `#N/A`, is dropped unreported.
+        let trimmed_date = date_cell.trim();
+        if [patient_name.as_str(), amount_str.as_str(), trimmed_date]
+            .iter()
+            .all(|s| s.trim().is_empty())
+            || Self::is_n_a(&patient_name)
+        {
+            return None;
+        }
+
+        let procedure_date = iso_date(trimmed_date);
+
+        // EXI-020 — a missing or unparseable date skips the row, reported.
+        let Some(procedure_date) = procedure_date else {
+            let reason = if trimmed_date.is_empty() {
+                SkipReason::MissingDate
+            } else {
+                SkipReason::UnrecognizedDateFormat {
+                    value: trimmed_date.to_string(),
+                }
+            };
+            Self::skip_row(parsing_issues, canonical_month, row_number, reason);
+            return None;
         };
+
+        // A confirmed payment date that cannot be read is kept verbatim, so that
+        // the import's EXI-280 gate reports it.
+        let trimmed_cpd = confirmed_payment_date_cell.trim();
+        let confirmed_payment_date = iso_date(trimmed_cpd)
+            .or_else(|| (!trimmed_cpd.is_empty()).then(|| trimmed_cpd.to_string()));
+
+        let row_ssn = row.first().map(|c| c.to_string()).unwrap_or_default();
+        let patient_temp_id = Self::patient_temp_id(row_ssn.trim(), &patient_name, lookups);
         let fund_temp_id = lookups.fund_by_identifier.get(&fund_identifier).cloned();
 
         // Validate patient exists; EXI-020A — an empty or Excel-error name is missing.
@@ -777,57 +833,34 @@ impl ExcelParserService {
                     name: patient_name.clone(),
                 }
             };
-            // Code only — the PatientNotFound payload carries
-            // the patient name (PII) and must not reach logs.
-            tracing::debug!(
-                target: BACKEND,
-                month = canonical_month,
-                row = row_number,
-                reason_code = reason.code(),
-                "Skipping row"
-            );
-            parsing_issues.skipped_rows.push(SkippedRow {
-                sheet: canonical_month.to_string(),
-                row_number,
-                reason,
-            });
+            Self::skip_row(parsing_issues, canonical_month, row_number, reason);
             return None;
         };
 
         // Validate fund exists if provided
         if !fund_identifier.is_empty() && fund_temp_id.is_none() {
-            tracing::debug!(
-                target: BACKEND,
-                month = canonical_month,
-                row = row_number,
-                "Skipping row: fund not found in parsed funds"
-            );
-            parsing_issues.skipped_rows.push(SkippedRow {
-                sheet: canonical_month.to_string(),
+            Self::skip_row(
+                parsing_issues,
+                canonical_month,
                 row_number,
-                reason: SkipReason::FundNotFound {
+                SkipReason::FundNotFound {
                     identifier: fund_identifier.clone(),
                 },
-            });
+            );
             return None;
         }
 
         let amount_euros: f64 = amount_str.parse().unwrap_or(0.0);
         let amount = (amount_euros * 1000.0).round() as i64;
         if amount <= 0 {
-            tracing::debug!(
-                target: BACKEND,
-                month = canonical_month,
-                row = row_number,
-                "Skipping procedure with invalid amount"
-            );
-            parsing_issues.skipped_rows.push(SkippedRow {
-                sheet: canonical_month.to_string(),
+            Self::skip_row(
+                parsing_issues,
+                canonical_month,
                 row_number,
-                reason: SkipReason::InvalidAmount {
+                SkipReason::InvalidAmount {
                     value: amount_str.clone(),
                 },
-            });
+            );
             return None;
         }
 

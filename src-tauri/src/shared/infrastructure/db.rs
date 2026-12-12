@@ -99,6 +99,39 @@ pub struct Database {
     db_path: PathBuf,
 }
 
+/// Puts in place the database `import_database` staged, if any (R10/R11).
+fn apply_pending_import(db_path: &Path) -> Result<(), DatabaseStartError> {
+    let pending_path = pending_path_for(db_path);
+    if pending_path.exists() {
+        tracing::info!(
+            target: BACKEND,
+            "Pending database import found — replacing active database before opening"
+        );
+        fs::rename(&pending_path, db_path)
+            .with_context(|| "Failed to apply pending database import")
+            .map_err(DatabaseStartError::at(
+                DatabaseStartStage::PendingImport,
+                false,
+            ))?;
+        tracing::info!(target: BACKEND, "Pending database import applied successfully");
+    }
+    Ok(())
+}
+
+/// Deletes the database a developer asked to start without.
+fn delete_for_reset(db_path: &Path) -> Result<(), DatabaseStartError> {
+    tracing::warn!(target: BACKEND, "RESET_DATABASE is set - deleting existing database");
+    if db_path.exists() {
+        fs::remove_file(db_path)
+            .with_context(|| "Failed to delete database")
+            .map_err(DatabaseStartError::at(DatabaseStartStage::Open, false))?;
+        tracing::info!(target: BACKEND, "Database deleted successfully");
+    } else {
+        tracing::info!(target: BACKEND, "Database does not exist, skipping delete");
+    }
+    Ok(())
+}
+
 impl Database {
     pub async fn new(app_data_dir: PathBuf, is_db_reset: bool) -> Result<Self> {
         Ok(Self::new_with_steps(app_data_dir, is_db_reset, &[]).await?)
@@ -118,29 +151,10 @@ impl Database {
             cfg!(debug_assertions),
         );
 
-        // Apply pending import if one was staged by import_database (R10/R11).
-        let pending_path = pending_path_for(&db_path);
-        if pending_path.exists() {
-            tracing::info!(
-                target: BACKEND,
-                "Pending database import found — replacing active database before opening"
-            );
-            fs::rename(&pending_path, &db_path)
-                .with_context(|| "Failed to apply pending database import")
-                .map_err(DatabaseStartError::at(Stage::PendingImport, false))?;
-            tracing::info!(target: BACKEND, "Pending database import applied successfully");
-        }
+        apply_pending_import(&db_path)?;
 
         if reset_allowed(is_db_reset, cfg!(debug_assertions)) {
-            tracing::warn!(target: BACKEND, "RESET_DATABASE is set - deleting existing database");
-            if db_path.exists() {
-                fs::remove_file(&db_path)
-                    .with_context(|| "Failed to delete database")
-                    .map_err(DatabaseStartError::at(Stage::Open, false))?;
-                tracing::info!(target: BACKEND, "Database deleted successfully");
-            } else {
-                tracing::info!(target: BACKEND, "Database does not exist, skipping delete");
-            }
+            delete_for_reset(&db_path)?;
         }
 
         tracing::trace!(target: BACKEND, "Connecting to database");

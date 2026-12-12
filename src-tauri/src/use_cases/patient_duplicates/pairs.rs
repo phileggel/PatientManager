@@ -31,7 +31,7 @@ pub struct DuplicatePair {
 
 /// PDU-010 — the form two names are compared in: surrounding spaces, case and
 /// accents ignored.
-pub fn fold_name(name: &str) -> String {
+pub(super) fn fold_name(name: &str) -> String {
     name.trim()
         .nfd()
         .filter(|c| !is_combining_mark(*c))
@@ -40,7 +40,7 @@ pub fn fold_name(name: &str) -> String {
 }
 
 /// A pair has no direction: the smaller identifier first.
-pub fn pair_key(a: &str, b: &str) -> (String, String) {
+pub(super) fn pair_key(a: &str, b: &str) -> (String, String) {
     if a <= b {
         (a.to_string(), b.to_string())
     } else {
@@ -60,7 +60,7 @@ fn precedence(a: &PatientSummary, b: &PatientSummary) -> Ordering {
 
 /// PDU-010, PDU-011, PDU-013 — every two patients that share a name, minus the
 /// dismissed pairs, ordered by name.
-pub fn candidate_pairs(
+pub(super) fn candidate_pairs(
     patients: Vec<PatientSummary>,
     dismissed: &HashSet<(String, String)>,
 ) -> Vec<DuplicatePair> {

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use super::data::{FundCache, ProcedurePoolBuilder};
 use super::dto::{
-    LeftOutPdfGroup, NormalizedPdfLine, PdfParseResult, PdfProcedureGroup,
+    DbMatch, LeftOutPdfGroup, NormalizedPdfLine, PdfParseResult, PdfProcedureGroup,
     ReconcileAndCandidatesResponse, ReconciliationMatch, ReconciliationResult,
 };
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
@@ -127,12 +127,6 @@ impl ReconciliationService {
         tracing::info!(target: BACKEND, matched_lines = matched_lines, unmatched = pdf_lines_count - matched_lines, "After 8 reconciliation passes");
 
         let mut matches = Vec::new();
-        let mut perfect_single_count = 0;
-        let mut perfect_group_count = 0;
-        let mut single_issue_count = 0;
-        let mut group_issue_count = 0;
-        let mut too_many_count = 0;
-        let mut not_found_count = 0;
 
         let already_matched_ids: HashSet<String> = pass_result
             .raw_matches
@@ -148,7 +142,6 @@ impl ReconciliationService {
                     pdf_line: normalized_line,
                     candidate_ids: candidate_ids.clone(),
                 });
-                too_many_count += 1;
                 continue;
             }
 
@@ -162,28 +155,9 @@ impl ReconciliationService {
                         fund_identifier = loggable_fund_identifier(&normalized_line.fund_name),
                         "Procedure not found in database"
                     );
-                    not_found_count += 1;
-
-                    let start = normalized_line.procedure_start_date - chrono::Duration::days(1);
-                    let end = normalized_line.procedure_end_date + chrono::Duration::days(1);
-                    let candidate_rows = self
-                        .procedure_repository
-                        .find_unreconciled_by_date_range(start, end)
-                        .await
-                        .inspect_err(|e| tracing::warn!(target: BACKEND, error = %e, "Failed to fetch nearby candidates for NotFound line"))
-                        .unwrap_or_default();
-
-                    let nearby_candidates: Vec<super::dto::NotFoundCandidate> = candidate_rows
-                        .into_iter()
-                        .filter(|r| !already_matched_ids.contains(&r.procedure_id))
-                        .map(|r| super::dto::NotFoundCandidate {
-                            procedure_id: r.procedure_id,
-                            patient_name: r.patient_name.unwrap_or_default(),
-                            ssn: r.patient_ssn.unwrap_or_default(),
-                            procedure_date: r.procedure_date,
-                            amount: r.amount.unwrap_or(0),
-                        })
-                        .collect();
+                    let nearby_candidates = self
+                        .nearby_candidates(&normalized_line, &already_matched_ids)
+                        .await;
 
                     matches.push(ReconciliationMatch::NotFoundIssue {
                         pdf_line: normalized_line,
@@ -197,60 +171,42 @@ impl ReconciliationService {
                         &pass_result.pool,
                     );
 
-                    if is_perfect {
-                        if db_matches_vec.len() == 1 {
-                            perfect_single_count += 1;
-                            if let Some(db_match) = db_matches_vec.first() {
-                                matches.push(ReconciliationMatch::PerfectSingleMatch {
-                                    pdf_line: normalized_line,
-                                    db_match: db_match.clone(),
-                                });
-                            }
-                        } else {
-                            perfect_group_count += 1;
-                            matches.push(ReconciliationMatch::PerfectGroupMatch {
-                                pdf_line: normalized_line,
-                                db_matches: db_matches_vec.clone(),
-                            });
-                        }
-                    } else if db_matches_vec.len() == 1 {
-                        single_issue_count += 1;
-                        if let Some(db_match) = db_matches_vec.first() {
-                            matches.push(ReconciliationMatch::SingleMatchIssue {
-                                pdf_line: normalized_line,
-                                db_match: db_match.clone(),
-                            });
-                        }
-                    } else {
-                        group_issue_count += 1;
-                        matches.push(ReconciliationMatch::GroupMatchIssue {
-                            pdf_line: normalized_line,
-                            db_matches: db_matches_vec.clone(),
-                        });
-                    }
+                    matches.push(matched_line(normalized_line, db_matches_vec, is_perfect));
                 }
             }
         }
 
-        let total_issues =
-            single_issue_count + group_issue_count + too_many_count + not_found_count;
-
-        tracing::info!(
-            target: BACKEND,
-            perfect_single = perfect_single_count,
-            perfect_group = perfect_group_count,
-            single_issue = single_issue_count,
-            group_issue = group_issue_count,
-            too_many = too_many_count,
-            not_found = not_found_count,
-            total_matches = matches.len(),
-            total_issues = total_issues,
-            "Reconciliation complete: {} perfect matches, {} issues to resolve",
-            perfect_single_count + perfect_group_count,
-            total_issues
-        );
+        log_outcome(&matches);
 
         Ok(ReconciliationResult { matches })
+    }
+
+    /// The procedures dated around a line no match was found for, to choose from.
+    async fn nearby_candidates(
+        &self,
+        line: &NormalizedPdfLine,
+        already_matched_ids: &HashSet<String>,
+    ) -> Vec<super::dto::NotFoundCandidate> {
+        let start = line.procedure_start_date - chrono::Duration::days(1);
+        let end = line.procedure_end_date + chrono::Duration::days(1);
+        let candidate_rows = self
+            .procedure_repository
+            .find_unreconciled_by_date_range(start, end)
+            .await
+            .inspect_err(|e| tracing::warn!(target: BACKEND, error = %e, "Failed to fetch nearby candidates for NotFound line"))
+            .unwrap_or_default();
+
+        candidate_rows
+            .into_iter()
+            .filter(|r| !already_matched_ids.contains(&r.procedure_id))
+            .map(|r| super::dto::NotFoundCandidate {
+                procedure_id: r.procedure_id,
+                patient_name: r.patient_name.unwrap_or_default(),
+                ssn: r.patient_ssn.unwrap_or_default(),
+                procedure_date: r.procedure_date,
+                amount: r.amount.unwrap_or(0),
+            })
+            .collect()
     }
 
     /// Find all unreconciled procedures in a date range (for post-reconciliation report)
@@ -278,6 +234,64 @@ impl ReconciliationService {
             })
             .collect())
     }
+}
+
+/// What a line with matches is: one procedure or several, perfect or with an anomaly.
+fn matched_line(
+    pdf_line: NormalizedPdfLine,
+    db_matches: &[DbMatch],
+    is_perfect: bool,
+) -> ReconciliationMatch {
+    match (db_matches, is_perfect) {
+        ([db_match], true) => ReconciliationMatch::PerfectSingleMatch {
+            pdf_line,
+            db_match: db_match.clone(),
+        },
+        ([db_match], false) => ReconciliationMatch::SingleMatchIssue {
+            pdf_line,
+            db_match: db_match.clone(),
+        },
+        (_, true) => ReconciliationMatch::PerfectGroupMatch {
+            pdf_line,
+            db_matches: db_matches.to_vec(),
+        },
+        (_, false) => ReconciliationMatch::GroupMatchIssue {
+            pdf_line,
+            db_matches: db_matches.to_vec(),
+        },
+    }
+}
+
+/// Logs how many lines ended in each outcome.
+fn log_outcome(matches: &[ReconciliationMatch]) {
+    let (mut perfect_single, mut perfect_group) = (0, 0);
+    let (mut single_issue, mut group_issue, mut too_many, mut not_found) = (0, 0, 0, 0);
+    for line in matches {
+        match line {
+            ReconciliationMatch::PerfectSingleMatch { .. } => perfect_single += 1,
+            ReconciliationMatch::PerfectGroupMatch { .. } => perfect_group += 1,
+            ReconciliationMatch::SingleMatchIssue { .. } => single_issue += 1,
+            ReconciliationMatch::GroupMatchIssue { .. } => group_issue += 1,
+            ReconciliationMatch::TooManyMatchIssue { .. } => too_many += 1,
+            ReconciliationMatch::NotFoundIssue { .. } => not_found += 1,
+        }
+    }
+    let total_issues = single_issue + group_issue + too_many + not_found;
+
+    tracing::info!(
+        target: BACKEND,
+        perfect_single,
+        perfect_group,
+        single_issue,
+        group_issue,
+        too_many,
+        not_found,
+        total_matches = matches.len(),
+        total_issues,
+        "Reconciliation complete: {} perfect matches, {} issues to resolve",
+        perfect_single + perfect_group,
+        total_issues
+    );
 }
 
 /// A PDF whose text yields no PDF line gives nothing to review and nothing to

@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use serde::Serialize;
 use specta::Type;
 use std::sync::Arc;
@@ -197,58 +198,13 @@ impl FundPaymentManualManagementOrchestrator {
 
         // Step 3: Reset removed procedures → Created (R7)
         if !removed_ids.is_empty() {
-            let removed_procedures = self
-                .procedure_service
-                .read_procedures_by_ids(removed_ids.clone())
-                .await?;
-
-            // FPM-310 — removal clears Stage 1 reconciliation data.
-            let reset: Vec<_> = removed_procedures
-                .into_iter()
-                .map(|mut p| {
-                    p.payment_status = ProcedureStatus::Created;
-                    p.paid_amount = None;
-                    p.with_fund_reconciliation_date(None)
-                })
-                .collect();
-
-            self.procedure_service
-                .update_procedures_batch(reset, true)
-                .await?;
-
-            tracing::debug!(
-                target: BACKEND,
-                count = removed_ids.len(),
-                "Reset removed procedures to Created"
-            );
+            self.reset_removed(&removed_ids).await?;
         }
 
         // Step 4: Set added procedures → Reconciled (R8)
         if !added_ids.is_empty() {
-            let added_procedures = self
-                .procedure_service
-                .read_procedures_by_ids(added_ids.clone())
+            self.reconcile_added(&added_ids, parsed_payment_date)
                 .await?;
-
-            // FPM-320 — adding sets Stage 1 reconciliation data.
-            let reconciled: Vec<_> = added_procedures
-                .into_iter()
-                .map(|mut p| {
-                    p.payment_status = ProcedureStatus::Reconciled;
-                    p.paid_amount = Some(p.billed_amount);
-                    p.with_fund_reconciliation_date(Some(parsed_payment_date))
-                })
-                .collect();
-
-            self.procedure_service
-                .update_procedures_batch(reconciled, true)
-                .await?;
-
-            tracing::debug!(
-                target: BACKEND,
-                count = added_ids.len(),
-                "Set added procedures to Reconciled"
-            );
         }
 
         // Step 5: Recalculate total_amount from final procedure list (R4)
@@ -287,6 +243,71 @@ impl FundPaymentManualManagementOrchestrator {
         Ok(FundPaymentGroupEdit::Updated {
             group: updated_group,
         })
+    }
+
+    /// The procedures an edit takes out of the group go back to Created (R7).
+    async fn reset_removed(
+        &self,
+        removed_ids: &[String],
+    ) -> Result<(), FundPaymentManualManagementError> {
+        let removed_procedures = self
+            .procedure_service
+            .read_procedures_by_ids(removed_ids.to_vec())
+            .await?;
+
+        // FPM-310 — removal clears Stage 1 reconciliation data.
+        let reset: Vec<_> = removed_procedures
+            .into_iter()
+            .map(|mut p| {
+                p.payment_status = ProcedureStatus::Created;
+                p.paid_amount = None;
+                p.with_fund_reconciliation_date(None)
+            })
+            .collect();
+
+        self.procedure_service
+            .update_procedures_batch(reset, true)
+            .await?;
+
+        tracing::debug!(
+            target: BACKEND,
+            count = removed_ids.len(),
+            "Reset removed procedures to Created"
+        );
+        Ok(())
+    }
+
+    /// The procedures an edit adds to the group become Reconciled (R8).
+    async fn reconcile_added(
+        &self,
+        added_ids: &[String],
+        payment_date: NaiveDate,
+    ) -> Result<(), FundPaymentManualManagementError> {
+        let added_procedures = self
+            .procedure_service
+            .read_procedures_by_ids(added_ids.to_vec())
+            .await?;
+
+        // FPM-320 — adding sets Stage 1 reconciliation data.
+        let reconciled: Vec<_> = added_procedures
+            .into_iter()
+            .map(|mut p| {
+                p.payment_status = ProcedureStatus::Reconciled;
+                p.paid_amount = Some(p.billed_amount);
+                p.with_fund_reconciliation_date(Some(payment_date))
+            })
+            .collect();
+
+        self.procedure_service
+            .update_procedures_batch(reconciled, true)
+            .await?;
+
+        tracing::debug!(
+            target: BACKEND,
+            count = added_ids.len(),
+            "Set added procedures to Reconciled"
+        );
+        Ok(())
     }
 
     /// Delete a fund payment group and clean up associated procedures

@@ -50,6 +50,10 @@ use crate::use_cases::procedure_orchestration::{
 /// Sets up the database connection, creates application services,
 /// and registers them with Tauri state management. A start-up that fails does not
 /// close the application: the failure is held for the window to read (DGR-040, DGR-045).
+#[expect(
+    clippy::too_many_lines,
+    reason = "the wiring of the app, one service after the other"
+)]
 pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     // Before tracing exists, a failure is held but logged nowhere (DGR-045).
     let dirs = match create_app_dirs(app) {

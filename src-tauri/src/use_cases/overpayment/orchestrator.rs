@@ -72,6 +72,10 @@ impl OverpaymentOrchestrator {
     /// trade-off consistent with the rest of the codebase which does not use
     /// a distributed transaction manager. Each record ID is persisted into
     /// `ProcedureRefund` only after all records are created (REF-130).
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one cascade, read in the order of its rules; #390 rewrites it as one transaction"
+    )]
     pub async fn create_overpayment(
         &self,
         req: CreateOverpaymentRequest,
