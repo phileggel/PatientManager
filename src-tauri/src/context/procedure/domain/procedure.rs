@@ -266,6 +266,12 @@ pub struct Procedure {
     /// Source: Excel import column K or reconciliation statement
     pub paid_amount: Option<i64>,
 
+    /// PRO-340 — the day its awaited amount was written off, if it was. Set and
+    /// cleared only by `write_off` and `undo_write_off`, and by storage, which
+    /// keeps it only while it holds (PRO-343).
+    #[specta(type = Option<String>)]
+    written_off_on: Option<NaiveDate>,
+
     /// Metadata - not a domain property
     pub id: String,
 }
@@ -299,6 +305,7 @@ impl Procedure {
             confirmed_payment_date,
             paid_amount,
             payment_status,
+            written_off_on: None,
         })
     }
 
@@ -333,6 +340,7 @@ impl Procedure {
             confirmed_payment_date,
             paid_amount,
             payment_status,
+            written_off_on: None,
         })
     }
 
@@ -364,6 +372,7 @@ impl Procedure {
             confirmed_payment_date,
             paid_amount,
             payment_status,
+            written_off_on: None,
         }
     }
 
@@ -384,10 +393,74 @@ impl Procedure {
         }
     }
 
-    /// PRO-330 — an amount is still awaited on it: an unpaid status and an
-    /// awaited amount above 0.
-    pub fn is_unpaid(&self) -> bool {
+    /// PRO-340 — an amount is still awaited on it, written off or not: a status
+    /// PRO-330 counts as unpaid and an awaited amount above 0. What a write-off
+    /// needs, and what keeps one (PRO-343).
+    pub fn awaits_payment(&self) -> bool {
         self.payment_status.is_unpaid() && self.awaited_amount() > 0
+    }
+
+    /// PRO-330 — an amount is still awaited on it and it is not written off.
+    pub fn is_unpaid(&self) -> bool {
+        self.awaits_payment() && !self.is_written_off()
+    }
+
+    /// PRO-340 — the day its awaited amount was written off, if it was.
+    pub fn written_off_on(&self) -> Option<NaiveDate> {
+        self.written_off_on
+    }
+
+    /// PRO-340 — its awaited amount was written off.
+    pub fn is_written_off(&self) -> bool {
+        self.written_off_on.is_some()
+    }
+
+    /// PRO-340, PRO-340A — the user accepts to lose what it still awaits: its
+    /// write-off dated `today`, nothing else changed. Refused when it is already
+    /// written off or awaits nothing.
+    pub fn write_off(mut self, today: NaiveDate) -> Result<Self, ProcedureError> {
+        if self.is_written_off() {
+            return Err(ProcedureError::ProcedureAlreadyWrittenOff {
+                procedure_id: self.id,
+            });
+        }
+        if !self.awaits_payment() {
+            return Err(ProcedureError::ProcedureAwaitsNothing {
+                procedure_id: self.id,
+            });
+        }
+        self.written_off_on = Some(today);
+        Ok(self)
+    }
+
+    /// PRO-341, PRO-341A — its write-off undone: it counts again as before.
+    /// Refused when it is not written off.
+    pub fn undo_write_off(mut self) -> Result<Self, ProcedureError> {
+        if !self.is_written_off() {
+            return Err(ProcedureError::ProcedureNotWrittenOff {
+                procedure_id: self.id,
+            });
+        }
+        self.written_off_on = None;
+        Ok(self)
+    }
+
+    /// PRO-342B, PRO-343 — an edit of `stored` keeps its write-off while the
+    /// edited procedure still awaits payment, and drops it otherwise; it never
+    /// takes one of its own.
+    pub fn carry_write_off_of(mut self, stored: &Procedure) -> Self {
+        self.written_off_on = stored.written_off_on.filter(|_| self.awaits_payment());
+        self
+    }
+
+    /// The write-off storage holds for it, on a procedure `restore` built:
+    /// for the repository only, never to write off (use `write_off`).
+    pub(in crate::context::procedure) fn with_stored_write_off(
+        mut self,
+        written_off_on: Option<NaiveDate>,
+    ) -> Self {
+        self.written_off_on = written_off_on;
+        self
     }
 
     /// Sets all payment-related fields together (payment_method, confirmed_payment_date, paid_amount)
@@ -575,6 +648,9 @@ pub struct UnreconciledProcedure {
     pub patient_ssn: Option<String>,
     pub procedure_date: NaiveDate,
     pub amount: Option<i64>,
+    /// PRO-340 — its awaited amount was written off: the FPA-500 report
+    /// leaves it out, FPA-160's candidates keep it (PRO-342A).
+    pub written_off: bool,
 }
 
 /// Domain projection: an *open* procedure (BAS-112) — `Created`, positive
@@ -644,6 +720,14 @@ pub trait ProcedureRepository: Send + Sync {
 
     async fn update_batch(&self, procedures: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>>;
     async fn find_unpaid_by_fund(&self, fund_id: &str) -> anyhow::Result<Vec<Procedure>>;
+
+    /// PRO-340, PRO-341 — stores the procedure's write-off as it stands, and
+    /// nothing else of it; `false` when no procedure has its id.
+    async fn update_write_off(&self, procedure: &Procedure) -> anyhow::Result<bool>;
+
+    /// PRO-344 — the written-off procedures, whatever their date, in PRO-170's
+    /// order.
+    async fn find_written_off(&self) -> anyhow::Result<Vec<Procedure>>;
 
     async fn find_unreconciled_by_date_range(
         &self,
@@ -946,6 +1030,111 @@ mod tests {
             settled.settle_by_fund_wire(date),
             Err(ProcedureError::ProcedureStatusNotCreated { procedure_id }) if procedure_id == id
         ));
+    }
+
+    fn written_off_on() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, 12).unwrap()
+    }
+
+    fn with_status(status: ProcedureStatus, paid_amount: Option<i64>) -> Procedure {
+        let mut p = make_new("p", "t").unwrap();
+        p.payment_status = status;
+        p.paid_amount = paid_amount;
+        p
+    }
+
+    #[test]
+    fn pro_340_a_write_off_is_dated_and_changes_nothing_else() {
+        let before = with_status(ProcedureStatus::PartiallyFundPaid, Some(55_000));
+
+        let written_off = before
+            .clone()
+            .write_off(written_off_on())
+            .expect("awaits 45,00 €");
+
+        assert_eq!(written_off.written_off_on(), Some(written_off_on()));
+        assert_eq!(
+            written_off.clone().undo_write_off().expect("written off"),
+            before,
+            "PRO-341: status, amounts and fields as before"
+        );
+        assert!(!written_off.is_unpaid(), "PRO-330: no longer unpaid");
+        assert_eq!(written_off.awaited_amount(), 45_000, "PRO-331 unchanged");
+    }
+
+    #[test]
+    fn pro_340a_a_write_off_is_refused_when_written_off_or_awaiting_nothing() {
+        let written_off = with_status(ProcedureStatus::Created, None)
+            .write_off(written_off_on())
+            .expect("awaits its billed amount");
+        assert!(matches!(
+            written_off.write_off(written_off_on()),
+            Err(ProcedureError::ProcedureAlreadyWrittenOff { .. })
+        ));
+        for (status, paid) in [
+            (ProcedureStatus::FundPaid, Some(100_000)),
+            (ProcedureStatus::DirectlyPaid, Some(100_000)),
+            (ProcedureStatus::Reconciled, Some(60_000)),
+            (ProcedureStatus::Created, Some(100_000)),
+        ] {
+            assert!(
+                matches!(
+                    with_status(status, paid).write_off(written_off_on()),
+                    Err(ProcedureError::ProcedureAwaitsNothing { .. })
+                ),
+                "{status:?} {paid:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn pro_341a_an_undo_is_refused_when_not_written_off() {
+        assert!(matches!(
+            with_status(ProcedureStatus::Created, None).undo_write_off(),
+            Err(ProcedureError::ProcedureNotWrittenOff { .. })
+        ));
+    }
+
+    #[test]
+    fn pro_342b_pro_343_an_edit_keeps_the_stored_write_off_while_it_holds() {
+        let stored = with_status(ProcedureStatus::Created, None)
+            .write_off(written_off_on())
+            .expect("awaits its billed amount");
+        let edited = |status, paid| {
+            Procedure::with_id(
+                stored.id.clone(),
+                "p".to_string(),
+                None,
+                "t".to_string(),
+                stored.procedure_date,
+                stored.billed_amount,
+                PaymentMethod::None,
+                None,
+                None,
+                paid,
+                status,
+            )
+            .unwrap()
+        };
+
+        let still_unpaid =
+            edited(ProcedureStatus::Created, Some(40_000)).carry_write_off_of(&stored);
+        let paid = edited(ProcedureStatus::DirectlyPaid, Some(100_000)).carry_write_off_of(&stored);
+        let never = edited(ProcedureStatus::Created, None)
+            .carry_write_off_of(&with_status(ProcedureStatus::Created, None));
+
+        let mut amount_to_zero = edited(ProcedureStatus::Created, None);
+        amount_to_zero.billed_amount = 0;
+        let amount_to_zero = amount_to_zero.carry_write_off_of(&stored);
+
+        assert_eq!(
+            still_unpaid.written_off_on(),
+            Some(written_off_on()),
+            "PRO-342Ba"
+        );
+        assert_eq!(paid.written_off_on(), None, "PRO-343: it no longer holds");
+        assert_eq!(amount_to_zero.written_off_on(), None, "PRO-343b");
+        assert_eq!(never.written_off_on(), None, "an edit never takes one");
     }
 
     fn reasons_of(err: ProcedureError) -> Vec<ProcedureInvalidReason> {

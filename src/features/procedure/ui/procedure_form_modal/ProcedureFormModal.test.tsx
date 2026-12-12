@@ -61,6 +61,7 @@ const MOCK_PROCEDURE: Procedure = {
 
   confirmed_payment_date: "",
   payment_status: "CREATED",
+  written_off_on: null,
   paid_amount: null,
 };
 

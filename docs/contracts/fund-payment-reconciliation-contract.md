@@ -2,7 +2,7 @@
 
 > Domain: fund-payment-reconciliation
 > Backend module: use_cases/fund_payment_reconciliation
-> Last updated by: fund-payment-report spec (FPR-060 to FPR-062, #662), 2026-11-22
+> Last updated by: fund-payment-auto-match spec (FPA-500, #597), 2026-12-12
 
 ## Commands
 
@@ -78,7 +78,7 @@ Creates fund-payment groups and applies user-validated auto-corrections atomical
 
 ### `get_unreconciled_procedures_in_range` — R27
 
-Returns procedures with no fund payment in the given date range. Used to display the post-validation unreconciled-procedures report.
+Returns procedures with no fund payment in the given date range, none written off (FPA-500, PRO-340). Used to display the post-validation unreconciled-procedures report.
 
 - **Args:** `start_date: String, end_date: String`
 - **Returns:** `Vec<UnreconciledProcedure>`
@@ -354,3 +354,4 @@ enum FundPaymentValidationStatus {
 - 2026-10-25 — Ticket #423: the correction variant `AutoCorrection::ContestAmount` is renamed `DisputeAmount` (the glossary's word); same fields, the frontend sends the new tag.
 - 2026-11-08 — Modified by `fund-payment-report` spec: `ReportGenerationRequest` gains `left_out_section: Option<LeftOutSection>` (FPR-050, FPR-051, #595): the groups left out for a total that is not positive, listed as Section 3.
 - 2026-11-22 — Modified by `fund-payment-report` spec: `ReportGenerationRequest` gains `reading_warnings_section: Option<NoteSection>` (FPR-060 to FPR-062, #662); `LeftOutSection` is renamed `NoteSection`, which both sections use. `PdfProcedureGroup` gains `lines_total` (FPA-020), the sum the warnings show.
+- 2026-12-12 — #597: `get_unreconciled_procedures_in_range` leaves out a written-off procedure (FPA-500, PRO-340); no signature change.

@@ -36,6 +36,9 @@ export interface ProcedureRow {
   // global reconciliation high-water mark. Emphasis only; never persisted.
   isOverdue: boolean;
 
+  // PRO-340 — the day its awaited amount was written off, null when it was not.
+  writtenOffOn: string | null;
+
   // #494 — PRO-332: whom the awaited amount is awaited from, on the unpaid list only.
   awaitedFrom?: AwaitedFrom;
 
@@ -56,6 +59,22 @@ const PAID_STATUSES = new Set<ProcedureStatus>([
 /** Returns true if payment has occurred for this procedure status. */
 export function isPaidStatus(status: string | null): boolean {
   return status != null && PAID_STATUSES.has(status as ProcedureStatus);
+}
+
+// PRO-330 — statuses on which an amount may still be awaited.
+// NOTE: must stay in sync with `ProcedureStatus::is_unpaid` in the backend.
+const UNPAID_STATUSES = new Set(["NONE", "CREATED", "PARTIALLY_RECONCILED", "PARTIALLY_FUND_PAID"]);
+
+/** PRO-331 — what is still awaited on the row, in euros: billed minus paid, never negative. */
+export function awaitedOf(row: ProcedureRow): number {
+  return Math.max(0, row.billedAmount - (row.paidAmount ?? 0));
+}
+
+/** PRO-340 — the row can be written off: an unpaid status, an amount awaited, not written off. */
+export function canWriteOff(row: ProcedureRow): boolean {
+  return (
+    row.writtenOffOn == null && UNPAID_STATUSES.has(row.status ?? "NONE") && awaitedOf(row) > 0
+  );
 }
 
 const BLOCKING_STATUSES = new Set([

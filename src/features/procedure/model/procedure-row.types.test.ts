@@ -1,7 +1,8 @@
 /// <reference types="vitest/globals" />
 
 import { describe, expect, it } from "vitest";
-import { isBlockingStatus } from "./procedure-row.types";
+import { makeProcedureRow } from "@/tests/procedure.factory";
+import { canWriteOff, isBlockingStatus } from "./procedure-row.types";
 
 describe("isBlockingStatus", () => {
   it.each([
@@ -25,5 +26,37 @@ describe("isBlockingStatus", () => {
 
   it("returns false for null", () => {
     expect(isBlockingStatus(null)).toBe(false);
+  });
+});
+
+// PRO-340 — the statuses PRO-330 counts as unpaid, as `ProcedureStatus::is_unpaid` lists them.
+describe("canWriteOff", () => {
+  it.each([
+    ["NONE", true],
+    ["CREATED", true],
+    ["PARTIALLY_RECONCILED", true],
+    ["PARTIALLY_FUND_PAID", true],
+    ["RECONCILED", false],
+    ["FUND_PAID", false],
+    ["DIRECTLY_PAID", false],
+    ["IMPORT_DIRECTLY_PAID", false],
+    ["IMPORT_FUND_PAID", false],
+    ["OVERPAID", false],
+    ["OVERPAYMENT_REFUND", false],
+  ])("%s awaiting 45,00 € → %s", (status, expected) => {
+    expect(canWriteOff(makeProcedureRow({ status, billedAmount: 45, paidAmount: null }))).toBe(
+      expected,
+    );
+  });
+
+  it("refuses a row that awaits nothing or is already written off", () => {
+    expect(
+      canWriteOff(makeProcedureRow({ status: "CREATED", billedAmount: 45, paidAmount: 45 })),
+    ).toBe(false);
+    expect(
+      canWriteOff(
+        makeProcedureRow({ status: "CREATED", billedAmount: 45, writtenOffOn: "2026-12-12" }),
+      ),
+    ).toBe(false);
   });
 });

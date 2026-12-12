@@ -56,6 +56,33 @@ export async function getUnpaidProcedures(
   return { success: false, error: result.error };
 }
 
+/** PRO-340 — writes off a procedure's awaited amount, dated today. */
+export async function writeOffProcedure(
+  id: string,
+): Promise<ServiceResult<Procedure, ProcedureError>> {
+  const result = await commands.writeOffProcedure(id);
+  if (result.status === "ok") return { success: true, data: result.data };
+  return { success: false, error: result.error };
+}
+
+/** PRO-341 — undoes a procedure's write-off. */
+export async function undoProcedureWriteOff(
+  id: string,
+): Promise<ServiceResult<Procedure, ProcedureError>> {
+  const result = await commands.undoProcedureWriteOff(id);
+  if (result.status === "ok") return { success: true, data: result.data };
+  return { success: false, error: result.error };
+}
+
+/** PRO-344 — the written-off procedures, whatever their date. */
+export async function getWrittenOffProcedures(): Promise<
+  ServiceResult<Procedure[], ProcedureError>
+> {
+  const result = await commands.getWrittenOffProcedures();
+  if (result.status === "ok") return { success: true, data: result.data };
+  return { success: false, error: result.error };
+}
+
 /**
  * Add a new procedure
  */

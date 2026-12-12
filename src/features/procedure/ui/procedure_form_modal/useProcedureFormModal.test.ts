@@ -309,6 +309,7 @@ describe("create mode — gateway arguments on submit", () => {
 
         confirmed_payment_date: "",
         payment_status: "CREATED",
+        written_off_on: null,
         paid_amount: null,
       },
     });
@@ -346,6 +347,7 @@ describe("create mode — gateway arguments on submit", () => {
 
         confirmed_payment_date: "",
         payment_status: "CREATED",
+        written_off_on: null,
         paid_amount: null,
       },
     });
@@ -383,6 +385,7 @@ describe("create mode — gateway arguments on submit", () => {
         fund_reconciliation_date: "",
         confirmed_payment_date: "",
         payment_status: "CREATED",
+        written_off_on: null,
         paid_amount: null,
       },
     });
@@ -425,6 +428,7 @@ describe("create mode — reset after successful submit", () => {
 
         confirmed_payment_date: "",
         payment_status: "CREATED",
+        written_off_on: null,
         paid_amount: null,
       },
     });
@@ -501,6 +505,7 @@ describe("view mode — error handling", () => {
 
       confirmed_payment_date: "2026-02-15",
       payment_status: "RECONCILED" as const,
+      written_off_on: null,
       paid_amount: 50000,
     };
 
@@ -538,6 +543,7 @@ describe("edit mode — error handling", () => {
 
       confirmed_payment_date: "",
       payment_status: "CREATED" as const,
+      written_off_on: null,
       paid_amount: null,
     };
 
@@ -570,6 +576,7 @@ describe("edit mode — initializes from procedure", () => {
 
       confirmed_payment_date: "2026-02-15",
       payment_status: "CREATED" as const,
+      written_off_on: null,
       paid_amount: 50000,
     };
 
@@ -602,6 +609,7 @@ describe("view mode — calls updateProcedure with only procedure_type_id change
 
           confirmed_payment_date: "2026-02-15",
           payment_status: "RECONCILED",
+          written_off_on: null,
           paid_amount: 50000,
         },
       },
@@ -619,6 +627,7 @@ describe("view mode — calls updateProcedure with only procedure_type_id change
 
       confirmed_payment_date: "2026-02-15",
       payment_status: "RECONCILED" as const,
+      written_off_on: null,
       paid_amount: 50000,
     };
 
@@ -670,6 +679,7 @@ describe("view mode — confirmed_payment_date empty string is sent as null", ()
 
           confirmed_payment_date: "",
           payment_status: "CREATED",
+          written_off_on: null,
           paid_amount: null,
         },
       },
@@ -687,6 +697,7 @@ describe("view mode — confirmed_payment_date empty string is sent as null", ()
 
       confirmed_payment_date: "",
       payment_status: "CREATED" as const,
+      written_off_on: null,
       paid_amount: null,
     };
 
@@ -745,6 +756,7 @@ describe("edit mode — calls updateProcedure on submit", () => {
 
           confirmed_payment_date: "",
           payment_status: "CREATED",
+          written_off_on: null,
           paid_amount: null,
         },
       },
@@ -762,6 +774,7 @@ describe("edit mode — calls updateProcedure on submit", () => {
 
       confirmed_payment_date: "",
       payment_status: "CREATED" as const,
+      written_off_on: null,
       paid_amount: null,
     };
 
@@ -905,6 +918,7 @@ describe("TODO-026 — the backend judges the form, its refusals shown under eac
       billed_amount: 50000,
       payment_method: "NONE",
       payment_status: "CREATED",
+      written_off_on: null,
       fund_reconciliation_date: "",
       confirmed_payment_date: "",
       paid_amount: null,

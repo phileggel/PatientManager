@@ -50,6 +50,10 @@ export function formatProcedureError(err: ProcedureError): {
     case "ProcedureStatusNotCreated":
     case "ProcedureStatusNotReconciled":
     // PRO-333 — a procedure read this feature never asks for.
+    // PRO-340A, PRO-341A — a write-off this feature never asks for.
+    case "ProcedureAlreadyWrittenOff":
+    case "ProcedureAwaitsNothing":
+    case "ProcedureNotWrittenOff":
     case "UnpaidPeriodInvalid":
     case "DatabaseError":
       return { key: "procedure-type:errors.database_error" };

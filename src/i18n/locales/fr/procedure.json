@@ -12,7 +12,10 @@
     "refund_reason_too_long": "Le motif de remboursement ne doit pas dépasser 255 caractères",
     "invalid_refund_date_format": "Date de remboursement invalide (format attendu AAAA-MM-JJ)",
     "database_error": "Une erreur de base de données inattendue s'est produite",
-    "unpaid_period_invalid": "La période est invalide : le premier mois vient après le dernier."
+    "unpaid_period_invalid": "La période est invalide : le premier mois vient après le dernier.",
+    "already_written_off": "Cet acte est déjà passé en perte",
+    "awaits_nothing": "Cet acte n'attend plus rien : il ne peut pas être passé en perte",
+    "not_written_off": "Cet acte n'est pas passé en perte"
   },
   "form": {
     "patient": "Patient",
@@ -45,6 +48,22 @@
       "confirm": "Êtes-vous sûr de vouloir supprimer cet acte ?",
       "confirm_label": "Supprimer",
       "cancel_label": "Annuler"
+    },
+    "write_off": {
+      "title": "Passer en perte",
+      "confirm_title": "Passer en perte ?",
+      "confirm": "Les {{amount}} attendus pour l'acte de {{patient}} du {{date}} ne seront plus comptés comme dus. L'acte reste enregistré ; vous pourrez annuler à tout moment.",
+      "confirm_label": "Passer en perte",
+      "cancel_label": "Annuler",
+      "done": "Acte passé en perte"
+    },
+    "undo_write_off": {
+      "title": "Annuler la perte",
+      "confirm_title": "Annuler la perte ?",
+      "confirm": "Les {{amount}} de l'acte de {{patient}} du {{date}} redeviennent dus.",
+      "confirm_label": "Annuler la perte",
+      "cancel_label": "Fermer",
+      "done": "Perte annulée"
     }
   },
   "table": {
@@ -87,7 +106,8 @@
     "placeholder": "Filtrer par patient...",
     "empty_search": "Aucun résultat pour cette recherche",
     "all_statuses": "Tous les statuts",
-    "unpaid_only": "Impayés seulement"
+    "unpaid_only": "Impayés seulement",
+    "written_off_only": "Passés en perte"
   },
   "period": {
     "month": "Mois :",
@@ -148,5 +168,9 @@
     "procedure_date_missing": "Indiquez la date de l'acte.",
     "procedure_date_invalid": "Indiquez une date valide.",
     "patient_name_missing": "Indiquez le nom du patient."
+  },
+  "written_off": {
+    "tag": "Passé en perte",
+    "empty": "Aucun acte passé en perte"
   }
 }

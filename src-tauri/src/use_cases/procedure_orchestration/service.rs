@@ -298,6 +298,8 @@ impl ProcedureOrchestrationService {
             self.ensure_fund_exists(procedure.fund_id.as_deref())
                 .await?;
         }
+        // PRO-342B, PRO-343 — the edit keeps the stored write-off while it holds.
+        let procedure = procedure.carry_write_off_of(&stored);
         if stored == procedure {
             return Ok(ProcedureEdit::Unchanged);
         }
@@ -1808,6 +1810,46 @@ mod tests {
         let orchestrator = make_edit_orchestrator(stored, Some(make_valid_patient()), 1);
         let edit = orchestrator.edit_procedure(changed.clone()).await.unwrap();
         assert_eq!(edit, ProcedureEdit::Updated { procedure: changed });
+    }
+
+    #[tokio::test]
+    async fn pro_342b_an_edit_keeps_the_stored_write_off_while_it_holds() {
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 12).unwrap();
+        let stored = make_procedure_with_status(ProcedureStatus::Created)
+            .write_off(today)
+            .expect("awaits its billed amount");
+        // The form sends no write-off: the edit is read without one.
+        let sent_back = Procedure::with_id(
+            stored.id.clone(),
+            stored.patient_id.clone(),
+            stored.fund_id.clone(),
+            stored.procedure_type_id.clone(),
+            stored.procedure_date,
+            stored.billed_amount,
+            stored.payment_method,
+            stored.fund_reconciliation_date,
+            stored.confirmed_payment_date,
+            stored.paid_amount,
+            stored.payment_status,
+        )
+        .unwrap();
+        let mut changed = sent_back.clone();
+        changed.billed_amount += 1_000;
+
+        let unchanged = make_edit_orchestrator(stored.clone(), Some(make_valid_patient()), 0)
+            .edit_procedure(sent_back)
+            .await
+            .unwrap();
+        let updated = make_edit_orchestrator(stored, Some(make_valid_patient()), 1)
+            .edit_procedure(changed)
+            .await
+            .unwrap();
+
+        assert_eq!(unchanged, ProcedureEdit::Unchanged);
+        let ProcedureEdit::Updated { procedure } = updated else {
+            panic!("expected Updated, got {updated:?}");
+        };
+        assert_eq!(procedure.written_off_on(), Some(today));
     }
 
     #[tokio::test]

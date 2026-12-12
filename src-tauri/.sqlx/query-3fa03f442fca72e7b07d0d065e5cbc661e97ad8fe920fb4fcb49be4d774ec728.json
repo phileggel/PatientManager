@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT p.id AS procedure_id, p.patient_id,\n                   pat.name AS patient_name, pat.ssn AS patient_ssn,\n                   p.procedure_date AS \"procedure_date: NaiveDate\", p.billed_amount AS amount\n            FROM \"procedure\" p\n            JOIN patient pat ON p.patient_id = pat.id\n            WHERE p.procedure_date BETWEEN $1 AND $2\n              AND p.payment_status = 'CREATED'\n              AND p.id NOT IN (\n                  SELECT procedure_id FROM fund_payment_line\n              )\n            ORDER BY p.procedure_date\n            ",
+  "query": "\n            SELECT p.id AS procedure_id, p.patient_id,\n                   pat.name AS patient_name, pat.ssn AS patient_ssn,\n                   p.procedure_date AS \"procedure_date: NaiveDate\", p.billed_amount AS amount,\n                   p.written_off_on IS NOT NULL AS \"written_off!: bool\"\n            FROM \"procedure\" p\n            JOIN patient pat ON p.patient_id = pat.id\n            WHERE p.procedure_date BETWEEN $1 AND $2\n              AND p.payment_status = 'CREATED'\n              AND p.id NOT IN (\n                  SELECT procedure_id FROM fund_payment_line\n              )\n            ORDER BY p.procedure_date\n            ",
   "describe": {
     "columns": [
       {
@@ -68,6 +68,12 @@
             "name": "billed_amount"
           }
         }
+      },
+      {
+        "name": "written_off!: bool",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -79,8 +85,9 @@
       true,
       true,
       false,
+      false,
       false
     ]
   },
-  "hash": "e1479dd29303bdd28f5f60f3225e8c287129d1bb53db50dc799ba37d2c7d757b"
+  "hash": "3fa03f442fca72e7b07d0d065e5cbc661e97ad8fe920fb4fcb49be4d774ec728"
 }

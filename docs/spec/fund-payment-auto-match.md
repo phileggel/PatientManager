@@ -199,7 +199,7 @@ Action applied per anomaly type:
 
 ### Post-validation report (500–510)
 
-**FPA-500 (R27) — Unreconciled-procedures report (backend + frontend)**: After validation, a report of unreconciled procedures within the PDF date range is displayed, allowing the practitioner to detect forgotten or unreimbursed procedures.
+**FPA-500 (R27) — Unreconciled-procedures report (backend + frontend)**: After validation, a report of unreconciled procedures within the PDF date range is displayed, allowing the practitioner to detect forgotten or unreimbursed procedures. A written-off procedure (PRO-340) is not listed.
 
 **FPA-510 (R31) — Report printing (frontend)** ⚠️ _Superseded by FPR spec (`docs/spec/fund-payment-print-report.md`)_: When the report is displayed (post-validation step only), a "Print" button is present in the modal's fixed header. Full print behavior (document structure, new window, correction log) is defined in the FPR spec. The button is absent during all other workflow steps.
 
@@ -262,6 +262,14 @@ Action applied per anomaly type:
 ```
 
 ---
+
+## Examples
+
+Each example is a use case: what the user does, then what the user sees.
+
+| ID       | Use case                                                                                 | Result                       |
+| -------- | ---------------------------------------------------------------------------------------- | ---------------------------- |
+| FPA-500a | 1. A September procedure is written off.<br>2. The user validates September's statement. | The report does not list it. |
 
 ## Open questions
 

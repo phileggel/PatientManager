@@ -267,6 +267,8 @@ impl ReconciliationService {
 
         Ok(rows
             .into_iter()
+            // FPA-500 — a written-off procedure is not reported (PRO-340, FPA-500a).
+            .filter(|r| !r.written_off)
             .map(|r| super::dto::UnreconciledProcedure {
                 procedure_id: r.procedure_id,
                 patient_name: r.patient_name.unwrap_or_default(),
@@ -442,19 +444,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn find_unreconciled_in_range_maps_rows() {
+    async fn find_unreconciled_in_range_maps_rows_and_fpa_500a_leaves_out_a_written_off_one() {
         let mut proc_repo = MockProcedureRepository::new();
         proc_repo
             .expect_find_unreconciled_by_date_range()
             .returning(|_, _| {
-                Ok(vec![DomainUnreconciled {
-                    procedure_id: "proc-1".to_string(),
+                let row = |id: &str, written_off| DomainUnreconciled {
+                    procedure_id: id.to_string(),
                     patient_id: "patient-1".to_string(),
                     patient_name: Some("Marie Dupont".to_string()),
                     patient_ssn: Some("1234567890123".to_string()),
                     procedure_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
                     amount: Some(10000),
-                }])
+                    written_off,
+                };
+                Ok(vec![row("proc-1", false), row("written-off", true)])
             });
         let fund_repo = MockFundRepository::new();
 
@@ -487,6 +491,7 @@ mod tests {
                     patient_ssn: None,
                     procedure_date: NaiveDate::from_ymd_opt(2026, 2, 1).unwrap(),
                     amount: None,
+                    written_off: false,
                 }])
             });
         let fund_repo = MockFundRepository::new();
@@ -713,13 +718,14 @@ mod tests {
         let matched =
             make_procedure_with_status_and_amount(50000, "2026-01-15", ProcedureStatus::Created);
         let matched_id = matched.id.clone();
-        let row = |id: &str| DomainUnreconciled {
+        let row = |id: &str, written_off| DomainUnreconciled {
             procedure_id: id.to_string(),
             patient_id: "patient-2".into(),
             patient_name: None,
             patient_ssn: None,
             procedure_date: NaiveDate::from_ymd_opt(2026, 1, 16).unwrap(),
             amount: Some(30000),
+            written_off,
         };
 
         let mut proc_repo = MockProcedureRepository::new();
@@ -733,7 +739,8 @@ mod tests {
                     && *end == NaiveDate::from_ymd_opt(2026, 1, 16).unwrap()
             })
             .times(1)
-            .returning(move |_, _| Ok(vec![row(&matched_id), row("nearby")]));
+            // PRO-342A — a written-off procedure stays a candidate.
+            .returning(move |_, _| Ok(vec![row(&matched_id, false), row("nearby", true)]));
         let mut fund_repo = MockFundRepository::new();
         fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
 

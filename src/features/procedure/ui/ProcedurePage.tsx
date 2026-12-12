@@ -5,11 +5,15 @@ import { PageContent } from "@/features/shell";
 import { logger } from "@/infra/logger";
 import { ConfirmationDialog, FAB } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
+import { useFormatters } from "@/ui/format/formatters";
 import * as gateway from "../api/gateway";
 import { useProcedureData } from "../hooks/useProcedureData";
 import { useProcedurePeriod } from "../hooks/useProcedurePeriod";
+import { useProcedureWriteOff } from "../hooks/useProcedureWriteOff";
 import { type MonthOfYear, useUnpaidProcedures } from "../hooks/useUnpaidProcedures";
+import { useWrittenOffProcedures } from "../hooks/useWrittenOffProcedures";
 import {
+  awaitedOf,
   isBlockingStatus,
   isOverpaidStatus,
   isOverpaymentRefundStatus,
@@ -72,6 +76,18 @@ export default function ProcedurePage() {
     () => sessionStorage.getItem("procedureUnpaidOnly") === "true",
   );
   const [unpaidPeriod, setUnpaidPeriod] = useState<UnpaidPeriod>(readUnpaidPeriod);
+  // #597 — the written-off list, kept for the session too; one list at a time.
+  const [writtenOffOnly, setWrittenOffOnly] = useState(
+    () => sessionStorage.getItem("procedureWrittenOffOnly") === "true",
+  );
+  const changeUnpaidOnly = useCallback((on: boolean) => {
+    setUnpaidOnly(on);
+    if (on) setWrittenOffOnly(false);
+  }, []);
+  const changeWrittenOffOnly = useCallback((on: boolean) => {
+    setWrittenOffOnly(on);
+    if (on) setUnpaidOnly(false);
+  }, []);
   // A first month after the last moves the other one with it: the period stays valid (PRO-333).
   const changeUnpaidPeriod = useCallback((next: UnpaidPeriod) => {
     setUnpaidPeriod((prev) => {
@@ -103,7 +119,8 @@ export default function ProcedurePage() {
   useEffect(() => {
     sessionStorage.setItem("procedureUnpaidOnly", String(unpaidOnly));
     sessionStorage.setItem("procedureUnpaidPeriod", JSON.stringify(unpaidPeriod));
-  }, [unpaidOnly, unpaidPeriod]);
+    sessionStorage.setItem("procedureWrittenOffOnly", String(writtenOffOnly));
+  }, [unpaidOnly, unpaidPeriod, writtenOffOnly]);
 
   // Initialize rows from backend data
   useEffect(() => {
@@ -137,9 +154,20 @@ export default function ProcedurePage() {
     );
   }, [unpaid, rows, patients, funds, procedureTypes]);
 
+  // #597 — the written-off procedures, whatever their month (PRO-344).
+  const { writtenOff, loading: writtenOffLoading } = useWrittenOffProcedures(
+    writtenOffOnly,
+    rowsVersion,
+  );
+  const writtenOffRows = useMemo(
+    () =>
+      writtenOff.map((procedure) => toProcedureRow(procedure, { patients, funds, procedureTypes })),
+    [writtenOff, patients, funds, procedureTypes],
+  );
+
   // Apply search + status filters on top of period filter (PRO-100)
   const filteredRows = useMemo(() => {
-    let result = unpaidOnly ? unpaidRows : periodFilteredRows;
+    let result = writtenOffOnly ? writtenOffRows : unpaidOnly ? unpaidRows : periodFilteredRows;
 
     const term = searchTerm.trim().toLowerCase();
     if (term) {
@@ -157,7 +185,15 @@ export default function ProcedurePage() {
     }
 
     return result;
-  }, [unpaidOnly, unpaidRows, periodFilteredRows, searchTerm, selectedStatus]);
+  }, [
+    writtenOffOnly,
+    writtenOffRows,
+    unpaidOnly,
+    unpaidRows,
+    periodFilteredRows,
+    searchTerm,
+    selectedStatus,
+  ]);
 
   const openCreateModal = useCallback(() => {
     setModalMode("create");
@@ -222,6 +258,19 @@ export default function ProcedurePage() {
     }
   }, [pendingDeleteId, deleteRow, reloadRows, t]);
 
+  // #597 — the write-off of a row and its undo, confirmed first.
+  const writeOff = useProcedureWriteOff(reloadRows);
+  const { formatCurrency, formatDate } = useFormatters();
+  const writeOffMessage = writeOff.pending
+    ? t(`action.${writeOff.pending.action}.confirm`, {
+        amount: formatCurrency(Math.round(awaitedOf(writeOff.pending.row) * 1000)),
+        patient: writeOff.pending.row.patientName ?? "—",
+        date: writeOff.pending.row.procedureDate
+          ? formatDate(writeOff.pending.row.procedureDate)
+          : "—",
+      })
+    : "";
+
   // Backend event: procedure updated externally (PRO-070)
   const handleProcedureUpdate = useCallback(async () => {
     logger.info(TAG, "Procedure update event received, refreshing list");
@@ -251,6 +300,7 @@ export default function ProcedurePage() {
       payment_status: (editingProcedure.status || "NONE") as ProcedureStatus,
       paid_amount:
         editingProcedure.paidAmount != null ? Math.round(editingProcedure.paidAmount * 1000) : null,
+      written_off_on: editingProcedure.writtenOffOn,
     };
   }, [editingProcedure]);
 
@@ -291,9 +341,11 @@ export default function ProcedurePage() {
         onSearchChange={setSearchTerm}
         rows={filteredRows}
         unpaidOnly={unpaidOnly}
-        onUnpaidOnlyChange={setUnpaidOnly}
+        onUnpaidOnlyChange={changeUnpaidOnly}
         unpaidPeriod={unpaidPeriod}
         onUnpaidPeriodChange={changeUnpaidPeriod}
+        writtenOffOnly={writtenOffOnly}
+        onWrittenOffOnlyChange={changeWrittenOffOnly}
       />
 
       {/* Full-width procedure list (PRO-110) */}
@@ -302,9 +354,11 @@ export default function ProcedurePage() {
           rows={filteredRows}
           isFiltered={searchTerm.trim().length > 0 || selectedStatus !== ""}
           unpaid={unpaidOnly}
-          isLoading={unpaidOnly && unpaidLoading}
+          writtenOff={writtenOffOnly}
+          isLoading={(unpaidOnly && unpaidLoading) || (writtenOffOnly && writtenOffLoading)}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          onWriteOff={writeOff.ask}
         />
       </PageContent>
 
@@ -331,6 +385,19 @@ export default function ProcedurePage() {
         confirmLabel={t("action.delete.confirm_label")}
         cancelLabel={t("action.delete.cancel_label")}
         variant="danger"
+      />
+
+      {/* Write-off and its undo (PRO-340, PRO-341) */}
+      <ConfirmationDialog
+        id="procedure-write-off-dialog"
+        isOpen={writeOff.pending !== null}
+        onCancel={writeOff.cancel}
+        onConfirm={writeOff.confirm}
+        closeOnConfirm={false}
+        title={writeOff.pending ? t(`action.${writeOff.pending.action}.confirm_title`) : ""}
+        message={writeOffMessage}
+        confirmLabel={writeOff.pending ? t(`action.${writeOff.pending.action}.confirm_label`) : ""}
+        cancelLabel={writeOff.pending ? t(`action.${writeOff.pending.action}.cancel_label`) : ""}
       />
     </>
   );

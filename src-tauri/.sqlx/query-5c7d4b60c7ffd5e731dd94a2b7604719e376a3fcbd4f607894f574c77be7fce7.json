@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE procedure SET written_off_on = $1 WHERE id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "5c7d4b60c7ffd5e731dd94a2b7604719e376a3fcbd4f607894f574c77be7fce7"
+}

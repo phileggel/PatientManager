@@ -61,6 +61,10 @@ export function formatBankManualMatchError(err: BankManualMatchError): {
 
     // --- shared infra catch-all (Bank/Fund/Procedure all emit this) ---
     // PRO-333 — a procedure read this feature never asks for.
+    // PRO-340A, PRO-341A — a write-off this feature never asks for.
+    case "ProcedureAlreadyWrittenOff":
+    case "ProcedureAwaitsNothing":
+    case "ProcedureNotWrittenOff":
     case "UnpaidPeriodInvalid":
     case "DatabaseError":
       return { key: "bank:errors.database_error" };

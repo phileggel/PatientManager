@@ -33,6 +33,10 @@ export function formatManualManagementError(err: FundPaymentManualManagementErro
 
     // --- shared infra catch-all (both BC enums share this code) ---
     // PRO-333 — a procedure read this feature never asks for.
+    // PRO-340A, PRO-341A — a write-off this feature never asks for.
+    case "ProcedureAlreadyWrittenOff":
+    case "ProcedureAwaitsNothing":
+    case "ProcedureNotWrittenOff":
     case "UnpaidPeriodInvalid":
     case "DatabaseError":
       return { key: "fund-payment:errors.database_error" };

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            UPDATE procedure\n            SET patient_id = $1, fund_id = $2, procedure_type_id = $3, procedure_date = $4, billed_amount = $5, payment_method = $6, fund_reconciliation_date = $7, confirmed_payment_date = $8, paid_amount = $9, payment_status = $10,\n                written_off_on = CASE WHEN $12 THEN written_off_on ELSE NULL END\n            WHERE id = $11\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 12
+    },
+    "nullable": []
+  },
+  "hash": "c0d3503144cfac33b48e2a16f34b11e6e3e76548a121994a6ba14487880521f5"
+}

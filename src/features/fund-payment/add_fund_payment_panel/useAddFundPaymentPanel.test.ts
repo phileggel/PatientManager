@@ -180,6 +180,7 @@ describe("useAddFundPaymentPanel", () => {
         confirmed_payment_date: "",
         paid_amount: null,
         payment_status: "CREATED",
+        written_off_on: null,
       },
     ];
 

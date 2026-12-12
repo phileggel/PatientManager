@@ -22,6 +22,7 @@ pub struct ProcedureRow {
     pub confirmed_payment_date: Option<NaiveDate>,
     pub paid_amount: Option<i64>,
     pub payment_status: Option<String>,
+    pub written_off_on: Option<NaiveDate>,
 }
 
 /// Internal row type for procedure queries with SSN (used for reconciliation batching)
@@ -38,6 +39,7 @@ pub struct ProcedureWithSSNRow {
     pub confirmed_payment_date: Option<NaiveDate>,
     pub paid_amount: Option<i64>,
     pub payment_status: Option<String>,
+    pub written_off_on: Option<NaiveDate>,
     pub ssn: String,
 }
 
@@ -50,6 +52,7 @@ struct UnreconciledProcedureRow {
     patient_ssn: Option<String>,
     procedure_date: NaiveDate,
     amount: Option<i64>,
+    written_off: bool,
 }
 
 impl From<UnreconciledProcedureRow> for UnreconciledProcedure {
@@ -61,6 +64,7 @@ impl From<UnreconciledProcedureRow> for UnreconciledProcedure {
             patient_ssn: row.patient_ssn,
             procedure_date: row.procedure_date,
             amount: row.amount,
+            written_off: row.written_off,
         }
     }
 }
@@ -113,6 +117,7 @@ impl From<ProcedureRow> for Procedure {
             row.paid_amount,
             payment_status,
         )
+        .with_stored_write_off(row.written_off_on)
     }
 }
 
@@ -215,6 +220,9 @@ impl SqliteProcedureRepository {
     ) -> anyhow::Result<()> {
         let payment_method_str = procedure.payment_method.as_db_str();
         let payment_status_str = procedure.payment_status.as_db_str();
+        // PRO-343, PRO-342B: an update keeps the stored write-off while the
+        // procedure still awaits payment, and clears it otherwise; it never sets one.
+        let keeps_write_off = procedure.awaits_payment();
 
         tracing::trace!(
             target: BACKEND,
@@ -225,7 +233,8 @@ impl SqliteProcedureRepository {
         sqlx::query!(
             r#"
             UPDATE procedure
-            SET patient_id = $1, fund_id = $2, procedure_type_id = $3, procedure_date = $4, billed_amount = $5, payment_method = $6, fund_reconciliation_date = $7, confirmed_payment_date = $8, paid_amount = $9, payment_status = $10
+            SET patient_id = $1, fund_id = $2, procedure_type_id = $3, procedure_date = $4, billed_amount = $5, payment_method = $6, fund_reconciliation_date = $7, confirmed_payment_date = $8, paid_amount = $9, payment_status = $10,
+                written_off_on = CASE WHEN $12 THEN written_off_on ELSE NULL END
             WHERE id = $11
             "#,
             procedure.patient_id,
@@ -239,6 +248,7 @@ impl SqliteProcedureRepository {
             procedure.paid_amount,
             payment_status_str,
             procedure.id,
+            keeps_write_off,
         )
         .execute(conn)
         .await
@@ -386,7 +396,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         let rows = sqlx::query_as!(
             ProcedureRow,
             r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
             FROM procedure
             "#,
         )
@@ -402,7 +412,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         let row = sqlx::query_as!(
             ProcedureRow,
             r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
             FROM procedure
             WHERE id = $1
             "#,
@@ -427,7 +437,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         let mut builder = sqlx::QueryBuilder::new(
             "SELECT id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount,
                     payment_method, fund_reconciliation_date, confirmed_payment_date, paid_amount,
-                    payment_status
+                    payment_status, written_off_on
              FROM procedure WHERE id IN (",
         );
         let mut separated = builder.separated(", ");
@@ -454,7 +464,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         let rows = sqlx::query_as!(
             ProcedureRow,
             r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
             FROM procedure
             WHERE patient_id = $1
             "#,
@@ -468,34 +478,10 @@ impl ProcedureRepository for SqliteProcedureRepository {
     }
 
     async fn update_procedure(&self, procedure: Procedure) -> anyhow::Result<Procedure> {
-        tracing::trace!(target: BACKEND, procedure_id = %procedure.id, "Updating procedure in database");
-
-        let payment_method_str = procedure.payment_method.as_db_str();
-        let payment_status_str = procedure.payment_status.as_db_str();
-
-        sqlx::query!(
-            r#"
-            UPDATE procedure
-            SET patient_id = $1, fund_id = $2, procedure_type_id = $3, procedure_date = $4, billed_amount = $5, payment_method = $6, fund_reconciliation_date = $7, confirmed_payment_date = $8, paid_amount = $9, payment_status = $10
-            WHERE id = $11
-            "#,
-            procedure.patient_id,
-            procedure.fund_id,
-            procedure.procedure_type_id,
-            procedure.procedure_date,
-            procedure.billed_amount,
-            payment_method_str,
-            procedure.fund_reconciliation_date,
-            procedure.confirmed_payment_date,
-            procedure.paid_amount,
-            payment_status_str,
-            procedure.id,
-        )
-        .execute(&self.pool)
-        .await?;
-
+        let mut conn = self.pool.acquire().await?;
+        Self::update_in(&mut conn, &procedure).await?;
         tracing::trace!(target: BACKEND, "Procedure updated successfully");
-        Ok(procedure.clone())
+        Ok(procedure)
     }
 
     async fn delete_procedure(&self, id: &str) -> anyhow::Result<bool> {
@@ -524,7 +510,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
             ProcedureRow,
             r#"
             SELECT hp.id, hp.patient_id, hp.fund_id, hp.procedure_type_id,
-                   hp.procedure_date AS "procedure_date: NaiveDate", hp.billed_amount, hp.payment_method, hp.fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", hp.confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", hp.paid_amount, hp.payment_status
+                   hp.procedure_date AS "procedure_date: NaiveDate", hp.billed_amount, hp.payment_method, hp.fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", hp.confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", hp.paid_amount, hp.payment_status, hp.written_off_on AS "written_off_on?: NaiveDate"
             FROM procedure hp
             JOIN patient p ON hp.patient_id = p.id
             WHERE p.ssn = $1
@@ -566,7 +552,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
             "SELECT hp.id, hp.patient_id, hp.fund_id, hp.procedure_type_id,
                     hp.procedure_date, hp.billed_amount, hp.payment_method,
                     hp.fund_reconciliation_date, hp.confirmed_payment_date, hp.paid_amount,
-                    hp.payment_status, p.ssn
+                    hp.payment_status, hp.written_off_on, p.ssn
              FROM procedure hp
              JOIN patient p ON hp.patient_id = p.id
              WHERE p.ssn IN (",
@@ -617,6 +603,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
                     confirmed_payment_date: row.confirmed_payment_date,
                     paid_amount: row.paid_amount,
                     payment_status: row.payment_status,
+                    written_off_on: row.written_off_on,
                 };
                 (ssn, Procedure::from(proc_row))
             })
@@ -640,7 +627,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         let row = sqlx::query_as!(
             ProcedureRow,
             r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
             FROM procedure
             WHERE patient_id = $1
               AND fund_id IS $2
@@ -685,7 +672,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
             r#"
             SELECT hp.id, hp.patient_id, hp.fund_id, hp.procedure_type_id, hp.procedure_date AS "procedure_date: NaiveDate",
                    hp.billed_amount, hp.payment_method, hp.fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", hp.confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
-                   hp.paid_amount, hp.payment_status
+                   hp.paid_amount, hp.payment_status, hp.written_off_on AS "written_off_on?: NaiveDate"
             FROM procedure hp
             WHERE hp.fund_id = $1
               AND hp.payment_status = 'CREATED'
@@ -696,6 +683,45 @@ impl ProcedureRepository for SqliteProcedureRepository {
         .fetch_all(&self.pool)
         .await
         .context("Failed to find unpaid procedures by fund")?;
+
+        Ok(rows.into_iter().map(Procedure::from).collect())
+    }
+
+    async fn update_write_off(&self, procedure: &Procedure) -> anyhow::Result<bool> {
+        tracing::trace!(target: BACKEND, procedure_id = %procedure.id, "Updating procedure write-off");
+        let written_off_on = procedure.written_off_on();
+        let updated = sqlx::query!(
+            "UPDATE procedure SET written_off_on = $1 WHERE id = $2",
+            written_off_on,
+            procedure.id,
+        )
+        .execute(&self.pool)
+        .await
+        .with_context(|| {
+            format!(
+                "Failed to update the write-off of procedure {}",
+                procedure.id
+            )
+        })?;
+        Ok(updated.rows_affected() > 0)
+    }
+
+    async fn find_written_off(&self) -> anyhow::Result<Vec<Procedure>> {
+        tracing::debug!(target: BACKEND, "Finding written-off procedures");
+        let rows = sqlx::query_as!(
+            ProcedureRow,
+            r#"
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate",
+                   billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
+                   paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
+            FROM "procedure"
+            WHERE written_off_on IS NOT NULL
+            ORDER BY procedure_date
+            "#
+        )
+        .fetch_all(&self.pool)
+        .await
+        .context("Failed to find written-off procedures")?;
 
         Ok(rows.into_iter().map(Procedure::from).collect())
     }
@@ -712,7 +738,8 @@ impl ProcedureRepository for SqliteProcedureRepository {
             r#"
             SELECT p.id AS procedure_id, p.patient_id,
                    pat.name AS patient_name, pat.ssn AS patient_ssn,
-                   p.procedure_date AS "procedure_date: NaiveDate", p.billed_amount AS amount
+                   p.procedure_date AS "procedure_date: NaiveDate", p.billed_amount AS amount,
+                   p.written_off_on IS NOT NULL AS "written_off!: bool"
             FROM "procedure" p
             JOIN patient pat ON p.patient_id = pat.id
             WHERE p.procedure_date BETWEEN $1 AND $2
@@ -779,7 +806,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
             r#"
             SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate",
                    billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
-                   paid_amount, payment_status
+                   paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
             FROM "procedure"
             WHERE payment_status = 'CREATED'
               AND procedure_date BETWEEN $1 AND $2
@@ -811,7 +838,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
             r#"
             SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate",
                    billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
-                   paid_amount, payment_status
+                   paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
             FROM "procedure"
             WHERE fund_id = $1
               AND payment_status = 'CREATED'
@@ -1698,6 +1725,143 @@ mod tests {
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].procedure_id, created.id);
         assert_eq!(result[0].patient_ssn, Some("444444444444".to_string()));
+    }
+
+    /// A `Created` procedure of `date`, billed 100,00 €, stored.
+    async fn created(repo: &SqliteProcedureRepository, date: &str) -> Procedure {
+        repo.create_procedure(
+            "patient-1".into(),
+            None,
+            "t1".into(),
+            d(date),
+            100_000,
+            PaymentMethod::None,
+            None,
+            None,
+            None,
+            ProcedureStatus::Created,
+        )
+        .await
+        .unwrap()
+    }
+
+    /// `created`, then written off and stored.
+    async fn written_off(repo: &SqliteProcedureRepository, date: &str) -> Procedure {
+        let written_off = created(repo, date)
+            .await
+            .write_off(d("2026-12-12"))
+            .unwrap();
+        assert!(repo.update_write_off(&written_off).await.unwrap());
+        written_off
+    }
+
+    async fn stored(repo: &SqliteProcedureRepository, id: &str) -> Procedure {
+        repo.read_procedure(id).await.unwrap().expect("stored")
+    }
+
+    #[tokio::test]
+    async fn pro_340_pro_341_the_write_off_is_stored_and_undone() {
+        let repo = setup().await;
+        let procedure = written_off(&repo, "2026-06-10").await;
+
+        let read = stored(&repo, &procedure.id).await;
+        assert_eq!(read.written_off_on(), Some(d("2026-12-12")));
+        repo.update_write_off(&read.undo_write_off().unwrap())
+            .await
+            .unwrap();
+        let undone = stored(&repo, &procedure.id).await;
+
+        assert_eq!(undone.written_off_on(), None);
+    }
+
+    #[tokio::test]
+    async fn pro_340_a_write_off_of_a_procedure_gone_stores_nothing() {
+        let repo = setup().await;
+        let procedure = created(&repo, "2026-06-10").await;
+        repo.delete_procedure(&procedure.id).await.unwrap();
+
+        let written_off = procedure.write_off(d("2026-12-12")).unwrap();
+        let stored = repo.update_write_off(&written_off).await.unwrap();
+
+        assert!(!stored);
+    }
+
+    #[tokio::test]
+    async fn pro_343_an_update_keeps_the_write_off_while_it_holds_and_clears_it_after() {
+        let repo = setup().await;
+        let procedure = written_off(&repo, "2026-06-10").await;
+
+        // PRO-343B, PRO-343Ba: a partial payment leaves it unpaid — still written off.
+        let mut partial = stored(&repo, &procedure.id).await;
+        partial.payment_status = ProcedureStatus::PartiallyReconciled;
+        partial.paid_amount = Some(60_000);
+        repo.update_batch(vec![partial.clone()]).await.unwrap();
+        assert_eq!(
+            stored(&repo, &procedure.id).await.written_off_on(),
+            Some(d("2026-12-12"))
+        );
+
+        // PRO-343Bb: « Partiellement réglé », its transfer deleted — back to
+        // partially reconciled, still awaited, still written off.
+        let mut fund_paid = partial.clone();
+        fund_paid.payment_status = ProcedureStatus::PartiallyFundPaid;
+        repo.update_procedure(fund_paid).await.unwrap();
+        repo.update_procedure(partial.clone()).await.unwrap();
+        assert_eq!(
+            stored(&repo, &procedure.id).await.written_off_on(),
+            Some(d("2026-12-12")),
+            "PRO-343Bb"
+        );
+
+        // PRO-343a: paid in full — cleared in the same write.
+        let mut paid = partial;
+        paid.payment_status = ProcedureStatus::Reconciled;
+        paid.paid_amount = Some(100_000);
+        repo.update_procedure(paid.clone()).await.unwrap();
+        assert_eq!(stored(&repo, &procedure.id).await.written_off_on(), None);
+
+        // PRO-343A: the payment removed, the write-off does not come back.
+        let reverted = paid.clear_payment_info().revert_direct_payment();
+        let reverted = reverted.with_stored_write_off(Some(d("2026-12-12")));
+        repo.update_procedure(reverted).await.unwrap();
+        assert_eq!(stored(&repo, &procedure.id).await.written_off_on(), None);
+    }
+
+    #[tokio::test]
+    async fn pro_344_the_written_off_procedures_whatever_their_month_by_date() {
+        let repo = setup().await;
+        let september = written_off(&repo, "2026-09-03").await;
+        let june = written_off(&repo, "2026-06-10").await;
+        created(&repo, "2026-07-01").await;
+
+        let ids: Vec<String> = repo
+            .find_written_off()
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|p| p.id)
+            .collect();
+
+        assert_eq!(ids, vec![june.id, september.id]);
+    }
+
+    #[tokio::test]
+    async fn fpa_500_fpa_160_a_written_off_procedure_is_read_flagged() {
+        let repo = setup().await;
+        seed_patient(&repo.pool, "patient-1", "444444444444").await;
+        let written_off = written_off(&repo, "2026-09-10").await;
+        let open = created(&repo, "2026-09-11").await;
+
+        let read: Vec<(String, bool)> = repo
+            .find_unreconciled_by_date_range(d("2026-09-01"), d("2026-09-30"))
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|p| (p.procedure_id, p.written_off))
+            .collect();
+
+        // FPA-160 keeps it as a candidate (PRO-342A); the FPA-500 report drops it (FPA-500a).
+        assert_eq!(read, vec![(written_off.id, true), (open.id, false)]);
     }
 
     #[tokio::test]

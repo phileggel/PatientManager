@@ -17,6 +17,9 @@ vi.mock("@/bindings", () => ({
     addPatient: vi.fn(),
     addFund: vi.fn(),
     addProcedureType: vi.fn(),
+    writeOffProcedure: vi.fn(),
+    undoProcedureWriteOff: vi.fn(),
+    getWrittenOffProcedures: vi.fn(),
   },
 }));
 
@@ -34,8 +37,11 @@ import {
   fetchAllFunds,
   fetchAllPatients,
   fetchAllProcedureTypes,
+  getWrittenOffProcedures,
   readAllProcedures,
+  undoProcedureWriteOff,
   updateProcedure,
+  writeOffProcedure,
 } from "./gateway";
 
 // ---------------------------------------------------------------------------
@@ -54,6 +60,7 @@ const SAMPLE_PROCEDURE: Procedure = {
   confirmed_payment_date: "",
   paid_amount: null,
   payment_status: "CREATED",
+  written_off_on: null,
 };
 
 const SAMPLE_PATIENT: Patient = {
@@ -189,6 +196,51 @@ describe("updateProcedure", () => {
 // ---------------------------------------------------------------------------
 // deleteProcedure (void result branch)
 // ---------------------------------------------------------------------------
+
+describe("#597 — write-off", () => {
+  const writtenOff = { ...SAMPLE_PROCEDURE, written_off_on: "2026-12-12" };
+
+  it("PRO-340: writeOffProcedure returns the written-off procedure", async () => {
+    vi.mocked(commands.writeOffProcedure).mockResolvedValue({ status: "ok", data: writtenOff });
+    const result = await writeOffProcedure("proc-1");
+    expect(commands.writeOffProcedure).toHaveBeenCalledWith("proc-1");
+    expect(result).toEqual({ success: true, data: writtenOff });
+  });
+
+  it("PRO-340A: writeOffProcedure returns its refusal", async () => {
+    const error = { code: "ProcedureAlreadyWrittenOff" as const, procedure_id: "proc-1" };
+    vi.mocked(commands.writeOffProcedure).mockResolvedValue({ status: "error", error });
+    expect(await writeOffProcedure("proc-1")).toEqual({ success: false, error });
+  });
+
+  it("PRO-341: undoProcedureWriteOff returns the procedure, or its refusal", async () => {
+    vi.mocked(commands.undoProcedureWriteOff).mockResolvedValueOnce({
+      status: "ok",
+      data: SAMPLE_PROCEDURE,
+    });
+    const error = { code: "ProcedureNotWrittenOff" as const, procedure_id: "proc-1" };
+    vi.mocked(commands.undoProcedureWriteOff).mockResolvedValueOnce({ status: "error", error });
+
+    expect(await undoProcedureWriteOff("proc-1")).toEqual({
+      success: true,
+      data: SAMPLE_PROCEDURE,
+    });
+    expect(await undoProcedureWriteOff("proc-1")).toEqual({ success: false, error });
+    expect(commands.undoProcedureWriteOff).toHaveBeenCalledWith("proc-1");
+  });
+
+  it("PRO-344: getWrittenOffProcedures returns the list, or its error", async () => {
+    vi.mocked(commands.getWrittenOffProcedures).mockResolvedValueOnce({
+      status: "ok",
+      data: [writtenOff],
+    });
+    const error = { code: "DatabaseError" as const };
+    vi.mocked(commands.getWrittenOffProcedures).mockResolvedValueOnce({ status: "error", error });
+
+    expect(await getWrittenOffProcedures()).toEqual({ success: true, data: [writtenOff] });
+    expect(await getWrittenOffProcedures()).toEqual({ success: false, error });
+  });
+});
 
 describe("deleteProcedure", () => {
   it("returns success with undefined data on ok", async () => {

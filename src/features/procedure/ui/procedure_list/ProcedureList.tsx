@@ -1,8 +1,9 @@
-import { Edit, Trash2 } from "lucide-react";
+import { Ban, Edit, Trash2, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { IconButton, SortIcon } from "@/ui/components";
+import { IconButton, SortIcon, Tag } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
-import { isBlockingStatus, type ProcedureRow } from "../../model";
+import type { WriteOffAction } from "../../hooks/useProcedureWriteOff";
+import { canWriteOff, isBlockingStatus, type ProcedureRow } from "../../model";
 import { COL_WIDTHS } from "../ui.styles";
 import { StatusBadge } from "./StatusBadge";
 import { useSortProcedureList } from "./useSortProcedureList";
@@ -12,19 +13,25 @@ interface ProcedureListProps {
   isFiltered?: boolean;
   /** #494 — the unpaid list: what is awaited and from whom, in place of the payment columns. */
   unpaid?: boolean;
+  /** #597 — the written-off list: its own empty text. */
+  writtenOff?: boolean;
   /** A read in flight: says so rather than an empty list. */
   isLoading?: boolean;
   onEdit: (row: ProcedureRow) => void;
   onDelete: (id: string) => void;
+  /** #597 — asks to write the row off (PRO-340) or to undo it (PRO-341). */
+  onWriteOff: (row: ProcedureRow, action: WriteOffAction) => void;
 }
 
 export function ProcedureList({
   rows,
   isFiltered,
   unpaid,
+  writtenOff,
   isLoading,
   onEdit,
   onDelete,
+  onWriteOff,
 }: ProcedureListProps) {
   const { t } = useTranslation("procedure");
   const { t: tc } = useTranslation("common");
@@ -102,7 +109,11 @@ export function ProcedureList({
           ) : sortedRows.length === 0 ? (
             <tr>
               <td colSpan={12} className="m3-td text-center py-8">
-                {isFiltered ? t("filter.empty_search") : t("table.empty")}
+                {isFiltered
+                  ? t("filter.empty_search")
+                  : writtenOff
+                    ? t("written_off.empty")
+                    : t("table.empty")}
               </td>
             </tr>
           ) : (
@@ -155,7 +166,14 @@ export function ProcedureList({
                   </>
                 )}
                 <td className="m3-td w-28">
-                  <StatusBadge status={row.status} />
+                  <div className="flex flex-col items-start gap-1">
+                    <StatusBadge status={row.status} />
+                    {row.writtenOffOn != null && (
+                      <Tag tone="aside" className="whitespace-nowrap">
+                        {t("written_off.tag")}
+                      </Tag>
+                    )}
+                  </div>
                   {row.isOverdue && <span className="sr-only">{t("overdue.row_title")}</span>}
                 </td>
                 {/* PRO-040: a double-click on an action button is not a double-click on the row. */}
@@ -169,6 +187,28 @@ export function ProcedureList({
                       icon={<Edit size={16} />}
                       onClick={() => onEdit(row)}
                     />
+                    {row.writtenOffOn != null ? (
+                      <IconButton
+                        id={`procedure-undo-write-off-${row.id ?? row.rowId}`}
+                        variant="ghost"
+                        size="sm"
+                        shape="round"
+                        aria-label={t("action.undo_write_off.title")}
+                        icon={<Undo2 size={16} />}
+                        onClick={() => onWriteOff(row, "undo_write_off")}
+                      />
+                    ) : (
+                      <IconButton
+                        id={`procedure-write-off-${row.id ?? row.rowId}`}
+                        variant="ghost"
+                        size="sm"
+                        shape="round"
+                        aria-label={t("action.write_off.title")}
+                        icon={<Ban size={16} />}
+                        disabled={!row.id || !canWriteOff(row)}
+                        onClick={() => onWriteOff(row, "write_off")}
+                      />
+                    )}
                     <IconButton
                       variant="danger"
                       size="sm"

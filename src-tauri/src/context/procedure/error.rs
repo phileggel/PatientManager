@@ -40,6 +40,19 @@ pub enum ProcedureError {
     #[error("Procedure not found: {procedure_id}")]
     ProcedureNotFound { procedure_id: String },
 
+    /// PRO-340A: a write-off of a procedure already written off.
+    #[error("Procedure is already written off: {procedure_id}")]
+    ProcedureAlreadyWrittenOff { procedure_id: String },
+
+    /// PRO-340A: a write-off of a procedure whose status is not unpaid or that
+    /// awaits nothing.
+    #[error("Procedure awaits nothing to write off: {procedure_id}")]
+    ProcedureAwaitsNothing { procedure_id: String },
+
+    /// PRO-341A: an undo of a procedure that is not written off.
+    #[error("Procedure is not written off: {procedure_id}")]
+    ProcedureNotWrittenOff { procedure_id: String },
+
     /// PRO-333: the unpaid procedures were asked for a period whose first month
     /// comes after its last, or for a month that is not a valid `YYYY-MM` month.
     #[error("Unpaid procedures period is invalid")]

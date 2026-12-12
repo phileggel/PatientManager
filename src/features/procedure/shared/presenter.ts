@@ -79,6 +79,12 @@ export function formatProcedureOrchestrationError(err: ProcedureOrchestrationErr
     // --- shared infra; a direct payment's refusal (BSM-039) is not raised here ---
     case "UnpaidPeriodInvalid":
       return { key: "procedure:errors.unpaid_period_invalid" };
+    case "ProcedureAlreadyWrittenOff":
+      return { key: "procedure:errors.already_written_off" };
+    case "ProcedureAwaitsNothing":
+      return { key: "procedure:errors.awaits_nothing" };
+    case "ProcedureNotWrittenOff":
+      return { key: "procedure:errors.not_written_off" };
     case "ProcedureStatusNotCreated":
     case "ProcedureStatusNotReconciled":
     case "DatabaseError":
@@ -113,7 +119,9 @@ export function summarizeProcedureRows(rows: ProcedureRow[]): SummaryStatsViewMo
 
   // Outstanding balance = billed − received, floored at 0.
   // Uses the same paid-status fallback so reconciled procedures don't appear as still awaited.
+  // PRO-060 — a written-off procedure counts 0.
   const totalAwaited = nonDraft.reduce((sum, r) => {
+    if (r.writtenOffOn != null) return sum;
     const received = r.paidAmount ?? (isPaidStatus(r.status) ? r.billedAmount : null);
     const diff = r.billedAmount - (received ?? 0);
     return sum + (diff > 0 ? diff : 0);
