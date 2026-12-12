@@ -28,7 +28,7 @@ reads each generic piece against its line. A piece is a list item opened by its 
   never run. Never: allows what `CLAUDE.md` forbids.
 - `justfile` — the one entry point to every command. Never: holds logic a script
   should own and test.
-- `coverage-gates.json` — the coverage floors. Never: lowered.
+- `coverage-gates.json` — the coverage floors. Never: moved without the owner.
 - `arch-allowlist.json` — the frozen architecture debt. Never: raised.
 - `guide-ceilings.json` — the length each guide may not exceed. Never: raised without
   the owner's decision.
@@ -48,7 +48,7 @@ reads each generic piece against its line. A piece is a list item opened by its 
 - `scripts/harness.sh` — the merge gate of CI, locally, scoped to what moved; coverage with `--coverage`. Never: a
   gate CI does not have.
 - `scripts/coverage-gate.py` — fails when coverage of the code that carries logic
-  drops under its floor. Never: lowers a floor.
+  drops under its floor. Never: moves a floor.
 - `scripts/arch-check.py` — enforces this project's own architecture rules (A8, A10); the common ones are daneel's `checks` action.
   Never: lets the allowlist grow.
 - `scripts/rule-homes.py` — one location per document, one home per rule, one line

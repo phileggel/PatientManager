@@ -11,8 +11,7 @@ bindings, tests) does not count either way.
     python3 scripts/coverage-gate.py --backend
 
 Exit 1 when a layer is under its floor, or when its report is missing. The
-floors are a ratchet: raise them in the same change that lifts coverage,
-never lower them.
+floors are fixed: only the owner moves them, up or down (#892).
 """
 
 import argparse
