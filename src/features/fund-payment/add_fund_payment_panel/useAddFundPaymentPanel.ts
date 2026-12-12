@@ -48,8 +48,10 @@ export function useAddFundPaymentPanel() {
 
   const hasSelection = !selectionSummary.isEmpty;
 
-  // Clear errors when user changes fund
+  // Another fund starts with no procedure chosen (FPM-110); no fund keeps the choice,
+  // as the save is refused (FPM-200a).
   const handleFundChange = (value: string) => {
+    if (value && selectedProcedures.some((p) => p.fund_id !== value)) setSelectedProcedures([]);
     setSelectedFundId(value);
     if (errors.fund) {
       setErrors((prev) => ({ ...prev, fund: undefined }));

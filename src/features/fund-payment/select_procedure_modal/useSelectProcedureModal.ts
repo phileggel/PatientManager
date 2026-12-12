@@ -110,13 +110,17 @@ export function useProcedureSelectionModal({
 
     if (!fundId) return;
 
+    // The list and the choice of the fund loaded before never stay under this one (FPM-110).
+    setAvailableProcedures([]);
+    reset();
+    let isCurrent = true;
     const fetchProcedures = async () => {
       setLoading(true);
       try {
         const result = await getUnpaidProceduresByFund(fundId);
+        if (!isCurrent) return;
         if (result.success) {
           setAvailableProcedures(result.data);
-          reset();
           for (const p of result.data.filter((proc) => initialSelectionIds.includes(proc.id))) {
             toggleSelection(p);
           }
@@ -128,10 +132,14 @@ export function useProcedureSelectionModal({
         logger.error("Failed to load procedures", { error: e });
         toastService.show("error", t("select.error_load"));
       } finally {
-        setLoading(false);
+        if (isCurrent) setLoading(false);
       }
     };
     fetchProcedures();
+    return () => {
+      isCurrent = false;
+      setLoading(false);
+    };
   }, [isOpen, fundId, initialSelectionIds, toggleSelection, reset, preloadedProcedures, t]);
 
   // Reset month filter when modal opens

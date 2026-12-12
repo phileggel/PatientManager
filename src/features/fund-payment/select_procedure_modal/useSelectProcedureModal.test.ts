@@ -202,6 +202,95 @@ describe("useProcedureSelectionModal — gateway fetch", () => {
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith("error", expect.any(String)));
   });
 
+  describe("opened for another fund (#867)", () => {
+    const ofF1 = makeProcedure({ id: "p-of-f1", fund_id: "f1" });
+
+    /** The picker opened for f1, its procedure ticked, then opened for f2. */
+    const openedForAnotherFund = async () => {
+      mockFetch.mockResolvedValueOnce({ success: true, data: [ofF1] });
+      const view = renderHook(
+        ({ fundId }) =>
+          useProcedureSelectionModal({
+            isOpen: true,
+            fundId,
+            initialSelectionIds: NO_SELECTION,
+            onConfirm,
+          }),
+        { initialProps: { fundId: "f1" } },
+      );
+      await waitFor(() => expect(view.result.current.filteredProcedures).toHaveLength(1));
+      act(() => view.result.current.toggleSelection(ofF1));
+      view.rerender({ fundId: "f2" });
+      return view;
+    };
+
+    it("holds nothing of the former fund while it loads", async () => {
+      mockFetch.mockReturnValue(new Promise(() => {}));
+      const { result } = await openedForAnotherFund();
+
+      expect(result.current.filteredProcedures).toEqual([]);
+      expect(result.current.stats.count).toBe(0);
+    });
+
+    it("holds nothing of the former fund when the load fails", async () => {
+      mockFetch.mockResolvedValue({ success: false, error: "load failed" });
+      const { result } = await openedForAnotherFund();
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith("error", expect.any(String)));
+
+      expect(result.current.filteredProcedures).toEqual([]);
+      act(() => result.current.handleConfirm());
+      expect(onConfirm).toHaveBeenCalledWith([]);
+    });
+
+    it("ignores the former fund's list when it answers late", async () => {
+      let answerF1: (value: { success: true; data: (typeof ofF1)[] }) => void = () => {};
+      mockFetch.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerF1 = resolve;
+        }),
+      );
+      mockFetch.mockResolvedValueOnce({
+        success: true,
+        data: [makeProcedure({ id: "p-of-f2", fund_id: "f2" })],
+      });
+      const { result, rerender } = renderHook(
+        ({ fundId }) =>
+          useProcedureSelectionModal({
+            isOpen: true,
+            fundId,
+            initialSelectionIds: NO_SELECTION,
+            onConfirm,
+          }),
+        { initialProps: { fundId: "f1" } },
+      );
+      rerender({ fundId: "f2" });
+      await waitFor(() => expect(result.current.filteredProcedures).toHaveLength(1));
+
+      await act(async () => answerF1({ success: true, data: [ofF1] }));
+
+      expect(result.current.filteredProcedures.map((p) => p.id)).toEqual(["p-of-f2"]);
+    });
+  });
+
+  it("is no longer loading once closed before the answer (#867)", () => {
+    mockFetch.mockReturnValue(new Promise(() => {}));
+    const { result, rerender } = renderHook(
+      ({ isOpen }) =>
+        useProcedureSelectionModal({
+          isOpen,
+          fundId: "f1",
+          initialSelectionIds: NO_SELECTION,
+          onConfirm,
+        }),
+      { initialProps: { isOpen: true } },
+    );
+    expect(result.current.loading).toBe(true);
+
+    rerender({ isOpen: false });
+
+    expect(result.current.loading).toBe(false);
+  });
+
   it("filteredProcedures shows only procedures matching selectedMonth", async () => {
     const proc1 = makeProcedure({ id: "p1", procedure_date: "2026-01-15" });
     const proc2 = makeProcedure({ id: "p2", procedure_date: "2026-02-20" });
