@@ -26,7 +26,7 @@ A question only the human can answer is never guessed: it goes through `AskUserQ
 1. **Surgical** — touch only the file set the task requires; every PR tells one story.
 2. **Gold for new code, bit by bit for existing** — `loop.md` § 6. When in doubt, defer.
 3. **Boyscout** — small mechanical fixes inside the files already edited ship in the same PR. Known dead code is removed in the same commit.
-4. **Coverage when a real gap surfaces** — add a focused test; the floors in `coverage-gates.json` only rise.
+4. **Coverage when a real gap surfaces** — add a focused test; the floors in `coverage-gates.json` are the owner's, moved neither up nor down.
 5. **Challenge reviewer returns** — every finding graded (a)/(b)/(c) and recorded in the PR body, or after the push in a PR comment (`loop.md` § 5).
 6. **One story per PR** — whatever its size (`loop.md` § 7).
 

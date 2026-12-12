@@ -52,8 +52,8 @@ seen in tauri-ci or daneel as an issue there (owner, #821, #879). Beside the loo
   the length `guide-ceilings.json` records for it. A ceiling is lowered as its guide
   shrinks (`just rule-homes --lower-ceilings`); raising one is the owner's yes, named in
   the pull request.
-- **Coverage floors** — a gap is closed with tests on real branches; an honest lower figure
-  on untested pass-through code is accepted. A log call is no logic, so not counted (owner, 2026-11-14, #674).
+- **Coverage floors** — fixed, and the owner's to move (owner, 2026-12-13, #892). A gap is closed with
+  tests on real branches; an honest lower figure on untested pass-through code is accepted. A log call is no logic, so not counted (owner, 2026-11-14, #674).
 - **Patient data** — `scripts/privacy-check.py`: no SSN or IBAN with valid check digits,
   no private value in a log call (amounts and other names: B44, the backend reviewer lane), no real data file; in the
   hooks, on the tree, and on the PR description (`pr-description.yml`).
