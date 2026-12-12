@@ -13,7 +13,7 @@
     "rules": {
       "arch": ["docs/backend-rules.md", "docs/frontend-rules.md", "docs/ddd-reference.md"],
       "backend": ["docs/backend-rules.md", "docs/error-model.md", "docs/test-rules.md"],
-      "frontend": ["docs/frontend-rules.md", "docs/i18n-rules.md"],
+      "frontend": ["docs/frontend-rules.md", "docs/design-rules.md", "docs/i18n-rules.md"],
       "sql": ["docs/backend-rules.md"],
       "e2e": ["docs/e2e-rules.md", "docs/test-rules.md"],
       "security": ["docs/backend-rules.md"],
@@ -22,6 +22,17 @@
     "lanes": {
       "infra": ["^guide-ceilings\\.json$", "^\\.claude/rules/[^/]*\\.md$", "^\\.claude/hooks/.*\\.sh$"],
       "security": ["^src-tauri/src/shared/infrastructure/secure_path\\.rs$"]
+    }
+  },
+  "arch-check": {
+    "components": [
+      "Button", "IconButton", "FAB",
+      "AmountField", "ComboboxField", "CompactSelectField", "DateField", "SearchField", "SelectField", "TextField",
+      "Dialog", "ConfirmationDialog", "FormModal", "ListModal", "SelectionModal", "TabModal"
+    ],
+    "exempt": {
+      "FE-3": ["src/features/shell/*"],
+      "BE-19": ["src-tauri/src/use_cases/*/sqlx_uow.rs"]
     }
   },
   "run-batch": {

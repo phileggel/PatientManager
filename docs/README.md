@@ -8,8 +8,10 @@ ID is defined twice, or when a guide grows past its ceiling (`workflow.md` § Th
 - **Domain** — `spec/` (`TRIGRAM-NNN`; its `README.md` holds the numbering, the trigrams
   and the format), `ubiquitous-language.md`: business rules and what the domain words mean. The owner validates them.
 - **Rules** — `backend-rules.md` (B), `frontend-rules.md` (F), `e2e-rules.md` (E),
-  `i18n-rules.md`, `test-rules.md`, `commit-rules.md`, `visual-proof-rules.md`: how
-  code, tests, strings, commits and visual proofs are written.
+  `design-rules.md` (DS), `i18n-rules.md`, `test-rules.md`, `commit-rules.md`,
+  `visual-proof-rules.md`: how code, screens, tests, strings, commits and visual proofs are
+  written. The backend, frontend, test and E2E ones add to the common rules of `app@daneel`
+  (the plugin's own files), and win where the two differ.
 - **Rule examples** — `error-model.md`, `reconciliation-ux-pattern.md`: worked shapes for
   rules already stated in the rules docs.
 - **Decisions** — `adr/`: technical choices costly to reverse, never domain ones; its

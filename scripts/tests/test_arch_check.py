@@ -76,6 +76,14 @@ class Source(unittest.TestCase):
         rust = "use crate::context::fund;\n#[cfg(test)]\nmod tests {\n    use crate::context::bank;\n}\n"
         self.assertEqual([n for n, _ in arch.production_lines(rust)], [1])
 
+    def test_872_a_sibling_test_file_is_not_production(self):
+        """Unit tests sit in `<file>_tests.rs` (test-rules): A3, B18 and B24 skip them as they skip an inline module."""
+        with tempfile.TemporaryDirectory() as root:
+            (Path(root) / "fund").mkdir()
+            for name in ("domain.rs", "domain_tests.rs", "latests.rs"):
+                (Path(root) / "fund" / name).write_text("use crate::context::bank::api;\n", encoding="utf-8")
+            self.assertEqual([path.name for path in arch.rust_sources(Path(root))], ["domain.rs", "latests.rs"])
+
 
 class UseCases(unittest.TestCase):
     """B18 and B24 (FLOW-003): what only `reviewer-arch` used to catch."""

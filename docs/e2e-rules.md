@@ -34,7 +34,7 @@ That is the Submit of a form F30 lists as moved (see F30 for its one exception);
 E2E selector: `button[type="submit"][form="price-modal-form"]`.
 Never rely on an `onClick`-only submit path — there is no stable selector for it.
 
-## E4 — Navigation and action buttons SHOULD have a stable `id` attribute
+## E4 — Navigation and action buttons MUST have a stable `id` attribute
 
 ```tsx
 <IconButton id="nav-management" aria-label={t("nav.management")} ... />

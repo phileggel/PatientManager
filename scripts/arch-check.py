@@ -154,6 +154,13 @@ def frontend_sources(base: Path):
             yield path
 
 
+def rust_sources(base: Path):
+    """The Rust files that are not a file's sibling tests (`<file>_tests.rs`)."""
+    for path in sorted(base.rglob("*.rs")):
+        if not path.name.endswith("_tests.rs"):
+            yield path
+
+
 def feature_of(path: Path) -> str | None:
     try:
         return path.relative_to(FEATURES).parts[0]
@@ -227,7 +234,7 @@ def a2_cross_feature() -> list[dict]:
 
 def a3_cross_context() -> list[str]:
     hits = []
-    for path in sorted(CONTEXTS.rglob("*.rs")):
+    for path in rust_sources(CONTEXTS):
         context = path.relative_to(CONTEXTS).parts[0]
         for number, line in production_lines(path.read_text(encoding="utf-8")):
             for other in re.findall(r"crate::context::(\w+)", without_comments(line)):
@@ -239,7 +246,7 @@ def a3_cross_context() -> list[str]:
 def b18_use_case_imports() -> dict[str, int]:
     """Count the production lines of a use case that name another use case, per file."""
     counts: dict[str, int] = {}
-    for path in sorted(USE_CASES.rglob("*.rs")):
+    for path in rust_sources(USE_CASES):
         use_case = path.relative_to(USE_CASES).parts[0]
         for _, line in production_lines(path.read_text(encoding="utf-8")):
             others = re.findall(r"crate::use_cases::(\w+)", without_strings(without_comments(line)))
@@ -251,7 +258,7 @@ def b18_use_case_imports() -> dict[str, int]:
 def b24_sqlx_in_use_cases() -> dict[str, int]:
     """Count the production lines of a use case that name sqlx, per file; its unit of work file is exempt."""
     counts: dict[str, int] = {}
-    for path in sorted(USE_CASES.rglob("*.rs")):
+    for path in rust_sources(USE_CASES):
         if path.name == UNIT_OF_WORK_FILE:
             continue
         for _, line in production_lines(path.read_text(encoding="utf-8")):

@@ -16,6 +16,8 @@ All business rules in feature specs use a consistent numbering scheme: **`TRIGRA
 
 Once assigned, a rule number never changes; a removed rule leaves its number vacant. A new trigram (three letters, unique) is registered below before its spec uses it.
 
+A scenario's ID is its spec's trigram, `-S` and a number (`REF-S1`), under the same rule.
+
 ---
 
 ## Trigramme Definitions
@@ -111,6 +113,14 @@ Cross-spec conventions, each for what it names.
 
 ---
 
+## Scenarios
+
+| ID           | Scenario                                                    | What the owner sees                     | Rules         |
+| ------------ | ----------------------------------------------------------- | --------------------------------------- | ------------- |
+| {TRIGRAM}-S1 | **{Short title}**<br><br>1. {One action.}<br>2. {The next.} | {One thing seen, the exact text quoted} | {TRIGRAM}-010 |
+
+---
+
 ## Workflow
 
 {ASCII diagram of the business flow — the states and who moves them — if relevant}
@@ -122,11 +132,28 @@ Cross-spec conventions, each for what it names.
 - [ ] {Point to clarify before or during implementation}
 ```
 
+## Writing the scenarios
+
+The owner validates a change by its scenarios; the rules derive from them.
+
+- A scenario is a situation from start to end, in the screen's words, with invented data:
+  its title in bold, a blank line, its numbered steps, one action each; then one thing the
+  owner sees per line.
+- A change adds or changes none to 4 of them. More, and the task splits by behaviour, each
+  part with its refusals and its losses of data; none, and the agent says why in a line.
+- The Rules cell names the rules the scenario shows, of any spec. It is empty when the
+  scenario says everything.
+- A scenario is played by a test whose name carries its ID.
+- A spec takes this section when a change next touches it. The `## Examples` of four specs
+  were written before it and stay until then.
+
 ## Writing the rules
 
+- A rule is written only for what the scenarios and the mock leave open: a complete list, a
+  limit, a computation, an order, a refusal no scenario plays.
 - Each rule atomic (one behaviour), testable on its own against the backend: its scope is
   `(backend)`. A notable edge case is a rule of its own.
-- Every business outcome has a rule: a refusal, a state change, a computed amount, the
+- Every business outcome has a rule, or a scenario that says it whole: a refusal, a state change, a computed amount, the
   default order when it is a business rule. What the screen shows and how — a modal or a
   panel, a disabled control, an empty state — is no rule: the mock holds it. A clause about
   the screen is a finding.
