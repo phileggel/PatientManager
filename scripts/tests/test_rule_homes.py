@@ -1,6 +1,7 @@
 """Tests for scripts/rule-homes.py — run with `just test-scripts`."""
 
 import importlib.util
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -68,6 +69,22 @@ class DocMap(unittest.TestCase):
                 "docs/lessons.md: listed under Rules but not a *-rules.md",
             ],
         )
+
+
+class SpecClone(unittest.TestCase):
+    """#870: the spec is a clone git ignores; CI has none."""
+
+    def test_870_the_files_of_the_clone_are_read_in_its_folders_too(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "docs/spec/core").mkdir(parents=True)
+            for name in ("README.md", "core/theme.md"):
+                (root / "docs/spec" / name).write_text("", encoding="utf-8")
+            self.assertEqual(homes.spec_files(root), ["docs/spec/README.md", "docs/spec/core/theme.md"])
+
+    def test_870_no_clone_is_no_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(homes.spec_files(Path(folder)), [])
 
 
 class GuideCeilings(unittest.TestCase):

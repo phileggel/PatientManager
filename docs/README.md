@@ -5,8 +5,9 @@ documents link to the home and never restate it. `scripts/rule-homes.py` fails w
 Markdown file sits outside this map, when a path below no longer exists, when a rule
 ID is defined twice, or when a guide grows past its ceiling (`workflow.md` § The harness).
 
-- **Domain** — `spec/` (`TRIGRAM-NNN`; its `README.md` holds the numbering, the trigrams
-  and the format), `ubiquitous-language.md`: business rules and what the domain words mean. The owner validates them.
+- **Domain** — the spec, a private repository cloned in `docs/spec` (its README holds the
+  model, the numbering and the formats), and `ubiquitous-language.md`: how the application
+  behaves and what the domain words mean.
 - **Rules** — `backend-rules.md` (B), `frontend-rules.md` (F), `e2e-rules.md` (E),
   `design-rules.md` (DS), `i18n-rules.md`, `test-rules.md`, `commit-rules.md`,
   `visual-proof-rules.md`: how code, screens, tests, strings, commits and visual proofs are
@@ -35,14 +36,15 @@ ID is defined twice, or when a guide grows past its ceiling (`workflow.md` § Th
 
 ## When two documents disagree
 
-The home wins: a spec over anything about business behaviour, a rules doc over anything
+The home wins: the spec over anything about behaviour, the code included, a rules doc over anything
 about how code is written, an ADR over the code it guards. The copy is removed, not
 reconciled.
 
 ## Where a new statement goes
 
-- A business behaviour → a spec rule (and the vocabulary if a new word appears).
-- What a screen shows → its validated mock (`workflow.md` § Design), never a spec rule.
+- A behaviour → a scenario, or a rule where the spec's README asks for one (and the
+  vocabulary if a new word appears).
+- What a screen shows → its validated mock; what it does that no picture shows → its screen spec.
 - How to write code, tests, strings or commits → the matching `*-rules.md`, with an ID
   where it can be checked.
 - A technical choice costly to reverse → an ADR with its guard; code organisation is

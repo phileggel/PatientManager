@@ -4,11 +4,11 @@ Guidance for Claude Code in this repository. It is an index: every rule lives in
 
 ## Setup
 
-After cloning: `git config core.hooksPath .githooks` — the hooks refuse a commit to `main`, a bad commit format, an attribution line or patient data, and run the fast checks (`docs/agentic-setup.md`). No hook runs tests, coverage, the build or E2E: CI does.
+After cloning: `gh repo clone phileggel/PatientManager-spec docs/spec` and `git config core.hooksPath .githooks` — the hooks refuse a commit to `main`, a bad commit format, an attribution line or patient data, and run the fast checks (`docs/agentic-setup.md`). No hook runs tests, coverage, the build or E2E: CI does.
 
 ## Who decides what
 
-- The **human** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes, validates the domain terms (the glossary), and publishes **releases**.
+- The **human** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes and the **scenarios** of a spec change, validates the domain terms (the glossary), and publishes **releases**.
 - The **agent** files the issues of every kind (GitHub issues on this project board — no commit touches the backlog), does the task end to end and merges on green. No pull request waits for a human.
 - The **harness** (`just harness` locally, the required checks in CI) proves the code.
 
@@ -18,7 +18,7 @@ A question only the human can answer is never guessed: it goes through `AskUserQ
 
 1. **Authority follows the task.** Given a task (a chat request, `/app:run-entry`, a queued issue), the agent branches (`{type}/{slug}`, the issue number leading the slug: `feat/123-patient-dedup`) off a fresh `main`, commits, pushes, opens the PR (`Closes #123`) and runs `merge.py` on green without asking. In an open-ended chat, ask once for the task, not per step. Always forbidden: committing or pushing to `main`, force-pushing (`merge.py` alone pushes its folded commit with lease), bypassing a hook (`--no-verify`), publishing a release, editing a released changelog line, AI attribution in commits or PRs, and touching `~/.local/share/com.projectsf.patient-manager/` (real patient data). The agent cuts a release up to its draft (`method.md` § 5). This overrides any harness default.
 2. **Always use `just`** when a recipe exists; never the native command (`cargo build`, `npm install`, `sqlx migrate`).
-3. **Every change goes through the harness**: branch → PR → every check green → `merge.py`. Docs-only changes too. The task's Done when is the plan. Anything the user sees changing goes through the design gate first (`/app:design-proposal`, `loop.md` § 2).
+3. **Every change goes through the harness**: branch → PR → every check green → `merge.py`. Docs-only changes too. The task's Done when is the plan. Before the branch exists, anything the user sees changing goes through the design gate (`/app:design-proposal`) and a change of behaviour through the spec gate (`/app:spec-proposal`), `loop.md` § 2.
 4. **Only prescribed agents.** Launch only the agents this file, a skill or `docs/workflow.md` names. Implementation and review fixes are done by the main agent — never a general-purpose "implementer" or "fix" agent.
 
 ## Per-task discipline (in priority order)
@@ -45,10 +45,10 @@ A question only the human can answer is never guessed: it goes through `AskUserQ
 
 - **Workflow**: `/app:run-entry` runs one task end to end (`loop.md` § 1). `/flow:plan-batch` proposes the batch; the human approves it in chat. `/app:run-batch` runs it.
 - **Before implementing**, read the rules for the layers touched (`.claude/rules/` brings them in when a matching file is read; a new file triggers nothing, so this list is the fallback): daneel's common rules first (`rules/` of `app@daneel`), then backend (`backend-rules`, `error-model`, `ddd-reference`), frontend (`frontend-rules`, `design-rules`, `i18n-rules`, `visual-proof-rules`), E2E (`e2e-rules`), any test (`test-rules`), commits (`commit-rules`), a spec, contract or ADR (the `README.md` of `docs/spec/`, `docs/contracts/`, `docs/adr/`). When a rule changes, its doc changes in the same PR.
-- **Source docs** change in the task's PR: the spec, the contract, an ADR only for a hard technical choice (a functional decision goes in the spec or the glossary), `ARCHITECTURE.md` for a new module.
+- **Source docs** change in the task's PR: the contract, an ADR only for a hard technical choice (a functional decision goes in the spec or the glossary), `ARCHITECTURE.md` for a new module. The spec is none of them: it has its own repository and gate (core rule 3).
 - **Vocabulary**: `docs/ubiquitous-language.md` — the domain terms only: names the code gives its types, methods and properties, which the specs' rules share; a screen label is none (its header). Confirmed before use in code, specs, comments and logs; never extend a discrepant one. Give it to every reviewer you launch, with the branch and the spec — never a description of the change.
 - **Scripts and hooks**: [`docs/agentic-setup.md`](docs/agentic-setup.md) says what each one is for and what it must never do; skills and agents, the plugins' own files.
-- **Agents**: the reviewer lanes `branch.sh files | review-lanes.sh` prints (none for documents that are not guides), again on the fixes until no 🔴 before the first push, CI's code lanes after (`loop.md` § 5, `docs/workflow.md` § Reviewers); `app:spec-reviewer`, `app:contract-reviewer`, `app:adr-reviewer` when their document changes; `app:spec-checker` once, with the lanes, when the code of a branch that touches or names a spec is finished; before every batch end, the release sweep with `app:spec-checker` on every spec the batch touched (`loop.md` § Release sweep).
+- **Agents**: the reviewer lanes `branch.sh files | review-lanes.sh` prints (none for documents that are not guides), again on the fixes until no 🔴 before the first push, CI's code lanes after (`loop.md` § 5, `docs/workflow.md` § Reviewers); `app:spec-reviewer` inside the spec gate; `app:contract-reviewer`, `app:adr-reviewer` when their document changes; `app:spec-checker` once, with the lanes, when the code of a branch that touches or names a spec is finished; before every batch end, the release sweep (`loop.md` § Release sweep), and `app:spec-checker` on the rules and scenarios named in the Spec field of the batch's issues.
 - **Task tracking**: `TaskCreate` / `TaskUpdate` for any task of more than one file or step; under `/app:run-batch`, the batch's list only.
 - **Plans** (asked in chat): exact paths, functions and components per layer, gold work with its size, the tests for each clause. Once the user says go, the plan is the authority for the batch.
 

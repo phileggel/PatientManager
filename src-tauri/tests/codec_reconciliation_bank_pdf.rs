@@ -2,7 +2,7 @@
 //! Full-pipeline integration test for bank-statement reconciliation, driven by
 //! the committed `happy_path_multi_label` bank-PDF fixture.
 //!
-//! Spec: docs/spec/import-codec-fixtures.md (IFC-050/051) + the BAS-050–094
+//! Spec: docs/spec/core/import-codec-fixtures.md (IFC-050/051) + the BAS-050–094
 //! reconciliation rules.
 //!
 //! # What this covers

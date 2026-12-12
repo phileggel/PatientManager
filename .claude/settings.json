@@ -78,6 +78,7 @@
       "Edit(.review/**)"
     ],
     "deny": [
+      "Edit(/docs/spec/**)",
       "Bash(git push origin main*)",
       "Bash(git push origin HEAD:main*)",
       "Bash(git push * main*)",

@@ -37,7 +37,7 @@ Primary locale **fr-FR**; secondary **en-GB**. PDF parsing is French-format-spec
 
 ### 1. Excel import
 
-Source: practitioner's monthly accounting spreadsheet (`.xlsx`). Spec: [`docs/spec/excel-import.md`](docs/spec/excel-import.md).
+Source: practitioner's monthly accounting spreadsheet (`.xlsx`). Spec: `docs/spec/core/excel-import.md`.
 
 **Two-phase**: `parse_excel_file` → `execute_excel_import`. Parsing generates session-only `procedure_type_tmp_id` UUIDs; re-parsing would regenerate them and break the user's type-mapping choices, so a type mapping holds for the parse that produced it, and `execute_excel_import` receives both (EXI-070).
 
@@ -45,13 +45,13 @@ Source: practitioner's monthly accounting spreadsheet (`.xlsx`). Spec: [`docs/sp
 
 ### 2. Fund payment reconciliation
 
-Source: PDF payment statement from a health fund. Specs: [`docs/spec/fund-payment-manual-match.md`](docs/spec/fund-payment-manual-match.md), [`docs/spec/fund-payment-auto-match.md`](docs/spec/fund-payment-auto-match.md).
+Source: PDF payment statement from a health fund. Specs: `docs/spec/core/fund-payment-manual-match.md`, `docs/spec/core/fund-payment-auto-match.md`.
 
 Parses the PDF into `NormalizedPdfLine`s grouped by `(fund, payment_date)`, matches against unreconciled procedures via exact-amount + closest-amount heuristics (the matching algorithm skips procedures with `billed_amount = None`), and creates a `FundPaymentGroup` per matched batch. Anomalies (`FundMismatch` / `AmountMismatch` / `DateMismatch`) surface to the user for resolution via correction actions. A post-reconciliation summary PDF is rendered backend-side from a FE-pre-resolved payload (ADR-006).
 
 ### 3. Bank statement reconciliation
 
-Source: PDF bank statement from the practitioner's bank. Specs: [`docs/spec/bank-statement-auto-match.md`](docs/spec/bank-statement-auto-match.md), [`docs/spec/bank-statement-manual-match.md`](docs/spec/bank-statement-manual-match.md).
+Source: PDF bank statement from the practitioner's bank. Specs: `docs/spec/core/bank-statement-auto-match.md`, `docs/spec/core/bank-statement-manual-match.md`.
 
 Parses bank credit lines, resolves fund labels via `BankFundLabelMapping` (user-trained per bank account; ADR-009), matches each line to a `FundPaymentGroup`. Confirmed matches create `BankTransfer`s and **lock** the fund payment group (`is_locked = true`). Direct payments (cash/check/card) follow a separate manual-match flow that links bank transfers directly to procedures.
 
@@ -80,17 +80,17 @@ Each context exposes its public surface via `api.rs` (B0). External callers (oth
 
 Use cases may import from contexts; never from another use case. No domain events.
 
-- **`procedure_orchestration`** — Procedure CRUD + patient tracking, written as one (#705) + FK validation; the deletion of a procedure type, a fund or a patient, refused while procedures use it. ([spec](docs/spec/procedure-orchestration.md))
-- **`excel_import`** — Procedure + Patient + Fund + ProcedureType from `.xlsx`. ([spec](docs/spec/excel-import.md))
-- **`fund_payment_reconciliation`** — PDF-driven auto-reconciliation: parse PDF → match procedures → create groups. ([spec](docs/spec/fund-payment-auto-match.md))
-- **`fund_payment_manual_management`** — Manual CRUD on fund payment groups from the FundPaymentManager page (list delete, Add panel create, Edit modal update). Coordinates group lifecycle + linked procedure statuses. ([spec](docs/spec/fund-payment-manual-match.md))
-- **`fund_payment_report_pdf`** — Post-reconciliation summary PDF; FE pre-resolves all strings (ADR-006). ([spec](docs/spec/fund-payment-report.md))
-- **`bank_statement_reconciliation`** — BankTransfer ← bank PDF ↔ FundPaymentGroup. ([spec](docs/spec/bank-statement-auto-match.md))
-- **`bank_manual_match`** — BankTransfer ↔ FundPaymentGroup (Fund flow) / Procedure (Direct flow). ([spec](docs/spec/bank-statement-manual-match.md))
-- **`overpayment`** — Refund cascade across Procedure + Fund + Bank. ([spec](docs/spec/overpayment.md))
-- **`patient_duplicates`** — Same-name patients listed as pairs; a merge moves the procedures and deletes the other patient in one unit of work (ADR-003); a dismissal is kept by the patient context. ([spec](docs/spec/patient-duplicates.md))
-- **`db_backup`** — SQLite `VACUUM INTO` + gzip; pending-import for Windows file-locking. ([spec](docs/spec/db-backup.md))
-- **`diagnostic_report`** — a text report on the installation (version, migrations, database checks, row counts, last log lines) with no patient data, and what failed at start-up with its failure report; the log is emptied when the version changes. ([spec](docs/spec/diagnostic-report.md))
+- **`procedure_orchestration`** — Procedure CRUD + patient tracking, written as one (#705) + FK validation; the deletion of a procedure type, a fund or a patient, refused while procedures use it. (spec: `docs/spec/core/procedure-orchestration.md`)
+- **`excel_import`** — Procedure + Patient + Fund + ProcedureType from `.xlsx`. (spec: `docs/spec/core/excel-import.md`)
+- **`fund_payment_reconciliation`** — PDF-driven auto-reconciliation: parse PDF → match procedures → create groups. (spec: `docs/spec/core/fund-payment-auto-match.md`)
+- **`fund_payment_manual_management`** — Manual CRUD on fund payment groups from the FundPaymentManager page (list delete, Add panel create, Edit modal update). Coordinates group lifecycle + linked procedure statuses. (spec: `docs/spec/core/fund-payment-manual-match.md`)
+- **`fund_payment_report_pdf`** — Post-reconciliation summary PDF; FE pre-resolves all strings (ADR-006). (spec: `docs/spec/core/fund-payment-report.md`)
+- **`bank_statement_reconciliation`** — BankTransfer ← bank PDF ↔ FundPaymentGroup. (spec: `docs/spec/core/bank-statement-auto-match.md`)
+- **`bank_manual_match`** — BankTransfer ↔ FundPaymentGroup (Fund flow) / Procedure (Direct flow). (spec: `docs/spec/core/bank-statement-manual-match.md`)
+- **`overpayment`** — Refund cascade across Procedure + Fund + Bank. (spec: `docs/spec/core/overpayment.md`)
+- **`patient_duplicates`** — Same-name patients listed as pairs; a merge moves the procedures and deletes the other patient in one unit of work (ADR-003); a dismissal is kept by the patient context. (spec: `docs/spec/core/patient-duplicates.md`)
+- **`db_backup`** — SQLite `VACUUM INTO` + gzip; pending-import for Windows file-locking. (spec: `docs/spec/core/db-backup.md`)
+- **`diagnostic_report`** — a text report on the installation (version, migrations, database checks, row counts, last log lines) with no patient data, and what failed at start-up with its failure report; the log is emptied when the version changes. (spec: `docs/spec/core/diagnostic-report.md`)
 
 ---
 
@@ -131,7 +131,7 @@ The non-obvious facts that constrain future work — things you'd never guess fr
 - **Dev binaries live under `src-tauri/dev/`** and never ship in production. They are NOT placed in `src-tauri/src/bin/` — Tauri's NSIS bundler walks that directory on disk and fails on phantom `.exe` candidates (CI guards this; see gh#41).
   - `generate_bindings` — regenerates `src/bindings.ts` from Specta types. Run via `just generate-types`.
   - `generate_fixtures` (feature `dev-fixtures`) — inverse of import parsers; writes fixture `.xlsx` / `.pdf` artifacts under `src-tauri/tests/fixtures/{surface}/`.
-- **Import codec pattern**: each import surface (Excel, fund-PDF, bank-PDF) has a single typed contract with two peer consumers — the production parser and the dev generator — wired for round-trip equality (`parse(generate(scenario)) == scenario`). See [`docs/spec/import-codec-fixtures.md`](docs/spec/import-codec-fixtures.md). The round-trip integration tests live under `src-tauri/tests/codec_round_trip*.rs` and only compile under `--features dev-fixtures` (CI workflow: `.github/workflows/codec-gate.yml`).
+- **Import codec pattern**: each import surface (Excel, fund-PDF, bank-PDF) has a single typed contract with two peer consumers — the production parser and the dev generator — wired for round-trip equality (`parse(generate(scenario)) == scenario`). See `docs/spec/core/import-codec-fixtures.md`. The round-trip integration tests live under `src-tauri/tests/codec_round_trip*.rs` and only compile under `--features dev-fixtures` (CI workflow: `.github/workflows/codec-gate.yml`).
 
 ---
 
@@ -199,7 +199,7 @@ The tree is daneel's FE-1, with **F0** in `docs/frontend-rules.md`.
 | Frontend visual proof           | `docs/visual-proof-rules.md`  |
 | Test rules, this project's      | `docs/test-rules.md`          |
 | E2E rules, this project's       | `docs/e2e-rules.md`           |
-| Per-feature business rules      | `docs/spec/*.md`              |
+| Per-feature business rules      | `docs/spec/core/*.md`         |
 | Per-domain contracts            | `docs/contracts/*.md`         |
 | Architecture decisions          | `docs/adr/*.md`               |
 | Backlog and recorded smells     | GitHub issues, this board     |
