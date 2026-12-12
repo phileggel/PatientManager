@@ -141,7 +141,7 @@ Cross-BC coordination belongs in a use case with its own `api.rs`.
 
 ## Use Cases (`/use_cases`)
 
-**B18** — MAY import from contexts, MUST NOT import from another use case. Checked by `just arch-check`.
+**B18** — MAY import from contexts, MUST NOT import from another use case (daneel's BE-3).
 
 **B19** — MUST share its external API directly through its main `mod.rs`.
 
@@ -170,7 +170,7 @@ sqlx types in its public signature.
 **B24** — Use cases MAY depend on any domain abstraction: repository traits, domain entities,
 or bounded context services. They MUST NOT depend on infrastructure: concrete repository
 implementations, `sqlx::Pool`, `sqlx::Transaction`, `sqlx::query!`, or any other sqlx type
-(two exceptions: `sqlx_uow.rs`, B26; a test module — owner, #720). Checked by `just arch-check`.
+(two exceptions: `sqlx_uow.rs`, B26; a test module — owner, #720; daneel's BE-19).
 
 **B25** — For write operations that must emit an event, use cases SHOULD go through the BC Application Service rather than the repository trait directly to ensure the event is properly fired.
 
