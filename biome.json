@@ -23,9 +23,16 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true
+      "recommended": true,
+      "suspicious": { "noConsole": "error" }
     }
   },
+  "overrides": [
+    {
+      "includes": ["wdio.conf.ts"],
+      "linter": { "rules": { "suspicious": { "noConsole": "off" } } }
+    }
+  ],
   "assist": {
     "enabled": true,
     "actions": {

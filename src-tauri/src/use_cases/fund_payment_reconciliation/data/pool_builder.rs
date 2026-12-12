@@ -10,12 +10,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Builder for the procedure pool used during reconciliation
-pub struct ProcedurePoolBuilder {
+pub(crate) struct ProcedurePoolBuilder {
     procedure_repository: Arc<dyn ProcedureRepository>,
 }
 
 impl ProcedurePoolBuilder {
-    pub fn new(procedure_repository: Arc<dyn ProcedureRepository>) -> Self {
+    pub(crate) fn new(procedure_repository: Arc<dyn ProcedureRepository>) -> Self {
         Self {
             procedure_repository,
         }
@@ -24,7 +24,7 @@ impl ProcedurePoolBuilder {
     /// Build pool of unpaid procedures grouped by SSN
     /// OPTIMIZATION: Uses batch query returning (SSN, Procedure) tuples
     /// 1 query for N SSNs instead of N individual queries
-    pub async fn build(
+    pub(crate) async fn build(
         &self,
         pdf_lines: &[&NormalizedPdfLine],
     ) -> anyhow::Result<HashMap<String, Vec<Procedure>>> {

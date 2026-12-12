@@ -2,11 +2,11 @@ use super::types::{InternalAmount, MAX_SUBSET_CANDIDATES};
 use crate::context::procedure::Procedure;
 
 /// Pure matching processor - no dependencies on repositories
-pub struct ReconciliationProcessor;
+pub(crate) struct ReconciliationProcessor;
 
 impl ReconciliationProcessor {
     /// Find exact amount match from a combination of procedures
-    pub fn find_exact_combination<'a>(
+    pub(crate) fn find_exact_combination<'a>(
         candidates: &[&'a Procedure],
         target: InternalAmount,
     ) -> Option<(Vec<&'a Procedure>, InternalAmount)> {
@@ -23,7 +23,7 @@ impl ReconciliationProcessor {
     }
 
     /// Find best (closest) amount match from a combination of procedures
-    pub fn find_best_combination<'a>(
+    pub(crate) fn find_best_combination<'a>(
         candidates: &[&'a Procedure],
         target: InternalAmount,
     ) -> Option<(Vec<&'a Procedure>, InternalAmount)> {
@@ -59,7 +59,7 @@ impl ReconciliationProcessor {
     }
 
     /// Find single procedure that matches exactly
-    pub fn find_single_exact_match<'a>(
+    pub(crate) fn find_single_exact_match<'a>(
         candidates: &[&'a Procedure],
         amount: InternalAmount,
     ) -> Option<&'a Procedure> {
@@ -70,7 +70,7 @@ impl ReconciliationProcessor {
     }
 
     /// Find single procedure that is closest to target amount
-    pub fn find_single_closest_match<'a>(
+    pub(crate) fn find_single_closest_match<'a>(
         candidates: &[&'a Procedure],
         amount: InternalAmount,
     ) -> Option<&'a Procedure> {

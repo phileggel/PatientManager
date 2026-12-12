@@ -4,11 +4,11 @@ use crate::use_cases::fund_payment_reconciliation::dto::{
 };
 use std::collections::HashMap;
 
-pub struct PdfCandidateMapper;
+pub(crate) struct PdfCandidateMapper;
 
 impl PdfCandidateMapper {
     /// Map reconciliation results and PDF groups into fund payment candidates.
-    pub fn map(
+    pub(crate) fn map(
         reconciliation: &ReconciliationResult,
         groups: &[PdfProcedureGroup],
     ) -> anyhow::Result<Vec<FundPaymentCandidateFromPdf>> {

@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 
 /// Result of a single reconciliation pass
 #[derive(Debug)]
-pub struct PassResult {
+pub(crate) struct PassResult {
     /// Successful matches grouped by PDF line index
     pub raw_matches: HashMap<u32, Vec<DbMatch>>,
     /// Lines with too many procedure candidates that need manual resolution
@@ -23,7 +23,7 @@ pub struct PassResult {
 
 /// Encapsulates all state for a reconciliation pass
 /// Eliminates the need to pass 10+ parameters between methods
-pub struct ReconciliationPass {
+pub(crate) struct ReconciliationPass {
     raw_matches: HashMap<u32, Vec<DbMatch>>,
     pool: HashMap<String, Vec<Procedure>>,
     too_many_issues: HashMap<u32, Vec<String>>,
@@ -31,7 +31,7 @@ pub struct ReconciliationPass {
 }
 
 impl ReconciliationPass {
-    pub fn new(pool: HashMap<String, Vec<Procedure>>) -> Self {
+    pub(crate) fn new(pool: HashMap<String, Vec<Procedure>>) -> Self {
         Self {
             raw_matches: HashMap::new(),
             pool,
@@ -40,8 +40,38 @@ impl ReconciliationPass {
         }
     }
 
+    /// The procedures of the line's patient dated in its period, the day before
+    /// included on the passes that allow it. Cloned, so that the pool is not held.
+    fn candidates_for(
+        &self,
+        line: &NormalizedPdfLine,
+        use_date_minus_one: bool,
+    ) -> anyhow::Result<Vec<Procedure>> {
+        let (filter_start, filter_end) = if use_date_minus_one {
+            (
+                crate::use_cases::fund_payment_reconciliation::parsing::dates::subtract_one_day(
+                    line.procedure_start_date,
+                )?,
+                line.procedure_end_date,
+            )
+        } else {
+            (line.procedure_start_date, line.procedure_end_date)
+        };
+
+        // Clone procedures to avoid holding pool borrow
+        let candidates = match self.pool.get(&line.ssn) {
+            Some(procs) if !procs.is_empty() => procs
+                .iter()
+                .filter(|p| p.procedure_date >= filter_start && p.procedure_date <= filter_end)
+                .cloned()
+                .collect(),
+            _ => Vec::new(),
+        };
+        Ok(candidates)
+    }
+
     /// Run a single reconciliation pass
-    pub async fn run(
+    pub(crate) async fn run(
         &mut self,
         pass: u8,
         normalized_lines: &[NormalizedPdfLine],
@@ -84,28 +114,7 @@ impl ReconciliationPass {
             }
 
             let ssn_cloned = normalized.ssn.clone();
-            let (filter_start, filter_end) = if use_date_minus_one {
-                (
-                    crate::use_cases::fund_payment_reconciliation::parsing::dates::subtract_one_day(normalized.procedure_start_date)?,
-                    normalized.procedure_end_date,
-                )
-            } else {
-                (
-                    normalized.procedure_start_date,
-                    normalized.procedure_end_date,
-                )
-            };
-
-            // Clone procedures to avoid holding pool borrow
-            let candidates_cloned: Vec<Procedure> = match self.pool.get(&ssn_cloned) {
-                Some(procs) if !procs.is_empty() => procs
-                    .iter()
-                    .filter(|p| p.procedure_date >= filter_start && p.procedure_date <= filter_end)
-                    .cloned()
-                    .collect(),
-                _ => continue,
-            };
-
+            let candidates_cloned = self.candidates_for(normalized, use_date_minus_one)?;
             if candidates_cloned.is_empty() {
                 continue;
             }
@@ -362,7 +371,7 @@ impl ReconciliationPass {
     }
 
     /// Destructure into results including the pool for perfect match checking
-    pub fn into_result(self) -> PassResult {
+    pub(crate) fn into_result(self) -> PassResult {
         PassResult {
             raw_matches: self.raw_matches,
             too_many_issues: self.too_many_issues,

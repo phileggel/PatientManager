@@ -13,19 +13,19 @@ use crate::context::procedure::Procedure;
 use crate::shared::uow::UnitOfWorkFuture;
 
 /// The bank entry a command writes.
-pub enum BankEntryChange {
+pub(super) enum BankEntryChange {
     New(BankEntry),
     Edited(BankEntry),
 }
 
 /// What the bank entry ends up linked to; the previous links go.
-pub enum BankEntrySelection {
+pub(super) enum BankEntrySelection {
     FundGroups(Vec<String>),
     Procedures(Vec<String>),
 }
 
 /// Everything a creation or an edit changes, decided before any write.
-pub struct BankEntryWrites {
+pub(super) struct BankEntryWrites {
     /// The group a wire recorded on open procedures creates (BSM-051); its
     /// status then follows `group_statuses`.
     pub new_group: Option<FundPaymentGroup>,
@@ -80,7 +80,7 @@ pub trait BankEntryTransactionManager: Send + Sync {
 
 /// Write a bank entry, its links, its procedures and its groups' statuses in
 /// one transaction.
-pub async fn write_bank_entry(
+pub(super) async fn write_bank_entry(
     manager: &dyn BankEntryTransactionManager,
     writes: BankEntryWrites,
 ) -> anyhow::Result<()> {
@@ -120,7 +120,7 @@ pub async fn write_bank_entry(
 
 /// Everything a deletion changes, decided before any write: the reverted
 /// procedures and groups (R8, R16).
-pub struct BankEntryDeletion {
+pub(super) struct BankEntryDeletion {
     pub entry_id: String,
     pub procedures: Vec<Procedure>,
     pub group_statuses: Vec<(String, FundPaymentGroupStatus)>,
@@ -128,7 +128,7 @@ pub struct BankEntryDeletion {
 
 /// Delete a bank entry, its links, and revert its procedures and groups in one
 /// transaction (BSM-040).
-pub async fn delete_bank_entry(
+pub(super) async fn delete_bank_entry(
     manager: &dyn BankEntryTransactionManager,
     deletion: BankEntryDeletion,
 ) -> anyhow::Result<()> {

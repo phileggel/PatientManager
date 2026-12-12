@@ -22,7 +22,7 @@ const LOG_VERSION_MARKER: &str = "app.log.version";
 pub const START_LINE: &str = "Initializing application backend";
 
 /// DGR-020 — an eight-character code, `XXXX-XXXX`.
-pub fn new_support_code() -> String {
+pub(super) fn new_support_code() -> String {
     let bytes = uuid::Uuid::new_v4().into_bytes();
     // Bytes 6 and 8 of a v4 UUID carry fixed version and variant bits: the
     // code only uses bytes that are random in full.
@@ -65,7 +65,7 @@ pub fn reset_log_on_version_change(log_dir: &Path, version: &str) -> std::io::Re
 
 /// DGR-021 — the whole report. DGR-025: a section that cannot be collected says
 /// so and the report is still produced.
-pub async fn build(
+pub(super) async fn build(
     database: &dyn DatabaseDiagnostics,
     log_file: &Path,
     support_code: &str,
@@ -90,7 +90,7 @@ pub async fn build(
 }
 
 /// DGR-043 — the report of a start that failed: no part read from the database.
-pub fn build_startup_failure(
+pub(super) fn build_startup_failure(
     failure: &StartupFailure,
     log_file: Option<&Path>,
     support_code: &str,

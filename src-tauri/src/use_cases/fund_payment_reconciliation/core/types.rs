@@ -1,11 +1,11 @@
 /// Core types for reconciliation
-pub const MAX_GROUP_CANDIDATES: usize = 8;
-pub const MAX_SUBSET_CANDIDATES: usize = 15;
+pub(crate) const MAX_GROUP_CANDIDATES: usize = 8;
+pub(crate) const MAX_SUBSET_CANDIDATES: usize = 15;
 
 /// Monetary amount with fixed precision to avoid floating point errors
 /// Internally stored as thousandths (1/1000) to preserve precision
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct InternalAmount(pub i64);
+pub(crate) struct InternalAmount(pub i64);
 
 impl InternalAmount {
     /// Create from f64 euros (used by tests for convenient initialization)

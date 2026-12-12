@@ -7,14 +7,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Cache of all funds loaded at reconciliation start
-pub struct FundCache {
+pub(crate) struct FundCache {
     cache: HashMap<String, Fund>,
 }
 
 impl FundCache {
     /// Build fund cache by loading all funds once
     /// Instead of calling fund_repository.read_fund() N times, load all once
-    pub async fn build(fund_repository: Arc<dyn FundRepository>) -> anyhow::Result<Self> {
+    pub(crate) async fn build(fund_repository: Arc<dyn FundRepository>) -> anyhow::Result<Self> {
         tracing::debug!(target: BACKEND, "Building fund cache (single query instead of N lookups)");
 
         let all_funds = fund_repository.read_all_funds().await?;
@@ -36,7 +36,7 @@ impl FundCache {
 
     /// Check fund anomaly using pre-loaded cache instead of DB lookup
     /// This replaces check_fund_anomaly() in reconciliation to avoid N+1 queries
-    pub fn check_fund_anomaly(
+    pub(crate) fn check_fund_anomaly(
         &self,
         pdf_line: &NormalizedPdfLine,
         procedure: &Procedure,

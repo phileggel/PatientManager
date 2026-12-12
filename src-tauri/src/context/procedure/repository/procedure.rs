@@ -27,7 +27,7 @@ pub struct ProcedureRow {
 
 /// Internal row type for procedure queries with SSN (used for reconciliation batching)
 #[derive(sqlx::FromRow)]
-pub struct ProcedureWithSSNRow {
+pub(crate) struct ProcedureWithSSNRow {
     pub id: String,
     pub patient_id: String,
     pub fund_id: Option<String>,

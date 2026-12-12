@@ -10,6 +10,10 @@ use crate::{
 };
 
 /// create the Specta builder for standard and generate_bindings
+#[expect(
+    clippy::too_many_lines,
+    reason = "a list, one line per type and per command"
+)]
 pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .typ::<fund::Fund>()

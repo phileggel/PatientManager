@@ -89,6 +89,7 @@ function createLogger(level: LogLevel) {
   return <const T extends unknown[]>(...args: LogArgs<T>): void => {
     const message = format(...args);
     const consoleMethod = level === "trace" ? "log" : level;
+    // biome-ignore lint/suspicious/noConsole: the logger is the one place that writes to it
     console[consoleMethod](message);
     invoke("log_frontend", { level, message }).catch(() => {});
   };

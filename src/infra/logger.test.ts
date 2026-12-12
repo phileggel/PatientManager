@@ -82,6 +82,7 @@ describe("logger (DEBT-059: no value of a logged object reaches the log file)", 
   it("hands the console the same text as the log file", () => {
     logger.info("Adding fund", { fundName: "CPAM Nom Prenom" });
 
+    // biome-ignore lint/suspicious/noConsole: what the logger wrote is what the test reads
     const shown = vi.mocked(console.info).mock.calls[0]?.join(" ") ?? "";
     expect(shown).toContain("Adding fund");
     expect(shown).not.toContain("Nom Prenom");

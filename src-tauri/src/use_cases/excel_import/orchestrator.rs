@@ -74,6 +74,10 @@ impl ExcelImportOrchestrator {
     /// The year of each (year, month) DB key is derived once from the first valid
     /// `procedure_date` in the parsed payload. If no valid date exists, block + delete
     /// are skipped entirely.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one unit of work whose steps share its counters; cut by the tickets that change it"
+    )]
     pub async fn execute_import(
         &self,
         parsed_data: ParseExcelResponse,

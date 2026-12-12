@@ -1,6 +1,6 @@
 /// Data access and preparation modules
-pub mod fund_cache;
-pub mod pool_builder;
+pub(super) mod fund_cache;
+pub(super) mod pool_builder;
 
-pub use fund_cache::FundCache;
-pub use pool_builder::ProcedurePoolBuilder;
+pub(super) use fund_cache::FundCache;
+pub(super) use pool_builder::ProcedurePoolBuilder;

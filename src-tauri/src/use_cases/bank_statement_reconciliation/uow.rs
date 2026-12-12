@@ -37,7 +37,7 @@ pub trait GroupSettlementTransactionManager: Send + Sync {
 }
 
 /// Write the procedures of a group and the group's status in one transaction.
-pub async fn settle_group(
+pub(super) async fn settle_group(
     manager: &dyn GroupSettlementTransactionManager,
     procedures: Vec<Procedure>,
     group_id: &str,
