@@ -4,7 +4,7 @@ use specta::Type;
 use uuid::Uuid;
 
 use super::super::error::ProcedureError;
-use super::procedure::ProcedureStatus;
+use super::procedure_status::ProcedureStatus;
 
 /// Maximum length for the optional reason field (REF-040).
 const MAX_REASON_LEN: usize = 255;
