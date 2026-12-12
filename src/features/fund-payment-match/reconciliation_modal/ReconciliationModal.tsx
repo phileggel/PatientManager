@@ -93,6 +93,7 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
       isOpen={true}
       onClose={onClose}
       maxWidth="max-w-4xl"
+      fixedHeight
       titleId="reconciliation-modal-title"
     >
       {/* Header — hidden when printing (R31) */}

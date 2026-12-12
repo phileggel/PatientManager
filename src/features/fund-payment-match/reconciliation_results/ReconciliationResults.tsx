@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AutoCorrection, ReconciliationResult } from "@/bindings";
 import { logger } from "@/infra/logger";
+import { Tag } from "@/ui/components/tag/Tag";
 import {
   buildAutoCorrection,
   buildCorrectionKey,
@@ -137,9 +138,7 @@ export function ReconciliationResultsView({
             {t("results.progress", { resolved: resolvedCount, total })}
           </span>
           {blockingCount > 0 && (
-            <span className="text-xs font-medium text-m3-on-error-container bg-m3-error-container px-2 py-0.5 rounded-full">
-              {t("modal.blocking.banner", { count: blockingCount })}
-            </span>
+            <Tag tone="action">{t("modal.blocking.banner", { count: blockingCount })}</Tag>
           )}
         </div>
         <div className="h-2 w-full rounded-full bg-m3-surface-container-highest overflow-hidden">

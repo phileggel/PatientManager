@@ -71,7 +71,7 @@ export function NotFoundCard({
   return (
     <div className="m3-card-elevated space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <IssueChip label={t("results.issue_type.not_found")} variant="error" />
+        <IssueChip label={t("results.issue_type.not_found")} />
         {isResolved && (
           <ResolvedBadge label={isCreateAccepted ? createLabel : t("results.action.linked")} />
         )}

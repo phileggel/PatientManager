@@ -113,7 +113,7 @@ export function GroupMatchCard({
   return (
     <div className="m3-card-elevated space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <IssueChip label={t("results.issue_type.group_match")} variant="warning" />
+        <IssueChip label={t("results.issue_type.group_match")} />
         {isResolved && <ResolvedBadge label={t("results.resolved.label")} />}
       </div>
 
