@@ -72,7 +72,7 @@ export function UnreconciledReportView({
       )}
 
       <div className="flex justify-end print:hidden">
-        <Button onClick={onClose} variant="primary">
+        <Button id="unreconciled-report-close" onClick={onClose} variant="primary">
           {t("report.close")}
         </Button>
       </div>

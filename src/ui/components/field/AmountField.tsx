@@ -71,6 +71,7 @@ export function AmountField({
         />
         {displayValue && !disabled && (
           <button
+            id={`${id}-clear`}
             type="button"
             onMouseDown={(e) => {
               e.preventDefault();

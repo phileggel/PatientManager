@@ -26,6 +26,7 @@ export function AddPatientPanel() {
         />
       </fieldset>
       <Button
+        id="add-patient-submit"
         type="submit"
         form="add-patient-form"
         variant="primary"

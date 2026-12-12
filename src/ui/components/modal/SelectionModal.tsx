@@ -47,6 +47,7 @@ export function SelectionModal({
           {title}
         </h3>
         <button
+          id={`${id}-close`}
           type="button"
           onClick={onClose}
           aria-label={t("action.close")}

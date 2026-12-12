@@ -101,6 +101,7 @@ export function RecordOverpaymentModal({
           {showConfirmation ? t("modal.confirm_title") : t("modal.title")}
         </h2>
         <IconButton
+          id="record-overpayment-modal-close"
           variant="ghost"
           shape="round"
           size="sm"
@@ -206,6 +207,7 @@ export function RecordOverpaymentModal({
         {!showConfirmation ? (
           <>
             <Button
+              id="record-overpayment-cancel"
               type="button"
               onClick={onClose}
               variant="secondary"
@@ -215,6 +217,7 @@ export function RecordOverpaymentModal({
               {tc("action.cancel")}
             </Button>
             <Button
+              id="record-overpayment-submit"
               type="button"
               onClick={handleSubmit}
               variant="primary"
@@ -228,6 +231,7 @@ export function RecordOverpaymentModal({
         ) : (
           <>
             <Button
+              id="record-overpayment-confirm-back"
               type="button"
               onClick={handleCancelConfirmation}
               variant="secondary"
@@ -237,6 +241,7 @@ export function RecordOverpaymentModal({
               {tc("action.cancel")}
             </Button>
             <Button
+              id="record-overpayment-confirm"
               type="button"
               onClick={handleConfirm}
               variant="primary"

@@ -27,6 +27,7 @@ export function AddFundPanel() {
         />
       </fieldset>
       <Button
+        id="add-fund-submit"
         type="submit"
         form="add-fund-form"
         variant="primary"

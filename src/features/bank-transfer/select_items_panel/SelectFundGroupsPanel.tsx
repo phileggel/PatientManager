@@ -46,6 +46,7 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
                 className="flex items-center gap-3 px-3 py-3 hover:bg-m3-surface-container-high cursor-pointer transition-colors"
               >
                 <input
+                  id={`bank-transfer-group-current-check-${group.group_id}`}
                   type="checkbox"
                   checked={selectedGroupIds.includes(group.group_id)}
                   onChange={() => toggleGroup(group)}
@@ -74,6 +75,7 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
       {/* R12 — fund filter input, shown only in expanded mode */}
       {isExpanded && (
         <input
+          id="bank-transfer-group-filter"
           type="text"
           value={fundFilter}
           onChange={(e) => setFundFilter(e.target.value)}
@@ -105,6 +107,7 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
               className="flex items-center gap-3 px-3 py-3 hover:bg-m3-surface-container-high cursor-pointer transition-colors"
             >
               <input
+                id={`bank-transfer-group-candidate-check-${group.group_id}`}
                 type="checkbox"
                 checked={selectedGroupIds.includes(group.group_id)}
                 onChange={() => toggleGroup(group)}
@@ -131,6 +134,7 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
 
       {!isExpanded && (
         <Button
+          id="bank-transfer-group-expand"
           type="button"
           variant="outline"
           size="sm"

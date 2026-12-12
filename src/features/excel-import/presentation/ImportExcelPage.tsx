@@ -9,6 +9,7 @@ import { useFormatters } from "@/ui/format/formatters";
 import { executeExcelImport, parseExcelFile } from "../api/gateway";
 import { deriveProcedureMappings } from "../shared/mappings";
 import { formatExcelImportError, formatImportFailure } from "../shared/presenter";
+import { ImportErrorBanner } from "./components/ImportErrorBanner";
 import { ParsingReportModal } from "./components/ParsingReportModal";
 import { ProcedureTypeMappingStep } from "./components/ProcedureTypeMappingStep";
 import { ProgressIndicator } from "./components/ProgressIndicator";
@@ -197,26 +198,14 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
       {/* Scrollable Content */}
       <div className="flex-1 overflow-y-auto p-6 gap-6 flex flex-col">
         {error && (
-          <div
-            className="p-4 bg-m3-error-container rounded-xl text-m3-on-error-container"
-            role="alert"
-            aria-live="polite"
-          >
-            <p className="font-medium">{t("status.import_failed")}</p>
-            <p className="text-sm mt-1 opacity-90">{error}</p>
-            <div className="flex gap-2 mt-3">
-              <Button onClick={handleRetry}>{t("status.retry")}</Button>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setError(null);
-                  setCurrentStep("parsing");
-                }}
-              >
-                {t("action.dismiss", { ns: "common" })}
-              </Button>
-            </div>
-          </div>
+          <ImportErrorBanner
+            message={error}
+            onRetry={handleRetry}
+            onDismiss={() => {
+              setError(null);
+              setCurrentStep("parsing");
+            }}
+          />
         )}
 
         {parsed && (
@@ -337,7 +326,11 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
 
             {parsed && (
               <div className="flex gap-2">
-                <Button variant="secondary" onClick={() => setShowParsingReport(true)}>
+                <Button
+                  id="excel-import-view-report"
+                  variant="secondary"
+                  onClick={() => setShowParsingReport(true)}
+                >
                   {t("result.view_report")}
                 </Button>
               </div>

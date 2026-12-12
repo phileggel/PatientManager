@@ -92,7 +92,12 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
             <tr>
               <td colSpan={4} className="m3-td text-center py-12">
                 <p className="text-m3-error mb-3">{t("list.load_error")}</p>
-                <Button variant="secondary" size="sm" onClick={retry}>
+                <Button
+                  id="procedure-type-list-retry"
+                  variant="secondary"
+                  size="sm"
+                  onClick={retry}
+                >
                   {t("list.retry")}
                 </Button>
               </td>
@@ -125,6 +130,7 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
                   <td className="m3-td text-right">
                     <div className="flex items-center justify-end gap-1">
                       <IconButton
+                        id={`procedure-type-edit-${row.id}`}
                         variant="ghost"
                         size="sm"
                         shape="round"
@@ -136,6 +142,7 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
                         }}
                       />
                       <IconButton
+                        id={`procedure-type-delete-${row.id}`}
                         variant="danger"
                         size="sm"
                         shape="round"

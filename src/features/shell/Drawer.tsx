@@ -78,6 +78,7 @@ export const Drawer = ({
         `}
       >
         <button
+          id="nav-toggle"
           type="button"
           onClick={onToggle}
           className="shrink-0 p-2 rounded-full text-white/90 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
@@ -104,6 +105,7 @@ export const Drawer = ({
         <ul className="list-none m-0 p-0">
           <li>
             <button
+              id="nav-dashboard"
               type="button"
               className={navItemClasses}
               onClick={() => onNavigate?.("dashboard")}
@@ -200,6 +202,7 @@ export const Drawer = ({
       {import.meta.env.DEV && (
         <div className="bg-m3-surface-container py-3">
           <button
+            id="nav-design-system"
             type="button"
             className={navItemClasses}
             onClick={() => onNavigate?.("design-system")}

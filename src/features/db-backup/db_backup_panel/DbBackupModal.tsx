@@ -65,6 +65,7 @@ export function DbBackupModal({ isOpen, onClose }: DbBackupModalProps) {
             </div>
             <div className="flex justify-end">
               <Button
+                id="db-backup-export"
                 variant="primary"
                 onClick={handleExport}
                 loading={isExporting}
@@ -85,6 +86,7 @@ export function DbBackupModal({ isOpen, onClose }: DbBackupModalProps) {
             </div>
             <div className="flex justify-end">
               <Button
+                id="db-backup-import"
                 variant="danger"
                 onClick={handleImportRequest}
                 loading={isImporting}

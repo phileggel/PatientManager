@@ -96,10 +96,16 @@ export function CreateProcedureTypeModal({
       maxHeight="max-h-[80vh]"
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={handleClose} disabled={isCreatingType}>
+          <Button
+            id="excel-create-procedure-type-cancel"
+            variant="secondary"
+            onClick={handleClose}
+            disabled={isCreatingType}
+          >
             {t("create_type_modal.cancel")}
           </Button>
           <Button
+            id="excel-create-procedure-type-create"
             onClick={handleCreate}
             disabled={isCreatingType || !newTypeName.trim()}
             loading={isCreatingType}

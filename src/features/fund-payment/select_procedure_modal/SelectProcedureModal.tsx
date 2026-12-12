@@ -68,7 +68,13 @@ export function ProcedureSelectionModal({
         <h2 id="select-modal-title" className="text-xl font-semibold text-m3-on-surface">
           {t("select.title")}
         </h2>
-        <Button type="button" variant="ghost" onClick={onCancel} aria-label={t("select.cancel")}>
+        <Button
+          id="select-procedure-modal-close"
+          type="button"
+          variant="ghost"
+          onClick={onCancel}
+          aria-label={t("select.cancel")}
+        >
           <X size={20} />
         </Button>
       </div>
@@ -145,6 +151,7 @@ export function ProcedureSelectionModal({
                     )}
                   </span>
                   <input
+                    id={`select-procedure-check-${proc.id}`}
                     type="checkbox"
                     checked={isSelected(proc.id)}
                     onChange={() => toggleSelection(proc)}
@@ -185,6 +192,7 @@ export function ProcedureSelectionModal({
           </div>
           <div className="flex gap-2">
             <Button
+              id="select-procedure-reset"
               type="button"
               variant="outline"
               onClick={reset}
@@ -198,10 +206,17 @@ export function ProcedureSelectionModal({
 
         {/* Action Buttons */}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onCancel} disabled={isSubmitting}>
+          <Button
+            id="select-procedure-cancel"
+            type="button"
+            variant="secondary"
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
             {t("select.cancel")}
           </Button>
           <Button
+            id="select-procedure-confirm"
             type="button"
             variant="primary"
             onClick={handleConfirm}

@@ -36,10 +36,10 @@ covers it and says so (owner, 2026-11-22, #749).
 
 ## The harness
 
-`just harness` runs it locally without coverage, scoped to the layers the branch touched;
-`--coverage` adds the floors of `coverage-gates.json`, before a first push. The script unit
-tests never run in a hook (hooks export `GIT_DIR`). CI runs through `phileggel/tauri-ci` and the
-`ci-*` recipes; a gap there is a tauri-ci issue (owner, #821). Beside the loop's checks:
+`just harness` runs it locally, scoped to the touched layers; `--coverage` adds the floors of
+`coverage-gates.json`, before a first push. The script unit tests never run in a hook (hooks export
+`GIT_DIR`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. The agent files a problem
+seen in tauri-ci or daneel as an issue there (owner, #821, #879). Beside the loop's checks:
 
 - **Lint, format, types, build** — `scripts/check.py`, every PR.
 - **Core without the desktop shell** — `scripts/core-without-tauri.sh`, when the backend
