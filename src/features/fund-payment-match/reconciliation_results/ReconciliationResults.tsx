@@ -16,7 +16,6 @@ import {
   buildAutoCorrection,
   buildCorrectionKey,
   buildDisputeKey,
-  buildLinkProcedureKey,
   buildNotFoundCorrection,
   buildNotFoundKey,
   correctionKeysForMatch,
@@ -205,12 +204,7 @@ export function ReconciliationResultsView({
             <NotFoundCard
               key={currentIssue.data.pdf_line.line_index}
               line={currentIssue.data.pdf_line}
-              nearbyCandidates={currentIssue.data.nearby_candidates.filter(
-                (c) =>
-                  !acceptedKeys.has(
-                    buildLinkProcedureKey(currentIssue.data.pdf_line.line_index, c.procedure_id),
-                  ),
-              )}
+              nearbyCandidates={currentIssue.data.nearby_candidates}
               acceptedKeys={acceptedKeys}
               autoCorrections={autoCorrections}
               onAcceptCorrection={onAcceptCorrection}

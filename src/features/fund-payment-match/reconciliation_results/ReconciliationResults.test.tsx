@@ -224,7 +224,9 @@ describe("ReconciliationResults interactions", () => {
     });
   });
 
-  it("linked candidate is filtered out when accepted for THIS line (#61)", () => {
+  it("a linked line shows as linked and offers no other action (#868)", async () => {
+    const user = userEvent.setup();
+    const onUnacceptCorrection = vi.fn();
     // mockPdfLine.line_index === 1 → the line-scoped accepted key.
     const acceptedKeys = new Set(["LinkProcedure-1-proc-nearby"]);
 
@@ -255,12 +257,15 @@ describe("ReconciliationResults interactions", () => {
         autoCorrections={new Map()}
         onAcceptCorrection={vi.fn()}
         onStageCorrection={vi.fn()}
-        onUnacceptCorrection={vi.fn()}
+        onUnacceptCorrection={onUnacceptCorrection}
       />,
     );
 
-    // Candidate is gone: it was linked for THIS line.
-    expect(screen.queryByText(/Link this procedure/)).toBeNull();
+    expect(screen.getByText("Will be linked")).toBeInTheDocument();
+    expect(document.querySelectorAll("[id^='fund-payment-match-']")).toHaveLength(0);
+
+    await user.click(screen.getByText("Modify"));
+    expect(onUnacceptCorrection.mock.calls.flat(2)).toContain("LinkProcedure-1-proc-nearby");
   });
 
   it("candidate stays available when the SAME procedure was linked for ANOTHER line (#61)", () => {
