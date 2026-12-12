@@ -193,6 +193,30 @@ describe("useAddFundPaymentPanel", () => {
     expect(result.current.isModalOpen).toBe(false);
   });
 
+  it("empties the chosen procedures when the fund changes (#867)", async () => {
+    mockCreate.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
+    const { result } = renderHook(() => useAddFundPaymentPanel());
+    act(() => {
+      result.current.setSelectedFundId("f1");
+      result.current.setPaymentDate("2026-01-15");
+    });
+    act(() =>
+      result.current.handleConfirmSelection([makeProcedure({ id: "p-of-f1", fund_id: "f1" })]),
+    );
+
+    act(() => result.current.setSelectedFundId(""));
+    act(() => result.current.setSelectedFundId("f1"));
+    expect(result.current.selectedProcedureIds).toEqual(["p-of-f1"]);
+
+    act(() => result.current.setSelectedFundId(""));
+    act(() => result.current.setSelectedFundId("f2"));
+    expect(result.current.hasSelection).toBe(false);
+    await act(async () => {
+      await result.current.handleCreatePayment();
+    });
+    expect(mockCreate).toHaveBeenCalledWith("f2", "2026-01-15", []);
+  });
+
   it("handles empty fund array gracefully", () => {
     useCacheStore.setState({ funds: [] });
     const { result } = renderHook(() => useAddFundPaymentPanel());
