@@ -66,7 +66,11 @@ export function AddFundPaymentPanel() {
         {t("add.card_title")}
       </h2>
       <div className="flex-1 flex flex-col min-h-0 overflow-y-auto px-6 pb-6">
-        <form onSubmit={handleOpenSelection} className="flex flex-col gap-6">
+        <form
+          id="add-fund-payment-form"
+          onSubmit={handleOpenSelection}
+          className="flex flex-col gap-6"
+        >
           {/* Form inputs section */}
           <fieldset disabled={isSubmitting} className="disabled:opacity-50">
             <div className="flex flex-col gap-6">
@@ -86,7 +90,7 @@ export function AddFundPaymentPanel() {
               )}
 
               <DateField
-                id="paymentDate"
+                id="add-fund-payment-date"
                 label={t("add.payment_date")}
                 value={paymentDate}
                 onChange={(e) => setPaymentDate(e.target.value)}
@@ -99,6 +103,7 @@ export function AddFundPaymentPanel() {
           <div className="flex flex-col gap-8">
             <div className="flex flex-col gap-3">
               <Button
+                id="add-fund-payment-select-procedures"
                 type="button"
                 onClick={handleOpenSelection}
                 disabled={isSubmitting}
@@ -143,6 +148,7 @@ export function AddFundPaymentPanel() {
             </div>
 
             <Button
+              id="add-fund-payment-submit"
               type="button"
               onClick={handleCreatePaymentWithFeedback}
               disabled={isSubmitting}

@@ -152,6 +152,7 @@ export function SingleMatchCard({
                 return (
                   <div key={anomaly} className="flex gap-2">
                     <Button
+                      id={`fund-payment-match-single-correct-amount-${dbMatch.procedure_id}`}
                       variant="primary"
                       fullWidth
                       onClick={() =>
@@ -164,6 +165,7 @@ export function SingleMatchCard({
                     </Button>
                     {disputable && (
                       <Button
+                        id={`fund-payment-match-single-dispute-${dbMatch.procedure_id}`}
                         variant="secondary"
                         onClick={() =>
                           onAcceptCorrection(
@@ -187,6 +189,7 @@ export function SingleMatchCard({
                   : t("results.action.correct_date");
               return (
                 <Button
+                  id={`fund-payment-match-single-correct-${anomaly === "FundMismatch" ? "fund" : "date"}-${dbMatch.procedure_id}`}
                   key={anomaly}
                   variant="primary"
                   fullWidth

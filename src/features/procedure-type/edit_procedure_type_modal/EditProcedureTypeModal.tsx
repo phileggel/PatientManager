@@ -54,10 +54,17 @@ export function EditProcedureTypeModal({
 
   const actions = (
     <>
-      <Button type="button" onClick={onClose} variant="secondary" disabled={loading}>
+      <Button
+        id="edit-procedure-type-cancel"
+        type="button"
+        onClick={onClose}
+        variant="secondary"
+        disabled={loading}
+      >
         {tc("action.cancel")}
       </Button>
       <Button
+        id="edit-procedure-type-submit"
         type="submit"
         form="edit-procedure-type-form"
         variant="primary"

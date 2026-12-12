@@ -130,6 +130,30 @@ describe("ImportExcelPage", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
   });
 
+  it("reads the file again when the user retries after a parse error", async () => {
+    const user = userEvent.setup();
+    mockParseExcelFile.mockResolvedValueOnce({ success: false, error: { code: "IoError" } });
+    render(<ImportExcelPage {...defaultProps} />);
+    await screen.findByRole("alert");
+
+    await user.click(document.querySelector("#excel-import-error-retry") as HTMLElement);
+
+    await waitFor(() => expect(mockParseExcelFile).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("closes the parse error without reading the file again", async () => {
+    const user = userEvent.setup();
+    mockParseExcelFile.mockResolvedValueOnce({ success: false, error: { code: "IoError" } });
+    render(<ImportExcelPage {...defaultProps} />);
+    await screen.findByRole("alert");
+
+    await user.click(document.querySelector("#excel-import-error-dismiss") as HTMLElement);
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(mockParseExcelFile).toHaveBeenCalledTimes(1);
+  });
+
   it("skips to complete when parsed data has no procedures", async () => {
     mockParseExcelFile.mockResolvedValue({ success: true, data: parsedDataNoProcedures });
 

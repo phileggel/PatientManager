@@ -57,7 +57,7 @@ export function ParsingReportModal({
       title={t("parsing_report.unified_title")}
       maxWidth="max-w-2xl"
       actions={
-        <Button variant="primary" onClick={onClose}>
+        <Button id="excel-parsing-report-close" variant="primary" onClick={onClose}>
           {t("parsing_report.close")}
         </Button>
       }

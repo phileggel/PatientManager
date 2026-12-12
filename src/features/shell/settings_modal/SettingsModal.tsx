@@ -39,6 +39,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
       maxWidth="max-w-md"
     >
       <form
+        id="settings-form"
         className="flex flex-col gap-4 pb-2"
         noValidate
         onSubmit={(e) => {
@@ -79,7 +80,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
           <Button id="settings-cancel" variant="secondary" onClick={onClose}>
             {t("settings.cancel")}
           </Button>
-          <Button id="settings-save" variant="primary" type="submit">
+          <Button id="settings-save" form="settings-form" variant="primary" type="submit">
             {t("settings.save")}
           </Button>
         </div>

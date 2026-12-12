@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { SnackbarType } from "./useSnackbar";
 
 interface SnackbarProps {
+  id: string;
   type: SnackbarType;
   message: string;
   onDismiss: () => void;
@@ -38,7 +39,7 @@ const iconMap: Record<SnackbarType, React.ReactNode> = {
   warning: <AlertCircle size={20} />,
 };
 
-export function Snackbar({ type, message, onDismiss }: SnackbarProps) {
+export function Snackbar({ id, type, message, onDismiss }: SnackbarProps) {
   const colors = colorMap[type];
   const { t } = useTranslation("common");
 
@@ -54,6 +55,7 @@ export function Snackbar({ type, message, onDismiss }: SnackbarProps) {
       <div className="shrink-0">{iconMap[type]}</div>
       <p className="flex-1 text-sm font-medium">{message}</p>
       <button
+        id={`${id}-dismiss`}
         type="button"
         onClick={onDismiss}
         className="hover:opacity-70 p-1 shrink-0 transition-opacity"

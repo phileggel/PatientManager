@@ -12,7 +12,6 @@
  * mode="refund":  all fields read-only; shows "Cancel Refund" button only (REF-200).
  */
 
-import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Procedure } from "@/bindings";
@@ -27,7 +26,6 @@ import {
   Button,
   ComboboxField,
   DateField,
-  IconButton,
   ModalContainer,
   SelectField,
   TextField,
@@ -36,6 +34,7 @@ import { toastService } from "@/ui/components/snackbar";
 import { useFormatters } from "@/ui/format/formatters";
 import { formatPatientLabel } from "../../model";
 import { CreatePatientForm } from "../form/CreatePatientForm";
+import { ProcedureFormModalHeader } from "./ProcedureFormModalHeader";
 import { useProcedureFormModal } from "./useProcedureFormModal";
 
 interface ProcedureFormModalProps {
@@ -185,20 +184,7 @@ export function ProcedureFormModal({
         maxWidth="max-w-2xl"
         titleId="procedure-form-modal-title"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between p-5">
-          <h2 id="procedure-form-modal-title" className="text-xl font-semibold text-m3-on-surface">
-            {title}
-          </h2>
-          <IconButton
-            variant="ghost"
-            shape="round"
-            size="sm"
-            aria-label={t("modal.close_aria_label")}
-            icon={<X size={18} />}
-            onClick={onClose}
-          />
-        </div>
+        <ProcedureFormModalHeader title={title} onClose={onClose} />
 
         {/* Scrollable form body */}
         <form

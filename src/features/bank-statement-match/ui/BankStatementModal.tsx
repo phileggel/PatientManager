@@ -125,6 +125,7 @@ export function BankStatementModal({ filePath, onClose }: BankStatementModalProp
           {phase === "create-account" && (
             <>
               <Button
+                id="bank-statement-create-account-submit"
                 type="submit"
                 form="create-account-form"
                 variant="primary"
@@ -135,20 +136,25 @@ export function BankStatementModal({ filePath, onClose }: BankStatementModalProp
                   ? t("statement.modal.create_account.submitting")
                   : t("statement.modal.create_account.submit")}
               </Button>
-              <Button onClick={onClose} variant="secondary" disabled={isCreatingAccount}>
+              <Button
+                id="bank-statement-create-account-cancel"
+                onClick={onClose}
+                variant="secondary"
+                disabled={isCreatingAccount}
+              >
                 {t("statement.modal.create_account.cancel")}
               </Button>
             </>
           )}
 
           {phase === "error" && (
-            <Button onClick={onClose} variant="secondary">
+            <Button id="bank-statement-error-close" onClick={onClose} variant="secondary">
               {t("statement.modal.close")}
             </Button>
           )}
 
           {phase === "loading" && (
-            <Button onClick={onClose} variant="secondary">
+            <Button id="bank-statement-loading-cancel" onClick={onClose} variant="secondary">
               {t("statement.modal.cancel")}
             </Button>
           )}

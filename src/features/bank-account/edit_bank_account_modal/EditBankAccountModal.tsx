@@ -51,10 +51,22 @@ export function EditBankAccountModal({ bankAccount, onClose }: EditBankAccountMo
 
   const actions = (
     <>
-      <Button type="button" onClick={handleClose} variant="secondary" disabled={loading}>
+      <Button
+        id="edit-bank-account-cancel"
+        type="button"
+        onClick={handleClose}
+        variant="secondary"
+        disabled={loading}
+      >
         {t("account.edit.cancel")}
       </Button>
-      <Button type="submit" form="edit-bank-account-form" variant="primary" loading={loading}>
+      <Button
+        id="edit-bank-account-submit"
+        type="submit"
+        form="edit-bank-account-form"
+        variant="primary"
+        loading={loading}
+      >
         {loading ? t("account.edit.updating") : t("account.edit.update")}
       </Button>
     </>

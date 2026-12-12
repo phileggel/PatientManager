@@ -85,6 +85,7 @@ export function EditFundPaymentModal({
             {checked && <Check size={12} strokeWidth={3} className="text-m3-on-primary" />}
           </span>
           <input
+            id={`edit-fund-payment-procedure-check-${proc.id}`}
             type="checkbox"
             checked={checked}
             onChange={() => toggleId(proc.id)}
@@ -116,7 +117,7 @@ export function EditFundPaymentModal({
         onClose={onClose}
         title={t("edit.title")}
       >
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+        <form id="edit-fund-payment-form" onSubmit={handleSubmit} className="flex flex-col gap-6">
           {/* Locked badge */}
           {isReadOnly && (
             <div className="flex items-center gap-2 px-4 py-2.5 bg-m3-surface-container rounded-xl text-m3-on-surface-variant text-sm font-medium">
@@ -147,7 +148,7 @@ export function EditFundPaymentModal({
 
           {/* Payment Date */}
           <DateField
-            id="paymentDate"
+            id="edit-fund-payment-date"
             label={`${t("edit.payment_date_label")} *`}
             value={paymentDate}
             onChange={(e) => setPaymentDate(e.target.value)}
@@ -195,13 +196,20 @@ export function EditFundPaymentModal({
           {/* Footer */}
           {isReadOnly ? (
             <div className="flex justify-end pt-2">
-              <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+              <Button
+                id="edit-fund-payment-close"
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={onClose}
+              >
                 {t("edit.close")}
               </Button>
             </div>
           ) : (
             <div className="flex items-center gap-3 pt-2">
               <Button
+                id="edit-fund-payment-cancel"
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -220,6 +228,7 @@ export function EditFundPaymentModal({
                 }
               >
                 <Button
+                  id="edit-fund-payment-add-procedures"
                   type="button"
                   variant="outline"
                   size="sm"
@@ -231,6 +240,8 @@ export function EditFundPaymentModal({
                 </Button>
               </div>
               <Button
+                id="edit-fund-payment-submit"
+                form="edit-fund-payment-form"
                 type="submit"
                 variant="primary"
                 size="sm"

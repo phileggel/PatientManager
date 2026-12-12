@@ -152,6 +152,7 @@ export function ReconciliationResultsView({
       {/* Step navigator */}
       <div className="flex items-center justify-between gap-3">
         <button
+          id="reconciliation-results-previous"
           type="button"
           onClick={goPrev}
           disabled={currentIndex === 0}
@@ -186,6 +187,7 @@ export function ReconciliationResultsView({
         </div>
 
         <button
+          id="reconciliation-results-next"
           type="button"
           onClick={goNext}
           disabled={currentIndex === total - 1}
@@ -258,6 +260,7 @@ export function ReconciliationResultsView({
                     : `tm-${issue.data.pdf_line.line_index}`;
             return (
               <button
+                id={`reconciliation-results-go-to-${issueKey}`}
                 key={issueKey}
                 type="button"
                 onClick={() => goTo(i)}

@@ -36,6 +36,7 @@ export function AddBankAccountPanel() {
         />
       </fieldset>
       <Button
+        id="add-bank-account-submit"
         type="submit"
         form="add-bank-account-form"
         variant="primary"

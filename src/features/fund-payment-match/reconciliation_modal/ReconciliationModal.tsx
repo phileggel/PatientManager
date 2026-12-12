@@ -113,12 +113,18 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
           {/* FPR-010: Report button — only shown during report step.
               FPR-014: errors surface as a toast from `useReportGeneration`. */}
           {isReportStep && (
-            <Button variant="secondary" loading={isGenerating} onClick={handleReport}>
+            <Button
+              id="reconciliation-modal-report"
+              variant="secondary"
+              loading={isGenerating}
+              onClick={handleReport}
+            >
               <FileText size={16} className="mr-1.5" />
               {t("modal.header.report")}
             </Button>
           )}
           <IconButton
+            id="reconciliation-modal-close"
             icon={<X size={20} />}
             variant="ghost"
             shape="round"
@@ -188,7 +194,11 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
           {!isLoading && !error && alreadyImported && (
             <div className="shrink-0 border-t border-m3-outline/20 bg-m3-surface-container-low px-6 py-4">
               <div className="flex items-center justify-end">
-                <Button variant="primary" onClick={onClose}>
+                <Button
+                  id="reconciliation-modal-already-imported-close"
+                  variant="primary"
+                  onClick={onClose}
+                >
                   {t("modal.footer.cancel")}
                 </Button>
               </div>
@@ -203,14 +213,18 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
                 </p>
               )}
               <div className="flex items-center justify-between gap-3">
-                <Button variant="ghost" onClick={onClose}>
+                <Button id="reconciliation-modal-cancel" variant="ghost" onClick={onClose}>
                   {t("modal.footer.cancel")}
                 </Button>
                 <div className="flex items-center gap-3">
                   {blockingCount === 0 &&
                     unresolvedGroupCount === 0 &&
                     resolvedCount < totalAnomalies && (
-                      <Button variant="secondary" onClick={handleAutoCorrectAll}>
+                      <Button
+                        id="reconciliation-modal-auto-correct-all"
+                        variant="secondary"
+                        onClick={handleAutoCorrectAll}
+                      >
                         {t("modal.footer.auto_correct")}
                       </Button>
                     )}

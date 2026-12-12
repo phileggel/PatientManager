@@ -64,6 +64,7 @@ export function CreatePatientForm({
   const actions = (
     <>
       <Button
+        id="procedure-create-patient-cancel"
         type="button"
         variant="secondary"
         onClick={form.handleClose}
@@ -72,6 +73,7 @@ export function CreatePatientForm({
         {tc("action.cancel")}
       </Button>
       <Button
+        id="procedure-create-patient-submit"
         type="submit"
         form="create-patient-form"
         variant="primary"

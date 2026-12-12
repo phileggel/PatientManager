@@ -48,6 +48,7 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
                 className="flex items-center gap-3 px-3 py-3 hover:bg-m3-surface-container-high cursor-pointer transition-colors"
               >
                 <input
+                  id={`bank-transfer-procedure-current-check-${proc.procedure_id}`}
                   type="checkbox"
                   checked={selectedProcedureIds.includes(proc.procedure_id)}
                   onChange={() => toggleProcedure(proc)}
@@ -76,6 +77,7 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
       {/* R20 — search input, shown only in expanded mode */}
       {isExpanded && (
         <input
+          id="bank-transfer-procedure-filter"
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -139,6 +141,7 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
 
       {!isExpanded && (
         <Button
+          id="bank-transfer-procedure-expand"
           type="button"
           variant="outline"
           size="sm"

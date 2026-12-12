@@ -174,6 +174,7 @@ export function ProcedureTypeMappingStep({
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <select
+                        id={`excel-import-mapping-type-${procMapping.tmp_id}`}
                         value={mappedTypeId}
                         onChange={(e) =>
                           handleMappingChange(

@@ -31,6 +31,7 @@ export function ThemeToggle() {
   // changes in dark mode. White is always accessible on rich indigo (WCAG AA).
   return (
     <button
+      id="theme-toggle"
       type="button"
       onClick={cycle}
       aria-label={t(LABEL_KEYS[mode])}

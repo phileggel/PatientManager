@@ -65,10 +65,22 @@ export function EditPatientModal({ patient, isOpen, onClose }: EditPatientModalP
 
   const actions = (
     <>
-      <Button type="button" onClick={onClose} variant="secondary" disabled={loading}>
+      <Button
+        id="edit-patient-cancel"
+        type="button"
+        onClick={onClose}
+        variant="secondary"
+        disabled={loading}
+      >
         {tc("action.cancel")}
       </Button>
-      <Button type="submit" form="edit-patient-form" variant="primary" loading={loading}>
+      <Button
+        id="edit-patient-submit"
+        type="submit"
+        form="edit-patient-form"
+        variant="primary"
+        loading={loading}
+      >
         {loading ? t("action.updating") : t("action.update")}
       </Button>
     </>
