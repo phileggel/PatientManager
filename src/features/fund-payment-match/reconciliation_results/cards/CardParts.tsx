@@ -3,9 +3,9 @@
  * PdfSummary, IssueChip, ResolvedBadge.
  */
 
-import { AlertTriangle, Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { NormalizedPdfLine } from "@/bindings";
+import { Tag } from "@/ui/components/tag/Tag";
 import { useFormatters } from "@/ui/format/formatters";
 import { formatProcedureDateFromLine } from "../../shared/utils";
 
@@ -47,35 +47,13 @@ export function PdfSummary({ line }: { line: NormalizedPdfLine }) {
 
 // ─── Issue type chip ──────────────────────────────────────────────────────────
 
-export function IssueChip({
-  label,
-  variant,
-}: {
-  label: string;
-  variant: "error" | "warning" | "blocked";
-}) {
-  const colorMap = {
-    error: "bg-m3-error-container text-m3-on-error-container",
-    warning: "bg-m3-warning-container text-m3-on-warning-container",
-    blocked: "bg-m3-error-container text-m3-on-error-container opacity-80",
-  };
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide ${colorMap[variant]}`}
-    >
-      <AlertTriangle size={11} />
-      {label}
-    </span>
-  );
+/** #692 — an open anomaly needs an action: orange, a blocking one included. */
+export function IssueChip({ label }: { label: string }) {
+  return <Tag tone="action">{label}</Tag>;
 }
 
 // ─── Resolved badge ───────────────────────────────────────────────────────────
 
 export function ResolvedBadge({ label }: { label: string }) {
-  return (
-    <div className="flex items-center gap-1.5 text-sm font-medium text-m3-on-success-container bg-m3-success-container px-3 py-1.5 rounded-full w-fit">
-      <Check size={14} />
-      {label}
-    </div>
-  );
+  return <Tag tone="done">{label}</Tag>;
 }
