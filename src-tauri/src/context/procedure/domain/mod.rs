@@ -1,13 +1,14 @@
 pub mod procedure;
 pub mod procedure_refund;
+pub mod procedure_status;
 pub mod procedure_type;
 pub mod unpaid;
 
 pub use procedure::{
-    OpenProcedureCandidate, PaymentMethod, Procedure, ProcedureRepository, ProcedureStatus,
-    UnreconciledProcedure,
+    OpenProcedureCandidate, Procedure, ProcedureRepository, UnreconciledProcedure,
 };
 pub use procedure_refund::{ProcedureRefund, ProcedureRefundRepository};
+pub use procedure_status::{PaymentMethod, ProcedureStatus};
 pub use procedure_type::{ProcedureType, ProcedureTypeRepository};
 pub use unpaid::{unpaid_in, AwaitedFrom, UnpaidPeriod, UnpaidProcedure};
 
