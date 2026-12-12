@@ -307,6 +307,8 @@ fn pro_340a_a_write_off_is_refused_when_written_off_or_awaiting_nothing() {
         (ProcedureStatus::DirectlyPaid, Some(100_000)),
         (ProcedureStatus::Reconciled, Some(60_000)),
         (ProcedureStatus::Created, Some(100_000)),
+        (ProcedureStatus::ImportFundPaid, Some(100_000)),
+        (ProcedureStatus::ImportDirectlyPaid, Some(100_000)),
     ] {
         assert!(
             matches!(
@@ -365,6 +367,26 @@ fn pro_342b_pro_343_an_edit_keeps_the_stored_write_off_while_it_holds() {
     assert_eq!(paid.written_off_on(), None, "PRO-343: it no longer holds");
     assert_eq!(amount_to_zero.written_off_on(), None, "PRO-343b");
     assert_eq!(never.written_off_on(), None, "an edit never takes one");
+}
+
+#[test]
+fn pro_s3_an_edited_import_keeps_its_write_off_while_an_amount_is_awaited() {
+    let mut import = with_status(ProcedureStatus::ImportFundPaid, Some(30_000));
+    import.billed_amount = 50_000;
+    let stored = import
+        .clone()
+        .write_off(written_off_on())
+        .expect("awaits 20,00 €");
+    let billed_at = |billed_amount| Procedure {
+        billed_amount,
+        ..import.clone()
+    };
+
+    let raised = billed_at(60_000).carry_write_off_of(&stored);
+    let settled = billed_at(30_000).carry_write_off_of(&stored);
+
+    assert_eq!(raised.written_off_on(), Some(written_off_on()));
+    assert_eq!(settled.written_off_on(), None);
 }
 
 fn reasons_of(err: ProcedureError) -> Vec<ProcedureInvalidReason> {

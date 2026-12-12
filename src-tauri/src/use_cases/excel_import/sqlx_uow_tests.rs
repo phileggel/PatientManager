@@ -9,7 +9,7 @@ use crate::context::fund::{
 };
 use crate::context::patient::{PatientService, SqlitePatientRepository};
 use crate::context::procedure::{
-    ProcedureService, ProcedureTypeService, SqliteProcedureRefundRepository,
+    ProcedureService, ProcedureStatus, ProcedureTypeService, SqliteProcedureRefundRepository,
     SqliteProcedureRepository, SqliteProcedureTypeRepository,
 };
 use crate::shared::event_bus::{EventBus, FundUpdated, PatientUpdated, ProcedureUpdated};
@@ -912,4 +912,58 @@ async fn exi_172_a_selected_sheet_holding_no_row_keeps_its_month() {
         refused("Jan", RefusedSheetReason::NoAcceptedRow)
     );
     assert_eq!(ids_of_month(&pool, "2026-01").await, ["jan-old"]);
+}
+
+/// A January row billed 50,00 €, `paid` received on 15/01/2026.
+fn paid_row(paid: i64, payment_method: Option<&str>) -> ExcelProcedure {
+    ExcelProcedure {
+        amount: 50_000,
+        paid_amount: Some(paid),
+        confirmed_payment_date: Some("2026-01-15".to_string()),
+        payment_method: payment_method.map(str::to_string),
+        ..row("Jan", "2026-01-15")
+    }
+}
+
+/// Each unpaid procedure of January: its status and its awaited amount.
+async fn unpaid_in_january(pool: &SqlitePool) -> Vec<(ProcedureStatus, i64)> {
+    ProcedureService::new(
+        Arc::new(SqliteProcedureRepository::new(pool.clone())),
+        Arc::new(EventBus::new()),
+    )
+    .read_unpaid_procedures("2026-01", "2026-01")
+    .await
+    .expect("a valid period")
+    .into_iter()
+    .map(|unpaid| (unpaid.procedure.payment_status, unpaid.awaited_amount))
+    .collect()
+}
+
+#[tokio::test]
+async fn pro_s1_an_import_lists_what_was_paid_in_part_only() {
+    let pool = seeded_pool().await;
+
+    import(
+        &pool,
+        vec![paid_row(30_000, None), paid_row(50_000, None)],
+        &["Jan"],
+    )
+    .await;
+
+    assert_eq!(
+        unpaid_in_january(&pool).await,
+        [(ProcedureStatus::ImportFundPaid, 20_000)]
+    );
+}
+
+#[tokio::test]
+async fn pro_s4_an_import_lists_the_rest_of_a_part_cheque() {
+    let pool = seeded_pool().await;
+
+    import(&pool, vec![paid_row(20_000, Some("CH"))], &["Jan"]).await;
+
+    assert_eq!(
+        unpaid_in_january(&pool).await,
+        [(ProcedureStatus::ImportDirectlyPaid, 30_000)]
+    );
 }

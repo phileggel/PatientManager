@@ -39,14 +39,21 @@ describe("canWriteOff", () => {
     ["RECONCILED", false],
     ["FUND_PAID", false],
     ["DIRECTLY_PAID", false],
-    ["IMPORT_DIRECTLY_PAID", false],
-    ["IMPORT_FUND_PAID", false],
+    ["IMPORT_DIRECTLY_PAID", true],
+    ["IMPORT_FUND_PAID", true],
     ["OVERPAID", false],
     ["OVERPAYMENT_REFUND", false],
-  ])("%s awaiting 45,00 € → %s", (status, expected) => {
-    expect(canWriteOff(makeProcedureRow({ status, billedAmount: 45, paidAmount: null }))).toBe(
+  ])("%s awaiting 25,00 € → %s", (status, expected) => {
+    expect(canWriteOff(makeProcedureRow({ status, billedAmount: 45, paidAmount: 20 }))).toBe(
       expected,
     );
+  });
+
+  it.each([
+    "IMPORT_FUND_PAID",
+    "IMPORT_DIRECTLY_PAID",
+  ])("pro-s1 refuses %s paid in full", (status) => {
+    expect(canWriteOff(makeProcedureRow({ status, billedAmount: 50, paidAmount: 50 }))).toBe(false);
   });
 
   it("refuses a row that awaits nothing or is already written off", () => {

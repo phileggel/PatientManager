@@ -406,8 +406,7 @@ async fn execute_import_skips_blocked_month() {
         .returning(|_| Ok(true));
 
     // A well-formed procedure anchors workbook_year so block-check runs.
-    // The procedure itself gets filtered at step 1 (Jan not in allowed_sheets
-    // because blocked) — only refused_sheets is asserted here.
+    // The row is refused with its blocked sheet: only refused_sheets is asserted here.
     let mut parse_result = empty_parse_result();
     parse_result.procedures = vec![ExcelProcedure {
         patient_temp_id: "tmp-anchor".to_string(),

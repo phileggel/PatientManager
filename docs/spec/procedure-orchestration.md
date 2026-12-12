@@ -141,7 +141,7 @@ any patient whose `latest_procedure_type` references this type has
 
 **PRO-310 — Overdue (backend)**: A procedure is **overdue** when its `payment_status` is `Created` **and** its `procedure_date` is strictly earlier than the **reconciliation high-water mark** — the most recent `procedure_date` among all fund-reconciled procedures (`Reconciled`, `PartiallyReconciled`, `FundPaid`, `PartiallyFundPaid`, `ImportFundPaid`). The high-water mark is **global**: it is never scoped by patient or fund, and direct payments (`DirectlyPaid`, `ImportDirectlyPaid`) never contribute to it. Overdue is derived, never stored, and is not a `ProcedureStatus`: the procedure stays `Created` for every other purpose (reconciliation eligibility, deletion, editing). When no fund-reconciled procedure exists, nothing is overdue. A written-off procedure is never overdue (PRO-340). A reverted reconciliation lowers the mark and the overdue set follows. `Overpaid` and `OverpaymentRefund` are deliberately excluded from the contributors — the former is a rare terminal overpayment end-state, the latter a synthetic mirror procedure, so neither defines the normal fund-payment frontier.
 
-**PRO-330 — The unpaid procedures of a period (backend)**: The unpaid procedures from one month to another are those whose `procedure_date` falls from the first day of the first month to the last day of the last month, both included, whose status is `None`, `Created`, `PartiallyReconciled` or `PartiallyFundPaid` (owner, 2026-11-01, #494), whose awaited amount (PRO-331) is above 0 (owner, 2026-11-29, #494), and that is not written off (PRO-340). They are listed in PRO-170's order.
+**PRO-330 — The unpaid procedures of a period (backend)**: The unpaid procedures from one month to another are those whose `procedure_date` falls from the first day of the first month to the last day of the last month, both included, whose status is `None`, `Created`, `PartiallyReconciled`, `PartiallyFundPaid` (owner, 2026-11-01, #494), `ImportFundPaid` or `ImportDirectlyPaid` (owner, 2026-12-12, #858), whose awaited amount (PRO-331) is above 0 (owner, 2026-11-29, #494), and that is not written off (PRO-340). They are listed in PRO-170's order.
 
 **PRO-331 — The awaited amount of a procedure (backend)**: A procedure's awaited amount is `max(0, billed_amount − paid_amount)`, a missing paid amount counting 0, as PRO-060 sums it. It is derived, never stored. Each unpaid procedure is read with it.
 
@@ -228,6 +228,17 @@ Whatever the status, a deletion is refused while a fund payment line, a bank ent
 
 ---
 
+## Scenarios
+
+| ID     | Scenario                                                                                                                                                                                                                                                                  | What the owner sees                                                                                                                                                                                                                            | Rules                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| PRO-S1 | **An import brings a part payment**<br><br>1. The user imports a sheet: Petit Emma, billed 50,00 €, 30,00 € received from « Caisse 931 » on 15/01/2026.<br>2. It also holds Durand Hugo, billed 50,00 €, 50,00 € received.<br>3. The user turns on « Impayés seulement ». | Petit Emma is listed, « Importé (caisse) ».<br>« Reste dû »: 20,00 €.<br>« Attendu de »: « Caisse 931 ».<br>Durand Hugo is not listed.<br>In the whole list, « Passer en perte » is disabled on his procedure.                                 | PRO-330, PRO-331, PRO-332, PRO-340A |
+| PRO-S2 | **The remainder is written off, then not**<br><br>1. In the whole list, « En attente » is 95,00 €.<br>2. The user writes off Petit Emma's procedure (PRO-S1).<br>3. The user undoes it.                                                                                   | After step 2: « Passé en perte » beside its status.<br>« En attente »: 75,00 €.<br>« Impayés seulement » no longer lists it.<br>After step 3: « Passé en perte » is gone.<br>« En attente »: 95,00 €.<br>« Impayés seulement » lists it again. | PRO-060, PRO-330, PRO-340, PRO-341  |
+| PRO-S3 | **A written-off import is edited**<br><br>1. Petit Emma's procedure (PRO-S1) is « Passé en perte ».<br>2. The user changes its billed amount to 60,00 €.<br>3. The user changes it to 30,00 €.                                                                            | After step 2: « Passé en perte » stays.<br>After step 3: « Passé en perte » is gone.                                                                                                                                                           | PRO-342B, PRO-343                   |
+| PRO-S4 | **A cheque covers only a part**<br><br>1. The user imports a sheet: Martin Lucie, « Caisse 931 », billed 50,00 €, 20,00 € received by cheque on 15/01/2026.<br>2. The user turns on « Impayés seulement ».                                                                | Martin Lucie is listed, « Importé (direct) ».<br>« Reste dû »: 30,00 €.<br>« Attendu de »: « Caisse 931 ».                                                                                                                                     | PRO-330, PRO-332                    |
+
+---
+
 ## Examples
 
 Each example is a use case: what the user does, then what the user sees.
@@ -252,8 +263,8 @@ Each example is a use case: what the user does, then what the user sees.
 
 ## Open Questions
 
-- [ ] PRO-340, PRO-060: a procedure in a paid status whose paid amount is below its billed amount (an `ImportFundPaid` paid in part) counts in the awaited total but cannot be written off — with the owner, #597.
-- [ ] PRO-060, PRO-331: the code counts a procedure with a paid status but no `paid_amount` as received in full, while PRO-331 counts it as 0 received — #379, with the owner.
+- [ ] PRO-060, PRO-330, PRO-331, PRO-340: the code counts a procedure with a paid status but no `paid_amount` as received in full, while PRO-331 counts it as 0 received; an imported one would be listed as unpaid, and could be written off, for its whole billed amount — #379, with the owner.
+- [ ] PRO-060, PRO-340A, PRO-343: an `Overpaid` procedure paid less than billed counts in the awaited total but cannot be written off, and recording its refund clears a write-off it had — #379, with the owner.
 - [ ] PRO-230: the code has a positive-billed-amount guard the rule does not state — #379, with the owner.
 - [ ] PRO-250: an edit takes `payment_status` and the payment fields as sent, so it can move a procedure that is not blocked to any status, past the transitions other features own — #379, with the owner.
 - [ ] `billed_amount`: whether zero or a negative amount is refused, at creation and on edit (the code checks neither).

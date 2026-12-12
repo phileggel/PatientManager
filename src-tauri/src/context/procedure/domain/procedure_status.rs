@@ -124,12 +124,10 @@ impl ProcedureStatus {
         }
     }
 
-    /// True for statuses that block deletion and restrict editing
-    /// (R5, R26, REF-220, REF-230).
-    ///
-    /// NOTE: must stay in sync with `isBlockingStatus` in the frontend
-    /// (`src/features/procedure/model/procedure-row.types.ts`).
     /// PRO-330 — a status on which an amount may still be awaited.
+    ///
+    /// NOTE: must stay in sync with `UNPAID_STATUSES` in the frontend
+    /// (`src/features/procedure/model/procedure-row.types.ts`).
     pub fn is_unpaid(self) -> bool {
         matches!(
             self,
@@ -137,9 +135,16 @@ impl ProcedureStatus {
                 | ProcedureStatus::Created
                 | ProcedureStatus::PartiallyReconciled
                 | ProcedureStatus::PartiallyFundPaid
+                | ProcedureStatus::ImportFundPaid
+                | ProcedureStatus::ImportDirectlyPaid
         )
     }
 
+    /// True for statuses that block deletion and restrict editing
+    /// (R5, R26, REF-220, REF-230).
+    ///
+    /// NOTE: must stay in sync with `isBlockingStatus` in the frontend
+    /// (`src/features/procedure/model/procedure-row.types.ts`).
     pub fn is_blocking(self) -> bool {
         matches!(
             self,

@@ -63,7 +63,14 @@ export function isPaidStatus(status: string | null): boolean {
 
 // PRO-330 — statuses on which an amount may still be awaited.
 // NOTE: must stay in sync with `ProcedureStatus::is_unpaid` in the backend.
-const UNPAID_STATUSES = new Set(["NONE", "CREATED", "PARTIALLY_RECONCILED", "PARTIALLY_FUND_PAID"]);
+const UNPAID_STATUSES = new Set([
+  "NONE",
+  "CREATED",
+  "PARTIALLY_RECONCILED",
+  "PARTIALLY_FUND_PAID",
+  "IMPORT_FUND_PAID",
+  "IMPORT_DIRECTLY_PAID",
+]);
 
 /** PRO-331 — what is still awaited on the row, in euros: billed minus paid, never negative. */
 export function awaitedOf(row: ProcedureRow): number {
