@@ -49,7 +49,7 @@ reads each generic piece against its line. A piece is a list item opened by its 
   gate CI does not have.
 - `scripts/coverage-gate.py` — fails when coverage of the code that carries logic
   drops under its floor. Never: moves a floor.
-- `scripts/arch-check.py` — enforces this project's own architecture rules (A8, A10); the common ones are daneel's `checks` action.
+- `scripts/arch-check.py` — enforces this project's own architecture rule (A8); the common ones are daneel's `checks` action.
   Never: lets the allowlist grow.
 - `scripts/rule-homes.py` — one location per document, one home per rule, one line
   here per piece, one ceiling per guide. Never: judges what a document says.

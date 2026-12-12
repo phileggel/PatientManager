@@ -36,7 +36,7 @@
       "FE-19": ["src/features/shell/DesignSystemPage.tsx"]
     }
   },
-  "run-batch": {
+  "release": {
     "version_files": ["package.json", "package-lock.json", "src-tauri/Cargo.toml", "src-tauri/tauri.conf.json"],
     "release_workflow": "release.yml",
     "release_check": "release-check"
