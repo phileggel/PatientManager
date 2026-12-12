@@ -61,8 +61,8 @@ tests never run in a hook (hooks export `GIT_DIR`). CI runs through `phileggel/t
 
 ## The golds
 
-- The backend layout (`backend-rules.md` B0, B37–B43), the frontend layout
-  (`frontend-rules.md` F0, F26–F28; reference feature `bank-account`), the error model
+- The backend layout (daneel's BE-1), the frontend layout (FE-1, with
+  `frontend-rules.md` F0; reference feature `bank-account`), the error model
   (`error-model.md`).
 - Rule A8 freezes the logic files that remain in `src/features/`; the list only shrinks.
 - **A moved or removed symbol**: feature-gated tests compile only in CI, so check them first

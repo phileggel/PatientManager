@@ -181,24 +181,25 @@ Three generations coexist. The **bit-by-bit rule** applies (`loop.md` § 6): new
 - **Feature-first (gold)** — `gateway.ts` at root + sub-feature directories with colocated component + hook + test.
   Examples: `bank-account` (the reference), `bank-transfer`, `db-backup`.
 
-The tree is **F0** in `docs/frontend-rules.md`.
+The tree is daneel's FE-1, with **F0** in `docs/frontend-rules.md`.
 
 ---
 
 ## Where to find things
 
-| Need                             | Look at                       |
-| -------------------------------- | ----------------------------- |
-| Domain vocabulary                | `docs/ubiquitous-language.md` |
-| Backend rules (DDD, layout)      | `docs/backend-rules.md`       |
-| DDD concepts + error categories  | `docs/ddd-reference.md`       |
-| Typed-error model how-to         | `docs/error-model.md`         |
-| Frontend rules (layout, F24–F28) | `docs/frontend-rules.md`      |
-| i18n conventions                 | `docs/i18n-rules.md`          |
-| Frontend visual proof            | `docs/visual-proof-rules.md`  |
-| Test conventions (unit, RTL)     | `docs/test-rules.md`          |
-| E2E conventions                  | `docs/e2e-rules.md`           |
-| Per-feature business rules       | `docs/spec/*.md`              |
-| Per-domain contracts             | `docs/contracts/*.md`         |
-| Architecture decisions           | `docs/adr/*.md`               |
-| Backlog and recorded smells      | GitHub issues, this board     |
+| Need                            | Look at                       |
+| ------------------------------- | ----------------------------- |
+| Domain vocabulary               | `docs/ubiquitous-language.md` |
+| Common rules, all layers        | `rules/` of `app@daneel`      |
+| Backend rules, this project's   | `docs/backend-rules.md`       |
+| DDD concepts + error categories | `docs/ddd-reference.md`       |
+| Typed-error model how-to        | `docs/error-model.md`         |
+| Frontend rules, this project's  | `docs/frontend-rules.md`      |
+| i18n conventions                | `docs/i18n-rules.md`          |
+| Frontend visual proof           | `docs/visual-proof-rules.md`  |
+| Test conventions (unit, RTL)    | `docs/test-rules.md`          |
+| E2E conventions                 | `docs/e2e-rules.md`           |
+| Per-feature business rules      | `docs/spec/*.md`              |
+| Per-domain contracts            | `docs/contracts/*.md`         |
+| Architecture decisions          | `docs/adr/*.md`               |
+| Backlog and recorded smells     | GitHub issues, this board     |
