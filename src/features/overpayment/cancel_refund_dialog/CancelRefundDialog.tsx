@@ -37,10 +37,16 @@ export function CancelRefundDialog({
 
   const actions = (
     <div className="flex items-center justify-end gap-3">
-      <Button variant="ghost" onClick={onClose} disabled={loading}>
+      <Button id="cancel-refund-dialog-cancel" variant="ghost" onClick={onClose} disabled={loading}>
         {tc("action.cancel")}
       </Button>
-      <Button variant="danger" onClick={handleConfirm} loading={loading} disabled={loading}>
+      <Button
+        id="cancel-refund-dialog-confirm"
+        variant="danger"
+        onClick={handleConfirm}
+        loading={loading}
+        disabled={loading}
+      >
         {t("action.cancel_refund")}
       </Button>
     </div>

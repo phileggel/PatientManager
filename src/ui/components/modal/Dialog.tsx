@@ -47,6 +47,7 @@ export function Dialog({
         </h3>
         {!disableClose && (
           <button
+            id={`${id}-close`}
             type="button"
             onClick={onClose}
             aria-label={t("action.close")}

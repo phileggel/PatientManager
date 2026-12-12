@@ -180,6 +180,7 @@ export function ProcedureList({
                 <td className="m3-td text-right" onDoubleClick={(e) => e.stopPropagation()}>
                   <div className="flex gap-1 justify-end">
                     <IconButton
+                      id={`procedure-edit-${row.id ?? row.rowId}`}
                       variant="ghost"
                       size="sm"
                       shape="round"
@@ -210,6 +211,7 @@ export function ProcedureList({
                       />
                     )}
                     <IconButton
+                      id={`procedure-delete-${row.id ?? row.rowId}`}
                       variant="danger"
                       size="sm"
                       shape="round"

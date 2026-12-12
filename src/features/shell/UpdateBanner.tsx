@@ -21,6 +21,7 @@ export function UpdateBanner({ updater }: UpdateBannerProps) {
       </span>
       {!isDownloading && (
         <button
+          id="update-banner-install"
           type="button"
           onClick={updater.install}
           className="underline font-medium hover:opacity-80 cursor-pointer"

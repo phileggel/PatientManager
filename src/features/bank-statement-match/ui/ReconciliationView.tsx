@@ -86,7 +86,7 @@ export function ReconciliationView({
           <p className="text-sm">{t("statement.modal.done_description")}</p>
         </div>
         <div className="flex justify-end">
-          <Button onClick={onClose} variant="secondary">
+          <Button id="reconciliation-done-close" onClick={onClose} variant="secondary">
             {t("statement.modal.close")}
           </Button>
         </div>

@@ -37,6 +37,7 @@ export function SearchField({ id, value, onChange, placeholder = "Search..." }: 
       />
       {value && (
         <button
+          id={`${id}-clear`}
           type="button"
           onClick={() => onChange("")}
           className="m3-search-clear-btn"

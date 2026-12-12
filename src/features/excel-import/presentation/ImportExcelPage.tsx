@@ -326,7 +326,11 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
 
             {parsed && (
               <div className="flex gap-2">
-                <Button variant="secondary" onClick={() => setShowParsingReport(true)}>
+                <Button
+                  id="excel-import-view-report"
+                  variant="secondary"
+                  onClick={() => setShowParsingReport(true)}
+                >
                   {t("result.view_report")}
                 </Button>
               </div>

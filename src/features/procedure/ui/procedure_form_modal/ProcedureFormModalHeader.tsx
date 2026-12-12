@@ -17,6 +17,7 @@ export function ProcedureFormModalHeader({ title, onClose }: ProcedureFormModalH
         {title}
       </h2>
       <IconButton
+        id="procedure-form-modal-header-close"
         variant="ghost"
         shape="round"
         size="sm"

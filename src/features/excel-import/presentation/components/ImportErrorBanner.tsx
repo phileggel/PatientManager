@@ -20,8 +20,10 @@ export function ImportErrorBanner({ message, onRetry, onDismiss }: ImportErrorBa
       <p className="font-medium">{t("status.import_failed")}</p>
       <p className="text-sm mt-1 opacity-90">{message}</p>
       <div className="flex gap-2 mt-3">
-        <Button onClick={onRetry}>{t("status.retry")}</Button>
-        <Button variant="secondary" onClick={onDismiss}>
+        <Button id="excel-import-error-retry" onClick={onRetry}>
+          {t("status.retry")}
+        </Button>
+        <Button id="excel-import-error-dismiss" variant="secondary" onClick={onDismiss}>
           {t("action.dismiss", { ns: "common" })}
         </Button>
       </div>

@@ -104,6 +104,7 @@ export function FundPaymentList() {
               size={18}
             />
             <input
+              id="fund-payment-search"
               type="text"
               aria-label={t("list.search_placeholder")}
               placeholder={t("list.search_placeholder")}
@@ -220,6 +221,7 @@ export function FundPaymentList() {
                     <td className="m3-td text-right">
                       <div className="flex items-center justify-end gap-1">
                         <IconButton
+                          id={`fund-payment-edit-${group.id}`}
                           variant="ghost"
                           size="sm"
                           shape="round"
@@ -235,6 +237,7 @@ export function FundPaymentList() {
                           }}
                         />
                         <IconButton
+                          id={`fund-payment-delete-${group.id}`}
                           variant="danger"
                           size="sm"
                           shape="round"

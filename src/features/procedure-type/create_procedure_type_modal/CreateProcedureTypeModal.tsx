@@ -34,10 +34,17 @@ export function CreateProcedureTypeModal({ isOpen, onClose }: CreateProcedureTyp
 
   const actions = (
     <>
-      <Button type="button" onClick={onClose} variant="secondary" disabled={loading}>
+      <Button
+        id="create-procedure-type-cancel"
+        type="button"
+        onClick={onClose}
+        variant="secondary"
+        disabled={loading}
+      >
         {tc("action.cancel")}
       </Button>
       <Button
+        id="create-procedure-type-submit"
         type="submit"
         form="create-procedure-type-form"
         variant="primary"

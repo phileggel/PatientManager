@@ -72,6 +72,7 @@ export function DateField({
       const isToday = new Date().toDateString() === date.toDateString();
       days.push(
         <button
+          id={`${id}-day-${day}`}
           key={day}
           type="button"
           onMouseDown={(e) => {
@@ -113,6 +114,7 @@ export function DateField({
         />
         {displayValue && !disabled && (
           <button
+            id={`${id}-clear`}
             type="button"
             aria-label={t("field.clear_aria_label")}
             onMouseDown={(e) => {
@@ -156,6 +158,7 @@ export function DateField({
             >
               <div className="flex items-center justify-between mb-3">
                 <button
+                  id={`${id}-previous-month`}
                   type="button"
                   aria-label={t("field.previous_month")}
                   onClick={() =>
@@ -171,6 +174,7 @@ export function DateField({
                   {monthYear}
                 </span>
                 <button
+                  id={`${id}-next-month`}
                   type="button"
                   aria-label={t("field.next_month")}
                   onClick={() =>

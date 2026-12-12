@@ -170,6 +170,7 @@ function AppContent() {
             {snackbars.map((snackbar) => (
               <div key={snackbar.id} className="pointer-events-auto">
                 <Snackbar
+                  id={`snackbar-${snackbar.id}`}
                   type={snackbar.type}
                   message={snackbar.message}
                   onDismiss={() => dismissSnackbar(snackbar.id)}
