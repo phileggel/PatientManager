@@ -14,6 +14,7 @@ pub mod excel_codec;
 mod monthly_row;
 mod orchestrator;
 mod parser;
+mod row_gates;
 mod sqlx_uow;
 mod uow;
 

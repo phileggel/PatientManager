@@ -1,7 +1,7 @@
 # Contract — Excel Import
 
 > Domain: excel-import
-> Last updated by: excel-import spec, a row's patient name and its report (#789), 2026-11-28
+> Last updated by: excel-import spec, the months an import replaces or refuses (#865), 2026-12-12
 
 ## Commands
 
@@ -15,15 +15,15 @@ Parses the Excel file at the given path, which must be an existing `.xlsx` file 
 
 ---
 
-### `execute_excel_import` — R8, R9, R10, R15, R16, R17, R18, R19, R20, R24, R25, PRO-300, EXI-110, EXI-130, EXI-131, EXI-151, EXI-161, EXI-171, EXI-175, EXI-176, EXI-177, EXI-178, EXI-179, EXI-270, EXI-280, EXI-281, EXI-290
+### `execute_excel_import` — R8, R9, R10, R15, R16, R17, R18, R19, R20, R24, R25, PRO-300, EXI-110, EXI-130, EXI-131, EXI-151, EXI-161, EXI-162, EXI-171, EXI-172, EXI-175, EXI-176, EXI-177, EXI-178, EXI-179, EXI-270, EXI-280, EXI-281, EXI-282, EXI-290
 
-Executes the import from a previously parsed response. Resolves and creates patients (R8) and funds (R9). Selection is by sheet (EXI-270): the backend filters rows by `ExcelProcedure.sheet_month` equality against `selected_sheets`. For each selected sheet, checks blocking (R15) on the sheet's nominal month — a blocking status, or a procedure a fund payment line, a bank entry or a procedure refund names (EXI-161) — and lists the non-blocked months to replace (R16), neither under EXI-171; their procedures are deleted before any procedure is created, in one transaction with every other write (EXI-175). Before any write, a mapping naming a type that does not exist (deleted since, or never created) refuses the import, whatever rows use it (EXI-151). For each procedure row in a selected sheet, the orchestrator applies the execute-time validation gates before creation: `procedure_date` and `confirmed_payment_date` must parse (EXI-280), and `procedure_date.month` must equal the sheet's nominal month (EXI-281). Rows of a blocked month, then rows whose patient is not resolved, then those whose amount has no mapping, then those that fail a gate are added — one entry each, the first cause in that order — to `ImportExecutionResult.skipped_procedures` (EXI-290) with the source sheet, row number, and a typed reason (`SkipReason`); the import continues with the remaining rows. Accepted procedures are created in the correct initial status (R19) and patient tracking fields are updated (R18). Procedures whose `procedure_type_tmp_id` is absent from `procedure_type_mapping` are skipped and reported (R25); one mapped to `imported-from-excel` is created with the reserved `import-pdf` type (EXI-131). Returns a detailed result report (R20).
+Executes the import from a previously parsed response. Resolves and creates patients (R8) and funds (R9). Selection is by sheet (EXI-270): the backend filters rows by `ExcelProcedure.sheet_month` equality against `selected_sheets`. For each selected sheet, checks blocking (R15) on the sheet's nominal month — in the workbook's year, the one the greatest number of the parsed rows are dated in, selected or not, the latest on a tie (EXI-282): a blocking status, a procedure a fund payment line, a bank entry or a procedure refund names (EXI-161), or a written-off one (EXI-162) — and lists the non-blocked months to replace (R16), those no row was accepted for excepted (EXI-172); under EXI-171 no month is blocked or replaced; their procedures are deleted before any procedure is created, in one transaction with every other write (EXI-175). Before any write, a mapping naming a type that does not exist (deleted since, or never created) refuses the import, whatever rows use it (EXI-151). For each procedure row in a selected sheet, the orchestrator applies the execute-time validation gates before creation: `procedure_date` and `confirmed_payment_date` must parse (EXI-280), and `procedure_date` must fall in the sheet's nominal month of the workbook's year (EXI-281). Rows of a blocked month, then rows whose patient is not resolved, then those whose amount has no mapping, then those that fail a gate are added — one entry each, the first cause in that order — to `ImportExecutionResult.skipped_procedures` (EXI-290) with the source sheet, row number, and a typed reason (`SkipReason`); the import continues with the remaining rows. Accepted procedures are created in the correct initial status (R19) and patient tracking fields are updated (R18). Procedures whose `procedure_type_tmp_id` is absent from `procedure_type_mapping` are skipped and reported (R25); one mapped to `imported-from-excel` is created with the reserved `import-pdf` type (EXI-131). Returns a detailed result report (R20).
 
 > EXI-070: `parsed_data` and `procedure_type_mapping` come from the same parse.
 
 - **Args:** `parsed_data: ParseExcelResponse, procedure_type_mapping: Map<String, String>, selected_sheets: Vec<String>` — `selected_sheets` carries canonical sheet names (`"Jan"`, `"Fév"`, …) matching `ExcelProcedure.sheet_month`.
 - **Returns:** `ImportExecutionResult`
-- **Errors:** `ProcedureTypeNotFound { procedure_type_id }` — the mapping names a type that does not exist, deleted since or never created, whatever rows use it; the default type `imported-from-excel` is never refused (EXI-151); `PatientInvalid`, `FundInvalid` — the domain refused a patient or fund of the workbook (EXI-179); `ImportFailed` — catch-all, a read or a write failed. A skipped row is counted in `procedures_skipped`; one of a selected sheet also gets a `skipped_procedures` entry (EXI-290). On any of them nothing was written (EXI-175). A blocked month or a skipped row is no failure (EXI-176).
+- **Errors:** `ProcedureTypeNotFound { procedure_type_id }` — the mapping names a type that does not exist, deleted since or never created, whatever rows use it; the default type `imported-from-excel` is never refused (EXI-151); `PatientInvalid`, `FundInvalid` — the domain refused a patient or fund of the workbook (EXI-179); `ImportFailed` — catch-all, a read or a write failed. A skipped row is counted in `procedures_skipped`; one of a selected sheet also gets a `skipped_procedures` entry (EXI-290). On any of them nothing was written (EXI-175). A blocked month, a month with no accepted row or a skipped row is no failure (EXI-176).
 
 ---
 
@@ -139,6 +139,16 @@ struct SkippedRow {
     reason: SkipReason,
 }
 
+enum RefusedSheetReason {
+    MonthBlocked,               // EXI-160, EXI-161, EXI-162
+    NoAcceptedRow,              // EXI-172, EXI-171 included — only when the month is not blocked
+}
+
+struct RefusedSheet {
+    sheet: String,              // canonical sheet name, as in `ExcelProcedure.sheet_month`
+    reason: RefusedSheetReason,
+}
+
 // R20 — summary counters returned after execution
 struct ImportExecutionResult {
     patients_created: u32,
@@ -148,7 +158,8 @@ struct ImportExecutionResult {
     procedures_created: u32,
     procedures_skipped: u32,            // EXI-210 — execute-time skips only: unselected sheet; and, each also in skipped_procedures, blocked month, unresolved patient, unmapped amount (R25), date gates (EXI-280/281)
     procedures_deleted: u32,
-    blocked_months: Vec<String>,        // R15 — YYYY-MM format
+    months_imported: u32,               // EXI-210 — selected sheets whose month was imported
+    refused_sheets: Vec<RefusedSheet>,  // EXI-210 — every other selected sheet
     skipped_procedures: Vec<SkippedRow>, // EXI-290 — every skipped row of a selected sheet; merged with the parse's into EXI-220's report on screen today (#429) (reuses the EXI-220 SkippedRow shape)
 }
 
@@ -176,6 +187,7 @@ Each is raised after the commit, at most once per import; a failed import raises
 
 ## Changelog
 
+- 2026-12-12 — #865: `ImportExecutionResult.blocked_months` replaced by `months_imported` and `refused_sheets` (EXI-210); `execute_excel_import` blocks a month holding a write-off (EXI-162), keeps a month no row was accepted for (EXI-172), and reads every month in the workbook's year (EXI-281, EXI-282).
 - 2026-11-28 — #789: `parse_excel_file` matches a row's patient by its name, trimmed at its ends (EXI-031, EXI-080), and reports as `MissingPatientName` a whitespace-only name and an Excel-error name other than `#N/A`, on the monthly sheets (EXI-020A) and the `Patiente` sheet (EXI-020B). No signature or type change.
 - 2026-11-28 — #751: `parse_excel_file` reads a `CODE` cell's SSN once every whitespace is removed (EXI-030), and a row whose valid SSN no patient holds finds a patient with no SSN by name (EXI-031, EXI-032). No signature or type change.
 - 2026-11-21 — #706: `execute_excel_import` says the default type is never refused (EXI-151).

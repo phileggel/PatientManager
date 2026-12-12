@@ -32,7 +32,7 @@
   },
   "sheet_selection": {
     "title": "Select sheets to import",
-    "description": "Choose which sheets to import. Existing procedures for the corresponding months will be deleted and replaced. Months with procedures already reconciled or paid cannot be re-imported.",
+    "description": "Choose which sheets to import. Existing procedures for the corresponding months will be deleted and replaced. Months with procedures already reconciled, paid or written off cannot be re-imported.",
     "select_all": "Select all",
     "deselect_all": "Deselect all",
     "sheets_selected": "sheets selected",
@@ -54,6 +54,11 @@
   },
   "result": {
     "title": "Import completed successfully!",
+    "title_partial": "Import partially completed",
+    "title_none": "No month imported",
+    "months_imported": "Months imported",
+    "refused_month_blocked": "{{month}} refused: procedures already reconciled, paid or written off",
+    "refused_no_accepted_row": "{{month}} refused: no row accepted",
     "patients_processed": "Patients processed",
     "funds_processed": "Funds processed",
     "procedures_created": "Procedures created",
@@ -62,7 +67,6 @@
     "deleted_before_reimport_other": "{{count}} deleted before reimport",
     "skipped_one": "{{count}} skipped",
     "skipped_other": "{{count}} skipped",
-    "blocked_months_title": "Months not imported (procedures already reconciled or paid)",
     "view_report": "View import report"
   },
   "status": {
@@ -109,7 +113,7 @@
       "date_outside_sheet_month": "Procedure date {{date}} does not match the sheet month",
       "missing_date": "Missing date",
       "unmapped_amount": "No procedure type mapped to this amount",
-      "month_blocked": "Month {{month}} blocked: it holds a payment",
+      "month_blocked": "Month {{month}} blocked: it holds a payment or a written-off procedure",
       "patient_not_resolved": "Patient not found in the file"
     }
   }

@@ -161,7 +161,7 @@ any patient whose `latest_procedure_type` references this type has
 
 **PRO-342 — What a write-off keeps (backend)**: A written-off procedure still counts in the number of patients and of procedures, the billed total and the received total (PRO-060).
 
-**PRO-342A — A written-off procedure otherwise unchanged (backend)**: A write-off blocks no other action: a written-off procedure is matched to a fund payment or a direct payment, edited (PRO-250) and deleted (PRO-030) as it would be without it.
+**PRO-342A — A written-off procedure otherwise unchanged (backend)**: A write-off blocks no other action, except importing its month again (EXI-162): a written-off procedure is matched to a fund payment or a direct payment, edited (PRO-250) and deleted (PRO-030) as it would be without it.
 
 **PRO-342B — An edit keeps the write-off (backend)**: An edit never sets a write-off; one that leaves the procedure unpaid by PRO-330's statuses and awaiting more than 0 keeps it, a higher amount making the loss bigger (owner, 2026-12-12, #597).
 
@@ -253,7 +253,6 @@ Each example is a use case: what the user does, then what the user sees.
 ## Open Questions
 
 - [ ] PRO-340, PRO-060: a procedure in a paid status whose paid amount is below its billed amount (an `ImportFundPaid` paid in part) counts in the awaited total but cannot be written off — with the owner, #597.
-- [ ] PRO-340, EXI-170: re-importing a month's Excel sheet deletes its procedures that are not blocked, a written-off one included, so its write-off is lost — with the owner, #597.
 - [ ] PRO-060, PRO-331: the code counts a procedure with a paid status but no `paid_amount` as received in full, while PRO-331 counts it as 0 received — #379, with the owner.
 - [ ] PRO-230: the code has a positive-billed-amount guard the rule does not state — #379, with the owner.
 - [ ] PRO-250: an edit takes `payment_status` and the payment fields as sent, so it can move a procedure that is not blocked to any status, past the transitions other features own — #379, with the owner.

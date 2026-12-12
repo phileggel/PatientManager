@@ -5,11 +5,11 @@ use crate::context::fund::{FundService, MockFundRepository};
 use crate::context::patient::{MockPatientRepository, PatientService};
 use crate::context::procedure::{
     MockProcedureRefundRepository, MockProcedureRepository, MockProcedureTypeRepository,
-    ProcedureService,
+    ProcedureService, ProcedureType,
 };
 use crate::shared::event_bus::EventBus;
 use crate::use_cases::excel_import::excel_codec::{
-    ExcelFund, ExcelPatient, ExcelProcedure, ParsingIssues,
+    ExcelFund, ExcelPatient, ExcelProcedure, ParsingIssues, SkipReason, SkippedRow,
 };
 use crate::use_cases::excel_import::uow::{ExcelImportOperation, ExcelImportUnitOfWork};
 use crate::use_cases::procedure_orchestration::ProcedureOrchestrationService;
@@ -189,6 +189,13 @@ fn make_orchestrator(mocks: OrchestratorMocks) -> ExcelImportOrchestrator {
     )
 }
 
+fn refused(sheet: &str, reason: RefusedSheetReason) -> Vec<RefusedSheet> {
+    vec![RefusedSheet {
+        sheet: sheet.to_string(),
+        reason,
+    }]
+}
+
 fn empty_parse_result() -> ParseExcelResponse {
     ParseExcelResponse {
         patients: vec![],
@@ -217,7 +224,8 @@ async fn execute_import_empty_input_returns_all_zeros() {
     assert_eq!(result.funds_reused, 0);
     assert_eq!(result.procedures_created, 0);
     assert_eq!(result.procedures_skipped, 0);
-    assert!(result.blocked_months.is_empty());
+    assert_eq!(result.months_imported, 0);
+    assert!(result.refused_sheets.is_empty());
 }
 
 #[tokio::test]
@@ -399,7 +407,7 @@ async fn execute_import_skips_blocked_month() {
 
     // A well-formed procedure anchors workbook_year so block-check runs.
     // The procedure itself gets filtered at step 1 (Jan not in allowed_sheets
-    // because blocked) — only blocked_months is asserted here.
+    // because blocked) — only refused_sheets is asserted here.
     let mut parse_result = empty_parse_result();
     parse_result.procedures = vec![ExcelProcedure {
         patient_temp_id: "tmp-anchor".to_string(),
@@ -424,7 +432,11 @@ async fn execute_import_skips_blocked_month() {
         .await
         .unwrap();
 
-    assert_eq!(result.blocked_months, vec!["2026-01"]);
+    assert_eq!(result.months_imported, 0);
+    assert_eq!(
+        result.refused_sheets,
+        refused("Jan", RefusedSheetReason::MonthBlocked)
+    );
 }
 
 /// EXI-160: a row that would otherwise be imported (known patient, mapped type,
@@ -489,7 +501,11 @@ async fn debt_031_a_blocked_month_is_neither_deleted_nor_recreated() {
         .await
         .unwrap();
 
-    assert_eq!(result.blocked_months, vec!["2026-01"]);
+    assert_eq!(result.months_imported, 0);
+    assert_eq!(
+        result.refused_sheets,
+        refused("Jan", RefusedSheetReason::MonthBlocked)
+    );
     assert_eq!(result.procedures_deleted, 0);
     assert_eq!(result.procedures_created, 0);
     let writes = writes.lock().unwrap();
@@ -561,45 +577,6 @@ async fn execute_import_creates_new_fund_when_not_found() {
 
     assert_eq!(result.funds_created, 1);
     assert_eq!(result.funds_reused, 0);
-}
-
-#[tokio::test]
-async fn execute_import_allowed_month_deletes_procedures() {
-    let mut proc_repo = MockProcedureRepository::new();
-    proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
-
-    // A well-formed procedure anchors workbook_year so block + delete runs.
-    // The procedure gets filtered at step 4 (no matching patient in map) —
-    // only blocked_months + procedures_deleted are asserted here.
-    let mut parse_result = empty_parse_result();
-    parse_result.procedures = vec![ExcelProcedure {
-        patient_temp_id: "tmp-anchor".to_string(),
-        fund_temp_id: None,
-        procedure_type_tmp_id: "type-anchor".to_string(),
-        amount: 0,
-        procedure_date: "2026-02-15".to_string(),
-        sheet_month: "Fév".to_string(),
-        payment_method: None,
-        confirmed_payment_date: None,
-        paid_amount: None,
-        awaited_amount: None,
-        source_row: 2,
-    }];
-
-    let orchestrator = make_orchestrator(OrchestratorMocks {
-        proc_repo,
-        deleted_per_month: 3,
-        ..Default::default()
-    });
-    let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec!["Fév".to_string()])
-        .await
-        .unwrap();
-
-    assert!(result.blocked_months.is_empty());
-    assert_eq!(result.procedures_deleted, 3);
 }
 
 #[tokio::test]
@@ -1494,7 +1471,7 @@ async fn exi_290_skipped_procedures_count_covers_all_gate_failures() {
 /// derive a workbook year. Block + delete steps must be entirely skipped
 /// (no call to `has_blocking_procedures_in_month`, no month cleared),
 /// the import must return successfully with `procedures_created = 0` and
-/// `blocked_months = []`, and every row must appear in `skipped_procedures`.
+/// the sheet refused for no accepted row (EXI-171), and every row must appear in `skipped_procedures`.
 #[tokio::test]
 async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_report() {
     let mut patient_repo = MockPatientRepository::new();
@@ -1569,7 +1546,10 @@ async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_repo
         .unwrap();
 
     assert_eq!(result.procedures_created, 0);
-    assert!(result.blocked_months.is_empty());
+    assert_eq!(
+        result.refused_sheets,
+        refused("Jan", RefusedSheetReason::NoAcceptedRow)
+    );
     // All rows must be in skipped_procedures (EXI-280 date parse failures).
     assert_eq!(result.skipped_procedures.len(), 2);
     let writes = writes.lock().unwrap();
@@ -1602,7 +1582,10 @@ async fn empty_workbook_no_procedures_skips_block_delete_returns_zeros() {
         .unwrap();
 
     assert_eq!(result.procedures_created, 0);
-    assert!(result.blocked_months.is_empty());
+    assert_eq!(
+        result.refused_sheets,
+        refused("Jan", RefusedSheetReason::NoAcceptedRow)
+    );
     assert!(result.skipped_procedures.is_empty());
     let writes = writes.lock().unwrap();
     assert!(writes.months_cleared.is_empty());
@@ -1814,23 +1797,26 @@ async fn execute_import_has_blocking_db_error_returns_import_failed() {
 }
 
 #[tokio::test]
-async fn execute_import_month_clearing_error_returns_import_failed() {
-    let mut proc_repo = MockProcedureRepository::new();
-    proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+async fn execute_import_write_error_returns_import_failed() {
+    let mut fund_repo = MockFundRepository::new();
+    fund_repo
+        .expect_find_fund_by_identifier()
+        .returning(|_| Ok(None));
+    let mut parse_result = empty_parse_result();
+    parse_result.funds = vec![ExcelFund {
+        temp_id: "fund-tmp-1".to_string(),
+        fund_identifier: "59".to_string(),
+        fund_name: "CPAM 59".to_string(),
+        fund_address: None,
+    }];
 
     let orchestrator = make_orchestrator(OrchestratorMocks {
-        proc_repo,
+        fund_repo,
         writes_fail: true,
         ..Default::default()
     });
     let err = orchestrator
-        .execute_import(
-            parse_result_with_january_anchor(),
-            HashMap::new(),
-            vec!["Jan".to_string()],
-        )
+        .execute_import(parse_result, HashMap::new(), vec![])
         .await
         .unwrap_err();
     assert_eq!(err, ExcelImportError::ImportFailed);

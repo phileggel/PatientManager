@@ -31,6 +31,23 @@ impl From<ParsedExcelData> for ParseExcelResponse {
     }
 }
 
+/// Why the month of a selected sheet was not imported (EXI-210).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub enum RefusedSheetReason {
+    /// It holds a payment, a write-off or a blocking status (EXI-160 to EXI-162).
+    MonthBlocked,
+    /// No row of the sheet was accepted (EXI-172).
+    NoAcceptedRow,
+}
+
+/// A selected sheet whose month was not imported.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct RefusedSheet {
+    /// Canonical sheet name, as in `ExcelProcedure.sheet_month`.
+    pub sheet: String,
+    pub reason: RefusedSheetReason,
+}
+
 /// Result of a completed Excel import execution
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ImportExecutionResult {
@@ -44,8 +61,10 @@ pub struct ImportExecutionResult {
     /// `skipped_procedures` below.
     pub procedures_skipped: u32,
     pub procedures_deleted: u32,
-    /// Months (YYYY-MM) that were blocked: they hold a procedure with a blocking status (EXI-160), or one a fund payment line, a bank entry or a procedure refund names (EXI-161).
-    pub blocked_months: Vec<String>,
+    /// EXI-210 — the selected sheets whose month was imported.
+    pub months_imported: u32,
+    /// EXI-210 — every other selected sheet, with why its month was left as it was.
+    pub refused_sheets: Vec<RefusedSheet>,
     /// EXI-290 — every skipped row of a selected sheet (the EXI-220 `SkippedRow`
     /// shape): source sheet name, 1-based row number and a typed reason.
     pub skipped_procedures: Vec<SkippedRow>,

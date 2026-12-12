@@ -10,6 +10,7 @@ import { executeExcelImport, parseExcelFile } from "../api/gateway";
 import { deriveProcedureMappings } from "../shared/mappings";
 import { formatExcelImportError, formatImportFailure } from "../shared/presenter";
 import { ImportErrorBanner } from "./components/ImportErrorBanner";
+import { ImportResultBanner } from "./components/ImportResultBanner";
 import { ParsingReportModal } from "./components/ParsingReportModal";
 import { ProcedureTypeMappingStep } from "./components/ProcedureTypeMappingStep";
 import { ProgressIndicator } from "./components/ProgressIndicator";
@@ -265,64 +266,7 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
 
         {currentStep === "complete" && importResult && (
           <div className="space-y-4">
-            <div className="p-4 bg-m3-tertiary-container/20 rounded-xl">
-              <p className="font-medium text-m3-on-tertiary-container">{t("result.title")}</p>
-              <div className="mt-4 grid grid-cols-3 gap-4">
-                <div>
-                  <p className="text-sm text-neutral-70">{t("result.patients_processed")}</p>
-                  <p className="text-2xl font-bold text-m3-primary">
-                    {importResult.patients_created + importResult.patients_reused}
-                  </p>
-                  <p className="text-xs text-neutral-50">
-                    {t("result.created_reused", {
-                      created: importResult.patients_created,
-                      reused: importResult.patients_reused,
-                    })}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-neutral-70">{t("result.funds_processed")}</p>
-                  <p className="text-2xl font-bold text-m3-primary">
-                    {importResult.funds_created + importResult.funds_reused}
-                  </p>
-                  <p className="text-xs text-neutral-50">
-                    {t("result.created_reused", {
-                      created: importResult.funds_created,
-                      reused: importResult.funds_reused,
-                    })}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-neutral-70">{t("result.procedures_created")}</p>
-                  <p className="text-2xl font-bold text-m3-primary">
-                    {importResult.procedures_created}
-                  </p>
-                  {importResult.procedures_deleted > 0 && (
-                    <p className="text-xs text-neutral-50">
-                      {t("result.deleted_before_reimport", {
-                        count: importResult.procedures_deleted,
-                      })}
-                    </p>
-                  )}
-                  {importResult.procedures_skipped > 0 && (
-                    <p className="text-xs text-neutral-50">
-                      {t("result.skipped", { count: importResult.procedures_skipped })}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {importResult.blocked_months.length > 0 && (
-              <div className="p-4 bg-m3-secondary-container/20 rounded-xl">
-                <p className="font-medium text-m3-on-secondary-container">
-                  {t("result.blocked_months_title")}
-                </p>
-                <p className="text-sm text-m3-on-secondary-container/80 mt-1">
-                  {importResult.blocked_months.join(", ")}
-                </p>
-              </div>
-            )}
+            <ImportResultBanner result={importResult} />
 
             {parsed && (
               <div className="flex gap-2">

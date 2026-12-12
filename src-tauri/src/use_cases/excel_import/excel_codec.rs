@@ -44,10 +44,10 @@ pub const MONTHLY_SHEET_VARIATIONS: &[(&str, &[&str])] = &[
 
 /// Canonical sheet name → 1-based month ordinal. Matches the canonical
 /// entries in `MONTHLY_SHEET_VARIATIONS`. EXI-281 uses this to validate
-/// that `procedure_date.month()` equals the source sheet's nominal month.
+/// that a `procedure_date` falls in the source sheet's nominal month.
 ///
 /// Cross-language mirror: the frontend keeps the same 12 entries at
-/// `src/features/excel-import/shared/sheetOrder.ts`. Keep both aligned.
+/// `src/features/excel-import/shared/sheets.ts`. Keep both aligned.
 pub const CANONICAL_SHEET_MONTH: &[(&str, u32)] = &[
     ("Jan", 1),
     ("Fév", 2),
@@ -202,7 +202,7 @@ pub enum SkipReason {
     },
     /// EXI-281 (defensive) — the sheet name maps to no nominal month.
     UnknownSheetName,
-    /// EXI-281 — procedure_date's month differs from the sheet's nominal month.
+    /// EXI-281 — `procedure_date` is not in the sheet's nominal month of the workbook's year.
     DateOutsideSheetMonth {
         date: String,
     },

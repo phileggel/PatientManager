@@ -398,8 +398,9 @@ impl ProcedureService {
     }
 
     /// Check if a month (YYYY-MM) has a procedure with a blocking status
-    /// (`ProcedureStatus::is_blocking`, EXI-160) or named by a fund payment line, a bank
-    /// entry or a procedure refund (EXI-161), which prevents its re-import.
+    /// (`ProcedureStatus::is_blocking`, EXI-160), named by a fund payment line, a bank
+    /// entry or a procedure refund (EXI-161), or written off (EXI-162), which prevents its
+    /// re-import.
     pub async fn has_blocking_procedures_in_month(&self, month: &str) -> anyhow::Result<bool> {
         self.repository
             .has_blocking_procedures_in_month(month)

@@ -2162,9 +2162,13 @@ export type ImportExecutionResult = { patients_created: number; patients_reused:
  */
 procedures_skipped: number; procedures_deleted: number; 
 /**
- * Months (YYYY-MM) that were blocked: they hold a procedure with a blocking status (EXI-160), or one a fund payment line, a bank entry or a procedure refund names (EXI-161).
+ * EXI-210 — the selected sheets whose month was imported.
  */
-blocked_months: string[]; 
+months_imported: number; 
+/**
+ * EXI-210 — every other selected sheet, with why its month was left as it was.
+ */
+refused_sheets: RefusedSheet[]; 
 /**
  * EXI-290 — every skipped row of a selected sheet (the EXI-220 `SkippedRow`
  * shape): source sheet name, 1-based row number and a typed reason.
@@ -2874,6 +2878,26 @@ export type ReconciliationResult = {
  */
 matches: ReconciliationMatch[] }
 /**
+ * A selected sheet whose month was not imported.
+ */
+export type RefusedSheet = { 
+/**
+ * Canonical sheet name, as in `ExcelProcedure.sheet_month`.
+ */
+sheet: string; reason: RefusedSheetReason }
+/**
+ * Why the month of a selected sheet was not imported (EXI-210).
+ */
+export type RefusedSheetReason = 
+/**
+ * It holds a payment, a write-off or a blocking status (EXI-160 to EXI-162).
+ */
+"MonthBlocked" | 
+/**
+ * No row of the sheet was accepted (EXI-172).
+ */
+"NoAcceptedRow"
+/**
  * Payload assembled by the frontend when the practitioner clicks Report.
  * 
  * All strings are pre-resolved: labels are already translated, dates are
@@ -3003,7 +3027,7 @@ export type SkipReason =
  */
 { code: "UnknownSheetName" } | 
 /**
- * EXI-281 — procedure_date's month differs from the sheet's nominal month.
+ * EXI-281 — `procedure_date` is not in the sheet's nominal month of the workbook's year.
  */
 { code: "DateOutsideSheetMonth"; date: string } | 
 /**
