@@ -2,7 +2,7 @@
 
 ## Translation file structure
 
-Translation files live in `src/i18n/locales/{en,fr}/` (F0's gold layout moves them under `infra/i18n/`), one JSON file per domain (`common.json`, `bank.json`).
+Translation files live in `src/i18n/locales/{en,fr}/` (the gold layout, FE-1, moves them under `infra/i18n/`), one JSON file per domain (`common.json`, `bank.json`).
 
 ## What must be translated
 
