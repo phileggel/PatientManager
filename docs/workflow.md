@@ -30,9 +30,9 @@ A design proposal names the existing screens that do the same thing and takes th
 
 ## Ending a batch
 
-`/app:run-batch` ends it. Before a release, the previous batch end must have its audit. The owner
-may declare an emergency release in chat; it goes out without one, and the next batch's audit
-covers it and says so (owner, 2026-11-22, #749).
+`/app:run-batch` ends it. The agent offers a release (`/app:release`) when a `feat` or a `fix` waits and the last release is a week old,
+at once for a hotfix; the owner says go (owner, 2026-12-13). The last batch end must have its audit first. The owner may
+declare an emergency release in chat: the next batch's audit covers it and says so (owner, 2026-11-22, #749).
 
 ## The harness
 
@@ -44,7 +44,7 @@ seen in tauri-ci or daneel as an issue there (owner, #821, #879). Beside the loo
 - **Lint, format, types, build** — `scripts/check.py`, every PR.
 - **Core without the desktop shell** — `scripts/core-without-tauri.sh`, when the backend
   changes: the crate builds with no Tauri dependency (B47).
-- **Architecture rules A8 and A10**, this project's own — `scripts/arch-check.py`; **the common rules a script decides** — daneel's `checks` action (job `Common rules`), its settings in `.claude/daneel.json`; locally `/app:run-entry` runs it after the harness, no hook does.
+- **Architecture rule A8**, this project's own — `scripts/arch-check.py`; **the common rules a script decides** — daneel's `checks` action (job `Common rules`), its settings in `.claude/daneel.json`; locally `/app:run-entry` runs it after the harness, no hook does.
 - **Doc map and rule homes** — `scripts/rule-homes.py`: every Markdown file in a
   location of `docs/README.md`, every rule ID defined once.
 - **Guide ceilings** (owner, 2026-10-11) — the guides are `CLAUDE.md`, this document,
@@ -71,7 +71,7 @@ seen in tauri-ci or daneel as an issue there (owner, #821, #879). Beside the loo
 ## Reviewers
 
 - The lanes `contract`, `adr` and `guides` run locally before the first push, never in
-  CI whatever `loop.md` § 5 says; the release sweep reads the batch's documents (owner, 2026-11-14, #677).
+  CI whatever `loop.md` § 5 says; the batch sweep reads the batch's documents (owner, 2026-11-14, #677).
 - No lane runs for non-guide documents; a green CI needs no local code lane. In CI a lane reviews
   a PR once (`loop.md` § 5; owner, 2026-11-16, #691).
 - A "not a finding" rule, and a rule for what CI found and the local run missed, go in the

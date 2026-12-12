@@ -12,14 +12,14 @@ Vitest and React Testing Library.
 
 ### Mocking gateway modules
 
-Except TE-3: a test also mocks the snackbar store, with the gateway. A rendered `ui/` component is never mocked (TE-14; owner, 2026-12-05, #820); `just arch-check` A10 sees a mock of its folder, which the common check does not.
+Except TE-3: a test also mocks the snackbar's `toastService`, with the gateway: its file, never its folder, which holds a component (TE-14).
 
 ```ts
 // Before the hook under test is imported (TE-14); hoisted, because a test reads it.
 const mockToastShow = vi.hoisted(() => vi.fn());
 
 vi.mock("../gateway", () => ({ fetchItems: vi.fn() }));
-vi.mock("@/ui/components/snackbar", () => ({
+vi.mock("@/ui/components/snackbar/toastService", () => ({
   toastService: { show: mockToastShow },
 }));
 

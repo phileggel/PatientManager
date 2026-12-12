@@ -22,7 +22,7 @@ check:
 check-full:
     python3 scripts/check.py
 
-# What a release runs locally before its hand-over (`docs/workflow.md` § Ending a batch)
+# What /app:release runs before it cuts the release
 release-check:
     python3 scripts/check.py --strict
 
@@ -61,7 +61,7 @@ privacy-check:
 _used RECIPE:
     @python3 scripts/usage_log.py used {{RECIPE}}
 
-# Architecture rules A8 and A10, the project's own (scripts/arch-check.py); --write-allowlist only lowers the frozen debt
+# Architecture rule A8, the project's own (scripts/arch-check.py); --write-allowlist only lowers the frozen debt
 arch-check *ARGS:
     python3 scripts/arch-check.py {{ARGS}}
 

@@ -12,8 +12,6 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 
 ## Data
 
-**F6** — Except FE-12, until phileggel/daneel#246 states it (owner, 2026-12-12): the reference lists live in the shared cache; any other read is direct, limited to what the view shows; both follow the backend's events, except a form being filled in, which keeps the values it opened with.
-
 **F28** — The cache is the Zustand store of `src/infra/cache/`: `sync.ts` fills it at start and refreshes it on the backend's events. No server-state library (TanStack Query, SWR): one user, one process and an in-process backend leave nothing to revalidate. A widget's own runtime state stays with it (`ui/components/snackbar/`). A hook that starts with a `commands.*` call or a `listen()` wraps it in try/catch, logging through `@/infra/logger`, so that a test without the Tauri runtime leaks no rejection.
 
 **F20** — `listen()` races with the cleanup FE-14 asks for (React StrictMode runs an effect twice): guard it with a `cancelled` flag and, if the cleanup ran first, call at once the unlisten it resolves to.
@@ -23,8 +21,6 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 **F25** — An item of a navigable list (an account's row, a transaction's) takes an `id` too (FE-19): `aria-labelledby` and the E2E tests (E1–E4) rely on them.
 
 ## Errors and forms
-
-**F27** — Except FE-11: a hook may send a refusal to the snackbar itself, its text translated from the presenter's key, instead of keeping it as state.
 
 **F30** — A form F30 lists as moved MUST NOT judge its own fields (owner, 2026-10-18; this rule owns the list, each slice adding its forms): `ProcedureFormModal`, `CreatePatientForm`, `SplitEditor`, `AddBankTransferModal`, `EditBankTransferModal`, `AddFundPaymentPanel`, `EditFundPaymentModal`, `RecordOverpaymentModal`. Its Submit is enabled while not saving — except a bank entry window's, off while nothing is ticked (#642) — and sends the form as it is; the backend refuses every invalid field at once (`docs/error-model.md`, `{Aggregate}Invalid { reasons }`); FE-11's layers run per reason, each message in red under its field, cleared once that field is edited. An edit that changes nothing is answered unchanged by the backend. Client-side validation in a form not yet moved follows them too: typed errors with `code` fields, presenter keys, messages under the fields.
 
@@ -42,6 +38,7 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 **F2** — FE-1.
 **F3** — FE-6.
 **F4** — FE-1.
+**F6** — FE-12.
 **F7** — FE-15.
 **F9** — FE-14.
 **F10** — FE-9.
@@ -55,6 +52,7 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 **F23** — FE-4.
 **F24** — FE-17.
 **F26** — FE-3.
+**F27** — FE-11.
 **F29** — FE-7.
 **F31** — FE-23.
 **F32** — FE-20.

@@ -55,7 +55,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: lanes
-        uses: phileggel/daneel/plugins/app/actions/lanes@55984f97cd2039c53631344d0955e0bfd3c6586d  # app--v0.24.0
+        uses: phileggel/daneel/plugins/app/actions/lanes@086fcfb9c08f7dc0751de2694961f7350aeb8db0  # app--v0.25.0
 
   checks:
     name: Common rules
@@ -67,7 +67,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: phileggel/daneel/plugins/app/actions/checks@55984f97cd2039c53631344d0955e0bfd3c6586d  # app--v0.24.0
+      - uses: phileggel/daneel/plugins/app/actions/checks@086fcfb9c08f7dc0751de2694961f7350aeb8db0  # app--v0.25.0
 
   review:
     name: reviewer-${{ matrix.lane }}
@@ -94,7 +94,7 @@ jobs:
           fetch-depth: 0
           # The session reads untrusted diff content: no job token may sit in .git/config.
           persist-credentials: false
-      - uses: phileggel/daneel/plugins/app/actions/review@55984f97cd2039c53631344d0955e0bfd3c6586d  # app--v0.24.0
+      - uses: phileggel/daneel/plugins/app/actions/review@086fcfb9c08f7dc0751de2694961f7350aeb8db0  # app--v0.25.0
         if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
         with:
           lane: ${{ matrix.lane }}

@@ -36,7 +36,7 @@ Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A 
 
 **B27** — An identifier known only at run time is wrapped in `AssertSqlSafe`, never built from user input (BE-25). `just clean-db` wipes and re-migrates the dev database.
 
-**B49** — A migration is reviewed in the range that adds it (the branch, or a release sweep's tag range); one already merged is not judged again (owner, 2026-10-10).
+**B49** — A migration is reviewed in the range that adds it (the branch, or a batch sweep's tag range); one already merged is not judged again (owner, 2026-10-10).
 
 **B50** — The repair BE-27 asks for is a `PreMigrationStep` (`shared/infrastructure/db.rs`): it repairs the rows, or logs, before the migration runs, which rows would fail and why, within B44.
 
