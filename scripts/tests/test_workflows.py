@@ -1,5 +1,6 @@
 """Tests on the GitHub workflows' text — run with `just test-scripts`."""
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -60,6 +61,23 @@ class DescriptionCheck(unittest.TestCase):
             "      - uses: actions/checkout@abc\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n",
             CHECKS_OUT_THE_BASE,
         )
+
+
+class DaneelPins(unittest.TestCase):
+    REVIEW = (WORKFLOWS / "review.yml").read_text(encoding="utf-8")
+
+    def test_872_the_daneel_actions_share_one_release_the_plugins_one(self):
+        """The reviewers, the checks and the agent's own plugins read the same rules."""
+        pins = re.findall(r"uses: phileggel/daneel/plugins/app/actions/(\w+)@([0-9a-f]{40})  # (\S+)", self.REVIEW)
+        self.assertEqual({action for action, _, _ in pins}, {"lanes", "review", "checks"})
+        self.assertEqual(len({commit for _, commit, _ in pins}), 1)
+        settings = json.loads((WORKFLOWS.parents[1] / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        self.assertEqual({tag for _, _, tag in pins}, {settings["extraKnownMarketplaces"]["daneel"]["source"]["ref"]})
+
+    def test_872_the_common_rules_are_a_required_check(self):
+        required = json.loads((WORKFLOWS.parents[1] / "required-checks.json").read_text(encoding="utf-8"))["checks"]
+        self.assertIn("Common rules", required)
+        self.assertRegex(self.REVIEW, r"(?m)^  checks:\n    name: Common rules$")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 
 ## Gold Layout
 
-**F0** — The frontend source tree MUST follow this layout (existing code: `loop.md` § 6). Four buckets (`features/`, `shell/`, `ui/`, `infra/`) follow F28; the framework folders (`assets/`, `styles/`, `public/`) and the root singletons (`App.tsx` — the provider tree —, `router.tsx`, `main.tsx`, `bindings.ts`) sit outside them. `shell/AppShell.tsx` is the layout chrome. No `application/domain/infrastructure` trio: frontend features are UI surfaces, not bounded contexts (F26).
+**F0** — The frontend source tree MUST follow this layout (existing code: `loop.md` § 6). Four buckets (`features/`, `shell/`, `ui/`, `infra/`) follow F28; the framework folders (`assets/`, `styles/`, `public/`) and the root singletons (`App.tsx` — the provider tree —, `router.tsx`, `main.tsx`, `bindings.ts`) sit outside them. `shell/AppShell.tsx` is the layout chrome. No `application/domain/infrastructure` trio: frontend features are UI surfaces, not bounded contexts (F28).
 
 ```
 src/
@@ -80,7 +80,7 @@ Stateful UI state has three legitimate homes, distinguished by scope:
 
 No server-state library (TanStack Query, SWR): one user, one process and an in-process backend leave no cache to revalidate, so a Zustand store is the whole mechanism.
 
-The shared cache is seeded by initial fetches and updated via Tauri events. Cross-feature reads of the shared cache MUST go through each feature's own gateway (which reads selectors from the cache); direct cross-feature store imports remain a SHOULD-NOT per **F26**.
+The shared cache is seeded by initial fetches and updated via Tauri events. A feature reads the shared cache through its own gateway (which reads selectors from the cache), never through another feature's (**F26**).
 
 Widget-local runtime state (snackbar internals) stays with its widget in `ui/components/`; app-wide singletons belong in `infra/`.
 
@@ -138,17 +138,15 @@ Widget-local runtime state (snackbar internals) stays with its widget in `ui/com
 
 **F32** — A submit button outside its `<form>` (a `Dialog` or `ModalContainer` footer) MUST name it with `form="<form id>"`: without it a click submits nothing (owner, 2026-12-05, #808, #819; `just arch-check` A9).
 
-**F25** — Primary interactive elements MUST render a stable `id` attribute: `aria-labelledby` and the E2E tests (E1–E4) rely on it.
+**F25** — Every interactive element MUST render a stable `id` attribute, even when its screen has only one: `aria-labelledby` and the E2E tests (E1–E4) rely on it.
 
-Scope (mandatory):
+Scope, at least:
 
 - Buttons, inputs, selects, textareas, switches, checkboxes
 - Dialogs and modal containers
 - List items in a navigable list (e.g. account row, transaction row)
 
 Convention: `{feature}-{component}-{role}` in kebab-case — e.g. `account-list-item-edit`, `add-transaction-dialog`, `search-input`. The `{role}` segment disambiguates multiple interactive elements within a component (e.g. `account-list-item-edit` vs `account-list-item-delete`).
-
-Page-level / shell-level containers (single instance per route) MAY skip the rule — there's no ambiguity for a singleton. The mandate kicks in once a component is instantiated more than once or has multiple interactive children.
 
 ## Logging
 
@@ -287,13 +285,12 @@ useEffect(() => {
 The only authorised cross-feature navigation wiring points are:
 
 - `router.tsx` — registers page-level components (single wiring point)
-- Shell features (`shell/`) — may import modal components they own and host
+- Shell features (`shell/`) — may import the modals they host, their own or a feature's (F26)
 
 ## Cross-feature imports
 
-**F26** — Cross-feature imports are evaluated by what is imported, not by the fact of crossing:
+**F26** — A feature MUST NOT import from a sibling feature, whatever the piece: a hook, a store, a type, a pure function or a component (`just arch-check` A2; the imports of today are frozen). What needs to be shared moves:
 
-- **Primitive imports are fine.** Types, pure functions and presentational components MAY be imported across feature boundaries: they are shared primitives, not behaviour coupling.
-- **Behaviour imports are a code smell.** A hook or store imported from another feature couples the two features behaviourally and typically signals one of: wrong feature boundary, missing shared layer, or a piece of behaviour that should be promoted (see destinations below). Treat the import as SHOULD-NOT and prefer promotion when it appears twice.
-
-Promotion destinations (see F28): generic UI hooks → `ui/hooks/`; app-wide stores → `infra/cache/` (BE/FE data) or `infra/settings/` (FE prefs); cross-cutting platform adapters → `infra/`.
+- a generic piece goes to its bucket (F28): a widget, a formatter or a hook to `ui/`, an app-wide store or a platform adapter to `infra/`;
+- a type, a presenter or a component that speaks of the domain, needed by two features, means they are one feature: merge or re-cut them;
+- a modal several features open stays in its feature, and the shell mounts it.

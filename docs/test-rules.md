@@ -2,13 +2,13 @@
 
 ## Overview
 
-| Tier                    | What                         | Location                                                     | Mocks?                        |
-| ----------------------- | ---------------------------- | ------------------------------------------------------------ | ----------------------------- |
-| Frontend                | Component and hook behavior  | colocated `*.test.ts(x)` next to the file                    | Gateway and snackbar store    |
-| BE Tier 1 — Unit        | Service / orchestrator logic | inline `#[cfg(test)] mod tests` in the same `.rs` file       | All deps mocked (mockall)     |
-| BE Tier 2 — Repository  | SQL queries and persistence  | inline `#[cfg(test)] mod tests` in the repository `.rs` file | None — real in-memory SQLite  |
-| BE Tier 3 — Integration | Spec-driven end-to-end flows | `src-tauri/tests/` (separate binary)                         | None — real services + SQLite |
-| Tier 4 — E2E            | WebDriver UI flows           | `e2e-rules.md` (ephemeral DB, B36)                           | None                          |
+| Tier                    | What                         | Location                                  | Mocks?                        |
+| ----------------------- | ---------------------------- | ----------------------------------------- | ----------------------------- |
+| Frontend                | Component and hook behavior  | colocated `*.test.ts(x)` next to the file | Gateway and snackbar store    |
+| BE Tier 1 — Unit        | Domain and service logic     | sibling `<file>_tests.rs`                 | At a boundary only (Tier 1)   |
+| BE Tier 2 — Repository  | SQL queries and persistence  | sibling `<file>_tests.rs`                 | None — real in-memory SQLite  |
+| BE Tier 3 — Integration | Spec-driven end-to-end flows | `src-tauri/tests/` (separate binary)      | None — real services + SQLite |
+| Tier 4 — E2E            | WebDriver UI flows           | `e2e-rules.md` (ephemeral DB, B36)        | None                          |
 
 Nothing is run by hand before a commit: the hooks run the fast checks, the tests are CI's
 (`docs/workflow.md` § The harness); `just harness` runs them locally. One test while working takes the runner's filter, which no recipe has:
@@ -160,11 +160,17 @@ expect(gateway.deleteItem).not.toHaveBeenCalled();
 
 In a test, an `expect` or `unwrap` binds its value before the assertion that reads it, never inside `assert_eq!` (owner, 2026-11-28, #785).
 
-### Tier 1 — Unit tests (mock dependencies)
+**Where a file's tests sit (Tiers 1 and 2):** in a sibling `<file>_tests.rs` (`mod_tests.rs` for `mod.rs`), declared at the end of the file so that they reach its private items; except an inline `mod tests { … }` written before this rule, which stays until its file is split.
 
-**Location:** inline `#[cfg(test)] mod tests { ... }` at the bottom of service and orchestrator files.
+```rust
+#[cfg(test)]
+#[path = "item_service_tests.rs"]
+mod tests;
+```
 
-**Purpose:** Test business logic in isolation. Every external dependency is mocked.
+### Tier 1 — Unit tests
+
+**Purpose:** Test business logic. A mock stands at a boundary only: a repository trait, the clock, the network, the file system. The domain and the services are never mocked: what several services do together is a Tier 3 test.
 
 **Use mockall** (`#[cfg_attr(test, mockall::automock)]` on the trait):
 
@@ -190,41 +196,35 @@ async fn test_create_item_success() {
 - Service logic: correct values returned, correct state transitions
 - Error propagation: repository failures bubble up correctly
 - Domain factory methods: validation rules enforced (`new()`, `with_id()`)
-- Orchestrator flows: correct sequence of service calls, correct field values set
 
 ---
 
 ### Tier 2 — Repository tests (real SQLite)
 
-**Location:** inline `#[cfg(test)] mod tests { ... }` at the bottom of repository files.
-
 **Purpose:** Verify SQL queries and persistence behavior. No mocking — uses a real in-memory `SqlitePool` with migrations applied.
 
 ```rust
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use super::*;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
-    async fn make_pool() -> SqlitePool {
-        let opts = SqliteConnectOptions::new().in_memory(true).foreign_keys(false);
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
-            .connect_with(opts)
-            .await
-            .unwrap();
-        sqlx::migrate!("./migrations").run(&pool).await.unwrap();
-        pool
-    }
+async fn make_pool() -> SqlitePool {
+    let opts = SqliteConnectOptions::new().in_memory(true).foreign_keys(false);
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(opts)
+        .await
+        .unwrap();
+    sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+    pool
+}
 
-    #[tokio::test]
-    async fn test_create_and_read_item() {
-        let pool = make_pool().await;
-        let repo = SqliteItemRepository::new(pool);
-        let item = repo.create("example", 100).await.unwrap();
-        let found = repo.find_by_id(&item.id).await.unwrap().unwrap();
-        assert_eq!(found.name, "example");
-    }
+#[tokio::test]
+async fn test_create_and_read_item() {
+    let pool = make_pool().await;
+    let repo = SqliteItemRepository::new(pool);
+    let item = repo.create("example", 100).await.unwrap();
+    let found = repo.find_by_id(&item.id).await.unwrap().unwrap();
+    assert_eq!(found.name, "example");
 }
 ```
 

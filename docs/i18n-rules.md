@@ -26,7 +26,7 @@ All user-visible text in `.tsx` files must use `t("key")` from the i18n library.
 
 ## Key naming convention
 
-Dot notation with **snake_case for every segment**: `{domain}.{component}.{element}` — `auth.login_form.submit_button`; never a camelCase or kebab-case segment.
+Dot notation. A key says what its text is for, never the text: `auth.login_form.submit_button`. Its first segment is the domain, or `common` for what every feature shows; the number of segments is free. Every segment is in **snake_case**, never camelCase or kebab-case, except one that holds a backend value (an enum variant, an error code), spelled as the backend does. One key has one meaning.
 
 ## Cross-locale requirement
 

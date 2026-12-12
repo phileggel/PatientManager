@@ -219,7 +219,7 @@ tracing::info!(target: BACKEND, field = value, "message");
 
 **B34** — Unit tests & mock
 
-- Tests for services and orchestrators (inline #[cfg(test)] in src/) SHOULD mock external dependencies using mockall-generated mocks.
+- A unit test mocks at a boundary only: `test-rules.md` § Tier 1 says which, and where the test sits.
 - Exception: tests for concrete repository implementations MUST use a real database (in-memory or isolated test instance) instead of mocks.
 
 **B35** — Integration tests (tests/ folder) MUST use real database repos. They test cross-layer behavior end-to-end and MUST NOT use mocks.
