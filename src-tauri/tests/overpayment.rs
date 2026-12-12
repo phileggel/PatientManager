@@ -1,4 +1,4 @@
-//! Integration tests for the overpayment cascade (`docs/spec/overpayment.md`),
+//! Integration tests for the overpayment cascade (`docs/spec/core/overpayment.md`),
 //! against an in-memory SQLite database (#391): each step's writes are read
 //! back, not only the command's `Ok`.
 

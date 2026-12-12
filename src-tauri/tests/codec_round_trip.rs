@@ -1,7 +1,7 @@
 #![cfg(feature = "dev-fixtures")]
 //! Round-trip integration tests for the Import Fixture Codec (IFC), Excel surface.
 //!
-//! Spec reference: docs/spec/import-codec-fixtures.md, rules IFC-021, IFC-032, IFC-051.
+//! Spec reference: docs/spec/core/import-codec-fixtures.md, rules IFC-021, IFC-032, IFC-051.
 //! Plan reference: docs/plan/import-codec-fixtures-plan.md, §Backend.
 //!
 //! # What is tested

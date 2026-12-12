@@ -1,7 +1,7 @@
 #![cfg(feature = "dev-fixtures")]
 //! Round-trip integration tests for the Import Fixture Codec, fund-PDF surface.
 //!
-//! Spec: docs/spec/import-codec-fixtures.md, rules IFC-061, IFC-062, IFC-051.
+//! Spec: docs/spec/core/import-codec-fixtures.md, rules IFC-061, IFC-062, IFC-051.
 //! Plan: docs/plan/codec-fund-pdf-plan.md, §Round-trip integration test.
 //!
 //! # Round-trip property (IFC-061)

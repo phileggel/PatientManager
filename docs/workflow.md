@@ -2,15 +2,15 @@
 
 The rules of how work moves are the method (`method.md` of the `flow` plugin: ownership,
 issues, the Project, the backlog, budget and stop rules, the batch end, the audit) and the
-loop (`loop.md` of the `app` plugin: one task to `main`, the design gate, reviewers, gold,
+loop (`loop.md` of the `app` plugin: one task to `main`, the design and spec gates, reviewers, gold,
 pull request size). `CLAUDE.md` § Commands says where they are. This document holds only
 what is this project's; where it and they disagree on what they state, they are the rule.
 
 ## Issues and the Project
 
 - **This project board** — never "project 4"; "the PatientManager board" beside another board (owner, 2026-11-01, #578) — is github.com/users/phileggel/projects/4; `4` is only the `gh` identifier: `gh project item-add 4 --owner phileggel --url <url>`. An old `TODO-NNN`, `DEBT-NNN` or `FLOW-NNN` is found by searching
-  the issues for `Migrated from <id>`. A spec rule is `TRIGRAM-NNN`
-  ([`spec/README.md`](spec/README.md)).
+  the issues for `Migrated from <id>`. A spec rule is `TRIGRAM-NNN`, a
+  scenario `TRIGRAM-SN` (`docs/spec/README.md`).
 - **Its own labels**, beside a kind, never in its place (owner, 2026-10-18): `spec`, a spec,
   contract, glossary, ADR or `ARCHITECTURE.md` drifting from right code, a `task` queued on
   its own; `mock`, a Design needing a mock.
@@ -20,11 +20,11 @@ what is this project's; where it and they disagree on what they state, they are 
   a `P1` counts as what the owner asked to have next, the first rule of `method.md` § 2; `P2` to `P4` leave its order as it is.
 - **No expiry** (owner, 2026-11-07, ticket #575): an open issue is never closed for its age.
 
-## Design
+## Spec and design
 
-Mocks live in `phileggel/PatientManager-design` (`design-proposal.repo` of
-`.claude/daneel.json`). The validated mocks are the only description of the screens (owner,
-2026-11-07, #638); a screen's mock is found through its issue, which links it.
+The spec lives in `phileggel/PatientManager-spec`, private (`spec-proposal.repo` of `.claude/daneel.json`);
+its README holds the model the owner set on 2026-12-12 (#870). Mocks live in `phileggel/PatientManager-design`
+(`design-proposal.repo`): a view's current mock in `views/`, an older one through its issue, which links it.
 A design proposal names the existing screens that do the same thing and takes their pattern
 (controls, wording, list behaviour); it asks the owner only where it chooses to differ (owner, 2026-11-21, #724).
 
@@ -70,7 +70,7 @@ seen in tauri-ci or daneel as an issue there (owner, #821, #879). Beside the loo
 
 ## Reviewers
 
-- The lanes `spec`, `contract`, `adr` and `guides` run locally before the first push, never in
+- The lanes `contract`, `adr` and `guides` run locally before the first push, never in
   CI whatever `loop.md` § 5 says; the release sweep reads the batch's documents (owner, 2026-11-14, #677).
 - No lane runs for non-guide documents; a green CI needs no local code lane. In CI a lane reviews
   a PR once (`loop.md` § 5; owner, 2026-11-16, #691).

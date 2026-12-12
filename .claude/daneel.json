@@ -42,6 +42,7 @@
     "release_check": "release-check"
   },
   "run-entry": { "recipes": { "push_harness": "harness --coverage" } },
-  "design-proposal": { "repo": "phileggel/PatientManager-design" },
+  "design-proposal": { "repo": "phileggel/PatientManager-design", "views": "docs/spec/README.md" },
+  "spec-proposal": { "repo": "phileggel/PatientManager-spec" },
   "visual-proof": { "vite_preview_port": 1422, "vite_preview_host": "127.0.0.1", "global_css_import": "src/ui/tailwind.css", "i18n_import": "src/i18n/config.ts" }
 }

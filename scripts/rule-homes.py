@@ -194,6 +194,11 @@ def tracked(*patterns: str) -> list[str]:
     return [line for line in out.stdout.splitlines() if (ROOT / line).is_file()]
 
 
+def spec_files(root: Path) -> list[str]:
+    """The spec's files: a clone git ignores, and that CI does not have."""
+    return sorted(path.relative_to(root).as_posix() for path in (root / "docs/spec").rglob("*.md"))
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     files = tracked("*.md")
@@ -213,6 +218,7 @@ def main(argv: list[str] | None = None) -> int:
     problems += misfiled(found, files)
 
     documents = [f for f in files if f in ("CLAUDE.md", "ARCHITECTURE.md") or f.startswith(("docs/", ".claude/"))]
+    documents += spec_files(ROOT)
     defined = {f: defined_ids((ROOT / f).read_text(encoding="utf-8")) for f in documents}
     problems += [f"{rule_id}: defined in {', '.join(paths)}" for rule_id, paths in sorted(duplicates(defined).items())]
 
