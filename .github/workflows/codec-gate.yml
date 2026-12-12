@@ -52,7 +52,9 @@ on:
 
 concurrency:
   group: codec-gate-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A merge never stops the run of main before it: only a run of main saves the Rust
+  # cache (tauri-ci's setup-rust).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
@@ -76,8 +78,8 @@ jobs:
           persist-credentials: false
       # The shared set-up (phileggel/tauri-ci, the version quality.yml calls): Linux
       # packages, then the toolchain of rust-toolchain.toml and its cache.
-      - uses: phileggel/tauri-ci/actions/setup-linux@13e5ac10e29619e9eb3df0753fc227250f284796  # v0.6.3
-      - uses: phileggel/tauri-ci/actions/setup-rust@13e5ac10e29619e9eb3df0753fc227250f284796  # v0.6.3
+      - uses: phileggel/tauri-ci/actions/setup-linux@3c20c5522347bddc6370ab6537c18b3b2ae9c967  # v0.6.4
+      - uses: phileggel/tauri-ci/actions/setup-rust@3c20c5522347bddc6370ab6537c18b3b2ae9c967  # v0.6.4
       - name: Regenerate fixtures (excel)
         working-directory: src-tauri
         run: cargo run --features dev-fixtures --bin generate_fixtures -- excel

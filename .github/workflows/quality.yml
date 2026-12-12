@@ -15,7 +15,9 @@ on:
 
 concurrency:
   group: quality-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # A merge never stops the run of main before it: the release requires it green on the
+  # tagged commit, and only a run of main saves the Rust cache (tauri-ci's setup-rust).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
@@ -121,7 +123,7 @@ jobs:
   # `ci-*` recipe of the justfile, which holds this project's floors and B47.
   quality:
     if: github.event.action != 'closed'
-    uses: phileggel/tauri-ci/.github/workflows/quality.yml@13e5ac10e29619e9eb3df0753fc227250f284796  # v0.6.3
+    uses: phileggel/tauri-ci/.github/workflows/quality.yml@3c20c5522347bddc6370ab6537c18b3b2ae9c967  # v0.6.4
     permissions:
       contents: read
     with:
