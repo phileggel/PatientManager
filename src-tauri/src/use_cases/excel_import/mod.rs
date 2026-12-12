@@ -11,6 +11,7 @@ mod api;
 mod dto;
 pub mod error;
 pub mod excel_codec;
+mod monthly_row;
 mod orchestrator;
 mod parser;
 mod sqlx_uow;

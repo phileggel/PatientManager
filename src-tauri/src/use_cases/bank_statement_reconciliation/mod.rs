@@ -2,6 +2,7 @@
 mod api;
 pub mod bank_pdf_codec;
 mod error;
+mod fund_suggestion;
 mod label_mapping_repo;
 mod orchestrator;
 pub mod parser;
