@@ -86,17 +86,21 @@ All skipped lines are collected in a parsing report displayed to the user at the
 
 ### Reconciled-data protection
 
-**EXI-160 (R15) — Blocked month (backend)**: Before importing a selected sheet, the system checks the sheet's nominal month — whether procedures exist in the database with a blocking status for that month. The blocking statuses are those that block a deletion (PRO-030A): each ties the procedure to a fund-payment group or a bank entry that deleting it would leave dangling. If so, the entire month is **blocked**: no procedure for that month is deleted or recreated. Blocked months are reported in the result. EXI-281 guarantees that every accepted row's `procedure_date` falls in the sheet's nominal month, so per-month blocking remains consistent with per-sheet selection.
+**EXI-160 (R15) — Blocked month (backend)**: Before importing a selected sheet, the system checks the sheet's nominal month — whether procedures exist in the database with a blocking status for that month of the workbook's year (EXI-282). The blocking statuses are those that block a deletion (PRO-030A): each ties the procedure to a fund-payment group or a bank entry that deleting it would leave dangling. If so, the entire month is **blocked**: no procedure for that month is deleted or recreated. Blocked months are reported in the result. EXI-281 guarantees that every accepted row's `procedure_date` falls in the sheet's nominal month of that year, so per-month blocking remains consistent with per-sheet selection.
 
 **EXI-161 — A month holding a payment (backend)**: A procedure held by a fund payment line, named by a bank entry, or named by a procedure refund (as its source or its refund) blocks its month as EXI-160 says, whatever its status — the import's side of PRO-030B: the import never touches a real payment (#621).
 
-**EXI-170 (R16) — Pre-import deletion (backend)**: If a sheet's nominal month is not blocked (see EXI-160), **all** existing procedures for that month are permanently deleted before the new data is imported, unless EXI-171 applies. This mechanism allows a corrected sheet to be re-imported without accumulating duplicates.
+**EXI-162 — A month holding a write-off (backend)**: A written-off procedure (PRO-340) blocks its month as EXI-160 says, whatever its status, until its write-off is undone (PRO-341) (owner, 2026-12-12, #865).
 
-**EXI-171 — A workbook with no well-formed date (backend)**: When no procedure row of the workbook has a date in the expected format (EXI-280), the import cannot tell the year of its months: it blocks and replaces no month, and every row that reaches the date gate is reported skipped (EXI-290).
+**EXI-170 (R16) — Pre-import deletion (backend)**: If a sheet's nominal month is not blocked (see EXI-160), **all** existing procedures for that month of the workbook's year (EXI-282) are permanently deleted before the new data is imported, unless EXI-171 or EXI-172 applies. This mechanism allows a corrected sheet to be re-imported without accumulating duplicates.
+
+**EXI-171 — A workbook with no well-formed date (backend)**: When no row kept by the parse has a procedure date in the expected format (EXI-280), the import cannot tell the year of its months: it blocks and replaces no month, and every row that reaches the date gate is reported skipped (EXI-290).
+
+**EXI-172 — A month with no accepted row (backend)**: When no row of a selected sheet becomes a procedure, each being skipped at the parse or at the execution, or the sheet holding none, its month is not replaced: its procedures stay as they were (owner, 2026-12-12, #865).
 
 **EXI-175 — A failed import writes nothing (backend)**: Every write of an import — the patients and funds it creates (EXI-080, EXI-090), the procedures of the months it replaces (EXI-170), the procedures it creates and the patients' tracking fields (EXI-190) — happens in one transaction. If any of them fails, none applies and the import is rejected with an error: every procedure of every month, selected or not, is as it was before the import.
 
-**EXI-176 — What is not a failure (backend)**: A blocked month (EXI-160) does not fail the import, nor does a skipped row: one whose amount has no mapping (EXI-150), whose patient reference matches no patient of the workbook (EXI-290), or whose dates fail a gate (EXI-280, EXI-281). Nor does a patient whose SSN is invalid, kept without one (EXI-030C), or a fund the parser skipped (EXI-040).
+**EXI-176 — What is not a failure (backend)**: A blocked month (EXI-160) does not fail the import, nor does a month with no accepted row (EXI-172), nor a skipped row: one whose amount has no mapping (EXI-150), whose patient reference matches no patient of the workbook (EXI-290), or whose dates fail a gate (EXI-280, EXI-281). Nor does a patient whose SSN is invalid, kept without one (EXI-030C), or a fund the parser skipped (EXI-040).
 
 **EXI-177 — Events of an import (backend)**: Once the transaction is committed, an import raises `PatientUpdated` if it wrote a patient, `FundUpdated` if it created a fund, and `ProcedureUpdated` if it deleted or created a procedure, each at most once. A failed import raises none.
 
@@ -110,8 +114,8 @@ All skipped lines are collected in a parsing report displayed to the user at the
 
 1. Resolve and create patients (existing reused, new ones created)
 2. Resolve and create funds (existing reused, new ones created)
-3. Validate selected sheets: identify blocked months (per EXI-160) and list the non-blocked months as the months to replace (per EXI-170); the procedures of the months to replace are deleted before any procedure is created. (none when EXI-171 applies)
-4. For each procedure row in a selected sheet: first drop rows whose patient reference matches no patient of the workbook, then those whose amount has no mapping (per EXI-150), then apply the execute-time validation gates (EXI-280 format, EXI-281 month-match) before creating the procedure; rows that fail any gate are reported per EXI-290
+3. Validate selected sheets: identify blocked months (per EXI-160) and list the others as the months to replace (per EXI-170), those step 4 leaves with no accepted row excepted (EXI-172); the procedures of the months to replace are deleted before any procedure is created. (none when EXI-171 applies)
+4. For each procedure row in a selected sheet: first drop rows whose patient reference matches no patient of the workbook, then those whose amount has no mapping (per EXI-150), then apply the execute-time validation gates (EXI-280 format, EXI-281 month and year) before creating the procedure; rows that fail any gate are reported per EXI-290
 
 The writes of these steps and of EXI-190 apply as one (EXI-175).
 
@@ -127,7 +131,7 @@ Procedures in `Created` are then eligible for fund reconciliation (see R1 of fun
 
 ### Result and reporting
 
-**EXI-210 (R20) — Result (backend)**: An import's result counts the patients created and reused, the funds created and reused, and the procedures created, deleted and skipped — skipped meaning a row of an unselected sheet (counted, not reported, EXI-290) or of a blocked month, whose patient reference matches no patient of the workbook, whose amount has no mapping (EXI-150), or that failed a date gate (EXI-280, EXI-281); parse-time skips are not counted. It lists the blocked months, if any.
+**EXI-210 (R20) — Result (backend)**: An import's result counts the patients created and reused, the funds created and reused, and the procedures created, deleted and skipped — skipped meaning a row of an unselected sheet (counted, not reported, EXI-290) or of a blocked month, whose patient reference matches no patient of the workbook, whose amount has no mapping (EXI-150), or that failed a date gate (EXI-280, EXI-281); parse-time skips are not counted. It counts the months imported, and lists every other selected sheet as refused, with its reason: its month is blocked (EXI-160), else none of its rows was accepted (EXI-172), EXI-171's case included (owner, 2026-12-12, #865).
 
 **EXI-220 (R21) — Import report (backend)**: An import's report holds two lists (today the parse gives the missing sheets and its skipped lines, the import its own, and the screen merges and sorts them — owed by #429):
 
@@ -146,7 +150,6 @@ This report is informative and non-blocking.
 
 ### Open Questions
 
-- [x] **Year-drift acceptance (Stance A, accepted)**: EXI-281 only checks that `procedure_date.month` equals the sheet's nominal month; it does not check the year. A 2025-dated row in a 2026 workbook's `Jan` sheet is accepted. Convention violation is the user's responsibility, and downstream consumers filter by full `procedure_date` anyway. **This is a recorded non-goal, not a latent gap** — surfacing year drift via EXI-290 is out of scope for this feature.
 - [ ] **The reserved type and the default type**: a mapping accepts both the reserved type « Import » (see R22 of procedure-type.md) and the default type `imported-from-excel`; both store the same type on the procedure (EXI-131) but are saved as different mappings (ticket #608, with the owner).
 - [ ] **A failed mapping save** (EXI-230): what the user's mapping becomes when its save fails is not stated.
 
@@ -156,9 +159,22 @@ This report is informative and non-blocking.
 
 **EXI-280 — Execute-time date format validation (backend)**: For each procedure row in a selected sheet, `procedure_date` (required) MUST parse as a calendar date in `YYYY-MM-DD` format. `confirmed_payment_date` (when present and non-empty) MUST also parse. A row whose `procedure_date` or `confirmed_payment_date` is malformed is skipped and recorded in the execute-time skip report defined by EXI-290 (which is the rule that owns user-visible reporting). The other procedures in the import proceed normally; the import as a whole does not abort because of a single malformed row.
 
-**EXI-281 — Procedure date must match sheet's nominal month (backend)**: For each procedure row in a selected sheet, after `procedure_date` parses successfully (per EXI-280), the parsed date's month MUST equal the source sheet's nominal month — a row in the `Jan` sheet must have a January `procedure_date`, `Fév` → February, etc. The sheet-name → nominal-month mapping covers both abbreviated and full canonical forms per EXI-010 (e.g. both `Jan` and `Janvier` map to January). A row whose parsed `procedure_date.month` differs from its sheet's nominal month is skipped and recorded in the execute-time skip report defined by EXI-290. A row whose sheet name maps to no month is reported the same way, though EXI-010 means detection should never select one. The year is not checked — the workbook is single-year by convention and the year is not part of sheet identity (see the Open Question on year-drift acceptance). `confirmed_payment_date` is NOT subject to this constraint: a procedure performed in January can be confirmed-paid in February (or any other month), and that is legitimate data.
+**EXI-281 — Procedure date must match sheet's nominal month (backend)**: For each procedure row in a selected sheet, after `procedure_date` parses successfully (per EXI-280), the parsed date MUST fall in the source sheet's nominal month of the workbook's year (EXI-282; owner, 2026-12-12, #865) — a row in the `Jan` sheet must have a January `procedure_date`, `Fév` → February, etc. The sheet-name → nominal-month mapping covers both abbreviated and full canonical forms per EXI-010 (e.g. both `Jan` and `Janvier` map to January). A row dated in another month or another year is skipped and recorded in the execute-time skip report defined by EXI-290. A row whose sheet name maps to no month is reported the same way, though EXI-010 means detection should never select one. `confirmed_payment_date` is NOT subject to this constraint: a procedure performed in January can be confirmed-paid in February (or any other month), and that is legitimate data.
 
-**EXI-290 — Execute-time skip rows (backend)**: Every row of a selected sheet that the import leaves out is reported with its sheet, its row and its cause, the first that applies in EXI-180's order: its month is blocked (EXI-160), its patient reference matches no patient of the workbook, its amount has no mapping (EXI-150), a date fails its format (EXI-280) or its month (EXI-281); later execute-time causes fall under this rule too. Each row has one entry. The cause carries its evidence — the month for a blocked month, the amount for an amount with no mapping, the raw cell text for a format failure (verbatim, as it appears in the file), the parsed date (`YYYY-MM-DD`) for a month mismatch, none for an unmatched patient — and no display text. A row of a sheet the user did not select is not reported. These rows join the parse-time ones in the import's report (EXI-220; merged on screen today, #429).
+**EXI-282 — The workbook's year (backend)**: A workbook covers one year: the one the greatest number of the rows kept by the parse are dated in, whether their sheet is selected or not, and the latest of them on a tie. It is the year of every sheet's nominal month (#865).
+
+**EXI-290 — Execute-time skip rows (backend)**: Every row of a selected sheet that the import leaves out is reported with its sheet, its row and its cause, the first that applies in EXI-180's order: its month is blocked (EXI-160), its patient reference matches no patient of the workbook, its amount has no mapping (EXI-150), a date fails its format (EXI-280) or falls outside its sheet's month (EXI-281); later execute-time causes fall under this rule too. Each row has one entry. The cause carries its evidence — the month for a blocked month, the amount for an amount with no mapping, the raw cell text for a format failure (verbatim, as it appears in the file), the parsed date (`YYYY-MM-DD`) for a date outside the sheet's month, none for an unmatched patient — and no display text. A row of a sheet the user did not select is not reported. These rows join the parse-time ones in the import's report (EXI-220; merged on screen today, #429).
+
+---
+
+## Scenarios
+
+| ID     | Scenario                                                                                                                                                                                                                                                                                                                                                                 | What the owner sees                                                                                                                                                                                                                                                                                                                                                       | Rules                                        |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| EXI-S1 | **Every row of the sheet is refused**<br><br>1. January 2026 holds 14 procedures, none reconciled, settled or written off.<br>2. The user imports a « Janvier » sheet whose 14 rows are all dated in February.                                                                                                                                                           | « Aucun mois importé ».<br>« Mois importés »: 0, « Janvier refusé : aucune ligne acceptée ».<br>« Actes créés »: 0, « 14 ignorés ».<br>« Voir le rapport d'import » gives each of the 14 rows: its sheet, its row and « La date d'acte 2026-02-12 ne correspond pas au mois de la feuille ».<br>January's 14 procedures are still there, unchanged.                       | EXI-172, EXI-176, EXI-210, EXI-281, EXI-290  |
+| EXI-S2 | **Only one row is accepted**<br><br>1. January 2026 holds 14 procedures, none reconciled, settled or written off.<br>2. The user imports a « Janvier » sheet: 13 rows are dated in February, one in January.                                                                                                                                                             | « Import réussi ! ».<br>« Mois importés »: 1.<br>« Actes créés »: 1, « 14 supprimés avant réimport », « 13 ignorés ».<br>« Voir le rapport d'import » gives each of the 13 rows: its sheet, its row and « La date d'acte 2026-02-12 ne correspond pas au mois de la feuille ».<br>January now holds that one procedure only.                                              | EXI-170, EXI-172, EXI-210, EXI-290           |
+| EXI-S3 | **A write-off blocks its month until undone**<br><br>1. February 2026 holds 18 procedures; Martin Lucie's, « Créé », is « Passé en perte »; March holds none.<br>2. The user imports the « Février » sheet again, with a « Mars » sheet of 10 rows, all accepted.<br>3. The user undoes the write-off.<br>4. The user imports a file holding only the « Février » sheet. | After step 2: « Import partiellement réussi ».<br>« Mois importés »: 1, « Février refusé : actes déjà rapprochés, réglés ou passés en perte ».<br>« Actes créés »: 10, « 18 ignorés ».<br>Martin Lucie's is still « Passé en perte ».<br>After step 4: « Import réussi ! », « 18 supprimés avant réimport ».<br>Martin Lucie's is « Créé », no longer « Passé en perte ». | EXI-160, EXI-162, EXI-170, EXI-210, PRO-342A |
+| EXI-S4 | **A sheet dated in another year**<br><br>1. January 2026 holds 14 procedures, none reconciled, settled or written off.<br>2. In a 2026 workbook, the 14 rows of the « Janvier » sheet are dated in January 2025.<br>3. The user imports it with its « Février » sheet: 18 rows, all accepted.                                                                            | « Import partiellement réussi ».<br>« Mois importés »: 1, « Janvier refusé : aucune ligne acceptée ».<br>« Actes créés »: 18, « 14 ignorés ».<br>The report gives each of the 14 rows « La date d'acte 2025-01-12 ne correspond pas au mois de la feuille ».<br>January 2026 keeps its 14 procedures; none is created in January 2025.                                    | EXI-172, EXI-281, EXI-282, EXI-290           |
 
 ---
 
@@ -185,17 +201,18 @@ This report is informative and non-blocking.
   → Refuse if the mapping names a type that does not exist (EXI-151)
   → Resolve patients (reuse or create)
   → Resolve funds (reuse or create)
-  → For each selected sheet: check blocking (EXI-160); list the non-blocked months to replace (EXI-170)
-  → Delete the procedures of the months to replace
+  → For each selected sheet: check blocking (EXI-160 to EXI-162)
   → For each procedure row in a selected sheet:
        → Skip + report a row of a blocked month, an unmatched patient or no mapping (EXI-290)
        → Validate date formats (EXI-280); skip + report on failure
-       → Validate procedure_date.month == sheet.month (EXI-281); skip + report on mismatch
-       → Create with the mapped type (status Created / ImportDirectlyPaid / ImportFundPaid per EXI-200)
+       → Validate procedure_date.month == sheet.month of the workbook's year (EXI-281, EXI-282); skip + report on mismatch
+       → Accept with the mapped type (status Created / ImportDirectlyPaid / ImportFundPaid per EXI-200)
+  → List the months to replace (EXI-170, EXI-172); delete their procedures
+  → Create the accepted procedures
   → Update patient tracking fields
           │
           ▼
 [Result] (EXI-210)
-  → counters: patients / funds / procedures (created / skipped / deleted), blocked months
+  → counters: patients / funds / procedures (created / skipped / deleted) / months imported, refused sheets with their reason
   → the report: missing sheets, skipped lines of both origins (EXI-220, EXI-290)
 ```

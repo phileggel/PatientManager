@@ -735,9 +735,9 @@ pub trait ProcedureRepository: Send + Sync {
         end_date: NaiveDate,
     ) -> anyhow::Result<Vec<UnreconciledProcedure>>;
 
-    /// Returns true if a procedure of the month (YYYY-MM) has a blocking
-    /// status (`ProcedureStatus::is_blocking`, EXI-160), or any procedure of it is named
-    /// by a fund payment line, a bank entry or a procedure refund (EXI-161), preventing re-import.
+    /// Returns true if a procedure of the month (YYYY-MM) prevents its re-import: a blocking
+    /// status (`ProcedureStatus::is_blocking`, EXI-160), a fund payment line, a bank entry or a
+    /// procedure refund that names it (EXI-161), or a write-off (EXI-162).
     async fn has_blocking_procedures_in_month(&self, month: &str) -> anyhow::Result<bool>;
 
     /// Find procedures eligible for a direct bank payment (CHECK/CREDIT_CARD/CASH).

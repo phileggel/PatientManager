@@ -14,7 +14,9 @@ use crate::context::procedure::{
 };
 use crate::shared::event_bus::{EventBus, FundUpdated, PatientUpdated, ProcedureUpdated};
 use crate::shared::uow::SqlxTransactionManager;
-use crate::use_cases::excel_import::dto::ParseExcelResponse;
+use crate::use_cases::excel_import::dto::{
+    ImportExecutionResult, ParseExcelResponse, RefusedSheet, RefusedSheetReason,
+};
 use crate::use_cases::excel_import::excel_codec::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsingIssues, SkipReason, SkippedRow,
 };
@@ -124,6 +126,65 @@ fn workbook(procedures: Vec<ExcelProcedure>) -> ParseExcelResponse {
             missing_sheets: vec![],
         },
     }
+}
+
+fn refused(sheet: &str, reason: RefusedSheetReason) -> Vec<RefusedSheet> {
+    vec![RefusedSheet {
+        sheet: sheet.to_string(),
+        reason,
+    }]
+}
+
+/// The report's entry for a row of the January sheet dated outside January 2026.
+fn january_row_dated(date: &str) -> SkippedRow {
+    SkippedRow {
+        sheet: "Jan".to_string(),
+        row_number: 2,
+        reason: SkipReason::DateOutsideSheetMonth {
+            date: date.to_string(),
+        },
+    }
+}
+
+/// `count` rows of one sheet, all on one date.
+fn rows(sheet: &str, date: &str, count: usize) -> Vec<ExcelProcedure> {
+    (0..count).map(|_| row(sheet, date)).collect()
+}
+
+/// Records `count` more `CREATED` procedures on one date.
+async fn record_procedures(pool: &SqlitePool, date: &str, count: usize) {
+    for n in 0..count {
+        sqlx::query(r#"INSERT INTO "procedure" (id, patient_id, procedure_type_id, procedure_date, billed_amount, payment_status) VALUES (?, 'known', 'type-1', ?, 100000, 'CREATED')"#)
+            .bind(format!("{date}-{n}"))
+            .bind(date)
+            .execute(pool)
+            .await
+            .expect("record a procedure");
+    }
+}
+
+/// The ids of the procedures of one month (YYYY-MM).
+async fn ids_of_month(pool: &SqlitePool, month: &str) -> Vec<String> {
+    sqlx::query_scalar(r#"SELECT id FROM "procedure" WHERE procedure_date LIKE ? ORDER BY id"#)
+        .bind(format!("{month}-%"))
+        .fetch_all(pool)
+        .await
+        .expect("procedures of the month")
+}
+
+async fn import(
+    pool: &SqlitePool,
+    rows: Vec<ExcelProcedure>,
+    sheets: &[&str],
+) -> ImportExecutionResult {
+    orchestrator(pool)
+        .execute_import(
+            workbook(rows),
+            mapping("type-1"),
+            sheets.iter().map(|sheet| sheet.to_string()).collect(),
+        )
+        .await
+        .expect("the import succeeds")
 }
 
 fn mapping(type_id: &str) -> HashMap<String, String> {
@@ -320,7 +381,7 @@ async fn test_585_a_month_re_imports_after_its_fund_payment_was_deleted() {
         .await
         .expect("the import succeeds");
 
-    assert!(result.blocked_months.is_empty());
+    assert!(result.refused_sheets.is_empty());
     assert_eq!(result.procedures_deleted, 1);
     assert_eq!(result.procedures_created, 1);
 }
@@ -346,7 +407,10 @@ async fn test_585_exi_161_a_line_on_a_created_procedure_blocks_its_month() {
         .await
         .expect("the import succeeds");
 
-    assert_eq!(result.blocked_months, vec!["2026-01"]);
+    assert_eq!(
+        result.refused_sheets,
+        refused("Jan", RefusedSheetReason::MonthBlocked)
+    );
     assert_eq!(result.procedures_deleted, 0);
     let lines: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM fund_payment_line WHERE id = 'live-line'")
@@ -374,7 +438,10 @@ async fn test_exi_176_the_import_goes_on_beside_a_blocked_month() {
         .await
         .expect("the import succeeds");
 
-    assert_eq!(result.blocked_months, vec!["2026-02"]);
+    assert_eq!(
+        result.refused_sheets,
+        refused("Fév", RefusedSheetReason::MonthBlocked)
+    );
     assert_eq!(result.procedures_deleted, 1);
     assert_eq!(result.procedures_created, 1);
     let (procedures, _, _) = stored(&pool).await;
@@ -528,7 +595,10 @@ async fn test_621_exi_161_a_bank_entry_blocks_its_month_and_its_rows_are_reporte
         .await
         .expect("the import succeeds");
 
-    assert_eq!(result.blocked_months, vec!["2026-01"]);
+    assert_eq!(
+        result.refused_sheets,
+        refused("Jan", RefusedSheetReason::MonthBlocked)
+    );
     assert_eq!(result.procedures_deleted, 0);
     assert_eq!(
         result.skipped_procedures,
@@ -557,7 +627,10 @@ async fn test_621_exi_161_a_refund_record_blocks_its_month() {
         .expect("the import succeeds");
 
     // The seed's procedure refund names `feb-old`, a `CREATED` procedure.
-    assert_eq!(result.blocked_months, vec!["2026-02"]);
+    assert_eq!(
+        result.refused_sheets,
+        refused("Fév", RefusedSheetReason::MonthBlocked)
+    );
     let (procedures, _, _) = stored(&pool).await;
     assert!(procedures.contains(&"feb-old".to_string()));
 }
@@ -642,16 +715,16 @@ async fn test_621_exi_178_a_failed_import_keeps_the_mappings_and_the_types() {
     assert_eq!(kept, (1, 1));
 }
 
-/// EXI-177: an import that only deletes raises `ProcedureUpdated` alone.
+/// EXI-172 and EXI-177: a month kept for want of an accepted row raises no event.
 #[tokio::test]
-async fn test_621_exi_177_a_delete_only_import_raises_procedure_updated_alone() {
+async fn exi_172_a_kept_month_raises_no_event() {
     let pool = seeded_pool().await;
     let bus = Arc::new(EventBus::new());
     let mut patients = bus.subscribe::<PatientUpdated>().expect("subscribe");
     let mut funds = bus.subscribe::<FundUpdated>().expect("subscribe");
     let mut procedures = bus.subscribe::<ProcedureUpdated>().expect("subscribe");
 
-    // January's `jan-old` is replaced by nothing: the row's patient is not in the workbook.
+    // No row is accepted: the row's patient is not in the workbook.
     let mut parsed = workbook(vec![row("Jan", "2026-01-15")]);
     parsed.patients.clear();
     parsed.funds.clear();
@@ -662,9 +735,9 @@ async fn test_621_exi_177_a_delete_only_import_raises_procedure_updated_alone() 
 
     assert_eq!(
         (result.procedures_deleted, result.procedures_created),
-        (1, 0)
+        (0, 0)
     );
-    assert!(procedures.try_recv().is_ok());
+    assert_eq!(ids_of_month(&pool, "2026-01").await, ["jan-old"]);
     assert!(procedures.try_recv().is_err());
     assert!(patients.try_recv().is_err());
     assert!(funds.try_recv().is_err());
@@ -693,4 +766,150 @@ async fn test_621_exi_177_a_tracking_only_patient_write_raises_patient_updated()
     assert!(patients.try_recv().is_ok());
     assert!(patients.try_recv().is_err());
     assert!(funds.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn exi_s1_a_sheet_whose_every_row_is_refused_keeps_its_month() {
+    let pool = seeded_pool().await;
+    record_procedures(&pool, "2026-01-12", 13).await;
+    let before = ids_of_month(&pool, "2026-01").await;
+    assert_eq!(before.len(), 14);
+
+    let result = import(&pool, rows("Jan", "2026-02-12", 14), &["Jan"]).await;
+
+    assert_eq!(result.months_imported, 0);
+    assert_eq!(
+        result.refused_sheets,
+        refused("Jan", RefusedSheetReason::NoAcceptedRow)
+    );
+    assert_eq!(result.procedures_created, 0);
+    assert_eq!(result.procedures_deleted, 0);
+    assert_eq!(result.procedures_skipped, 14);
+    assert_eq!(
+        result.skipped_procedures,
+        vec![january_row_dated("2026-02-12"); 14]
+    );
+    assert_eq!(ids_of_month(&pool, "2026-01").await, before);
+}
+
+#[tokio::test]
+async fn exi_s2_one_accepted_row_replaces_the_month() {
+    let pool = seeded_pool().await;
+    record_procedures(&pool, "2026-01-12", 13).await;
+    let mut sheet = rows("Jan", "2026-02-12", 13);
+    sheet.push(row("Jan", "2026-01-15"));
+
+    let result = import(&pool, sheet, &["Jan"]).await;
+
+    assert_eq!(result.months_imported, 1);
+    assert!(result.refused_sheets.is_empty());
+    assert_eq!(result.procedures_created, 1);
+    assert_eq!(result.procedures_deleted, 14);
+    assert_eq!(
+        result.skipped_procedures,
+        vec![january_row_dated("2026-02-12"); 13]
+    );
+    assert_eq!(ids_of_month(&pool, "2026-01").await.len(), 1);
+}
+
+#[tokio::test]
+async fn exi_s3_a_write_off_blocks_its_month_until_undone() {
+    let pool = seeded_pool().await;
+    sqlx::query("DELETE FROM procedure_refund")
+        .execute(&pool)
+        .await
+        .expect("February unblocked");
+    record_procedures(&pool, "2026-02-12", 17).await;
+    sqlx::query(r#"UPDATE "procedure" SET written_off_on = '2026-12-01' WHERE id = 'feb-old'"#)
+        .execute(&pool)
+        .await
+        .expect("write off");
+    let before = ids_of_month(&pool, "2026-02").await;
+    let mut both = rows("Fév", "2026-02-15", 18);
+    both.extend(rows("Mars", "2026-03-15", 10));
+
+    let blocked = import(&pool, both, &["Fév", "Mars"]).await;
+
+    assert_eq!(blocked.months_imported, 1);
+    assert_eq!(
+        blocked.refused_sheets,
+        refused("Fév", RefusedSheetReason::MonthBlocked)
+    );
+    assert_eq!(blocked.procedures_created, 10);
+    assert_eq!(blocked.procedures_skipped, 18);
+    assert_eq!(ids_of_month(&pool, "2026-02").await, before);
+
+    sqlx::query(r#"UPDATE "procedure" SET written_off_on = NULL WHERE id = 'feb-old'"#)
+        .execute(&pool)
+        .await
+        .expect("undo the write-off");
+    let imported = import(&pool, rows("Fév", "2026-02-15", 18), &["Fév"]).await;
+
+    assert_eq!(imported.months_imported, 1);
+    assert!(imported.refused_sheets.is_empty());
+    assert_eq!(imported.procedures_deleted, 18);
+    let after = ids_of_month(&pool, "2026-02").await;
+    assert_eq!(after.len(), 18);
+    assert!(!after.contains(&"feb-old".to_string()));
+}
+
+#[tokio::test]
+async fn exi_s4_a_sheet_dated_in_another_year_is_refused() {
+    let pool = seeded_pool().await;
+    sqlx::query("DELETE FROM procedure_refund")
+        .execute(&pool)
+        .await
+        .expect("February unblocked");
+    record_procedures(&pool, "2026-01-12", 13).await;
+    let before = ids_of_month(&pool, "2026-01").await;
+    // The other year's rows come first: the workbook's year is not the first row's.
+    let mut workbook_rows = rows("Jan", "2025-01-12", 14);
+    workbook_rows.extend(rows("Fév", "2026-02-15", 18));
+
+    let result = import(&pool, workbook_rows, &["Jan", "Fév"]).await;
+
+    assert_eq!(result.months_imported, 1);
+    assert_eq!(
+        result.refused_sheets,
+        refused("Jan", RefusedSheetReason::NoAcceptedRow)
+    );
+    assert_eq!(result.procedures_created, 18);
+    assert_eq!(
+        result.skipped_procedures,
+        vec![january_row_dated("2025-01-12"); 14]
+    );
+    assert_eq!(ids_of_month(&pool, "2026-01").await, before);
+    assert!(ids_of_month(&pool, "2025-01").await.is_empty());
+}
+
+#[tokio::test]
+async fn exi_282_the_sheets_left_out_count_for_the_workbook_year() {
+    let pool = seeded_pool().await;
+    let mut workbook_rows = rows("Jan", "2025-01-12", 1);
+    workbook_rows.extend(rows("Fév", "2026-02-15", 2));
+
+    let result = import(&pool, workbook_rows, &["Jan"]).await;
+
+    assert_eq!(
+        result.refused_sheets,
+        refused("Jan", RefusedSheetReason::NoAcceptedRow)
+    );
+    assert_eq!(
+        result.skipped_procedures,
+        vec![january_row_dated("2025-01-12")]
+    );
+}
+
+#[tokio::test]
+async fn exi_172_a_selected_sheet_holding_no_row_keeps_its_month() {
+    let pool = seeded_pool().await;
+
+    let result = import(&pool, rows("Mars", "2026-03-15", 1), &["Jan", "Mars"]).await;
+
+    assert_eq!(result.months_imported, 1);
+    assert_eq!(
+        result.refused_sheets,
+        refused("Jan", RefusedSheetReason::NoAcceptedRow)
+    );
+    assert_eq!(ids_of_month(&pool, "2026-01").await, ["jan-old"]);
 }

@@ -74,7 +74,8 @@ const importExecutionResult = {
   procedures_created: 1,
   procedures_skipped: 0,
   procedures_deleted: 0,
-  blocked_months: [],
+  months_imported: 1,
+  refused_sheets: [],
 };
 
 const defaultProps = { filePath: "/tmp/data.xlsx", onClose: vi.fn() };

@@ -32,7 +32,7 @@
   },
   "sheet_selection": {
     "title": "Sélectionner les feuilles à importer",
-    "description": "Choisissez les feuilles à importer. Les actes existants pour les mois correspondants seront supprimés et remplacés. Les mois contenant des actes déjà rapprochés ou réglés ne peuvent pas être réimportés.",
+    "description": "Choisissez les feuilles à importer. Les actes existants pour les mois correspondants seront supprimés et remplacés. Les mois contenant des actes déjà rapprochés, réglés ou passés en perte ne peuvent pas être réimportés.",
     "select_all": "Tout sélectionner",
     "deselect_all": "Tout désélectionner",
     "sheets_selected": "feuilles sélectionnées",
@@ -54,6 +54,11 @@
   },
   "result": {
     "title": "Import réussi !",
+    "title_partial": "Import partiellement réussi",
+    "title_none": "Aucun mois importé",
+    "months_imported": "Mois importés",
+    "refused_month_blocked": "{{month}} refusé : actes déjà rapprochés, réglés ou passés en perte",
+    "refused_no_accepted_row": "{{month}} refusé : aucune ligne acceptée",
     "patients_processed": "Patients traités",
     "funds_processed": "Caisses traitées",
     "procedures_created": "Actes créés",
@@ -62,7 +67,6 @@
     "deleted_before_reimport_other": "{{count}} supprimés avant réimport",
     "skipped_one": "{{count}} ignoré",
     "skipped_other": "{{count}} ignorés",
-    "blocked_months_title": "Mois non importés (actes déjà rapprochés ou réglés)",
     "view_report": "Voir le rapport d'import"
   },
   "status": {
@@ -109,7 +113,7 @@
       "date_outside_sheet_month": "La date d'acte {{date}} ne correspond pas au mois de la feuille",
       "missing_date": "Date absente",
       "unmapped_amount": "Aucun type d'acte associé à ce montant",
-      "month_blocked": "Mois {{month}} bloqué : il contient un paiement",
+      "month_blocked": "Mois {{month}} bloqué : il contient un paiement ou un acte passé en perte",
       "patient_not_resolved": "Patient introuvable dans le fichier"
     }
   }

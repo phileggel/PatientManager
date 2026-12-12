@@ -773,7 +773,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
             SELECT COUNT(*) FROM procedure
             WHERE procedure_date LIKE ?
               AND (
-                  payment_status IN (SELECT value FROM json_each(?))
+                  payment_status IN (SELECT value FROM json_each(?)) OR written_off_on IS NOT NULL
                   OR id IN (SELECT procedure_id FROM fund_payment_line)
                   OR id IN (SELECT procedure_id FROM bank_transfer_procedure_link)
                   OR id IN (SELECT source_procedure_id FROM procedure_refund)
