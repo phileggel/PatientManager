@@ -28,6 +28,7 @@ A healthcare procedure rendered to one patient, with its billing and payment sta
 | `fund_reconciliation_date` | When a fund's payment statement matched it (stage 1)               |
 | `confirmed_payment_date`   | When its payment reached the bank (stage 2)                        |
 | `payment_status`           | Where it stands in its payment lifecycle (§ Status lifecycle)      |
+| `written_off_on`           | The day its awaited amount was written off, if it was (PRO-340)    |
 
 ---
 
@@ -64,7 +65,7 @@ raises at most one `ProcedureUpdated` event, regardless of batch size (EXI-177).
 
 ### Edit
 
-**PRO-250 (R18) — Updates without re-inference (backend)**: An edit takes every procedure field (`patient_id`, `fund_id`, `procedure_type_id`, `procedure_date`, `billed_amount`, `payment_method`, `fund_reconciliation_date`, `confirmed_payment_date`, `paid_amount`, `payment_status`) as sent, without re-inference, within PRO-190's restriction. References are checked as PRO-251 says.
+**PRO-250 (R18) — Updates without re-inference (backend)**: An edit takes every procedure field (`patient_id`, `fund_id`, `procedure_type_id`, `procedure_date`, `billed_amount`, `payment_method`, `fund_reconciliation_date`, `confirmed_payment_date`, `paid_amount`, `payment_status`) as sent, without re-inference, within PRO-190's restriction; `written_off_on` is not among them (PRO-342B). References are checked as PRO-251 says.
 
 **PRO-190 (R26) — A paid procedure changes its type only (backend)**: An edit of a procedure whose stored status is blocking (PRO-030A) that changes anything but its procedure type is refused with a specific error, and nothing is saved; an `Overpaid` procedure's type change reaches its refund (REF-170). A procedure in `OverpaymentRefund` status follows REF-200 (owner, 2026-11-14, #646).
 
@@ -136,17 +137,41 @@ any patient whose `latest_procedure_type` references this type has
 
 **PRO-170 (R24) — Default order (backend)**: The procedures are listed by procedure date, ascending.
 
-**PRO-060 (R7) — Statistics (backend)**: The statistics of a set of procedures are: the number of distinct patients, the number of procedures, the billed total (Σ `billed_amount`), the received total (Σ `paid_amount`) and the awaited total (Σ `max(0, billed_amount − paid_amount)` per procedure).
+**PRO-060 (R7) — Statistics (backend)**: The statistics of a set of procedures are: the number of distinct patients, the number of procedures, the billed total (Σ `billed_amount`), the received total (Σ `paid_amount`) and the awaited total (Σ `max(0, billed_amount − paid_amount)` per procedure, a written-off procedure counting 0, PRO-340).
 
-**PRO-310 — Overdue (backend)**: A procedure is **overdue** when its `payment_status` is `Created` **and** its `procedure_date` is strictly earlier than the **reconciliation high-water mark** — the most recent `procedure_date` among all fund-reconciled procedures (`Reconciled`, `PartiallyReconciled`, `FundPaid`, `PartiallyFundPaid`, `ImportFundPaid`). The high-water mark is **global**: it is never scoped by patient or fund, and direct payments (`DirectlyPaid`, `ImportDirectlyPaid`) never contribute to it. Overdue is derived, never stored, and is not a `ProcedureStatus`: the procedure stays `Created` for every other purpose (reconciliation eligibility, deletion, editing). When no fund-reconciled procedure exists, nothing is overdue. A reverted reconciliation lowers the mark and the overdue set follows. `Overpaid` and `OverpaymentRefund` are deliberately excluded from the contributors — the former is a rare terminal overpayment end-state, the latter a synthetic mirror procedure, so neither defines the normal fund-payment frontier.
+**PRO-310 — Overdue (backend)**: A procedure is **overdue** when its `payment_status` is `Created` **and** its `procedure_date` is strictly earlier than the **reconciliation high-water mark** — the most recent `procedure_date` among all fund-reconciled procedures (`Reconciled`, `PartiallyReconciled`, `FundPaid`, `PartiallyFundPaid`, `ImportFundPaid`). The high-water mark is **global**: it is never scoped by patient or fund, and direct payments (`DirectlyPaid`, `ImportDirectlyPaid`) never contribute to it. Overdue is derived, never stored, and is not a `ProcedureStatus`: the procedure stays `Created` for every other purpose (reconciliation eligibility, deletion, editing). When no fund-reconciled procedure exists, nothing is overdue. A written-off procedure is never overdue (PRO-340). A reverted reconciliation lowers the mark and the overdue set follows. `Overpaid` and `OverpaymentRefund` are deliberately excluded from the contributors — the former is a rare terminal overpayment end-state, the latter a synthetic mirror procedure, so neither defines the normal fund-payment frontier.
 
-**PRO-330 — The unpaid procedures of a period (backend)**: The unpaid procedures from one month to another are those whose `procedure_date` falls from the first day of the first month to the last day of the last month, both included, whose status is `None`, `Created`, `PartiallyReconciled` or `PartiallyFundPaid` (owner, 2026-11-01, #494), and whose awaited amount (PRO-331) is above 0 (owner, 2026-11-29, #494). They are listed in PRO-170's order.
+**PRO-330 — The unpaid procedures of a period (backend)**: The unpaid procedures from one month to another are those whose `procedure_date` falls from the first day of the first month to the last day of the last month, both included, whose status is `None`, `Created`, `PartiallyReconciled` or `PartiallyFundPaid` (owner, 2026-11-01, #494), whose awaited amount (PRO-331) is above 0 (owner, 2026-11-29, #494), and that is not written off (PRO-340). They are listed in PRO-170's order.
 
-**PRO-331 — The awaited amount of a procedure (backend)**: Each unpaid procedure is read with its awaited amount, `max(0, billed_amount − paid_amount)`, a missing paid amount counting 0, as PRO-060 sums it. It is derived, never stored.
+**PRO-331 — The awaited amount of a procedure (backend)**: A procedure's awaited amount is `max(0, billed_amount − paid_amount)`, a missing paid amount counting 0, as PRO-060 sums it. It is derived, never stored. Each unpaid procedure is read with it.
 
 **PRO-332 — Who is awaited (backend)**: Each unpaid procedure is read with who is awaited for it: its fund when it has one, also when the fund has paid part of it (owner, 2026-11-28, #494); the patient when it has none. It is derived, never stored.
 
 **PRO-333 — A reversed period (backend)**: Reading the unpaid procedures of a period whose first month comes after its last, or that names a month that is not a valid `YYYY-MM` month, is refused with a specific error.
+
+### Written off
+
+**PRO-340 — Writing off a procedure (backend)**: A procedure whose status PRO-330 counts as unpaid and whose awaited amount (PRO-331) is above 0 can be written off, whatever its date: the user accepts to lose what it still awaits. Its `written_off_on` becomes today; its status, its amounts and its other fields do not change, and the change is signaled through the `ProcedureUpdated` event (owner, 2026-11-01, #597).
+
+**PRO-340A — A write-off refused (backend)**: Writing off a procedure that does not exist, that is already written off, whose status PRO-330 does not count as unpaid, or that awaits nothing, is refused with a specific error, and nothing changes.
+
+**PRO-341 — Undoing a write-off (backend)**: A write-off can be undone at any time: `written_off_on` is cleared, the procedure counts again in PRO-060's awaited total, PRO-310 and PRO-330 as its current state says, and the change is signaled through the `ProcedureUpdated` event.
+
+**PRO-341A — An undo refused (backend)**: Undoing the write-off of a procedure that does not exist or is not written off is refused with a specific error, and nothing changes.
+
+**PRO-342 — What a write-off keeps (backend)**: A written-off procedure still counts in the number of patients and of procedures, the billed total and the received total (PRO-060).
+
+**PRO-342A — A written-off procedure otherwise unchanged (backend)**: A write-off blocks no other action: a written-off procedure is matched to a fund payment or a direct payment, edited (PRO-250) and deleted (PRO-030) as it would be without it.
+
+**PRO-342B — An edit keeps the write-off (backend)**: An edit never sets a write-off; one that leaves the procedure unpaid by PRO-330's statuses and awaiting more than 0 keeps it, a higher amount making the loss bigger (owner, 2026-12-12, #597).
+
+**PRO-343 — A write-off that no longer holds (backend)**: When a payment, a payment's removal or an edit leaves a written-off procedure in a status PRO-330 does not count as unpaid, or awaiting nothing, its write-off is cleared in the same change.
+
+**PRO-343B — A partial payment keeps the write-off (backend)**: A payment or a payment's removal that leaves a written-off procedure in a status PRO-330 counts as unpaid, still awaiting more than 0, keeps its write-off; what it still awaits is then what is lost (owner, 2026-12-12, #597).
+
+**PRO-343A — A cleared write-off stays cleared (backend)**: A write-off cleared by PRO-343 does not come back when the payment that cleared it is removed; the procedure is unpaid again.
+
+**PRO-344 — Listing the written-off procedures (backend)**: The written-off procedures are listed together, whatever their date (owner, 2026-12-11, #597), in PRO-170's order.
 
 ---
 
@@ -155,6 +180,8 @@ any patient whose `latest_procedure_type` references this type has
 This feature sets a procedure's **initial** status; the transitions after it are managed by other features.
 
 > **`Overdue` is not part of this lifecycle.** It is derived over `Created` (PRO-310), not a persisted status.
+>
+> **A write-off is not part of this lifecycle either.** It is a date beside the status (PRO-340).
 >
 > **`None`** is the default initial value of the domain model. It is never assigned at creation (PRO-230 — the minimum assigned is `Created`). It can appear on legacy data predating the status lifecycle; a `None` procedure can be deleted and edited.
 
@@ -201,8 +228,32 @@ Whatever the status, a deletion is refused while a fund payment line, a bank ent
 
 ---
 
+## Examples
+
+Each example is a use case: what the user does, then what the user sees.
+
+| ID        | Use case                                                                         | Result                                                 |
+| --------- | -------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| PRO-340a  | 1. Martin Lucie's procedure awaits 45,00 €.<br>2. The user writes it off.        | « Passé en perte » beside its status.                  |
+| PRO-060a  | 1. « En attente »: 95,00 €.<br>2. 45,00 € are written off.                       | « En attente »: 50,00 €.                               |
+| PRO-310a  | 1. Martin Lucie's procedure is overdue.<br>2. The user writes it off.            | The row loses its overdue colour.                      |
+| PRO-330a  | 1. A written-off procedure.<br>2. The user turns on « Impayés seulement ».       | The procedure is not listed.                           |
+| PRO-340Aa | 1. Petit Emma's procedure awaits nothing.<br>2. The user looks at it.            | « Passer en perte » is disabled.                       |
+| PRO-341a  | 1. Durand Hugo's written-off procedure awaits 30,00 €.<br>2. The user undoes it. | « Passé en perte » gone; « En attente » +30,00 €.      |
+| PRO-342a  | 1. Four procedures; one awaits 45,00 €.<br>2. The user writes it off.            | The count stays 4; « Effectué » is unchanged.          |
+| PRO-342Aa | 1. A written-off « Créé » procedure.<br>2. The user deletes it.                  | It is deleted, its write-off with it.                  |
+| PRO-342Ba | 1. A written-off procedure.<br>2. The user edits its date.                       | « Passé en perte » stays.                              |
+| PRO-343a  | 1. A written-off procedure.<br>2. A validated statement pays it in full.         | « Rapproché »; « Passé en perte » is gone.             |
+| PRO-343b  | 1. Written off, billed 45,00 €.<br>2. Billed edited to 0,00 €.                   | « Passé en perte » is gone.                            |
+| PRO-343Ba | 1. Written off, awaiting 45,00 €.<br>2. The user disputes it at 20,00 €.         | « Passé en perte » stays; « Reçu » +20,00 €.           |
+| PRO-343Bb | 1. Written off, « Partiellement réglé ».<br>2. The user deletes its transfer.    | « Partiellement rapproché »; « Passé en perte » stays. |
+| PRO-343Aa | 1. A statement cleared a write-off.<br>2. The user removes that payment.         | « Créé »; « Passé en perte » does not come back.       |
+| PRO-344a  | 1. June and September written-off procedures.<br>2. « Passés en perte » on.      | Both are listed, whatever the month shown.             |
+
 ## Open Questions
 
+- [ ] PRO-340, PRO-060: a procedure in a paid status whose paid amount is below its billed amount (an `ImportFundPaid` paid in part) counts in the awaited total but cannot be written off — with the owner, #597.
+- [ ] PRO-340, EXI-170: re-importing a month's Excel sheet deletes its procedures that are not blocked, a written-off one included, so its write-off is lost — with the owner, #597.
 - [ ] PRO-060, PRO-331: the code counts a procedure with a paid status but no `paid_amount` as received in full, while PRO-331 counts it as 0 received — #379, with the owner.
 - [ ] PRO-230: the code has a positive-billed-amount guard the rule does not state — #379, with the owner.
 - [ ] PRO-250: an edit takes `payment_status` and the payment fields as sent, so it can move a procedure that is not blocked to any status, past the transitions other features own — #379, with the owner.

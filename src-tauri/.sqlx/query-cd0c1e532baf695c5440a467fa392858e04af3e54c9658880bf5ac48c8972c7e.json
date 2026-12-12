@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS \"procedure_date: NaiveDate\",\n                   billed_amount, payment_method, fund_reconciliation_date AS \"fund_reconciliation_date?: NaiveDate\", confirmed_payment_date AS \"confirmed_payment_date?: NaiveDate\",\n                   paid_amount, payment_status\n            FROM \"procedure\"\n            WHERE payment_status = 'CREATED'\n              AND procedure_date BETWEEN $1 AND $2\n            ORDER BY procedure_date DESC\n            ",
+  "query": "\n            SELECT hp.id, hp.patient_id, hp.fund_id, hp.procedure_type_id,\n                   hp.procedure_date AS \"procedure_date: NaiveDate\", hp.billed_amount, hp.payment_method, hp.fund_reconciliation_date AS \"fund_reconciliation_date?: NaiveDate\", hp.confirmed_payment_date AS \"confirmed_payment_date?: NaiveDate\", hp.paid_amount, hp.payment_status, hp.written_off_on AS \"written_off_on?: NaiveDate\"\n            FROM procedure hp\n            JOIN patient p ON hp.patient_id = p.id\n            WHERE p.ssn = $1\n              AND hp.procedure_date >= $2\n              AND hp.procedure_date <= $3\n            ORDER BY hp.procedure_date ASC\n            ",
   "describe": {
     "columns": [
       {
@@ -123,10 +123,21 @@
             "name": "payment_status"
           }
         }
+      },
+      {
+        "name": "written_off_on?: NaiveDate",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure",
+            "name": "written_off_on"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 3
     },
     "nullable": [
       false,
@@ -139,8 +150,9 @@
       true,
       true,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "88ae0171cd504a8d768e23a11ad3424bfbbc1215b18ea2f5f2222be1ee1fb448"
+  "hash": "cd0c1e532baf695c5440a467fa392858e04af3e54c9658880bf5ac48c8972c7e"
 }

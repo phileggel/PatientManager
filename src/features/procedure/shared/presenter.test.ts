@@ -4,6 +4,27 @@ import { makeProcedureRow } from "@/tests/procedure.factory";
 import { formatProcedureOrchestrationError, summarizeProcedureRows } from "./presenter";
 
 describe("summarizeProcedureRows", () => {
+  test("PRO-060a, PRO-342a: a written-off row counts 0 awaited and stays in the other totals", () => {
+    const rows = [
+      makeProcedureRow({ rowId: "a", patientId: "p1", billedAmount: 45, status: "CREATED" }),
+      makeProcedureRow({ rowId: "b", patientId: "p2", billedAmount: 50, status: "CREATED" }),
+      makeProcedureRow({
+        rowId: "c",
+        patientId: "p3",
+        billedAmount: 45,
+        paidAmount: 10,
+        status: "PARTIALLY_RECONCILED",
+        writtenOffOn: "2026-12-12",
+      }),
+    ];
+    const vm = summarizeProcedureRows(rows);
+    expect(vm.uniquePatients).toBe(3);
+    expect(vm.procedureCount).toBe(3);
+    expect(vm.totalAmountThousandths).toBe(140_000);
+    expect(vm.totalReceivedThousandths).toBe(10_000);
+    expect(vm.totalAwaitedThousandths).toBe(95_000);
+  });
+
   it("returns all zeros for empty input", () => {
     const vm = summarizeProcedureRows([]);
     expect(vm.uniquePatients).toBe(0);

@@ -379,7 +379,9 @@ mod tests {
             ProcedureStatus::Reconciled,
         )
         .unwrap();
-        let read = serde_json::to_value(&stored).unwrap();
+        let mut read = serde_json::to_value(&stored).unwrap();
+        // PRO-342B — an edit does not send the write-off; the command refuses it.
+        read.as_object_mut().unwrap().remove("written_off_on");
         let sent: RawProcedure = serde_json::from_value(read).unwrap();
         let rebuilt = sent.into_procedure().unwrap();
         assert_eq!(rebuilt, stored);

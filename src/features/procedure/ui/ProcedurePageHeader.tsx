@@ -21,6 +21,9 @@ interface ProcedurePageHeaderProps {
   onUnpaidOnlyChange: (on: boolean) => void;
   unpaidPeriod: { from: MonthOfYear; to: MonthOfYear };
   onUnpaidPeriodChange: (period: { from: MonthOfYear; to: MonthOfYear }) => void;
+  /** #597 — the written-off list, whatever the month (PRO-344): no period then. */
+  writtenOffOnly: boolean;
+  onWrittenOffOnlyChange: (on: boolean) => void;
 }
 
 /**
@@ -43,6 +46,8 @@ export function ProcedurePageHeader({
   onUnpaidOnlyChange,
   unpaidPeriod,
   onUnpaidPeriodChange,
+  writtenOffOnly,
+  onWrittenOffOnlyChange,
 }: ProcedurePageHeaderProps) {
   const { t } = useTranslation("procedure");
 
@@ -58,7 +63,13 @@ export function ProcedurePageHeader({
           onChange={onUnpaidOnlyChange}
           label={t("filter.unpaid_only")}
         />
-        {unpaidOnly ? (
+        <Switch
+          id="procedure-written-off-switch"
+          checked={writtenOffOnly}
+          onChange={onWrittenOffOnlyChange}
+          label={t("filter.written_off_only")}
+        />
+        {writtenOffOnly ? null : unpaidOnly ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span id="unpaid-from-label" className="text-sm font-medium text-m3-primary">
               {t("period.from")}

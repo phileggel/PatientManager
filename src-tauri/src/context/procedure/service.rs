@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use chrono::NaiveDate;
+
 use super::domain::{
     unpaid_in, Procedure, ProcedureRepository, ProcedureType, ProcedureTypeRepository,
     UnpaidPeriod, UnpaidProcedure,
@@ -165,6 +167,57 @@ impl ProcedureService {
         // PRO-333 — the period is checked before anything is read.
         let period = UnpaidPeriod::read(from_month, to_month)?;
         Ok(unpaid_in(self.read_all_procedures().await?, period))
+    }
+
+    /// PRO-340, PRO-340A — writes off the procedure `id` on `today`.
+    pub async fn write_off_procedure(
+        &self,
+        id: &str,
+        today: NaiveDate,
+    ) -> Result<Procedure, ProcedureError> {
+        let procedure = self.read_existing_procedure(id).await?.write_off(today)?;
+        self.store_write_off(procedure).await
+    }
+
+    /// PRO-341, PRO-341A — undoes the write-off of the procedure `id`.
+    pub async fn undo_procedure_write_off(&self, id: &str) -> Result<Procedure, ProcedureError> {
+        let procedure = self.read_existing_procedure(id).await?.undo_write_off()?;
+        self.store_write_off(procedure).await
+    }
+
+    /// PRO-344 — the written-off procedures, whatever their date.
+    pub async fn read_written_off_procedures(&self) -> Result<Vec<Procedure>, ProcedureError> {
+        self.repository.find_written_off().await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "read_written_off_procedures: repository failed");
+            ProcedureError::DatabaseError
+        })
+    }
+
+    async fn read_existing_procedure(&self, id: &str) -> Result<Procedure, ProcedureError> {
+        self.read_procedure(id)
+            .await?
+            .ok_or_else(|| ProcedureError::ProcedureNotFound {
+                procedure_id: id.to_string(),
+            })
+    }
+
+    async fn store_write_off(&self, procedure: Procedure) -> Result<Procedure, ProcedureError> {
+        let stored = self
+            .repository
+            .update_write_off(&procedure)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, procedure_id = %procedure.id, err = ?e, "store_write_off: repository failed");
+                ProcedureError::DatabaseError
+            })?;
+        // Deleted between its read and this write.
+        if !stored {
+            return Err(ProcedureError::ProcedureNotFound {
+                procedure_id: procedure.id,
+            });
+        }
+        let _ = self.event_bus.publish::<ProcedureUpdated>(ProcedureUpdated);
+        Ok(procedure)
     }
 
     /// Get multiple procedures by their IDs
@@ -885,6 +938,38 @@ mod tests {
             ProcedureStatus::None,
         )
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn pro_340_a_procedure_deleted_before_its_write_off_is_stored_is_not_found() {
+        let awaiting = Procedure::new(
+            "p1".to_string(),
+            None,
+            "t1".to_string(),
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+            45_000,
+            PaymentMethod::None,
+            None,
+            None,
+            None,
+            ProcedureStatus::Created,
+        )
+        .unwrap();
+        let id = awaiting.id.clone();
+        let mut mock = MockProcedureRepository::new();
+        mock.expect_read_procedure()
+            .returning(move |_| Ok(Some(awaiting.clone())));
+        mock.expect_update_write_off().returning(|_| Ok(false));
+        let service = ProcedureService::new(Arc::new(mock), Arc::new(EventBus::new()));
+
+        let refused = service
+            .write_off_procedure(&id, chrono::NaiveDate::from_ymd_opt(2026, 12, 12).unwrap())
+            .await;
+
+        assert!(matches!(
+            refused,
+            Err(ProcedureError::ProcedureNotFound { procedure_id }) if procedure_id == id
+        ));
     }
 
     #[tokio::test]

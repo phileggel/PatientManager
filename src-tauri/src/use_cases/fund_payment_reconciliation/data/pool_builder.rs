@@ -190,6 +190,12 @@ mod tests {
         async fn find_unpaid_by_fund(&self, _: &str) -> anyhow::Result<Vec<Procedure>> {
             unimplemented!()
         }
+        async fn update_write_off(&self, _: &Procedure) -> anyhow::Result<bool> {
+            unimplemented!()
+        }
+        async fn find_written_off(&self) -> anyhow::Result<Vec<Procedure>> {
+            unimplemented!()
+        }
         async fn has_blocking_procedures_in_month(&self, _: &str) -> anyhow::Result<bool> {
             unimplemented!()
         }

@@ -12,7 +12,10 @@
     "refund_reason_too_long": "Refund reason must not exceed 255 characters",
     "invalid_refund_date_format": "Invalid refund date (expected YYYY-MM-DD)",
     "database_error": "An unexpected database error occurred",
-    "unpaid_period_invalid": "The period is invalid: its first month comes after its last."
+    "unpaid_period_invalid": "The period is invalid: its first month comes after its last.",
+    "already_written_off": "This procedure is already written off",
+    "awaits_nothing": "This procedure awaits nothing: it cannot be written off",
+    "not_written_off": "This procedure is not written off"
   },
   "form": {
     "patient": "Patient",
@@ -45,6 +48,22 @@
       "confirm": "Are you sure you want to delete this procedure?",
       "confirm_label": "Delete",
       "cancel_label": "Cancel"
+    },
+    "write_off": {
+      "title": "Write off",
+      "confirm_title": "Write off?",
+      "confirm": "The {{amount}} awaited for {{patient}}'s procedure of {{date}} will no longer count as owed. The procedure stays recorded; you can undo this at any time.",
+      "confirm_label": "Write off",
+      "cancel_label": "Cancel",
+      "done": "Procedure written off"
+    },
+    "undo_write_off": {
+      "title": "Undo write-off",
+      "confirm_title": "Undo the write-off?",
+      "confirm": "The {{amount}} of {{patient}}'s procedure of {{date}} are owed again.",
+      "confirm_label": "Undo write-off",
+      "cancel_label": "Close",
+      "done": "Write-off undone"
     }
   },
   "table": {
@@ -87,7 +106,8 @@
     "placeholder": "Filter by patient...",
     "empty_search": "No results matching your search",
     "all_statuses": "All statuses",
-    "unpaid_only": "Unpaid only"
+    "unpaid_only": "Unpaid only",
+    "written_off_only": "Written off"
   },
   "period": {
     "month": "Month:",
@@ -148,5 +168,9 @@
     "procedure_date_missing": "Enter the procedure date.",
     "procedure_date_invalid": "Enter a valid date.",
     "patient_name_missing": "Enter the patient's name."
+  },
+  "written_off": {
+    "tag": "Written off",
+    "empty": "No written-off procedures"
   }
 }

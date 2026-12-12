@@ -29,6 +29,7 @@ describe("useProcedurePeriod", () => {
         awaitedAmount: null,
         status: "CREATED",
         isOverdue: false,
+        writtenOffOn: null,
         paidAmount: null,
       },
       {
@@ -53,6 +54,7 @@ describe("useProcedurePeriod", () => {
         awaitedAmount: null,
         status: "CREATED",
         isOverdue: false,
+        writtenOffOn: null,
         paidAmount: null,
       },
       {
@@ -77,6 +79,7 @@ describe("useProcedurePeriod", () => {
         awaitedAmount: null,
         status: "CREATED",
         isOverdue: false,
+        writtenOffOn: null,
         paidAmount: null,
       },
     ];
@@ -112,6 +115,7 @@ describe("useProcedurePeriod", () => {
         awaitedAmount: null,
         status: "CREATED",
         isOverdue: false,
+        writtenOffOn: null,
         paidAmount: null,
       },
       {
@@ -136,6 +140,7 @@ describe("useProcedurePeriod", () => {
         awaitedAmount: null,
         status: "CREATED",
         isOverdue: false,
+        writtenOffOn: null,
         paidAmount: null,
       },
       {
@@ -160,6 +165,7 @@ describe("useProcedurePeriod", () => {
         awaitedAmount: null,
         status: "CREATED",
         isOverdue: false,
+        writtenOffOn: null,
         paidAmount: null,
       },
     ];
@@ -198,6 +204,7 @@ describe("useProcedurePeriod", () => {
         awaitedAmount: null,
         status: "CREATED",
         isOverdue: false,
+        writtenOffOn: null,
         paidAmount: null,
       },
       {
@@ -222,6 +229,7 @@ describe("useProcedurePeriod", () => {
         awaitedAmount: null,
         status: "CREATED",
         isOverdue: false,
+        writtenOffOn: null,
         paidAmount: null,
       },
     ];

@@ -115,6 +115,10 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
 
     // --- shared infra catch-all (BC enums + Task all share this code) ---
     // PRO-333 — a procedure read this feature never asks for.
+    // PRO-340A, PRO-341A — a write-off this feature never asks for.
+    case "ProcedureAlreadyWrittenOff":
+    case "ProcedureAwaitsNothing":
+    case "ProcedureNotWrittenOff":
     case "UnpaidPeriodInvalid":
     case "DatabaseError":
       return { key: "fund-payment-match:errors.database_error" };

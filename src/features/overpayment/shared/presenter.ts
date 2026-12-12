@@ -37,6 +37,10 @@ export function formatOverpaymentError(err: OverpaymentError): {
     // REF-045 — shown under the fields (`refundFieldErrorKeys`), never as a toast.
     case "OverpaymentInvalid":
     // PRO-333 — a procedure read this feature never asks for.
+    // PRO-340A, PRO-341A — a write-off this feature never asks for.
+    case "ProcedureAlreadyWrittenOff":
+    case "ProcedureAwaitsNothing":
+    case "ProcedureNotWrittenOff":
     case "UnpaidPeriodInvalid":
     case "DatabaseError":
     case "ProcedureInvalid":

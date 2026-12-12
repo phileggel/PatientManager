@@ -22,6 +22,7 @@ const PRELOADED: Procedure[] = [
     fund_reconciliation_date: "",
     confirmed_payment_date: "",
     payment_status: "CREATED",
+    written_off_on: null,
     paid_amount: null,
   },
 ];

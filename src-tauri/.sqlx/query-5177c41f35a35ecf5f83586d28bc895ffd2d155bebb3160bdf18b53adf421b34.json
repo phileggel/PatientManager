@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS \"procedure_date: NaiveDate\", billed_amount, payment_method, fund_reconciliation_date AS \"fund_reconciliation_date?: NaiveDate\", confirmed_payment_date AS \"confirmed_payment_date?: NaiveDate\", paid_amount, payment_status\n            FROM procedure\n            WHERE patient_id = $1\n            ",
+  "query": "\n            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS \"procedure_date: NaiveDate\",\n                   billed_amount, payment_method, fund_reconciliation_date AS \"fund_reconciliation_date?: NaiveDate\", confirmed_payment_date AS \"confirmed_payment_date?: NaiveDate\",\n                   paid_amount, payment_status, written_off_on AS \"written_off_on?: NaiveDate\"\n            FROM \"procedure\"\n            WHERE fund_id = $1\n              AND payment_status = 'CREATED'\n              AND procedure_date <= $2\n            ORDER BY procedure_date DESC\n            ",
   "describe": {
     "columns": [
       {
@@ -123,10 +123,21 @@
             "name": "payment_status"
           }
         }
+      },
+      {
+        "name": "written_off_on?: NaiveDate",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure",
+            "name": "written_off_on"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false,
@@ -139,8 +150,9 @@
       true,
       true,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "cec56f781b2246055d8847a1d3cc7442f2e495a43f57a64adc445bbcedcfa29a"
+  "hash": "5177c41f35a35ecf5f83586d28bc895ffd2d155bebb3160bdf18b53adf421b34"
 }

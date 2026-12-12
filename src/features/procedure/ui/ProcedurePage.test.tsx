@@ -15,23 +15,27 @@ vi.mock("@/ui/components/snackbar", () => ({
 }));
 
 type ProcedureListProps = {
-  rows: Array<{ rowId: string; isOverdue: boolean }>;
+  rows: Array<{ rowId: string; isOverdue: boolean; patientName: string | null }>;
   onEdit: (row: ProcedureRow) => void;
   onDelete: (id: string) => void;
+  onWriteOff: (row: ProcedureRow, action: "write_off" | "undo_write_off") => void;
 };
 
 let capturedOnEdit: ((row: ProcedureRow) => void) | null = null;
 let capturedOnDelete: ((id: string) => void) | null = null;
+let capturedOnWriteOff: ProcedureListProps["onWriteOff"] | null = null;
 
 vi.mock("../hooks/useProcedureData");
 vi.mock("./procedure_list/ProcedureList", () => ({
-  ProcedureList: ({ rows, onEdit, onDelete }: ProcedureListProps) => {
+  ProcedureList: ({ rows, onEdit, onDelete, onWriteOff }: ProcedureListProps) => {
     capturedOnEdit = onEdit;
     capturedOnDelete = onDelete;
+    capturedOnWriteOff = onWriteOff;
     return (
       <div data-testid="procedure-list">
         <div data-testid="row-count">{rows.length}</div>
         <div data-testid="overdue-count">{rows.filter((r) => r.isOverdue).length}</div>
+        <div data-testid="patients">{rows.map((r) => r.patientName).join(",")}</div>
       </div>
     );
   },
@@ -65,6 +69,7 @@ const makeRow = (status: string): ProcedureRow => ({
   awaitedAmount: null,
   status,
   isOverdue: false,
+  writtenOffOn: null,
 });
 
 const defaultHookValue = {
@@ -344,5 +349,56 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
 
     await waitFor(() => expect(screen.getByTestId("row-count").textContent).toBe("2"));
     expect(gateway.getUnpaidProcedures).toHaveBeenCalled();
+  });
+
+  describe("#597 — write-off", () => {
+    afterEach(() => sessionStorage.clear());
+
+    test("PRO-344a: the written-off switch lists the written-off procedures and turns the unpaid list off", async () => {
+      vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
+      vi.mocked(gateway.getUnpaidProcedures).mockResolvedValue({ success: true, data: [] });
+      vi.mocked(gateway.getWrittenOffProcedures).mockResolvedValue({
+        success: true,
+        data: [
+          {
+            id: "june",
+            patient_id: "p1",
+            fund_id: null,
+            procedure_type_id: "t1",
+            procedure_date: "2026-06-10",
+            billed_amount: 45000,
+            payment_method: "NONE",
+            fund_reconciliation_date: "",
+            confirmed_payment_date: "",
+            paid_amount: null,
+            payment_status: "CREATED",
+            written_off_on: "2026-12-12",
+          },
+        ],
+      });
+      render(<ProcedurePage />);
+
+      fireEvent.click(screen.getByRole("switch", { name: "Unpaid only" }));
+      fireEvent.click(screen.getByRole("switch", { name: "Written off" }));
+
+      await waitFor(() => expect(gateway.getWrittenOffProcedures).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByTestId("row-count").textContent).toBe("1"));
+      expect(screen.getByRole("switch", { name: "Unpaid only" })).toHaveAttribute(
+        "aria-checked",
+        "false",
+      );
+    });
+
+    test("PRO-340a: asking to write a row off opens the dialog naming its amount and patient", async () => {
+      vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
+      render(<ProcedurePage />);
+      await waitFor(() => expect(capturedOnWriteOff).not.toBeNull());
+
+      act(() => capturedOnWriteOff?.(makeRow("CREATED"), "write_off"));
+
+      expect(screen.getByText("Write off?")).toBeInTheDocument();
+      const message = screen.getByText(/awaited for Alice's procedure/);
+      expect(message.textContent).toMatch(/^The .*50.00.* awaited for Alice's procedure of /);
+    });
   });
 });

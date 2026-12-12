@@ -175,6 +175,39 @@ async readProceduresByIds(ids: string[]) : Promise<Result<Procedure[], Procedure
 }
 },
 /**
+ * PRO-340, PRO-340A — writes off a procedure's awaited amount, dated today.
+ */
+async writeOffProcedure(id: string) : Promise<Result<Procedure, ProcedureError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("write_off_procedure", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * PRO-341, PRO-341A — undoes a procedure's write-off.
+ */
+async undoProcedureWriteOff(id: string) : Promise<Result<Procedure, ProcedureError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("undo_procedure_write_off", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * PRO-344 — the written-off procedures, whatever their date, by procedure date.
+ */
+async getWrittenOffProcedures() : Promise<Result<Procedure[], ProcedureError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_written_off_procedures") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Tauri command: Add a new procedure type
  */
 async addProcedureType(name: string, defaultAmount: number, category: string | null) : Promise<Result<ProcedureType, ProcedureError>> {
@@ -1614,7 +1647,7 @@ auto_corrections: AutoCorrection[] }
  */
 export type CreateOverpaymentRequest = { source_procedure_id: string; 
 /**
- * ISO date string (YYYY-MM-DD) — validated against REF-030.
+ * ISO date string (YYYY-MM-DD) — read per REF-045 (REF-030).
  */
 refund_date: string; 
 /**
@@ -2534,6 +2567,12 @@ confirmed_payment_date: string;
  */
 paid_amount: number | null; 
 /**
+ * PRO-340 — the day its awaited amount was written off, if it was. Set and
+ * cleared only by `write_off` and `undo_write_off`, and by storage, which
+ * keeps it only while it holds (PRO-343).
+ */
+written_off_on: string | null; 
+/**
  * Metadata - not a domain property
  */
 id: string }
@@ -2583,6 +2622,19 @@ export type ProcedureError =
  * `ProcedureOrchestrationService` reading the target before deletion).
  */
 { code: "ProcedureNotFound"; procedure_id: string } | 
+/**
+ * PRO-340A: a write-off of a procedure already written off.
+ */
+{ code: "ProcedureAlreadyWrittenOff"; procedure_id: string } | 
+/**
+ * PRO-340A: a write-off of a procedure whose status is not unpaid or that
+ * awaits nothing.
+ */
+{ code: "ProcedureAwaitsNothing"; procedure_id: string } | 
+/**
+ * PRO-341A: an undo of a procedure that is not written off.
+ */
+{ code: "ProcedureNotWrittenOff"; procedure_id: string } | 
 /**
  * PRO-333: the unpaid procedures were asked for a period whose first month
  * comes after its last, or for a month that is not a valid `YYYY-MM` month.

@@ -2,13 +2,13 @@
 
 > Domain: procedure-orchestration
 > Backend module: use_cases/procedure_orchestration
-> Last updated by: `procedure-orchestration` spec (#494), 2026-11-29
+> Last updated by: `procedure-orchestration` spec (#597), 2026-12-12
 
 ## Commands
 
 ### `read_all_procedures` — PRO-170
 
-Returns all procedures, by procedure date ascending (PRO-170; today unordered, the screen sorts them — #427). PRO-060's statistics and PRO-310's overdue are owed by #427, which sets their shape (owner, 2026-11-14). The screen filters them by period and status.
+Returns all procedures, by procedure date ascending (PRO-170; today unordered, the screen sorts them — #427). PRO-060's statistics and PRO-310's overdue are owed by #427, which sets their shape (owner, 2026-11-14), their write-off rules included (PRO-342; the screen applies them meanwhile from `written_off_on`). The screen filters them by period and status.
 
 - **Args:** —
 - **Returns:** `Vec<Procedure>`
@@ -18,7 +18,7 @@ Returns all procedures, by procedure date ascending (PRO-170; today unordered, t
 
 ### `get_unpaid_procedures` — PRO-330, PRO-331, PRO-332, PRO-333
 
-Returns the unpaid procedures from one month to another (PRO-330), by procedure date ascending (PRO-170), each with its awaited amount (PRO-331) and whom it is awaited from (PRO-332), both derived.
+Returns the unpaid procedures from one month to another (PRO-330), none written off, by procedure date ascending (PRO-170), each with its awaited amount (PRO-331) and whom it is awaited from (PRO-332), both derived.
 
 - **Args:** `from_month: String, to_month: String` — each `YYYY-MM`
 - **Returns:** `Vec<UnpaidProcedure>`
@@ -38,7 +38,7 @@ Creates a new procedure. Validates mandatory fields, every missing or malformed 
 
 ### `update_procedure` — PRO-125, PRO-190, PRO-250, PRO-251, PRO-252, PRO-255, PRO-256, REF-170, REF-200
 
-Accepts all procedure fields without re-inference (PRO-250); PRO-190's and REF-200's refusals are not raised yet (#379): `ProcedureEditBlocked` names them. Refuses a missing patient, type or date, or a malformed date, all at once (PRO-125). Values all equal to the stored procedure are answered `Unchanged` and nothing is written (PRO-255). Refusals in order (PRO-256): missing fields (PRO-125), an unknown procedure (PRO-252), a changed `patient_id`, `procedure_type_id` or `fund_id` that does not exist; a kept one stays valid (PRO-251). For procedures in `Overpaid` status, propagates any `procedure_type_id` change to the linked refund procedure atomically (REF-170).
+Accepts all procedure fields without re-inference (PRO-250); PRO-190's and REF-200's refusals are not raised yet (#379): `ProcedureEditBlocked` names them. Refuses a missing patient, type or date, or a malformed date, all at once (PRO-125). Values all equal to the stored procedure are answered `Unchanged` and nothing is written (PRO-255). Refusals in order (PRO-256): missing fields (PRO-125), an unknown procedure (PRO-252), a changed `patient_id`, `procedure_type_id` or `fund_id` that does not exist; a kept one stays valid (PRO-251). For procedures in `Overpaid` status, propagates any `procedure_type_id` change to the linked refund procedure atomically (REF-170). `written_off_on` is not taken from the edit: the stored write-off is kept while the edited procedure's status is one PRO-330 counts as unpaid and its awaited amount (PRO-331) is above 0, and cleared otherwise (PRO-342B, PRO-343).
 
 - **Args:** `raw: RawProcedure`
 - **Returns:** `ProcedureEdit`
@@ -63,6 +63,36 @@ Returns procedures in `Created` status for the given fund — not the unpaid pro
 - **Args:** `fund_id: String`
 - **Returns:** `Vec<Procedure>`
 - **Errors:** `FundNotFound`
+
+---
+
+### `write_off_procedure` — PRO-340, PRO-340A
+
+Writes off a procedure's awaited amount: its `written_off_on` becomes today; its status, amounts and other fields do not change (PRO-340). Refused, nothing written, for an unknown procedure, one already written off, or one whose status is not unpaid or that awaits nothing (PRO-340A). Backend module: `context/procedure`.
+
+- **Args:** `id: String`
+- **Returns:** `Procedure`
+- **Errors:** `ProcedureNotFound`, `ProcedureAlreadyWrittenOff`, `ProcedureAwaitsNothing` — a status PRO-330 does not count as unpaid, or an awaited amount of 0 (PRO-340A); `DatabaseError`
+
+---
+
+### `undo_procedure_write_off` — PRO-341, PRO-341A
+
+Undoes a procedure's write-off: `written_off_on` is cleared (PRO-341). Refused, nothing written, for an unknown procedure or one not written off (PRO-341A). Backend module: `context/procedure`.
+
+- **Args:** `id: String`
+- **Returns:** `Procedure`
+- **Errors:** `ProcedureNotFound`, `ProcedureNotWrittenOff` (PRO-341A); `DatabaseError`
+
+---
+
+### `get_written_off_procedures` — PRO-344
+
+Returns the written-off procedures, whatever their date, by procedure date ascending (PRO-170). Backend module: `context/procedure`.
+
+- **Args:** —
+- **Returns:** `Vec<Procedure>`
+- **Errors:** `DatabaseError`
 
 ---
 
@@ -113,6 +143,13 @@ struct Procedure {
     confirmed_payment_date: Option<String>,
     paid_amount: Option<i64>,
     payment_status: ProcedureStatus,
+    // PRO-340 — the day its awaited amount was written off (ISO date
+    // YYYY-MM-DD), if it was. Set only by `write_off_procedure`; cleared by
+    // `undo_procedure_write_off` and by any command — an edit, a payment or
+    // a payment's removal, in this contract or another — that leaves the
+    // procedure in a status PRO-330 does not count as unpaid or awaiting
+    // nothing (PRO-343); never set again by that command (PRO-343A).
+    written_off_on: Option<String>,
 }
 
 // PRO-250 — raw update input from the frontend (no re-inference)
@@ -178,6 +215,7 @@ enum PaymentMethod {
 | Event              | Trigger                                                                          |
 | ------------------ | -------------------------------------------------------------------------------- |
 | `ProcedureUpdated` | After `add_procedure`, `update_procedure` answered `Updated`, `delete_procedure` |
+| `ProcedureUpdated` | After `write_off_procedure`, `undo_procedure_write_off` (PRO-340, PRO-341)       |
 | `PatientUpdated`   | After `add_procedure` moved tracking (PRO-260)                                   |
 | `PatientUpdated`   | After `delete_procedure` (PRO-270)                                               |
 
@@ -194,3 +232,4 @@ A creation or deletion that fails raises neither (PRO-260A, PRO-270A).
 - 2026-11-21 — #705: `add_procedure` and `delete_procedure` write the procedure and its patient's tracking together (PRO-260A, PRO-270A); `add_procedure` lists `DatabaseError`.
 - 2026-11-22 — #720: `read_all_procedures` and `read_procedures_by_ids` list `DatabaseError`; `add_procedure`'s `fund_id` is optional, as the command takes it.
 - 2026-11-29 — #494: `get_unpaid_procedures`, `UnpaidProcedure`, `AwaitedFrom`, the error `UnpaidPeriodInvalid` (PRO-330 to PRO-333).
+- 2026-12-12 — #597: `write_off_procedure`, `undo_procedure_write_off`, `get_written_off_procedures`, `Procedure.written_off_on`, the errors `ProcedureAlreadyWrittenOff`, `ProcedureAwaitsNothing`, `ProcedureNotWrittenOff` (PRO-340 to PRO-344); `update_procedure` keeps the stored write-off while it holds (PRO-342B, PRO-343); `get_unpaid_procedures` leaves out a written-off procedure (PRO-330).

@@ -10,12 +10,20 @@ const firstColumn = (container: HTMLElement) =>
 
 describe("ProcedureList", () => {
   test("renders empty-state row when rows are empty (unfiltered)", () => {
-    render(<ProcedureList rows={[]} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<ProcedureList rows={[]} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />);
     expect(screen.getByText("No procedures for this period")).toBeInTheDocument();
   });
 
   test("renders filter-empty message when isFiltered is true and rows are empty", () => {
-    render(<ProcedureList rows={[]} isFiltered onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(
+      <ProcedureList
+        rows={[]}
+        isFiltered
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onWriteOff={vi.fn()}
+      />,
+    );
     expect(screen.getByText("No results matching your search")).toBeInTheDocument();
   });
 
@@ -29,7 +37,7 @@ describe("ProcedureList", () => {
         status: "CREATED",
       }),
     ];
-    render(<ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />);
     expect(screen.getByText("Alice")).toBeInTheDocument();
     expect(screen.getByText("1234567890123")).toBeInTheDocument();
   });
@@ -51,7 +59,7 @@ describe("ProcedureList", () => {
         status: "CREATED",
       }),
     ];
-    render(<ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />);
     // Each null cell renders an em-dash placeholder
     expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(8);
   });
@@ -59,7 +67,7 @@ describe("ProcedureList", () => {
   test("clicking edit button invokes onEdit with the row", () => {
     const onEdit = vi.fn();
     const row = makeProcedureRow({ rowId: "r1", patientName: "Alice", status: "CREATED" });
-    render(<ProcedureList rows={[row]} onEdit={onEdit} onDelete={vi.fn()} />);
+    render(<ProcedureList rows={[row]} onEdit={onEdit} onDelete={vi.fn()} onWriteOff={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Edit procedure" }));
     expect(onEdit).toHaveBeenCalledWith(row);
   });
@@ -72,7 +80,9 @@ describe("ProcedureList", () => {
       patientName: "Alice",
       status: "CREATED",
     });
-    render(<ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={onDelete} />);
+    render(
+      <ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={onDelete} onWriteOff={vi.fn()} />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Delete procedure" }));
     expect(onDelete).toHaveBeenCalledWith("proc-1");
   });
@@ -85,7 +95,9 @@ describe("ProcedureList", () => {
       patientName: "Alice",
       status: "RECONCILED",
     });
-    render(<ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={onDelete} />);
+    render(
+      <ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={onDelete} onWriteOff={vi.fn()} />,
+    );
     const deleteBtn = screen.getByRole("button", { name: "Delete procedure" });
     expect(deleteBtn).toBeDisabled();
     fireEvent.click(deleteBtn);
@@ -97,7 +109,9 @@ describe("ProcedureList", () => {
       makeProcedureRow({ rowId: "r-b", patientName: "Bob", status: "CREATED" }),
       makeProcedureRow({ rowId: "r-a", patientName: "Alice", status: "CREATED" }),
     ];
-    const { container } = render(<ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    const { container } = render(
+      <ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />,
+    );
     const patientHeader = screen.getByText("Patient").closest("th");
     expect(patientHeader).not.toBeNull();
     fireEvent.click(patientHeader as Element);
@@ -113,7 +127,9 @@ describe("ProcedureList", () => {
       makeProcedureRow({ rowId: "r-b", patientName: "Bob", procedureDate: "2026-03-10" }),
       makeProcedureRow({ rowId: "r-a", patientName: "Alice", procedureDate: "2026-01-05" }),
     ];
-    const { container } = render(<ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    const { container } = render(
+      <ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />,
+    );
     const dateHeader = screen.getByText("DATE").closest("th") as Element;
 
     expect(dateHeader.querySelector(".lucide-arrow-up")).not.toBeNull();
@@ -134,7 +150,9 @@ describe("ProcedureList", () => {
       makeProcedureRow({ rowId: "r-b", patientName: "Bob", ...high }),
       makeProcedureRow({ rowId: "r-a", patientName: "Alice", ...low }),
     ];
-    const { container } = render(<ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    const { container } = render(
+      <ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />,
+    );
     const header = screen.getByText(headerText).closest("th") as Element;
 
     fireEvent.click(header);
@@ -153,7 +171,7 @@ describe("ProcedureList", () => {
       status: "FUND_PAID",
     });
     const { container } = render(
-      <ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={vi.fn()} />,
+      <ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />,
     );
     // The exact format depends on locale; just confirm the date strings produce
     // non-empty, non-placeholder cell content in the two date columns.
@@ -179,7 +197,14 @@ describe("ProcedureList", () => {
       paymentMethod: "WEIRD_METHOD",
       status: "DIRECTLY_PAID",
     });
-    render(<ProcedureList rows={[cashRow, unknownRow]} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(
+      <ProcedureList
+        rows={[cashRow, unknownRow]}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onWriteOff={vi.fn()}
+      />,
+    );
     expect(screen.getByText("Cash")).toBeInTheDocument();
     // Unknown method falls through the `??` to render the raw value
     expect(screen.getByText("WEIRD_METHOD")).toBeInTheDocument();
@@ -201,7 +226,12 @@ describe("ProcedureList", () => {
       isOverdue: false,
     });
     const { container } = render(
-      <ProcedureList rows={[overdue, normal]} onEdit={vi.fn()} onDelete={vi.fn()} />,
+      <ProcedureList
+        rows={[overdue, normal]}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onWriteOff={vi.fn()}
+      />,
     );
 
     const overdueRows = container.querySelectorAll('tbody tr[data-overdue="true"]');
@@ -234,7 +264,7 @@ describe("ProcedureList", () => {
       patientName: "Alice",
       status: "CREATED",
     });
-    render(<ProcedureList rows={[row]} onEdit={onEdit} onDelete={vi.fn()} />);
+    render(<ProcedureList rows={[row]} onEdit={onEdit} onDelete={vi.fn()} onWriteOff={vi.fn()} />);
     fireEvent.doubleClick(screen.getByText("Alice"));
     expect(onEdit).toHaveBeenCalledWith(row);
   });
@@ -247,7 +277,7 @@ describe("ProcedureList", () => {
       patientName: "Alice",
       status: "CREATED",
     });
-    render(<ProcedureList rows={[row]} onEdit={onEdit} onDelete={vi.fn()} />);
+    render(<ProcedureList rows={[row]} onEdit={onEdit} onDelete={vi.fn()} onWriteOff={vi.fn()} />);
     fireEvent.doubleClick(screen.getByRole("button", { name: "Delete procedure" }));
     expect(onEdit).not.toHaveBeenCalled();
   });
@@ -269,7 +299,9 @@ describe("ProcedureList", () => {
       }),
     ];
 
-    render(<ProcedureList rows={rows} unpaid onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(
+      <ProcedureList rows={rows} unpaid onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />,
+    );
 
     expect(screen.getByText("Still owed")).toBeInTheDocument();
     expect(screen.queryByText("Confirmed Date")).toBeNull();
@@ -282,9 +314,78 @@ describe("ProcedureList", () => {
   });
 
   test("#494: a read in flight says so rather than an empty list", () => {
-    render(<ProcedureList rows={[]} unpaid isLoading onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(
+      <ProcedureList
+        rows={[]}
+        unpaid
+        isLoading
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onWriteOff={vi.fn()}
+      />,
+    );
 
     expect(screen.getByText("Loading procedures...")).toBeInTheDocument();
     expect(screen.queryByText("No procedures for this period")).toBeNull();
+  });
+
+  describe("#597 — write-off", () => {
+    test("PRO-340: an unpaid row with an amount awaited asks to be written off", () => {
+      const onWriteOff = vi.fn();
+      const row = makeProcedureRow({ id: "proc-1", status: "CREATED", billedAmount: 45 });
+      render(
+        <ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={onWriteOff} />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Write off" }));
+      expect(onWriteOff).toHaveBeenCalledWith(row, "write_off");
+      expect(screen.queryByText("Written off")).not.toBeInTheDocument();
+    });
+
+    test("PRO-340Aa: a row that awaits nothing cannot be written off", () => {
+      const onWriteOff = vi.fn();
+      const paid = makeProcedureRow({
+        id: "proc-1",
+        status: "FUND_PAID",
+        billedAmount: 45,
+        paidAmount: 45,
+      });
+      const fullyPaidButCreated = makeProcedureRow({
+        rowId: "r2",
+        id: "proc-2",
+        status: "CREATED",
+        billedAmount: 45,
+        paidAmount: 45,
+      });
+      render(
+        <ProcedureList
+          rows={[paid, fullyPaidButCreated]}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          onWriteOff={onWriteOff}
+        />,
+      );
+      for (const button of screen.getAllByRole("button", { name: "Write off" })) {
+        expect(button).toBeDisabled();
+        fireEvent.click(button);
+      }
+      expect(onWriteOff).not.toHaveBeenCalled();
+    });
+
+    test("PRO-341: a written-off row shows its tag and asks to undo it", () => {
+      const onWriteOff = vi.fn();
+      const row = makeProcedureRow({
+        id: "proc-1",
+        status: "CREATED",
+        billedAmount: 30,
+        writtenOffOn: "2026-12-12",
+      });
+      render(
+        <ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={onWriteOff} />,
+      );
+      expect(screen.getByText("Written off")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Write off" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Undo write-off" }));
+      expect(onWriteOff).toHaveBeenCalledWith(row, "undo_write_off");
+    });
   });
 });

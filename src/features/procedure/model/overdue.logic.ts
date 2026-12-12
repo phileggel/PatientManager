@@ -30,7 +30,7 @@ export function computeHighWaterMark(rows: ProcedureRow[]): string | null {
 
 /**
  * Returns the rows with `isOverdue` set per PRO-310 — `true` only for `CREATED`
- * rows strictly older than the high-water mark. Computes the mark once over the
+ * rows, not written off, strictly older than the high-water mark. Computes the mark once over the
  * passed-in full set, so call this on the complete procedure list before any
  * period filter (PRO-010) is applied.
  */
@@ -41,6 +41,7 @@ export function markOverdueRows(rows: ProcedureRow[]): ProcedureRow[] {
     isOverdue:
       mark != null &&
       row.status === "CREATED" &&
+      row.writtenOffOn == null && // PRO-310 — a written-off procedure is never overdue
       row.procedureDate != null &&
       row.procedureDate < mark,
   }));

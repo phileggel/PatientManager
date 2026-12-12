@@ -55,6 +55,7 @@ export const toProcedureRow = (
     awaitedAmount: null, // Not available from backend Procedure type
     status: procedure.payment_status,
     isOverdue: false, // PRO-310 — set by markOverdueRows over the full set
+    writtenOffOn: procedure.written_off_on,
     id: procedure.id,
   };
 };

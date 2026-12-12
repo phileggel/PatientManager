@@ -3,13 +3,48 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use super::domain::ProcedureType;
+use super::domain::{Procedure, ProcedureType};
 use super::error::ProcedureError;
-use super::service::ProcedureTypeService;
+use super::service::{ProcedureService, ProcedureTypeService};
 
 use super::dto::RawProcedureType;
 
 // ============ Tauri Commands ============
+
+/// PRO-340, PRO-340A — writes off a procedure's awaited amount, dated today.
+#[tauri::command]
+#[specta::specta]
+pub async fn write_off_procedure(
+    id: String,
+    service: State<'_, Arc<ProcedureService>>,
+) -> Result<Procedure, ProcedureError> {
+    tracing::info!(target: BACKEND, procedure_id = %id, "Processing write off procedure");
+    service
+        .write_off_procedure(&id, chrono::Local::now().date_naive())
+        .await
+}
+
+/// PRO-341, PRO-341A — undoes a procedure's write-off.
+#[tauri::command]
+#[specta::specta]
+pub async fn undo_procedure_write_off(
+    id: String,
+    service: State<'_, Arc<ProcedureService>>,
+) -> Result<Procedure, ProcedureError> {
+    tracing::info!(target: BACKEND, procedure_id = %id, "Processing undo procedure write-off");
+    service.undo_procedure_write_off(&id).await
+}
+
+/// PRO-344 — the written-off procedures, whatever their date, by procedure date.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_written_off_procedures(
+    service: State<'_, Arc<ProcedureService>>,
+) -> Result<Vec<Procedure>, ProcedureError> {
+    service.read_written_off_procedures().await.inspect(|procedures| {
+        tracing::info!(target: BACKEND, count = procedures.len(), "Written-off procedures read");
+    })
+}
 
 /// Tauri command: Add a new procedure type
 #[tauri::command]

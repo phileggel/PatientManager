@@ -89,3 +89,23 @@ describe("markOverdueRows (PRO-310)", () => {
     expect(rows.find((r) => r.rowId === "no-date")?.isOverdue).toBe(false);
   });
 });
+
+describe("markOverdueRows — a write-off (#597)", () => {
+  test("PRO-310a: a written-off CREATED row is never overdue", () => {
+    const rows = markOverdueRows([
+      row("RECONCILED", "2026-10-01", "mark"),
+      makeProcedureRow({
+        rowId: "written-off",
+        status: "CREATED",
+        procedureDate: "2026-09-04",
+        writtenOffOn: "2026-12-12",
+      }),
+      row("CREATED", "2026-09-05", "kept"),
+    ]);
+    expect(rows.map((r) => [r.rowId, r.isOverdue])).toEqual([
+      ["mark", false],
+      ["written-off", false],
+      ["kept", true],
+    ]);
+  });
+});

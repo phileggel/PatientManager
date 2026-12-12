@@ -24,6 +24,7 @@ export function makeProcedure(overrides?: Partial<Procedure>): Procedure {
     fund_reconciliation_date: "", // backend uses "" (not null) for "no Stage 1 date yet"
     confirmed_payment_date: "", // backend uses "" (not null) to represent "no confirmed date"
     paid_amount: null,
+    written_off_on: null,
     ...overrides,
   };
 }
@@ -50,6 +51,7 @@ export function makeProcedureRow(overrides?: Partial<ProcedureRow>): ProcedureRo
     awaitedAmount: 50,
     status: "CREATED",
     isOverdue: false,
+    writtenOffOn: null,
     id: "procedure-1",
     ...overrides,
   };
