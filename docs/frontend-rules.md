@@ -136,7 +136,7 @@ Widget-local runtime state (snackbar internals) stays with its widget in `ui/com
 
 **F31** — An element carrying `truncate`, `line-clamp-*` or `text-ellipsis` MUST carry the full text it shows in `title` (owner, 2026-12-05, #810).
 
-**F32** — A submit button outside its `<form>` (a `Dialog` or `ModalContainer` footer) MUST name it with `form="<form id>"`: without it a click submits nothing (owner, 2026-12-05, #808, #819; `just arch-check` A9).
+**F32** — A submit button outside its `<form>` (a `Dialog` or `ModalContainer` footer) MUST name it with `form="<form id>"`: without it a click submits nothing (owner, 2026-12-05, #808, #819; daneel's FE-20).
 
 **F25** — Every interactive element MUST render a stable `id` attribute, even when its screen has only one: `aria-labelledby` and the E2E tests (E1–E4) rely on it.
 
@@ -289,7 +289,7 @@ The only authorised cross-feature navigation wiring points are:
 
 ## Cross-feature imports
 
-**F26** — A feature MUST NOT import from a sibling feature, whatever the piece: a hook, a store, a type, a pure function or a component (`just arch-check` A2; the imports of today are frozen). What needs to be shared moves:
+**F26** — A feature MUST NOT import from a sibling feature, whatever the piece: a hook, a store, a type, a pure function or a component (daneel's FE-3; the imports of today are frozen). What needs to be shared moves:
 
 - a generic piece goes to its bucket (F28): a widget, a formatter or a hook to `ui/`, an app-wide store or a platform adapter to `infra/`;
 - a type, a presenter or a component that speaks of the domain, needed by two features, means they are one feature: merge or re-cut them;

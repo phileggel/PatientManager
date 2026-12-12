@@ -44,7 +44,7 @@ tests never run in a hook (hooks export `GIT_DIR`). CI runs through `phileggel/t
 - **Lint, format, types, build** — `scripts/check.py`, every PR.
 - **Core without the desktop shell** — `scripts/core-without-tauri.sh`, when the backend
   changes: the crate builds with no Tauri dependency (B47).
-- **Architecture rules A1–A10, B18, B24** — `scripts/arch-check.py`; the common rules a script decides — daneel's `checks` action (job `Common rules`), its settings in `.claude/daneel.json`.
+- **Architecture rules A8 and A10**, this project's own — `scripts/arch-check.py`; **the common rules a script decides** — daneel's `checks` action (job `Common rules`), its settings in `.claude/daneel.json`; locally `/app:run-entry` runs it after the harness, no hook does.
 - **Doc map and rule homes** — `scripts/rule-homes.py`: every Markdown file in a
   location of `docs/README.md`, every rule ID defined once.
 - **Guide ceilings** (owner, 2026-10-11) — the guides are `CLAUDE.md`, this document,
@@ -100,6 +100,6 @@ and the files `guide-ceilings.json`, `.claude/rules/*.md` and `.claude/hooks/*.s
   slipping past a deny rule is no finding, the list is a net under the rule (owner, 2026-10-11);
 - a source scanner (`arch-check.py`, `privacy-check.py`, `rule-homes.py`) stripping
   comments differently across its rules 🟡; local and CI running different checks for one
-  scope (`scoped-checks.sh`, `harness.sh`, the `ci-*` recipes) 🟡, 🔴 when a hook skips one CI requires;
+  scope (`scoped-checks.sh`, `harness.sh`, the `ci-*` recipes) 🟡, 🔴 when a hook skips a check CI requires, except the `Common rules` job;
 - a GNU-only flag or format in `scripts/` or `.githooks/` (`sed -i` with no suffix,
   `grep -P`, `date +%N`, `xargs -r`) 🟡 — a finding here, unlike the plugin's own lane (owner, 2026-10-26).
