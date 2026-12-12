@@ -2,7 +2,7 @@
 
 > Domain: procedure-orchestration
 > Backend module: use_cases/procedure_orchestration
-> Last updated by: `procedure-orchestration` spec (#597), 2026-12-12
+> Last updated by: `procedure-orchestration` spec (#858), 2026-12-12
 
 ## Commands
 
@@ -36,13 +36,13 @@ Creates a new procedure. Validates mandatory fields, every missing or malformed 
 
 ---
 
-### `update_procedure` — PRO-125, PRO-190, PRO-250, PRO-251, PRO-252, PRO-255, PRO-256, REF-170, REF-200
+### `update_procedure` — PRO-125, PRO-190, PRO-250, PRO-251, PRO-252, PRO-255, PRO-256, PRO-342B, PRO-343, REF-170, REF-200
 
 Accepts all procedure fields without re-inference (PRO-250); PRO-190's and REF-200's refusals are not raised yet (#379): `ProcedureEditBlocked` names them. Refuses a missing patient, type or date, or a malformed date, all at once (PRO-125). Values all equal to the stored procedure are answered `Unchanged` and nothing is written (PRO-255). Refusals in order (PRO-256): missing fields (PRO-125), an unknown procedure (PRO-252), a changed `patient_id`, `procedure_type_id` or `fund_id` that does not exist; a kept one stays valid (PRO-251). For procedures in `Overpaid` status, propagates any `procedure_type_id` change to the linked refund procedure atomically (REF-170). `written_off_on` is not taken from the edit: the stored write-off is kept while the edited procedure's status is one PRO-330 counts as unpaid and its awaited amount (PRO-331) is above 0, and cleared otherwise (PRO-342B, PRO-343).
 
 - **Args:** `raw: RawProcedure`
 - **Returns:** `ProcedureEdit`
-- **Errors:** `ProcedureInvalid { reasons: Vec<ProcedureInvalidReason> }` (nothing written), `PatientNotFound`, `ProcedureTypeNotFound`, `FundNotFound`, `ProcedureNotFound`, `ProcedureEditBlocked` (PRO-190, REF-200; not raised until #379)
+- **Errors:** `ProcedureInvalid { reasons: Vec<ProcedureInvalidReason> }` (nothing written), `PatientNotFound`, `ProcedureTypeNotFound`, `FundNotFound`, `ProcedureNotFound`, `ProcedureEditBlocked` (PRO-190, REF-200; not raised until #379); `DatabaseError`
 
 ---
 
@@ -61,8 +61,8 @@ Really deletes a procedure after checking it is not in a blocking status (PRO-03
 Returns procedures in `Created` status for the given fund — not the unpaid procedures of PRO-330, despite its name. Used to populate the procedure picker in the fund-payment group creation and edit flows (FPM-110 — only procedures from the chosen fund are offered).
 
 - **Args:** `fund_id: String`
-- **Returns:** `Vec<Procedure>`
-- **Errors:** `FundNotFound`
+- **Returns:** `Vec<Procedure>` — empty for an unknown fund
+- **Errors:** `DatabaseError`
 
 ---
 
@@ -227,9 +227,10 @@ A creation or deletion that fails raises neither (PRO-260A, PRO-270A).
 - 2026-10-18 — Modified by `procedure-orchestration` spec (TODO-030): `update_procedure` — `RawProcedure.payment_status` typed `ProcedureStatus` (PRO-250)
 - 2026-11-07 — `delete_procedure` (#588, PRO-030): a procedure is really deleted; one a payment record still refers to is refused with `ProcedureDeleteBlocked`. The error was misnamed `DeletionBlocked` here.
 - 2026-11-08 — `delete_procedure`: `DatabaseError` listed again (release sweep).
-- 2026-11-14 — #646: the spec holds business rules only; references follow (PRO-170, PRO-190, PRO-030A–C). No signature, type or error change.
+- 2026-11-14 — #646: the spec holds business rules only; references follow (PRO-170, PRO-190, PRO-030A–C). No signature or type change.
 - 2026-11-15 — #606: `PatientUpdated` after the tracking writes of `add_procedure` and `delete_procedure` (PRO-260, PRO-270).
 - 2026-11-21 — #705: `add_procedure` and `delete_procedure` write the procedure and its patient's tracking together (PRO-260A, PRO-270A); `add_procedure` lists `DatabaseError`.
 - 2026-11-22 — #720: `read_all_procedures` and `read_procedures_by_ids` list `DatabaseError`; `add_procedure`'s `fund_id` is optional, as the command takes it.
 - 2026-11-29 — #494: `get_unpaid_procedures`, `UnpaidProcedure`, `AwaitedFrom`, the error `UnpaidPeriodInvalid` (PRO-330 to PRO-333).
 - 2026-12-12 — #597: `write_off_procedure`, `undo_procedure_write_off`, `get_written_off_procedures`, `Procedure.written_off_on`, the errors `ProcedureAlreadyWrittenOff`, `ProcedureAwaitsNothing`, `ProcedureNotWrittenOff` (PRO-340 to PRO-344); `update_procedure` keeps the stored write-off while it holds (PRO-342B, PRO-343); `get_unpaid_procedures` leaves out a written-off procedure (PRO-330).
+- 2026-12-12 — #858: an imported procedure paid in part (`ImportFundPaid`, `ImportDirectlyPaid`) counts as unpaid (PRO-330): `get_unpaid_procedures` returns it, `write_off_procedure` accepts it and `update_procedure` keeps its write-off. `update_procedure` and `get_unpaid_procedures_by_fund` list the errors the code raises. No signature or type change.

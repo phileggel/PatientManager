@@ -25,6 +25,17 @@ describe("summarizeProcedureRows", () => {
     expect(vm.totalAwaitedThousandths).toBe(95_000);
   });
 
+  it("pro-s2 the rest of an import leaves the awaited total while written off", () => {
+    const imported = { rowId: "a", billedAmount: 50, paidAmount: 30, status: "IMPORT_FUND_PAID" };
+    const other = makeProcedureRow({ rowId: "b", billedAmount: 75, status: "CREATED" });
+    const awaited = (writtenOffOn: string | null) =>
+      summarizeProcedureRows([makeProcedureRow({ ...imported, writtenOffOn }), other])
+        .totalAwaitedThousandths;
+
+    expect(awaited(null)).toBe(95_000);
+    expect(awaited("2026-12-12")).toBe(75_000);
+  });
+
   it("returns all zeros for empty input", () => {
     const vm = summarizeProcedureRows([]);
     expect(vm.uniquePatients).toBe(0);

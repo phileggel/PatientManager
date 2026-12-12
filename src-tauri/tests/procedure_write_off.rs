@@ -13,7 +13,10 @@ use patient_manager_app::{
             SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
         },
         fund::{FundPaymentService, SqliteFundPaymentRepository},
-        procedure::{ProcedureError, ProcedureService, ProcedureStatus, SqliteProcedureRepository},
+        procedure::{
+            AwaitedFrom, ProcedureError, ProcedureService, ProcedureStatus,
+            SqliteProcedureRepository, UnpaidProcedure,
+        },
     },
     shared::{
         event_bus::{EventBus, ProcedureUpdated},
@@ -276,4 +279,87 @@ async fn pro_342a_a_written_off_procedure_is_deleted() {
         .await
         .expect("read")
         .is_none());
+}
+
+/// A procedure the Excel import recorded on 15/01/2026, billed 50,00 €, awaited from
+/// « Caisse 931 ».
+async fn seed_import(pool: &SqlitePool, id: &str, status: &str, paid: i64) {
+    seed(pool, id, "2026-01-15", status, Some(paid)).await;
+    sqlx::query("INSERT OR IGNORE INTO fund (id, fund_identifier, name) VALUES ('fund-931', '931', 'Caisse 931')")
+        .execute(pool)
+        .await
+        .expect("seed the fund");
+    sqlx::query(
+        r#"UPDATE "procedure" SET fund_id = 'fund-931', billed_amount = 50000 WHERE id = ?"#,
+    )
+    .bind(id)
+    .execute(pool)
+    .await
+    .expect("seed the import");
+}
+
+async fn unpaid_in_january(ctx: &Ctx) -> Vec<UnpaidProcedure> {
+    ctx.procedures
+        .read_unpaid_procedures("2026-01", "2026-01")
+        .await
+        .expect("a valid period")
+}
+
+#[tokio::test]
+async fn pro_s1_an_import_paid_in_part_is_unpaid_and_one_paid_in_full_is_not() {
+    let ctx = setup().await;
+    seed_import(&ctx.pool, "in-part", "IMPORT_FUND_PAYED", 30000).await;
+    seed_import(&ctx.pool, "in-full", "IMPORT_FUND_PAYED", 50000).await;
+
+    let unpaid = unpaid_in_january(&ctx).await;
+    let refused = ctx.procedures.write_off_procedure("in-full", today()).await;
+
+    assert_eq!(unpaid.len(), 1);
+    assert_eq!(unpaid[0].procedure.id, "in-part");
+    assert_eq!(unpaid[0].awaited_amount, 20000);
+    let caisse_931 = AwaitedFrom::Fund {
+        fund_id: "fund-931".to_string(),
+    };
+    assert_eq!(unpaid[0].awaited_from, caisse_931);
+    assert!(matches!(
+        refused,
+        Err(ProcedureError::ProcedureAwaitsNothing { .. })
+    ));
+}
+
+#[tokio::test]
+async fn pro_s2_the_rest_of_an_import_is_written_off_then_not() {
+    let ctx = setup().await;
+    seed_import(&ctx.pool, "in-part", "IMPORT_FUND_PAYED", 30000).await;
+
+    let written_off = ctx
+        .procedures
+        .write_off_procedure("in-part", today())
+        .await
+        .expect("awaits 20,00 €");
+    assert_eq!(written_off.payment_status, ProcedureStatus::ImportFundPaid);
+    assert!(unpaid_in_january(&ctx).await.is_empty());
+
+    ctx.procedures
+        .undo_procedure_write_off("in-part")
+        .await
+        .expect("written off");
+    let unpaid = unpaid_in_january(&ctx).await;
+    assert_eq!(unpaid.len(), 1);
+    assert_eq!(unpaid[0].awaited_amount, 20000);
+}
+
+#[tokio::test]
+async fn pro_s4_the_rest_of_a_part_cheque_is_awaited_from_the_fund() {
+    let ctx = setup().await;
+    seed_import(&ctx.pool, "by-cheque", "IMPORT_DIRECTLY_PAYED", 20000).await;
+
+    let unpaid = unpaid_in_january(&ctx).await;
+
+    assert_eq!(unpaid.len(), 1);
+    assert_eq!(unpaid[0].awaited_amount, 30000);
+    let caisse_931 = AwaitedFrom::Fund {
+        fund_id: "fund-931".to_string(),
+    };
+    assert_eq!(unpaid[0].awaited_from, caisse_931);
 }
