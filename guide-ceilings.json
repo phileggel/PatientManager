@@ -11,10 +11,10 @@
   "docs/backend-rules.md": 85,
   "docs/commit-rules.md": 79,
   "docs/design-rules.md": 27,
-  "docs/e2e-rules.md": 142,
+  "docs/e2e-rules.md": 60,
   "docs/frontend-rules.md": 66,
   "docs/i18n-rules.md": 33,
-  "docs/test-rules.md": 278,
+  "docs/test-rules.md": 64,
   "docs/visual-proof-rules.md": 73,
   "docs/workflow.md": 105
 }

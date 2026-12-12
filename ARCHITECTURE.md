@@ -197,8 +197,8 @@ The tree is daneel's FE-1, with **F0** in `docs/frontend-rules.md`.
 | Frontend rules, this project's  | `docs/frontend-rules.md`      |
 | i18n conventions                | `docs/i18n-rules.md`          |
 | Frontend visual proof           | `docs/visual-proof-rules.md`  |
-| Test conventions (unit, RTL)    | `docs/test-rules.md`          |
-| E2E conventions                 | `docs/e2e-rules.md`           |
+| Test rules, this project's      | `docs/test-rules.md`          |
+| E2E rules, this project's       | `docs/e2e-rules.md`           |
 | Per-feature business rules      | `docs/spec/*.md`              |
 | Per-domain contracts            | `docs/contracts/*.md`         |
 | Architecture decisions          | `docs/adr/*.md`               |

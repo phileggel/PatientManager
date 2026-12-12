@@ -86,7 +86,7 @@ npm run test:e2e      # interactive
 npm run test:e2e:ci   # headless (uses xvfb-run)
 ```
 
-See `docs/e2e-rules.md` for the selector and aria-label conventions tests rely on.
+See `docs/e2e-rules.md` for the rules the tests rely on.
 
 ### Development
 
