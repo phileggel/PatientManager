@@ -131,7 +131,7 @@ export function PatientList({ searchTerm }: PatientListProps) {
                   <td className="m3-td text-right">
                     <div className="flex items-center justify-end gap-1">
                       <IconButton
-                        id={`patient-edit-${patient.id ?? patient.rowId}`}
+                        id={`patient-edit-${patient.id}`}
                         variant="ghost"
                         size="sm"
                         shape="round"
@@ -143,7 +143,7 @@ export function PatientList({ searchTerm }: PatientListProps) {
                         }}
                       />
                       <IconButton
-                        id={`patient-delete-${patient.id ?? patient.rowId}`}
+                        id={`patient-delete-${patient.id}`}
                         variant="danger"
                         size="sm"
                         shape="round"

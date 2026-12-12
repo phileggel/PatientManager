@@ -130,7 +130,7 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
                   <td className="m3-td text-right">
                     <div className="flex items-center justify-end gap-1">
                       <IconButton
-                        id={`procedure-type-edit-${row.id ?? row.rowId}`}
+                        id={`procedure-type-edit-${row.id}`}
                         variant="ghost"
                         size="sm"
                         shape="round"
@@ -142,7 +142,7 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
                         }}
                       />
                       <IconButton
-                        id={`procedure-type-delete-${row.id ?? row.rowId}`}
+                        id={`procedure-type-delete-${row.id}`}
                         variant="danger"
                         size="sm"
                         shape="round"

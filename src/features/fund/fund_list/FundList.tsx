@@ -110,7 +110,7 @@ export function FundList({ searchTerm }: FundListProps) {
                   <td className="m3-td text-right">
                     <div className="flex items-center justify-end gap-1">
                       <IconButton
-                        id={`fund-edit-${fund.id ?? fund.rowId}`}
+                        id={`fund-edit-${fund.id}`}
                         variant="ghost"
                         size="sm"
                         shape="round"
@@ -122,7 +122,7 @@ export function FundList({ searchTerm }: FundListProps) {
                         }}
                       />
                       <IconButton
-                        id={`fund-delete-${fund.id ?? fund.rowId}`}
+                        id={`fund-delete-${fund.id}`}
                         variant="danger"
                         size="sm"
                         shape="round"
