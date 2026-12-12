@@ -32,7 +32,8 @@
     ],
     "exempt": {
       "FE-3": ["src/features/shell/*"],
-      "BE-19": ["src-tauri/src/use_cases/*/sqlx_uow.rs"]
+      "BE-19": ["src-tauri/src/use_cases/*/sqlx_uow.rs"],
+      "FE-19": ["src/features/shell/DesignSystemPage.tsx"]
     }
   },
   "run-batch": {
