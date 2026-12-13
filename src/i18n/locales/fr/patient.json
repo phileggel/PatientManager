@@ -9,8 +9,6 @@
     "name_placeholder": "Entrez le nom du patient",
     "ssn": "Numéro INS",
     "ssn_placeholder": "Entrez le numéro INS (optionnel)",
-    "fund_patient_name": "Nom patient caisse",
-    "fund_patient_name_placeholder": "Entrez le nom patient caisse (optionnel)",
     "name_required": "Le nom du patient est obligatoire"
   },
   "list": {

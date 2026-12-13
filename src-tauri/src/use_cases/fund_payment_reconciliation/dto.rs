@@ -152,25 +152,9 @@ impl ReconciliationResult {
 
 // ============ Fund Payment Reconciliation DTOs ============
 
-/// Validation status for a fund payment candidate
-#[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq, Eq)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
-pub enum FundPaymentValidationStatus {
-    Valid,
-    Invalid,
-}
-
 /// Type alias for backwards compatibility with Tauri API responses
 /// Use crate::context::fund::FundPaymentGroupCandidate for new code
 pub type FundPaymentCandidateFromPdf = crate::context::fund::FundPaymentGroupCandidate;
-
-/// Validation result for a fund payment candidate
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-pub struct FundPaymentCandidateValidation {
-    pub candidate: FundPaymentCandidateFromPdf,
-    pub status: FundPaymentValidationStatus,
-    pub error: Option<String>,
-}
 
 /// A group of the PDF the import leaves out because its stated total is not
 /// positive: the fund takes money back (FPA-070). It is named to the user, who
@@ -212,14 +196,6 @@ pub struct ReconcileAndCandidatesResponse {
     pub already_imported_groups: Vec<AlreadyImportedPdfGroup>,
     /// Groups left out of the import (FPA-070), in the order of the PDF.
     pub left_out_groups: Vec<LeftOutPdfGroup>,
-}
-
-/// Request to create fund payment groups from validated candidates
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-#[serde(deny_unknown_fields)]
-pub struct CreateFundPaymentFromCandidatesRequest {
-    /// Validated candidates to process
-    pub candidates: Vec<FundPaymentCandidateFromPdf>,
 }
 
 /// Auto-correction action for an anomaly

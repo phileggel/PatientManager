@@ -75,7 +75,6 @@
     "date": "DATE ACTE",
     "amount": "Montant",
     "payment_method": "Méthode Paiement",
-    "_comment_reconciled_date": "reviewer-frontend FP: feminine agreement matches \"Date Confirmée\" precedent in same file (implied subject = \"date\")",
     "reconciled_date": "Rapprochée Le",
     "confirmed_date": "Date Confirmée",
     "status": "Statut",
@@ -149,18 +148,6 @@
     "ssn_label": "INS (Optionnel)",
     "ssn_placeholder": "Entrez le numéro INS (optionnel)",
     "submit": "Créer le patient"
-  },
-  "create_procedure_type": {
-    "title": "Créer un nouveau type d'acte",
-    "name_label": "Nom du type d'acte",
-    "name_placeholder": "Entrez le nom du type d'acte",
-    "amount_label": "Montant par défaut",
-    "amount_placeholder": "Entrez le montant par défaut",
-    "amount_required": "Le montant par défaut est obligatoire",
-    "amount_invalid": "Le montant par défaut doit être un nombre positif valide",
-    "category_label": "Catégorie (Optionnel)",
-    "category_placeholder": "Entrez une catégorie (optionnel)",
-    "submit": "Créer le type d'acte"
   },
   "form_errors": {
     "patient_missing": "Choisissez un patient.",

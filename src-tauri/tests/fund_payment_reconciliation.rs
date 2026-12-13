@@ -30,13 +30,10 @@ use patient_manager_app::{
     },
     shared::{event_bus::EventBus, uow::SqlxTransactionManager},
     use_cases::fund_payment_reconciliation::{
-        api::{
-            create_fund_payment_from_candidates_fn, create_fund_payment_with_auto_corrections_fn,
-            reconcile_and_create_candidates_fn, reconcile_pdf_procedures_fn,
-        },
-        AutoCorrection, CreateFundPaymentFromCandidatesRequest,
-        CreateFundPaymentWithAutoCorrectionsRequest, FundPaymentReconciliationOrchestrator,
-        NormalizedPdfLine, PdfParseResult, PdfProcedureGroup, ReconciliationService,
+        api::{create_fund_payment_with_auto_corrections_fn, reconcile_and_create_candidates_fn},
+        AutoCorrection, CreateFundPaymentWithAutoCorrectionsRequest,
+        FundPaymentReconciliationOrchestrator, NormalizedPdfLine, PdfParseResult,
+        PdfProcedureGroup, ReconciliationService,
     },
 };
 use sqlx::sqlite::SqlitePoolOptions;
@@ -560,7 +557,7 @@ async fn test_full_chain_via_reconciliation_service() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn create_multiple_from_candidates_auto_creates_unknown_fund() {
+async fn create_multiple_with_auto_corrections_auto_creates_unknown_fund() {
     let pool = setup_pool().await;
     let ctx = build_ctx(&pool);
 
@@ -596,16 +593,20 @@ async fn create_multiple_from_candidates_auto_creates_unknown_fund() {
 
     let group = ctx
         .orchestrator
-        .create_multiple_from_candidates(vec![
-            patient_manager_app::context::fund::FundPaymentGroupCandidate {
-                fund_label: "CPAM n° 75".to_string(),
-                payment_date: chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-                total_amount: 100_000,
-                procedure_ids: vec![proc.id.clone()],
-                matched_amount: 100_000,
-                is_fully_covered: true,
-            },
-        ])
+        .create_multiple_with_auto_corrections(
+            vec![
+                patient_manager_app::context::fund::FundPaymentGroupCandidate {
+                    fund_label: "CPAM n° 75".to_string(),
+                    payment_date: chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+                    total_amount: 100_000,
+                    procedure_ids: vec![proc.id.clone()],
+                    matched_amount: 100_000,
+                    is_fully_covered: true,
+                },
+            ],
+            vec![],
+            ctx.patient_service.clone(),
+        )
         .await
         .unwrap()
         .remove(0);
@@ -644,7 +645,7 @@ async fn create_multiple_from_candidates_auto_creates_unknown_fund() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn create_multiple_from_candidates_refuses_a_payment_already_imported() {
+async fn create_multiple_with_auto_corrections_refuses_a_payment_already_imported() {
     let pool = setup_pool().await;
     let ctx = build_ctx(&pool);
 
@@ -694,31 +695,39 @@ async fn create_multiple_from_candidates_refuses_a_payment_already_imported() {
 
     let payment_date = chrono::NaiveDate::from_ymd_opt(2026, 3, 1).unwrap();
     ctx.orchestrator
-        .create_multiple_from_candidates(vec![
-            patient_manager_app::context::fund::FundPaymentGroupCandidate {
-                fund_label: "DUP".to_string(),
-                payment_date,
-                total_amount: 100_000,
-                procedure_ids: vec![proc_first.id],
-                matched_amount: 100_000,
-                is_fully_covered: true,
-            },
-        ])
+        .create_multiple_with_auto_corrections(
+            vec![
+                patient_manager_app::context::fund::FundPaymentGroupCandidate {
+                    fund_label: "DUP".to_string(),
+                    payment_date,
+                    total_amount: 100_000,
+                    procedure_ids: vec![proc_first.id],
+                    matched_amount: 100_000,
+                    is_fully_covered: true,
+                },
+            ],
+            vec![],
+            ctx.patient_service.clone(),
+        )
         .await
         .expect("first creation should succeed");
 
     let result = ctx
         .orchestrator
-        .create_multiple_from_candidates(vec![
-            patient_manager_app::context::fund::FundPaymentGroupCandidate {
-                fund_label: "DUP".to_string(),
-                payment_date,
-                total_amount: 100_000,
-                procedure_ids: vec![proc_second.id],
-                matched_amount: 100_000,
-                is_fully_covered: true,
-            },
-        ])
+        .create_multiple_with_auto_corrections(
+            vec![
+                patient_manager_app::context::fund::FundPaymentGroupCandidate {
+                    fund_label: "DUP".to_string(),
+                    payment_date,
+                    total_amount: 100_000,
+                    procedure_ids: vec![proc_second.id],
+                    matched_amount: 100_000,
+                    is_fully_covered: true,
+                },
+            ],
+            vec![],
+            ctx.patient_service.clone(),
+        )
         .await;
 
     assert!(result.is_err());
@@ -731,7 +740,7 @@ async fn create_multiple_from_candidates_refuses_a_payment_already_imported() {
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn test_fpa_065_a_pdf_with_no_pdf_line_is_refused_by_both_reconcile_commands() {
+async fn test_fpa_065_a_pdf_with_no_pdf_line_is_refused() {
     let pool = setup_pool().await;
     let ctx = build_ctx(&pool);
 
@@ -745,20 +754,6 @@ async fn test_fpa_065_a_pdf_with_no_pdf_line_is_refused_by_both_reconcile_comman
     )
     .await
     .expect_err("an empty PDF gives nothing to reconcile");
-    let raw_err = reconcile_pdf_procedures_fn(
-        PdfParseResult {
-            groups: vec![],
-            unparsed_line_count: 0,
-            unparsed_lines: vec![],
-        },
-        ctx.reconciliation_service.clone(),
-    )
-    .await
-    .expect_err("the raw reconciliation refuses it too");
-    assert_eq!(
-        serde_json::to_value(&raw_err).unwrap(),
-        serde_json::json!({ "code": "PdfHasNoLine" }),
-    );
 
     assert_eq!(
         serde_json::to_value(&err).unwrap(),
@@ -895,24 +890,6 @@ async fn test_fpa_075_a_validation_that_cannot_complete_writes_nothing() {
             funds.len()
         );
     }
-
-    // The path without corrections is guarded the same way.
-    let err = create_fund_payment_from_candidates_fn(
-        CreateFundPaymentFromCandidatesRequest {
-            candidates: vec![
-                candidate("CPAM n° 941", 38_400),
-                candidate("CPAM n° 951", 0),
-            ],
-        },
-        ctx.orchestrator.clone(),
-    )
-    .await
-    .expect_err("a group with a zero total cannot be created");
-    assert_eq!(
-        serde_json::to_value(&err).unwrap(),
-        serde_json::json!({ "code": "TotalAmountNotPositive" }),
-    );
-    assert!(ctx.fund_service.read_all_funds().await.unwrap().is_empty());
 }
 
 // ---------------------------------------------------------------------------

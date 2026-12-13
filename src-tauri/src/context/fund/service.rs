@@ -160,20 +160,6 @@ impl FundPaymentService {
             })
     }
 
-    /// Read fund payment lines for a specific group
-    pub async fn read_lines_by_group(
-        &self,
-        group_id: &str,
-    ) -> Result<Vec<crate::context::fund::FundPaymentLine>, FundError> {
-        self.repository
-            .read_lines_by_group(group_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, error = %e, "Failed to read fund payment lines");
-                FundError::DatabaseError
-            })
-    }
-
     /// Read all fund payment groups
     pub async fn read_all_groups(&self) -> Result<Vec<FundPaymentGroup>, FundError> {
         self.repository.read_all_groups().await.map_err(|e| {
@@ -683,15 +669,6 @@ mod tests {
             result,
             Err(FundError::FundInvalid { reasons }) if reasons.len() == 1
         ));
-    }
-
-    #[tokio::test]
-    async fn fund_payment_service_read_lines_by_group_delegates() {
-        let mut mock = MockFundPaymentRepository::new();
-        mock.expect_read_lines_by_group().returning(|_| Ok(vec![]));
-        let service = FundPaymentService::new(Arc::new(mock), Arc::new(EventBus::new()));
-        let result = service.read_lines_by_group("group-1").await.unwrap();
-        assert!(result.is_empty());
     }
 
     #[tokio::test]

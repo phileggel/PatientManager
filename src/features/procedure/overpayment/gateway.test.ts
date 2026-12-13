@@ -6,7 +6,6 @@ import {
   createOverpayment,
   getLinkedRefund,
   getProcedureRefundByRefundProcedure,
-  getProcedureRefundBySource,
   getRefundSource,
   getRefundSources,
   linkRefund,
@@ -26,7 +25,6 @@ vi.mock("@/bindings", async () => {
       createOverpayment: vi.fn(),
       checkOverpayment: vi.fn(),
       cancelOverpayment: vi.fn(),
-      getProcedureRefundBySource: vi.fn(),
       getProcedureRefundByRefundProcedure: vi.fn(),
       getRefundSource: vi.fn(),
       getRefundSources: vi.fn(),
@@ -138,37 +136,6 @@ describe("cancelOverpayment", () => {
   it("returns success with null data on ok", async () => {
     vi.mocked(commands.cancelOverpayment).mockResolvedValue({ status: "ok", data: null });
     const result = await cancelOverpayment({ source_procedure_id: "proc-1" });
-    expect(result).toEqual({ success: true, data: null });
-  });
-});
-
-describe("getProcedureRefundBySource", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("forwards the typed error verbatim", async () => {
-    vi.mocked(commands.getProcedureRefundBySource).mockResolvedValue({
-      status: "error",
-      error: { code: "DatabaseError" },
-    });
-    const result = await getProcedureRefundBySource("proc-1");
-    expect(result).toEqual({ success: false, error: { code: "DatabaseError" } });
-  });
-
-  it("returns success with the refund info unchanged on ok", async () => {
-    vi.mocked(commands.getProcedureRefundBySource).mockResolvedValue({
-      status: "ok",
-      data: SAMPLE_REFUND_INFO,
-    });
-    const result = await getProcedureRefundBySource("proc-1");
-    expect(result).toEqual({ success: true, data: SAMPLE_REFUND_INFO });
-  });
-
-  it("returns null data when no refund exists for the source", async () => {
-    vi.mocked(commands.getProcedureRefundBySource).mockResolvedValue({
-      status: "ok",
-      data: null,
-    });
-    const result = await getProcedureRefundBySource("proc-1");
     expect(result).toEqual({ success: true, data: null });
   });
 });

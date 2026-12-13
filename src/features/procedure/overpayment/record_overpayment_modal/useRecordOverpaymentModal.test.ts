@@ -10,7 +10,6 @@ vi.mock("../gateway", () => ({
   checkOverpayment: vi.fn(),
   createOverpayment: vi.fn(),
   cancelOverpayment: vi.fn(),
-  getProcedureRefundBySource: vi.fn(),
   getProcedureRefundByRefundProcedure: vi.fn(),
   getRefundSource: vi.fn(),
 }));

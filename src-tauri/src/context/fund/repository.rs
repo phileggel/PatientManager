@@ -588,24 +588,6 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
         Ok(group_id)
     }
 
-    async fn read_lines_by_group(&self, group_id: &str) -> anyhow::Result<Vec<FundPaymentLine>> {
-        tracing::trace!(target: BACKEND, group_id = %group_id, "Fetching fund payment lines for group");
-
-        let rows = sqlx::query_as!(
-            FundPaymentLineRow,
-            r#"
-            SELECT id, fund_payment_group_id, procedure_id
-            FROM fund_payment_line
-            WHERE fund_payment_group_id = $1
-            "#,
-            group_id,
-        )
-        .fetch_all(&self.pool)
-        .await?;
-
-        Ok(rows.into_iter().map(FundPaymentLine::from).collect())
-    }
-
     async fn read_all_groups(&self) -> anyhow::Result<Vec<FundPaymentGroup>> {
         tracing::trace!(target: BACKEND, "Fetching all fund payment groups from database");
 
@@ -810,8 +792,9 @@ mod tests {
     async fn update_fund_persists_name_change() {
         let repo = setup_fund_repo().await;
         let fund = repo.create_fund("75", "CPAM 75").await.unwrap();
-        let updated =
-            Fund::with_id(fund.id.clone(), "75".to_string(), "CPAM Paris".to_string()).unwrap();
+        let updated = fund
+            .edit("75".to_string(), "CPAM Paris".to_string())
+            .unwrap();
         repo.update_fund(updated).await.unwrap();
 
         let read = repo.read_fund(&fund.id).await.unwrap().unwrap();
@@ -897,19 +880,6 @@ mod tests {
             .unwrap();
 
         assert_eq!(payment_repo.read_all_groups().await.unwrap().len(), 2);
-    }
-
-    #[tokio::test]
-    async fn read_lines_by_group_returns_empty_when_no_lines() {
-        let (fund_repo, payment_repo) = setup_payment_repos().await;
-        let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
-        let group = payment_repo
-            .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
-            .await
-            .unwrap();
-
-        let lines = payment_repo.read_lines_by_group(&group.id).await.unwrap();
-        assert!(lines.is_empty());
     }
 
     #[tokio::test]
@@ -1042,7 +1012,12 @@ mod tests {
             .unwrap();
 
         assert_eq!(group.lines.len(), 2);
-        let lines = payment_repo.read_lines_by_group(&group.id).await.unwrap();
+        let lines = payment_repo
+            .read_group(&group.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .lines;
         assert_eq!(lines.len(), 2);
         let read = payment_repo.read_group(&group.id).await.unwrap().unwrap();
         assert_eq!(read.origin, GroupOrigin::Payment);
@@ -1086,7 +1061,12 @@ mod tests {
         let created = payment_repo.create_lines(new_lines).await.unwrap();
         assert_eq!(created.len(), 1);
 
-        let lines = payment_repo.read_lines_by_group(&group.id).await.unwrap();
+        let lines = payment_repo
+            .read_group(&group.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .lines;
         assert_eq!(lines.len(), 1);
     }
 
@@ -1106,7 +1086,12 @@ mod tests {
 
         payment_repo.delete_lines_by_group(&group.id).await.unwrap();
 
-        let lines = payment_repo.read_lines_by_group(&group.id).await.unwrap();
+        let lines = payment_repo
+            .read_group(&group.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .lines;
         assert!(lines.is_empty());
     }
 }

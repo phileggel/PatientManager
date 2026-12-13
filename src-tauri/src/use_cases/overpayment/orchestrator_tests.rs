@@ -112,8 +112,6 @@ fn bank_entry_repo_persist_ok() -> MockBankEntryRepository {
         )))
     });
     mock.expect_read_all_transfers().returning(|| Ok(vec![]));
-    mock.expect_update_transfer().returning(Ok);
-    mock.expect_delete_transfer().returning(|_| Ok(()));
     mock.expect_persist_transfer().returning(Ok);
     mock
 }
@@ -617,18 +615,6 @@ async fn cancel_overpayment_no_record_returns_error() {
     );
 }
 
-// --- get_procedure_refund_by_source ---
-
-#[tokio::test]
-async fn get_procedure_refund_by_source_returns_none_when_absent() {
-    let orchestrator = make_orchestrator(None);
-    let result = orchestrator
-        .get_procedure_refund_by_source("nonexistent")
-        .await
-        .unwrap();
-    assert!(result.is_none());
-}
-
 // --- get_procedure_refund_by_refund_procedure ---
 
 #[tokio::test]
@@ -639,21 +625,6 @@ async fn get_procedure_refund_by_refund_procedure_returns_none_when_absent() {
         .await
         .unwrap();
     assert!(result.is_none());
-}
-
-// --- get_procedure_refund_by_source with record ---
-
-#[tokio::test]
-async fn get_procedure_refund_by_source_returns_some_when_present() {
-    let orchestrator = make_refunded_orchestrator();
-    let result = orchestrator
-        .get_procedure_refund_by_source("source-proc-1")
-        .await
-        .unwrap();
-    assert!(result.is_some());
-    let info = result.unwrap();
-    assert_eq!(info.source_procedure_id, "source-proc-1");
-    assert_eq!(info.refund_procedure_id, "refund-proc-1");
 }
 
 // --- get_procedure_refund_by_refund_procedure with record ---

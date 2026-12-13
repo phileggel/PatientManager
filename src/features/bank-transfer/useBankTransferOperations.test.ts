@@ -7,8 +7,6 @@ import { useBankTransferOperations } from "./useBankTransferOperations";
 vi.mock("./gateway", () => ({
   readAllBankTransfers: vi.fn(),
   deleteTransferByType: vi.fn(),
-  createBankTransfer: vi.fn(),
-  updateBankTransfer: vi.fn(),
   getUnsettledFundGroups: vi.fn(),
   getAllUnsettledFundGroups: vi.fn(),
   getFundGroupsByIds: vi.fn(),

@@ -46,16 +46,6 @@ Really deletes a bank account and its bank statement labels (BAC-041, BAS-046). 
 
 ---
 
-### `create_bank_transfer` — BAC-055A, BAC-056
-
-Creates a bare bank entry (without linked groups or procedures — links are managed by `bank_manual_match` use case). Used as a building block by the manual-match use case. A direct payment goes on its type's technical account, whatever account is sent (BAC-056); any other entry given a technical account is refused as unknown (BAC-055A).
-
-- **Args:** `transfer_date: String, amount: i64, transfer_type: BankEntryType, bank_account_id: String`
-- **Returns:** `BankEntry`
-- **Errors:** `BankAccountNotFound` (BAC-055A), `InvalidTransferDateFormat`, `AmountNotPositive`, `DatabaseError`
-
----
-
 ### `read_all_bank_transfers`
 
 Returns all bank entries with their associated account info. Used to populate the transfers list view.
@@ -63,36 +53,6 @@ Returns all bank entries with their associated account info. Used to populate th
 - **Args:** —
 - **Returns:** `Vec<BankEntry>`
 - **Errors:** `DatabaseError`
-
----
-
-### `read_bank_transfer`
-
-Returns a single bank entry by ID.
-
-- **Args:** `id: String`
-- **Returns:** `BankEntry` (optional — `null` if not found)
-- **Errors:** `DatabaseError`
-
----
-
-### `update_bank_transfer` — BAC-055A, BAC-056
-
-Updates an existing bank entry's fields (bare update — does not touch linked groups/procedures). Its account must be its own: a patient's direct payment (a positive `PatientCash`, `PatientCheck` or `PatientCreditCard` entry) on its type's technical account (BAC-056); anything else, a check or card refund included, on a `bank` account (BAC-055A). An unknown id is not refused: nothing is written and the entry sent comes back.
-
-- **Args:** `transfer: BankEntry`
-- **Returns:** `BankEntry`
-- **Errors:** `BankAccountNotFound` (BAC-055A, BAC-056), `DatabaseError`
-
----
-
-### `delete_bank_transfer`
-
-Hard-deletes a bank entry (bare deletion — does not cascade to linked groups/procedures). Use `bank_manual_match` commands for deletion with rollback.
-
-- **Args:** `id: String`
-- **Returns:** `()`
-- **Errors:** `TransferNotFound`
 
 ---
 
@@ -128,7 +88,7 @@ enum BankEntryType {
 | Event                | Trigger                                                                      |
 | -------------------- | ---------------------------------------------------------------------------- |
 | `BankAccountUpdated` | After `create_bank_account`, `update_bank_account`, `delete_bank_account`    |
-| `BankEntryUpdated`   | After `create_bank_transfer`, `update_bank_transfer`, `delete_bank_transfer` |
+| `BankEntryUpdated`   | After a command of another contract creates, changes or deletes a bank entry |
 
 ## Changelog
 
@@ -147,3 +107,4 @@ enum BankEntryType {
 - 2026-11-08 — `create_bank_transfer`, `update_bank_transfer`, `read_*_bank_transfer*`: the Errors lines name the codes the code sends (release sweep).
 - 2026-11-08 — `create_bank_transfer`: a direct payment is placed on its technical account; any other entry on a technical account is refused with `BankAccountNotFound` (BAC-055A, BAC-056, #518).
 - 2026-11-21 — #644: `read_all_bank_accounts` no longer cites the vacant BAC-016, BAC-042 and BAC-073.
+- 2026-12-13 — #871, #664: removed `create_bank_transfer`, `read_bank_transfer`, `update_bank_transfer` and `delete_bank_transfer`, which nothing called; the manual match, statement validation and overpayment commands write the bank entries.

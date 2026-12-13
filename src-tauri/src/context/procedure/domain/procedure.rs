@@ -398,18 +398,6 @@ impl Procedure {
         self
     }
 
-    /// Updates only the Stage 2 confirmed payment date.
-    ///
-    /// Used when updating an existing payment date without changing payment method or amount.
-    /// Leaves other payment fields unchanged.
-    pub fn with_confirmed_payment_date(
-        mut self,
-        confirmed_payment_date: Option<NaiveDate>,
-    ) -> Self {
-        self.confirmed_payment_date = confirmed_payment_date;
-        self
-    }
-
     /// Whether a paid amount can be disputed on this procedure (FPA-212): a
     /// dispute records that the fund paid less than billed, from zero to below
     /// the billed amount. The one statement of the rule.
@@ -463,7 +451,6 @@ impl Procedure {
 /// Domain projection: a procedure pending reconciliation, enriched with patient identity data.
 pub struct UnreconciledProcedure {
     pub procedure_id: String,
-    pub patient_id: String,
     pub patient_name: Option<String>,
     pub patient_ssn: Option<String>,
     pub procedure_date: NaiveDate,
@@ -513,30 +500,12 @@ pub trait ProcedureRepository: Send + Sync {
     /// PRO-030 — false when a payment record still refers to it, or no row matched.
     async fn delete_procedure(&self, id: &str) -> anyhow::Result<bool>;
 
-    async fn find_procedures_by_ssn_and_date_range(
-        &self,
-        ssn: &str,
-        start_date: NaiveDate,
-        end_date: NaiveDate,
-    ) -> anyhow::Result<Vec<Procedure>>;
-
     async fn find_procedures_by_ssns_and_date_range_with_ssn(
         &self,
         ssns: &[String],
         start_date: NaiveDate,
         end_date: NaiveDate,
     ) -> anyhow::Result<Vec<(String, Procedure)>>;
-
-    /// Find exact procedure match for import deduplication.
-    /// Matches by patient_id, fund_id (nullable), procedure_date, and exact amount.
-    #[cfg_attr(test, mockall::concretize)]
-    async fn find_procedure_exact(
-        &self,
-        patient_id: &str,
-        fund_id: Option<&str>,
-        procedure_date: NaiveDate,
-        billed_amount: i64,
-    ) -> anyhow::Result<Option<Procedure>>;
 
     async fn update_batch(&self, procedures: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>>;
     async fn find_unpaid_by_fund(&self, fund_id: &str) -> anyhow::Result<Vec<Procedure>>;

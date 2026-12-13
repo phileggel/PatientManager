@@ -56,19 +56,6 @@ impl Fund {
         })
     }
 
-    /// Creates an Fund with an existing ID and validation.
-    /// Does NOT generate a new ID.
-    pub fn with_id(id: String, fund_identifier: String, name: String) -> Result<Self, FundError> {
-        Self::validate(&fund_identifier, &name)?;
-
-        Ok(Self {
-            id,
-            fund_identifier,
-            name,
-            temp_id: None,
-        })
-    }
-
     /// What this stored fund becomes when a user edits its identifier and its
     /// name: both trimmed and validated, everything else kept.
     pub fn edit(&self, fund_identifier: String, name: String) -> Result<Self, FundError> {
@@ -397,22 +384,6 @@ impl FundPaymentLine {
         })
     }
 
-    /// Creates a FundPaymentLine with an existing ID and validation.
-    /// Does NOT generate a new ID.
-    pub fn with_id(
-        id: String,
-        fund_payment_group_id: String,
-        procedure_id: String,
-    ) -> Result<Self, FundError> {
-        Self::validate(&fund_payment_group_id, &procedure_id)?;
-
-        Ok(Self {
-            id,
-            fund_payment_group_id,
-            procedure_id,
-        })
-    }
-
     /// Restores a FundPaymentLine from database storage (no validation).
     /// Data from storage is already validated.
     pub fn restore(id: String, fund_payment_group_id: String, procedure_id: String) -> Self {
@@ -454,7 +425,6 @@ pub trait FundPaymentRepository: Send + Sync {
         lines: Vec<FundPaymentLine>,
     ) -> anyhow::Result<Vec<FundPaymentLine>>;
     async fn read_group(&self, id: &str) -> anyhow::Result<Option<FundPaymentGroup>>;
-    async fn read_lines_by_group(&self, group_id: &str) -> anyhow::Result<Vec<FundPaymentLine>>;
     /// The group holding this procedure's line, if any (REF-070).
     async fn find_group_id_by_procedure(
         &self,
@@ -543,16 +513,6 @@ mod tests {
     #[test]
     fn fund_new_rejects_empty_name() {
         assert!(Fund::new("ID".to_string(), "".to_string()).is_err());
-    }
-
-    #[test]
-    fn fund_with_id_rejects_empty_identifier() {
-        assert!(Fund::with_id("my-id".to_string(), "".to_string(), "CPAM 75".to_string()).is_err());
-    }
-
-    #[test]
-    fn fund_with_id_rejects_empty_name() {
-        assert!(Fund::with_id("my-id".to_string(), "75".to_string(), "".to_string()).is_err());
     }
 
     // --- FundPaymentGroup ---
@@ -734,22 +694,6 @@ mod tests {
     #[test]
     fn fund_payment_line_new_rejects_empty_procedure_id() {
         assert!(FundPaymentLine::new("group-1".to_string(), "".to_string()).is_err());
-    }
-
-    #[test]
-    fn fund_payment_line_with_id_rejects_empty_group_id() {
-        assert!(
-            FundPaymentLine::with_id("my-id".to_string(), "".to_string(), "p1".to_string())
-                .is_err()
-        );
-    }
-
-    #[test]
-    fn fund_payment_line_with_id_rejects_empty_procedure_id() {
-        assert!(
-            FundPaymentLine::with_id("my-id".to_string(), "g1".to_string(), "".to_string())
-                .is_err()
-        );
     }
 
     // --- FundPaymentGroup::refund (DEBT-057, REF-100) ---

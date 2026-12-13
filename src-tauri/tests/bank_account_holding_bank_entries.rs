@@ -279,13 +279,17 @@ async fn test_migration_restored_account_entry_can_be_edited_and_deleted() {
         .unwrap()
         .expect("the restored account's entry");
     entry.amount = 150_000;
-    let edited = entries.update_transfer(entry).await.unwrap();
-    entries.delete_transfer("t-1").await.unwrap();
-
-    assert_eq!(edited.amount, 150_000);
-    let gone = SqliteBankEntryRepository::new(pool.clone())
-        .read_transfer("t-1")
+    entries.ensure_account_exists(&entry).await.unwrap();
+    // Each connection goes back before the next read: the test's pool holds one.
+    SqliteBankEntryRepository::update_in(&mut pool.acquire().await.unwrap(), &entry)
         .await
         .unwrap();
+    let edited = entries.read_transfer("t-1").await.unwrap();
+    SqliteBankEntryRepository::delete_in(&mut pool.acquire().await.unwrap(), "t-1")
+        .await
+        .unwrap();
+    let gone = entries.read_transfer("t-1").await.unwrap();
+
+    assert_eq!(edited.map(|entry| entry.amount), Some(150_000));
     assert!(gone.is_none());
 }

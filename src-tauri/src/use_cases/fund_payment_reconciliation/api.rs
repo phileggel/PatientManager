@@ -13,28 +13,11 @@ use super::split::SplitPart;
 
 // ============ Standalone functions (thin wrappers — testable without Tauri State) ============
 
-pub async fn reconcile_pdf_procedures_fn(
-    parse_result: PdfParseResult,
-    service: Arc<ReconciliationService>,
-) -> Result<ReconciliationResult, FundPaymentReconciliationError> {
-    let response = service.reconcile(parse_result).await?;
-    Ok(response.reconciliation)
-}
-
 pub async fn reconcile_and_create_candidates_fn(
     parse_result: PdfParseResult,
     service: Arc<ReconciliationService>,
 ) -> Result<ReconcileAndCandidatesResponse, FundPaymentReconciliationError> {
     service.reconcile(parse_result).await
-}
-
-pub async fn create_fund_payment_from_candidates_fn(
-    request: CreateFundPaymentFromCandidatesRequest,
-    orchestrator: Arc<super::FundPaymentReconciliationOrchestrator>,
-) -> Result<Vec<crate::context::fund::FundPaymentGroup>, FundPaymentReconciliationError> {
-    orchestrator
-        .create_multiple_from_candidates(request.candidates)
-        .await
 }
 
 pub async fn create_fund_payment_with_auto_corrections_fn(
@@ -138,30 +121,6 @@ pub fn check_split_into_procedures(
     Ok(())
 }
 
-/// Handler for reconciling PDF procedures with database
-#[tauri::command]
-#[specta::specta]
-pub async fn reconcile_pdf_procedures(
-    parse_result: PdfParseResult,
-    service: State<'_, Arc<ReconciliationService>>,
-) -> Result<ReconciliationResult, FundPaymentReconciliationError> {
-    tracing::info!(target: BACKEND, "Starting PDF reconciliation");
-    reconcile_pdf_procedures_fn(parse_result, service.inner().clone())
-        .await
-        .inspect(|result| {
-            let issue_count = result.issue_count();
-            tracing::info!(
-                target: BACKEND,
-                "Reconciliation complete: {} perfect matches, {} issues",
-                result.matches.len() - issue_count,
-                issue_count
-            );
-        })
-        .inspect_err(|e| {
-            tracing::error!(target: BACKEND, error = %e, operation = "reconcile_pdf_procedures", "Reconciliation failed");
-        })
-}
-
 /// Handler for complete reconciliation workflow: reconcile PDF and group into candidates
 #[tauri::command]
 #[specta::specta]
@@ -184,20 +143,6 @@ pub async fn reconcile_and_create_candidates(
         })
         .inspect_err(|e| {
             tracing::error!(target: BACKEND, error = %e, operation = "reconcile_and_create_candidates", "Reconciliation workflow failed");
-        })
-}
-
-/// Handler for creating fund payment groups from validated reconciliation candidates
-#[tauri::command]
-#[specta::specta]
-pub async fn create_fund_payment_from_candidates(
-    request: CreateFundPaymentFromCandidatesRequest,
-    orchestrator: tauri::State<'_, std::sync::Arc<super::FundPaymentReconciliationOrchestrator>>,
-) -> Result<Vec<crate::context::fund::FundPaymentGroup>, FundPaymentReconciliationError> {
-    create_fund_payment_from_candidates_fn(request, orchestrator.inner().clone())
-        .await
-        .inspect_err(|e| {
-            tracing::error!(target: BACKEND, error = %e, operation = "create_fund_payment_from_candidates", "Fund payment creation failed");
         })
 }
 

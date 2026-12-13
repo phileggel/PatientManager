@@ -115,7 +115,6 @@ async fn find_unreconciled_in_range_maps_rows_and_fpa_500a_leaves_out_a_written_
         .returning(|_, _| {
             let row = |id: &str, written_off| DomainUnreconciled {
                 procedure_id: id.to_string(),
-                patient_id: "patient-1".to_string(),
                 patient_name: Some("Marie Dupont".to_string()),
                 patient_ssn: Some("1234567890123".to_string()),
                 procedure_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
@@ -150,7 +149,6 @@ async fn find_unreconciled_in_range_uses_defaults_for_none_fields() {
         .returning(|_, _| {
             Ok(vec![DomainUnreconciled {
                 procedure_id: "proc-2".to_string(),
-                patient_id: "patient-2".to_string(),
                 patient_name: None,
                 patient_ssn: None,
                 procedure_date: NaiveDate::from_ymd_opt(2026, 2, 1).unwrap(),
@@ -385,7 +383,6 @@ async fn test_fpa_160_nearby_candidates_window_and_matched_exclusion() {
     let matched_id = matched.id.clone();
     let row = |id: &str, written_off| DomainUnreconciled {
         procedure_id: id.to_string(),
-        patient_id: "patient-2".into(),
         patient_name: None,
         patient_ssn: None,
         procedure_date: NaiveDate::from_ymd_opt(2026, 1, 16).unwrap(),

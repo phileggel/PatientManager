@@ -11,7 +11,6 @@ vi.mock("../gateway", () => ({
   reconcileAndCreateCandidates: vi.fn(),
   createFundPaymentWithAutoCorrections: vi.fn(),
   getUnreconciledProceduresInRange: vi.fn(),
-  generateReportPdf: vi.fn(),
   exportAndOpenReportPdf: vi.fn(),
 }));
 

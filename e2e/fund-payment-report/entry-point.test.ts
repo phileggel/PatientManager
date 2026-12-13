@@ -7,8 +7,8 @@
  * Limitation (known, per the E12 pattern):
  *   The full flow from card click → file dialog → ReconciliationModal →
  *   report step cannot be automated in WebDriver because step 2 (native OS
- *   file-picker dialog) is outside WebDriver's reach. The IPC contract is
- *   covered in generate.test.ts via direct invoke.
+ *   file-picker dialog) is outside WebDriver's reach. The report's rendering
+ *   and validation are covered by the Rust tests of `fund_payment_report_pdf`.
  *
  * What this test covers:
  *   - The Import nav button is present and opens the import modal.

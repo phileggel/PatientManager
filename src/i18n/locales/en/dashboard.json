@@ -6,7 +6,6 @@
   "load_failed": "Failed to load dashboard data",
   "reload_failed": "Failed to refresh dashboard data",
   "year": "Year:",
-  "title": "Dashboard",
   "payments": "Payments {{year}}",
   "procedures": "Procedures {{year}}",
   "table": {

@@ -324,17 +324,6 @@ async parsePdfText(text: string) : Promise<PdfParseResult> {
     return await TAURI_INVOKE("parse_pdf_text", { text });
 },
 /**
- * Handler for reconciling PDF procedures with database
- */
-async reconcilePdfProcedures(parseResult: PdfParseResult) : Promise<Result<ReconciliationResult, FundPaymentReconciliationError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("reconcile_pdf_procedures", { parseResult }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
  * Handler for complete reconciliation workflow: reconcile PDF and group into candidates
  */
 async reconcileAndCreateCandidates(parseResult: PdfParseResult) : Promise<Result<ReconcileAndCandidatesResponse, FundPaymentReconciliationError>> {
@@ -352,17 +341,6 @@ async reconcileAndCreateCandidates(parseResult: PdfParseResult) : Promise<Result
 async checkSplitIntoProcedures(line: NormalizedPdfLine, parts: SplitPart[]) : Promise<Result<null, FundPaymentReconciliationError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("check_split_into_procedures", { line, parts }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Handler for creating fund payment groups from validated reconciliation candidates
- */
-async createFundPaymentFromCandidates(request: CreateFundPaymentFromCandidatesRequest) : Promise<Result<FundPaymentGroup[], FundPaymentReconciliationError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("create_fund_payment_from_candidates", { request }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -465,55 +443,11 @@ async getFundPaymentGroupEditData(groupId: string, fundId: string) : Promise<Res
 }
 },
 /**
- * Tauri command: Create a new bank transfer (bare — links managed by bank_manual_match use_case)
- */
-async createBankTransfer(transferDate: string, amount: number, transferType: BankEntryType, bankAccountId: string) : Promise<Result<BankEntry, BankError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("create_bank_transfer", { transferDate, amount, transferType, bankAccountId }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
  * Tauri command: Read all bank transfers with account info
  */
 async readAllBankTransfers() : Promise<Result<BankEntry[], BankError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("read_all_bank_transfers") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Tauri command: Read a single bank transfer with account info
- */
-async readBankTransfer(id: string) : Promise<Result<BankEntry | null, BankError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("read_bank_transfer", { id }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Tauri command: Update an existing bank transfer
- */
-async updateBankTransfer(transfer: BankEntry) : Promise<Result<BankEntry, BankError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("update_bank_transfer", { transfer }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Tauri command: Delete a bank transfer
- */
-async deleteBankTransfer(id: string) : Promise<Result<null, BankError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("delete_bank_transfer", { id }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -976,18 +910,6 @@ async cancelOverpayment(request: CancelOverpaymentRequest) : Promise<Result<null
 }
 },
 /**
- * REF-200 — Fetch ProcedureRefund by source_procedure_id.
- * Used by the OverpaymentRefund modal to resolve source_procedure_id before cancel.
- */
-async getProcedureRefundBySource(sourceProcedureId: string) : Promise<Result<ProcedureRefundInfo | null, OverpaymentError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("get_procedure_refund_by_source", { sourceProcedureId }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
  * REF-020, REF-075 — what a refund of the procedure takes back, and the account
  * the refund form pre-fills.
  */
@@ -1040,24 +962,6 @@ async getLinkedRefund(procedureId: string) : Promise<Result<LinkedRefund | null,
 async getProcedureRefundByRefundProcedure(refundProcedureId: string) : Promise<Result<ProcedureRefundInfo | null, OverpaymentError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_procedure_refund_by_refund_procedure", { refundProcedureId }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
- * Generate the post-reconciliation report as a PDF byte stream.
- * 
- * FPR-011, FPR-013, FPR-020, FPR-021, FPR-022, FPR-030 to FPR-042.
- * 
- * The request must already carry every pre-resolved string the renderer
- * will place: translated labels, formatted dates, formatted currency
- * values, and the per-correction joined row strings. The backend performs
- * no database lookup, no translation, and no formatting (FPR-013, FPR-021).
- */
-async generateFundReconciliationReportPdf(request: ReportGenerationRequest) : Promise<Result<number[], ReportPdfError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("generate_fund_reconciliation_report_pdf", { request }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1695,14 +1599,6 @@ export type CancelOverpaymentRequest = { source_procedure_id: string }
  */
 export type CorrectionGroup = { title: string; rows: string[] }
 /**
- * Request to create fund payment groups from validated candidates
- */
-export type CreateFundPaymentFromCandidatesRequest = { 
-/**
- * Validated candidates to process
- */
-candidates: FundPaymentGroupCandidate[] }
-/**
  * Request to create fund payment groups with auto-corrections
  */
 export type CreateFundPaymentWithAutoCorrectionsRequest = { 
@@ -1984,10 +1880,6 @@ export type FundGroupCandidate = { group_id: string; fund_id: string; payment_da
  */
 export type FundInvalidReason = "IdentifierEmpty" | "NameEmpty"
 /**
- * Validation result for a fund payment candidate
- */
-export type FundPaymentCandidateValidation = { candidate: FundPaymentGroupCandidate; status: FundPaymentValidationStatus; error: string | null }
-/**
  * FundPaymentGroup aggregate root
  * Represents a batch of payments from a single fund (e.g., CPAM payment run)
  */
@@ -2153,10 +2045,6 @@ export type FundPaymentReconciliationTask =
  */
 { code: "PaymentAlreadyImported" } | 
 /**
- * The validation holds no candidate to process.
- */
-{ code: "NoValidCandidates" } | 
-/**
  * The validation holds no candidate once its auto-corrections are planned.
  */
 { code: "NoValidCandidatesAfterCorrections" } | 
@@ -2216,10 +2104,6 @@ export type FundPaymentReconciliationTask =
  * no detail.
  */
 { code: "DatabaseError" }
-/**
- * Validation status for a fund payment candidate
- */
-export type FundPaymentValidationStatus = "VALID" | "INVALID"
 /**
  * An open procedure of a fund, for a wire with no payment statement (BSM-050)
  */
@@ -3136,9 +3020,8 @@ reading_warnings_section: NoteSection | null;
  */
 page_label: string }
 /**
- * Errors produced by the `generate_fund_reconciliation_report_pdf` and
- * `export_and_open_fund_reconciliation_report_pdf` commands. This is the
- * FE-facing wire type — each variant serializes as `{ "code": "<Variant>" }`.
+ * Errors produced by the `export_and_open_fund_reconciliation_report_pdf`
+ * command. This is the FE-facing wire type — each variant serializes as `{ "code": "<Variant>" }`.
  * 
  * The `detail` strings are diagnostic context (which field failed validation,
  * which font/IO operation broke). They stay server-side for `Display` +

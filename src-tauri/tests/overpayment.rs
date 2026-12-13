@@ -1131,7 +1131,11 @@ async fn ref_259_the_source_takes_the_date_its_wire_has_now() -> anyhow::Result<
 
         let expected = match edited_to {
             None => paid,
-            date => paid.with_confirmed_payment_date(date),
+            date => {
+                let mut moved = paid;
+                moved.confirmed_payment_date = date;
+                moved
+            }
         };
         assert_eq!(source_of(&ctx).await?, expected);
     }

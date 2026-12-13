@@ -22,17 +22,7 @@ Parses raw PDF text into structured procedure groups. Groups are keyed on (fund,
 
 - **Args:** `text: String`
 - **Returns:** `PdfParseResult`
-- **Errors:** `ParseFailed`
-
----
-
-### `reconcile_pdf_procedures` — FPA-040 to FPA-042, FPA-051, R1, R4, R5, R6, R7, R8, R9, R10, R29, FPA-065
-
-Runs the 8-pass matching algorithm (R4) and classifies each PDF line into a `ReconciliationMatch` variant (R6–R10). Returns the raw match results without creating any DB records. Used when the frontend needs the anomaly list before grouping into candidates. It matches as `reconcile_and_create_candidates` does: the lines of a group already imported are absent from `matches` (FPA-051).
-
-- **Args:** `parse_result: PdfParseResult`
-- **Returns:** `ReconciliationResult`
-- **Errors:** `PdfHasNoLine` (FPA-065), `DatabaseError`
+- **Errors:** none — a line that cannot be parsed is counted (R28)
 
 ---
 
@@ -43,16 +33,6 @@ Runs the 8-pass matching algorithm and groups results into `FundPaymentGroupCand
 - **Args:** `parse_result: PdfParseResult`
 - **Returns:** `ReconcileAndCandidatesResponse` — includes `already_imported: bool`, `already_imported_groups` and `left_out_groups`, the PDF groups left out because their stated total is not positive (FPA-070): none of their lines is matched. A PDF whose every group is left out is answered, not rejected (FPA-072): `candidates` and `matches` are empty and `already_imported` is `false`
 - **Errors:** `PdfHasNoLine` (the PDF's text yields no PDF line, FPA-065), `DatabaseError`
-
----
-
-### `create_fund_payment_from_candidates` — FPA-052, R3, R18, R19, FPA-075, FPA-076
-
-Creates fund-payment groups from validated candidates with no auto-corrections. Rejects the batch when one of its payments is already imported (FPA-052). Updates procedure statuses to `Reconciliated` / `PartiallyReconciled` with `confirmed_payment_date` and `actual_payment_amount` (R18).
-
-- **Args:** `candidates: Vec<FundPaymentGroupCandidate>`
-- **Returns:** `Vec<FundPaymentGroup>`
-- **Errors:** `TotalAmountNotPositive` (FPA-075, answered before any write), `PaymentAlreadyImported` (FPA-052, whatever the other candidates, nothing written), `NoValidCandidates`, `ProcedureNotFound`, `FundNotFound`, `DatabaseError` (FPA-076, a write failed, nothing kept)
 
 ---
 
@@ -96,19 +76,9 @@ Returns both the procedures currently in the group (`Reconciliated` / `Partially
 
 ---
 
-### `generate_fund_reconciliation_report_pdf` — FPR-011, FPR-013, FPR-020, FPR-021, FPR-022, FPR-030 to FPR-042, FPR-050, FPR-051, FPR-060 to FPR-062
+### `export_and_open_fund_reconciliation_report_pdf` — FPR-011, FPR-013, FPR-015, FPR-016, FPR-020, FPR-021, FPR-022, FPR-030 to FPR-042, FPR-050, FPR-051, FPR-060 to FPR-062
 
-Renders the post-reconciliation report as a PDF document. The request payload carries every pre-resolved string the renderer will place — translated labels, formatted dates, formatted currency values, and per-correction joined row strings. The backend performs no translation, no formatting, and no database lookup (FPR-013, FPR-021).
-
-- **Args:** `request: ReportGenerationRequest`
-- **Returns:** `Vec<u8>` — PDF byte stream
-- **Errors:**
-  - `InvalidRequest` — payload is structurally invalid: a required string is empty, exceeds the length cap, contains control characters, or a collection (header lines, unreconciled rows, correction groups, correction rows) exceeds its DoS-guard cap, or Section 3 or Section 4 holds no row or more than 1,000 (FPR-050, FPR-051, FPR-060 to FPR-062)
-  - `PdfGenerationFailed` — rendering failed downstream of validation (e.g. font load, internal renderer error)
-
----
-
-### `export_and_open_fund_reconciliation_report_pdf` — FPR-015, FPR-016
+The request carries every pre-resolved string the renderer places — translated labels, formatted dates, formatted currency values, and per-correction joined row strings: the backend does no translation, no formatting and no database lookup (FPR-013, FPR-021).
 
 Renders the report, writes it to the platform Downloads directory under the caller-supplied leaf filename, then launches the system default PDF viewer on the saved file. Returns the absolute path the file was written to so the frontend can surface its final name in the confirmation toast.
 
@@ -117,8 +87,8 @@ Renders the report, writes it to the platform Downloads directory under the call
 - **Args:** `request: ReportGenerationRequest, filename: String`
 - **Returns:** `String` — absolute path of the saved file
 - **Errors:**
-  - `InvalidRequest` — payload validation, or filename rejected by the leaf-name validator
-  - `PdfGenerationFailed` — rendering failed downstream of validation
+  - `InvalidRequest` — payload is structurally invalid: a required string is empty, exceeds the length cap, contains control characters, or a collection (header lines, unreconciled rows, correction groups, correction rows) exceeds its DoS-guard cap, or Section 3 or Section 4 holds no row or more than 1,000 (FPR-050, FPR-051, FPR-060 to FPR-062); or filename rejected by the leaf-name validator
+  - `PdfGenerationFailed` — rendering failed downstream of validation (e.g. font load, internal renderer error)
   - `WriteFailed` — filesystem write failed (permission, disk full, missing Downloads dir, …)
   - `OpenFailed` — saved file could not be handed to the system PDF launcher (no associated app, launcher refused)
 
@@ -346,24 +316,13 @@ struct FundPaymentGroupEditData {
     current_procedures: Vec<Procedure>,    // Reconciliated / PartiallyReconciled — removable
     available_procedures: Vec<Procedure>,  // Created, same fund — addable
 }
-
-struct FundPaymentCandidateValidation {
-    candidate: FundPaymentGroupCandidate,
-    status: FundPaymentValidationStatus,
-    error: Option<String>,
-}
-
-enum FundPaymentValidationStatus {
-    Valid,
-    Invalid,
-}
 ```
 
 ## Events
 
-| Event              | Trigger                                                                                                                                                                                                                               |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ProcedureUpdated` | After `create_fund_payment_from_candidates` / `create_fund_payment_with_auto_corrections` — procedures move to `Reconciliated` / `PartiallyReconciled`, a linked line's to `OverpaymentRefund` and its source to `Overpaid` (FPA-241) |
+| Event              | Trigger                                                                                                                                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ProcedureUpdated` | After `create_fund_payment_with_auto_corrections` — procedures move to `Reconciliated` / `PartiallyReconciled`, a linked line's to `OverpaymentRefund` and its source to `Overpaid` (FPA-241) |
 
 ## Changelog
 
@@ -384,3 +343,4 @@ enum FundPaymentValidationStatus {
 - 2026-12-12 — #597: `get_unreconciled_procedures_in_range` leaves out a written-off procedure (FPA-500, PRO-340); no signature change.
 - 2026-12-13 — #600, FPA-160, FPA-241 to FPA-244: `NotFoundIssue` carries `refund_sources`; `LinkRefund` correction and its four refusals.
 - 2026-12-13 — #908, FPA-041, FPA-050 to FPA-052: reconcile_and_create_candidates returns `already_imported_groups` (new type `AlreadyImportedPdfGroup`) and matches a negative line to its waiting procedure; `PaymentAlreadyImported` replaces `DuplicatePdf` and `LinkedLineInNoGroup`.
+- 2026-12-13 — #871: removed `reconcile_pdf_procedures`, `create_fund_payment_from_candidates` (with its error `NoValidCandidates`) and `generate_fund_reconciliation_report_pdf`, which nothing called; `export_and_open_fund_reconciliation_report_pdf` renders the report. Removed the types `FundPaymentCandidateValidation` and `FundPaymentValidationStatus`, which no command used; `parse_pdf_text` lists no error, as it answers none.

@@ -39,8 +39,6 @@
     "unlinked": "Lien annulé."
   },
   "error": {
-    "create": "Échec de l'enregistrement du remboursement.",
-    "cancel": "Échec de l'annulation du remboursement.",
     "refund_date_required": "La date de remboursement est requise.",
     "refund_date_invalid": "Cette date n'existe pas.",
     "refund_date_future": "La date ne doit pas être dans le futur.",

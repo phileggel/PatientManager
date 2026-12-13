@@ -10,8 +10,6 @@ vi.mock("../gateway", () => ({
   getAllEligibleProceduresForDirectPayment: vi.fn(),
   readAllBankTransfers: vi.fn(),
   deleteTransferByType: vi.fn(),
-  createBankTransfer: vi.fn(),
-  updateBankTransfer: vi.fn(),
   getUnsettledFundGroups: vi.fn(),
   getAllUnsettledFundGroups: vi.fn(),
   getFundGroupsByIds: vi.fn(),

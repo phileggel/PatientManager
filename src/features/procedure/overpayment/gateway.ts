@@ -68,18 +68,6 @@ export async function getRefundSource(
   return { success: false, error: result.error };
 }
 
-export async function getProcedureRefundBySource(
-  sourceProcedureId: string,
-): Promise<ServiceResult<ProcedureRefundInfo | null, OverpaymentError>> {
-  logger.debug("Fetching procedure refund by source", { sourceProcedureId });
-  const result = await commands.getProcedureRefundBySource(sourceProcedureId);
-  if (result.status === "ok") {
-    return { success: true, data: result.data };
-  }
-  logger.error("Failed to fetch procedure refund", { code: result.error.code });
-  return { success: false, error: result.error };
-}
-
 export async function getProcedureRefundByRefundProcedure(
   refundProcedureId: string,
 ): Promise<ServiceResult<ProcedureRefundInfo | null, OverpaymentError>> {

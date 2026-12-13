@@ -13,15 +13,12 @@
 
 import {
   commands,
-  type Fund,
-  type FundError,
   type Patient,
   type PatientError,
   type Procedure,
   type ProcedureEdit,
   type ProcedureError,
   type ProcedureOrchestrationError,
-  type ProcedureType,
   type RawProcedure,
   type UnpaidProcedure,
 } from "@/bindings";
@@ -133,41 +130,6 @@ export async function deleteProcedure(
 // ============================================
 
 /**
- * Fetch all patients for autocomplete
- */
-export async function fetchAllPatients(): Promise<ServiceResult<Patient[], PatientError>> {
-  const result = await commands.readAllPatients();
-  if (result.status === "ok") {
-    return { success: true, data: result.data };
-  }
-  return { success: false, error: result.error };
-}
-
-/**
- * Fetch all funds for autocomplete
- */
-export async function fetchAllFunds(): Promise<ServiceResult<Fund[], FundError>> {
-  const result = await commands.readAllFunds();
-  if (result.status === "ok") {
-    return { success: true, data: result.data };
-  }
-  return { success: false, error: result.error };
-}
-
-/**
- * Fetch all procedure types for autocomplete
- */
-export async function fetchAllProcedureTypes(): Promise<
-  ServiceResult<ProcedureType[], ProcedureError>
-> {
-  const result = await commands.readAllProcedureTypes();
-  if (result.status === "ok") {
-    return { success: true, data: result.data };
-  }
-  return { success: false, error: result.error };
-}
-
-/**
  * Create a new patient
  */
 export async function createNewPatient(
@@ -175,35 +137,6 @@ export async function createNewPatient(
   ssn: string | null,
 ): Promise<ServiceResult<Patient, PatientError>> {
   const result = await commands.addPatient(name, ssn);
-  if (result.status === "ok") {
-    return { success: true, data: result.data };
-  }
-  return { success: false, error: result.error };
-}
-
-/**
- * Create a new fund
- */
-export async function createNewFund(
-  fundIdentifier: string,
-  name: string,
-): Promise<ServiceResult<Fund, FundError>> {
-  const result = await commands.addFund(fundIdentifier, name);
-  if (result.status === "ok") {
-    return { success: true, data: result.data };
-  }
-  return { success: false, error: result.error };
-}
-
-/**
- * Create a new procedure type
- */
-export async function createNewProcedureType(
-  name: string,
-  defaultAmount: number | null,
-  category: string | null,
-): Promise<ServiceResult<ProcedureType, ProcedureError>> {
-  const result = await commands.addProcedureType(name, defaultAmount ?? 0, category);
   if (result.status === "ok") {
     return { success: true, data: result.data };
   }

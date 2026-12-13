@@ -2,7 +2,7 @@
  * E2E — splitting a not-found fund PDF line into several procedures
  * (FPA-255 to FPA-258).
  *
- * Approach — direct invoke, as `generate.test.ts`: the screen that shows a
+ * Approach — direct invoke: the screen that shows a
  * not-found line is reached through the native file dialog, outside WebDriver.
  * The commands the card calls go through the real IPC to the real binary: what
  * this adds over the Rust tests is the typed `SplitInvalid` payload and the

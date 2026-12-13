@@ -53,31 +53,18 @@
   "field": {
     "date_placeholder": "JJ/MM/AAAA",
     "clear_aria_label": "Effacer",
-    "amount_aria_label": "Montant",
     "previous_month": "Mois précédent",
     "next_month": "Mois suivant"
   },
   "state": {
-    "loading": "Chargement...",
-    "processing": "Traitement...",
-    "creating": "Création...",
-    "adding": "Ajout en cours...",
-    "saving": "Enregistrement..."
+    "loading": "Chargement..."
   },
   "table": {
     "actions": "Actions",
-    "no_data": "Aucun résultat.",
-    "loading": "Chargement...",
     "double_click_to_edit": "Double-clic pour modifier",
     "total": "Total"
   },
-  "validation": {
-    "valid": "Valide",
-    "invalid": "Invalide",
-    "existing": "Déjà existant"
-  },
   "error": {
-    "required_fields": "Veuillez remplir tous les champs obligatoires.",
     "unknown": "Une erreur inattendue s'est produite.",
     "loading": "Erreur de chargement des données"
   },

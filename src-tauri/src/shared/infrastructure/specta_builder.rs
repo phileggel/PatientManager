@@ -34,10 +34,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<fund_payment_reconciliation::AnomalyType>()
         .typ::<fund_payment_manual_management::api::FundPaymentGroupEditData>()
         .typ::<fund::FundPaymentGroupCandidate>()
-        .typ::<fund_payment_reconciliation::FundPaymentValidationStatus>()
-        .typ::<fund_payment_reconciliation::FundPaymentCandidateValidation>()
         .typ::<fund_payment_reconciliation::ReconcileAndCandidatesResponse>()
-        .typ::<fund_payment_reconciliation::CreateFundPaymentFromCandidatesRequest>()
         .typ::<fund_payment_reconciliation::AutoCorrection>()
         .typ::<fund_payment_reconciliation::CreateFundPaymentWithAutoCorrectionsRequest>()
         .typ::<fund_payment_reconciliation::NotFoundCandidate>()
@@ -95,10 +92,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             excel_import::save_excel_amount_mappings,
             fund_payment_reconciliation::extract_pdf_text,
             fund_payment_reconciliation::parse_pdf_text,
-            fund_payment_reconciliation::reconcile_pdf_procedures,
             fund_payment_reconciliation::reconcile_and_create_candidates,
             fund_payment_reconciliation::check_split_into_procedures,
-            fund_payment_reconciliation::create_fund_payment_from_candidates,
             fund_payment_reconciliation::create_fund_payment_with_auto_corrections,
             fund_payment_reconciliation::get_unreconciled_procedures_in_range,
             fund::read_all_fund_payment_groups,
@@ -106,11 +101,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             fund_payment_manual_management::api::create_fund_payment_group,
             fund_payment_manual_management::api::update_fund_payment_group_with_procedures,
             fund_payment_manual_management::api::get_fund_payment_group_edit_data,
-            bank::create_bank_transfer,
             bank::read_all_bank_transfers,
-            bank::read_bank_transfer,
-            bank::update_bank_transfer,
-            bank::delete_bank_transfer,
             bank::create_bank_account,
             bank::read_all_bank_accounts,
             bank::update_bank_account,
@@ -151,13 +142,11 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             overpayment::check_overpayment,
             overpayment::create_overpayment,
             overpayment::cancel_overpayment,
-            overpayment::get_procedure_refund_by_source,
             overpayment::get_refund_source,
             overpayment::get_refund_sources,
             overpayment::link_refund,
             overpayment::get_linked_refund,
             overpayment::get_procedure_refund_by_refund_procedure,
-            fund_payment_report_pdf::generate_fund_reconciliation_report_pdf,
             fund_payment_report_pdf::export_and_open_fund_reconciliation_report_pdf,
         ])
     //.events(tauri_specta::collect_events![Event])

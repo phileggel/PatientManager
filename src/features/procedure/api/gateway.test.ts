@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Fund, Patient, Procedure, ProcedureType, RawProcedure } from "@/bindings";
+import type { Patient, Procedure, RawProcedure } from "@/bindings";
 
 // ---------------------------------------------------------------------------
 // Mocks — declared before importing the module under test
@@ -11,12 +11,7 @@ vi.mock("@/bindings", () => ({
     addProcedure: vi.fn(),
     updateProcedure: vi.fn(),
     deleteProcedure: vi.fn(),
-    readAllPatients: vi.fn(),
-    readAllFunds: vi.fn(),
-    readAllProcedureTypes: vi.fn(),
     addPatient: vi.fn(),
-    addFund: vi.fn(),
-    addProcedureType: vi.fn(),
     writeOffProcedure: vi.fn(),
     undoProcedureWriteOff: vi.fn(),
     getWrittenOffProcedures: vi.fn(),
@@ -30,13 +25,8 @@ vi.mock("@/bindings", () => ({
 import { commands } from "@/bindings";
 import {
   addProcedure,
-  createNewFund,
   createNewPatient,
-  createNewProcedureType,
   deleteProcedure,
-  fetchAllFunds,
-  fetchAllPatients,
-  fetchAllProcedureTypes,
   getWrittenOffProcedures,
   readAllProcedures,
   undoProcedureWriteOff,
@@ -72,20 +62,6 @@ const SAMPLE_PATIENT: Patient = {
   latest_fund: null,
   latest_date: "",
   latest_procedure_amount: null,
-};
-
-const SAMPLE_FUND: Fund = {
-  id: "f-1",
-  fund_identifier: "CPAM",
-  name: "CPAM France",
-  temp_id: null,
-};
-
-const SAMPLE_PROCEDURE_TYPE: ProcedureType = {
-  id: "pt-1",
-  name: "Consultation",
-  default_amount: 25000,
-  category: null,
 };
 
 const SAMPLE_RAW_PROCEDURE: RawProcedure = {
@@ -264,71 +240,7 @@ describe("deleteProcedure", () => {
 });
 
 // ---------------------------------------------------------------------------
-// fetchAllPatients / fetchAllFunds / fetchAllProcedureTypes
-// ---------------------------------------------------------------------------
-
-describe("fetchAllPatients", () => {
-  it("returns success result with patients list", async () => {
-    vi.mocked(commands.readAllPatients).mockResolvedValue({
-      status: "ok",
-      data: [SAMPLE_PATIENT],
-    });
-    const result = await fetchAllPatients();
-    expect(result).toEqual({ success: true, data: [SAMPLE_PATIENT] });
-  });
-
-  it("passes typed PatientError through unchanged on command error", async () => {
-    vi.mocked(commands.readAllPatients).mockResolvedValue({
-      status: "error",
-      error: { code: "DatabaseError" },
-    });
-    const result = await fetchAllPatients();
-    expect(result).toEqual({ success: false, error: { code: "DatabaseError" } });
-  });
-});
-
-describe("fetchAllFunds", () => {
-  it("returns success result with funds list", async () => {
-    vi.mocked(commands.readAllFunds).mockResolvedValue({
-      status: "ok",
-      data: [SAMPLE_FUND],
-    });
-    const result = await fetchAllFunds();
-    expect(result).toEqual({ success: true, data: [SAMPLE_FUND] });
-  });
-
-  it("passes typed FundError through unchanged on command error", async () => {
-    vi.mocked(commands.readAllFunds).mockResolvedValue({
-      status: "error",
-      error: { code: "DatabaseError" },
-    });
-    const result = await fetchAllFunds();
-    expect(result).toEqual({ success: false, error: { code: "DatabaseError" } });
-  });
-});
-
-describe("fetchAllProcedureTypes", () => {
-  it("returns success result with procedure-type list", async () => {
-    vi.mocked(commands.readAllProcedureTypes).mockResolvedValue({
-      status: "ok",
-      data: [SAMPLE_PROCEDURE_TYPE],
-    });
-    const result = await fetchAllProcedureTypes();
-    expect(result).toEqual({ success: true, data: [SAMPLE_PROCEDURE_TYPE] });
-  });
-
-  it("passes typed ProcedureError through unchanged on command error", async () => {
-    vi.mocked(commands.readAllProcedureTypes).mockResolvedValue({
-      status: "error",
-      error: { code: "DatabaseError" },
-    });
-    const result = await fetchAllProcedureTypes();
-    expect(result).toEqual({ success: false, error: { code: "DatabaseError" } });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// createNewPatient / createNewFund / createNewProcedureType
+// createNewPatient
 // ---------------------------------------------------------------------------
 
 describe("createNewPatient", () => {
@@ -349,59 +261,5 @@ describe("createNewPatient", () => {
     });
     const result = await createNewPatient(null, null);
     expect(result).toEqual({ success: false, error: { code: "InvalidSsn" } });
-  });
-});
-
-describe("createNewFund", () => {
-  it("forwards identifier + name and returns success", async () => {
-    vi.mocked(commands.addFund).mockResolvedValue({
-      status: "ok",
-      data: SAMPLE_FUND,
-    });
-    const result = await createNewFund("CPAM", "CPAM France");
-    expect(commands.addFund).toHaveBeenCalledWith("CPAM", "CPAM France");
-    expect(result).toEqual({ success: true, data: SAMPLE_FUND });
-  });
-
-  it("passes typed FundError through unchanged on command error", async () => {
-    vi.mocked(commands.addFund).mockResolvedValue({
-      status: "error",
-      error: { code: "DatabaseError" },
-    });
-    const result = await createNewFund("CPAM", "CPAM France");
-    expect(result).toEqual({ success: false, error: { code: "DatabaseError" } });
-  });
-});
-
-describe("createNewProcedureType", () => {
-  it("forwards args (defaultAmount null → 0) and returns success", async () => {
-    vi.mocked(commands.addProcedureType).mockResolvedValue({
-      status: "ok",
-      data: SAMPLE_PROCEDURE_TYPE,
-    });
-    const result = await createNewProcedureType("Consultation", null, null);
-    expect(commands.addProcedureType).toHaveBeenCalledWith("Consultation", 0, null);
-    expect(result).toEqual({ success: true, data: SAMPLE_PROCEDURE_TYPE });
-  });
-
-  it("passes defaultAmount value verbatim when non-null", async () => {
-    vi.mocked(commands.addProcedureType).mockResolvedValue({
-      status: "ok",
-      data: SAMPLE_PROCEDURE_TYPE,
-    });
-    await createNewProcedureType("Radio", 50000, "Imaging");
-    expect(commands.addProcedureType).toHaveBeenCalledWith("Radio", 50000, "Imaging");
-  });
-
-  it("passes typed ProcedureError through unchanged on command error", async () => {
-    vi.mocked(commands.addProcedureType).mockResolvedValue({
-      status: "error",
-      error: { code: "ProcedureTypeNameDuplicate" },
-    });
-    const result = await createNewProcedureType("Consultation", null, null);
-    expect(result).toEqual({
-      success: false,
-      error: { code: "ProcedureTypeNameDuplicate" },
-    });
   });
 });

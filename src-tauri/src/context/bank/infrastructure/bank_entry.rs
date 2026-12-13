@@ -189,21 +189,6 @@ impl BankEntryRepository for SqliteBankEntryRepository {
             .collect()
     }
 
-    async fn delete_transfer(&self, id: &str) -> anyhow::Result<()> {
-        let mut conn = self
-            .pool
-            .acquire()
-            .await
-            .context("Failed to acquire a connection to delete the bank transfer")?;
-        Self::delete_in(&mut conn, id).await
-    }
-
-    async fn update_transfer(&self, transfer: BankEntry) -> anyhow::Result<BankEntry> {
-        let mut conn = self.pool.acquire().await?;
-        Self::update_in(&mut conn, &transfer).await?;
-        Ok(transfer)
-    }
-
     /// Persist a fully-constructed BankEntry (validation lives in the service).
     async fn persist_transfer(&self, transfer: BankEntry) -> anyhow::Result<BankEntry> {
         let mut conn = self.pool.acquire().await?;
