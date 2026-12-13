@@ -97,7 +97,11 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
           {t("transfer.select_groups.loading")}
         </p>
       ) : loadFailed ? (
-        <p id="bank-transfer-group-candidate-load-error" className="text-sm text-m3-error py-2">
+        <p
+          id="bank-transfer-group-candidate-load-error"
+          role="alert"
+          className="text-sm text-m3-error py-2"
+        >
           {t("transfer.select_groups.load_error")}
         </p>
       ) : filteredCandidates.length === 0 ? (

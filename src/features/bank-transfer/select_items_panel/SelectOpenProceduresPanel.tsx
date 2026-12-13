@@ -44,7 +44,7 @@ export function SelectOpenProceduresPanel(props: SelectOpenProceduresPanelProps)
   }
   if (loadFailed) {
     return (
-      <p id={`${idPrefix}-load-error`} className="text-sm text-m3-error">
+      <p id={`${idPrefix}-load-error`} role="alert" className="text-sm text-m3-error">
         {t("transfer.open_procedures.load_error")}
       </p>
     );

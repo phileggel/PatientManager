@@ -108,9 +108,7 @@ describe("BankEntryManager (#642)", () => {
       ),
     );
     // #869 — the list says so too, in place of its empty message.
-    expect(document.getElementById("fund-wire-load-error")).toHaveTextContent(
-      "The fund wires could not be loaded.",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("The fund wires could not be loaded.");
     expect(screen.queryByText(/^No fund wire/)).toBeNull();
   });
 
@@ -135,9 +133,7 @@ describe("BankEntryManager (#642)", () => {
     useBankTransferStore.setState({ transfers: [], error: { code: "DatabaseError" } });
     render(<BankEntryManager kind="direct" />);
 
-    expect(document.getElementById("direct-payment-load-error")).toHaveTextContent(
-      "The direct payments could not be loaded.",
-    );
+    expect(screen.getByRole("alert")).toHaveTextContent("The direct payments could not be loaded.");
     expect(screen.queryByText(/^No direct payment/)).toBeNull();
   });
 

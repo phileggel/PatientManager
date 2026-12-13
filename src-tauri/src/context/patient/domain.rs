@@ -418,4 +418,22 @@ mod tests {
         let result = Patient::new(true, None, None);
         assert!(result.is_ok());
     }
+
+    /// FPA-242 — a patient with no SSN takes the line's, a blank one counts as none.
+    #[test]
+    fn take_missing_ssn_is_taken_only_when_there_is_none() {
+        for (held, taken) in [
+            (None, true),
+            (Some("  "), true),
+            (Some("1234567890123"), false),
+        ] {
+            let mut patient = Patient::new(false, Some("Marie".to_string()), None).unwrap();
+            patient.ssn = held.map(str::to_string);
+
+            assert_eq!(patient.take_missing_ssn("2234567890123"), taken, "{held:?}");
+
+            let expected = if taken { Some("2234567890123") } else { held };
+            assert_eq!(patient.ssn.as_deref(), expected, "{held:?}");
+        }
+    }
 }

@@ -31,7 +31,10 @@ export default function DashboardPage() {
   if (error) {
     return (
       <div className="h-full bg-m3-surface p-12 flex items-center justify-center">
-        <div className="rounded-xl bg-m3-error-container p-6 text-m3-on-error-container">
+        <div
+          role="alert"
+          className="rounded-xl bg-m3-error-container p-6 text-m3-on-error-container"
+        >
           <h2 className="text-lg font-semibold mb-2">{t("error")}</h2>
           <p className="text-sm">{error}</p>
         </div>
@@ -103,7 +106,7 @@ export default function DashboardPage() {
                 annualDistinctPatients={metrics.annualDistinctPatientsPayments}
                 annualProcedureCount={metrics.annualProcedureCount}
               />
-              {previousYearMetrics ? (
+              {previousYearMetrics && (
                 <MonthCategoryTable
                   title={t("payments", { year: selectedYear - 1 })}
                   data={previousYearMetrics.payments}
@@ -111,12 +114,6 @@ export default function DashboardPage() {
                   annualDistinctPatients={previousYearMetrics.annualDistinctPatientsPayments}
                   annualProcedureCount={previousYearMetrics.annualProcedureCount}
                 />
-              ) : (
-                <div className="rounded-xl bg-m3-surface-container-lowest shadow-elevation-1 flex items-center justify-center">
-                  <p className="text-xs text-m3-on-surface-variant">
-                    {t("noDataYear", { year: selectedYear - 1 })}
-                  </p>
-                </div>
               )}
             </div>
 
@@ -129,7 +126,7 @@ export default function DashboardPage() {
                 annualDistinctPatients={metrics.annualDistinctPatientsProcedures}
                 annualProcedureCount={metrics.annualProcedureCount}
               />
-              {previousYearMetrics ? (
+              {previousYearMetrics && (
                 <MonthCategoryTable
                   title={t("procedures", { year: selectedYear - 1 })}
                   data={previousYearMetrics.procedures}
@@ -137,12 +134,6 @@ export default function DashboardPage() {
                   annualDistinctPatients={previousYearMetrics.annualDistinctPatientsProcedures}
                   annualProcedureCount={previousYearMetrics.annualProcedureCount}
                 />
-              ) : (
-                <div className="rounded-xl bg-m3-surface-container-lowest shadow-elevation-1 flex items-center justify-center">
-                  <p className="text-xs text-m3-on-surface-variant">
-                    {t("noDataYear", { year: selectedYear - 1 })}
-                  </p>
-                </div>
               )}
             </div>
           </div>

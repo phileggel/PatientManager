@@ -2,7 +2,7 @@
 //! line of the statement (FPA-240), a negative line to the procedure it takes back
 //! (FPA-241 to FPA-243).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use chrono::NaiveDate;
 
@@ -10,7 +10,7 @@ use super::dto::{AutoCorrection, NormalizedPdfLine};
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::orchestrator::{FundPaymentReconciliationOrchestrator, PlannedSource, ValidationPlan};
 use crate::context::fund::FundPaymentGroup;
-use crate::context::patient::PatientService;
+use crate::context::patient::{Patient, PatientService};
 use crate::context::procedure::{Procedure, ProcedureRefund};
 use crate::shared::logger::BACKEND;
 
@@ -87,7 +87,19 @@ impl FundPaymentReconciliationOrchestrator {
                 _ => None,
             })
             .collect();
+        if links.is_empty() {
+            return Ok(Vec::new());
+        }
         links.sort_by_key(|(line, _)| line.line_index);
+
+        let sources = self.read_refund_sources(plan, &links).await?;
+        let source_patients: Vec<String> = sources.values().map(|s| s.patient_id.clone()).collect();
+        let patients: HashMap<String, Patient> = patient_service
+            .read_patients_by_ids(&source_patients)
+            .await?
+            .into_iter()
+            .map(|patient| (patient.id.clone(), patient))
+            .collect();
 
         let mut chosen = HashSet::new();
         let mut result = Vec::new();
@@ -104,9 +116,23 @@ impl FundPaymentReconciliationOrchestrator {
                     },
                 ));
             }
-            let source = self.read_refund_source(plan, source_id).await?;
-            self.name_patient_of_line(plan, &line.ssn, &source.patient_id, patient_service)
-                .await?;
+            let source = sources
+                .get(source_id)
+                .filter(|source| source.is_refundable())
+                .cloned()
+                .ok_or_else(|| {
+                    refused(FundPaymentReconciliationTask::RefundSourceNotEligible {
+                        procedure_id: source_id.to_string(),
+                    })
+                })?;
+            name_patient_of_line(
+                plan,
+                &line.ssn,
+                &source.patient_id,
+                &patients,
+                patient_service,
+            )
+            .await?;
             let line_procedure_id = self
                 .plan_procedure(
                     plan,
@@ -133,59 +159,60 @@ impl FundPaymentReconciliationOrchestrator {
         Ok(result)
     }
 
-    /// REF-254 — the source as this validation leaves it, refused when it cannot be
-    /// refunded.
-    async fn read_refund_source(
+    /// REF-254 — the sources as this validation leaves them, by id; one nobody knows
+    /// is left out.
+    async fn read_refund_sources(
         &self,
         plan: &ValidationPlan,
-        source_id: &str,
-    ) -> Result<Procedure, FundPaymentReconciliationError> {
-        let source = match plan.procedures_to_update.get(source_id) {
-            Some(planned) => Some(planned.clone()),
-            None => self
-                .procedure_service
-                .read_procedures_by_ids(vec![source_id.to_string()])
-                .await?
-                .into_iter()
-                .next(),
-        };
-        source.filter(Procedure::is_refundable).ok_or_else(|| {
-            refused(FundPaymentReconciliationTask::RefundSourceNotEligible {
-                procedure_id: source_id.to_string(),
-            })
-        })
+        links: &[(&NormalizedPdfLine, &str)],
+    ) -> Result<HashMap<String, Procedure>, FundPaymentReconciliationError> {
+        let (planned, to_read): (Vec<&str>, Vec<&str>) = links
+            .iter()
+            .map(|(_, source_id)| *source_id)
+            .partition(|id| plan.procedures_to_update.contains_key(*id));
+        let to_read = to_read.into_iter().map(str::to_string).collect();
+        let read = self
+            .procedure_service
+            .read_procedures_by_ids(to_read)
+            .await?;
+        Ok(planned
+            .into_iter()
+            .filter_map(|id| plan.procedures_to_update.get(id).cloned())
+            .chain(read)
+            .map(|source| (source.id.clone(), source))
+            .collect())
     }
+}
 
-    /// FPA-242 — when nobody holds a linked line's SSN, its patient is the source's,
-    /// who takes the SSN only if they have none. The first line of an SSN decides.
-    async fn name_patient_of_line(
-        &self,
-        plan: &mut ValidationPlan,
-        ssn: &str,
-        source_patient_id: &str,
-        patient_service: &PatientService,
-    ) -> Result<(), FundPaymentReconciliationError> {
-        if plan.patient_of_ssn.contains_key(ssn)
-            || patient_service.find_patient_by_ssn(ssn).await?.is_some()
-        {
-            return Ok(());
-        }
-        let planned = plan
-            .patients_to_update
-            .iter_mut()
-            .find(|patient| patient.id == source_patient_id);
-        if let Some(patient) = planned {
-            // A record that has an SSN keeps it; the line's SSN is still theirs below.
-            let _ = patient.take_missing_ssn(ssn);
-        } else if let Some(mut patient) = patient_service.read_patient(source_patient_id).await? {
-            if patient.take_missing_ssn(ssn) {
-                plan.patients_to_update.push(patient);
-            }
-        }
-        plan.patient_of_ssn
-            .insert(ssn.to_string(), source_patient_id.to_string());
-        Ok(())
+/// FPA-242 — when nobody holds a linked line's SSN, its patient is the source's,
+/// who takes the SSN only if they have none. The first line of an SSN decides.
+async fn name_patient_of_line(
+    plan: &mut ValidationPlan,
+    ssn: &str,
+    source_patient_id: &str,
+    patients: &HashMap<String, Patient>,
+    patient_service: &PatientService,
+) -> Result<(), FundPaymentReconciliationError> {
+    if plan.patient_of_ssn.contains_key(ssn)
+        || patient_service.find_patient_by_ssn(ssn).await?.is_some()
+    {
+        return Ok(());
     }
+    let planned = plan
+        .patients_to_update
+        .iter_mut()
+        .find(|patient| patient.id == source_patient_id);
+    if let Some(patient) = planned {
+        // A record that has an SSN keeps it; the line's SSN is still theirs below.
+        let _ = patient.take_missing_ssn(ssn);
+    } else if let Some(mut patient) = patients.get(source_patient_id).cloned() {
+        if patient.take_missing_ssn(ssn) {
+            plan.patients_to_update.push(patient);
+        }
+    }
+    plan.patient_of_ssn
+        .insert(ssn.to_string(), source_patient_id.to_string());
+    Ok(())
 }
 
 impl ValidationPlan {
@@ -235,3 +262,7 @@ fn refused(reason: FundPaymentReconciliationTask) -> FundPaymentReconciliationEr
     tracing::warn!(target: BACKEND, %reason, "Validation refused: a negative line cannot be linked");
     reason.into()
 }
+
+#[cfg(test)]
+#[path = "link_corrections_tests.rs"]
+mod tests;

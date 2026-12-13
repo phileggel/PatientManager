@@ -50,6 +50,14 @@ impl PatientService {
         })
     }
 
+    /// The patients of these ids, in no order; an unknown id is left out.
+    pub async fn read_patients_by_ids(&self, ids: &[String]) -> Result<Vec<Patient>, PatientError> {
+        self.repository.read_patients_by_ids(ids).await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "read_patients_by_ids: repository failed");
+            PatientError::DatabaseError
+        })
+    }
+
     /// Get a patient by SSN
     pub async fn find_patient_by_ssn(&self, ssn: &str) -> Result<Option<Patient>, PatientError> {
         self.repository.find_patient_by_ssn(ssn).await.map_err(|e| {

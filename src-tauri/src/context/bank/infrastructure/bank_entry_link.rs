@@ -214,3 +214,7 @@ impl BankEntryLinkRepository for SqliteBankEntryLinkRepository {
         Ok(rows.into_iter().map(|r| r.procedure_id).collect())
     }
 }
+
+#[cfg(test)]
+#[path = "bank_entry_link_tests.rs"]
+mod tests;

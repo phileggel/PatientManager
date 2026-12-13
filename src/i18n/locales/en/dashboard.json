@@ -1,7 +1,6 @@
 {
   "loading": "Loading dashboard...",
   "computing": "Computing...",
-  "no_data_year": "No data for {{year}}",
   "error": "Error",
   "load_failed": "Failed to load dashboard data",
   "reload_failed": "Failed to refresh dashboard data",

@@ -62,7 +62,9 @@ describe("the selection panels, their list not read", () => {
   ])("%s: the error stands in place of the empty message", async (_, panel, id, message) => {
     render(panel);
 
-    expect(await screen.findByText(message)).toHaveAttribute("id", id);
+    const error = await screen.findByRole("alert");
+    expect(error).toHaveTextContent(message);
+    expect(error).toHaveAttribute("id", id);
     expect(screen.queryByText(/^No /)).toBeNull();
   });
 });

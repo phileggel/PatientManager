@@ -231,3 +231,7 @@ impl FromStr for ProcedureStatus {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "procedure_status_tests.rs"]
+mod tests;

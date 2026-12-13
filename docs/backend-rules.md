@@ -28,7 +28,7 @@ Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A 
 
 **B24** — Except BE-19: sqlx types appear in a use case's `sqlx_uow.rs` (B26) and in a test module (owner, #720).
 
-**B26** — A use case's unit of work (BE-18, ADR-003): the traits are declared in the use case's folder and implemented in its `sqlx_uow.rs`, over `SqlxTransactionManager` of `shared/infrastructure/uow.rs`. A write to one aggregate uses none: its repository's `save()` is atomic.
+**B26** — A use case's unit of work (BE-18, ADR-003): the traits are declared in the use case's folder and implemented in its `sqlx_uow.rs`, over `SqlxTransactionManager` of `shared/infrastructure/uow.rs`. A write to one aggregate uses none: its repository's `save()` is atomic. Except BE-18, case 2: linking a refund and undoing the link write procedures only, yet on the unit of work of `overpayment` (REF-253, REF-256), which cancelling a recorded refund, over three contexts, needs anyway.
 
 **B31** — Typed errors (BE-8, BE-21, BE-22) are built as [`error-model.md`](error-model.md) says.
 
