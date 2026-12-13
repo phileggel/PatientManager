@@ -37,22 +37,10 @@
       "date": "Date acte",
       "patient": "Patient",
       "ssn": "INS",
-      "fund": "Caisse",
-      "billed": "Montant facturé",
-      "paid": "Montant payé",
-      "original_amount": "Montant initial",
-      "corrected_amount": "Montant corrigé",
-      "original_fund": "Caisse initiale",
-      "corrected_fund": "Caisse corrigée",
-      "original_date": "Date initiale",
-      "corrected_date": "Date corrigée",
-      "payment_date": "Date de paiement"
+      "billed": "Montant facturé"
     },
     "continued": "suite",
     "page": "Page"
-  },
-  "page": {
-    "upload_aria_label": "Télécharger un fichier PDF"
   },
   "modal": {
     "title": "Rapprochement PDF",
@@ -98,7 +86,6 @@
       },
       "export_success": "Rapport enregistré dans Téléchargements : {{filename}}",
       "error": {
-        "generation_failed": "Impossible de générer le rapport.",
         "export_failed": "Impossible d'exporter le rapport."
       }
     },
@@ -113,7 +100,6 @@
     }
   },
   "report": {
-    "tab": "Rapport",
     "title": "Actes non rapprochés",
     "period": "Période : du {{start}} au {{end}}",
     "empty": "Tous les actes de la période ont été rapprochés.",
@@ -131,7 +117,6 @@
     "date_period": "{{start}} au {{end}}"
   },
   "results": {
-    "ssn": "INS",
     "all_correct": "Tout est correct — aucune anomalie détectée.",
     "progress": "{{resolved}} / {{total}} résolues",
     "step_nav": "Anomalie {{current}} sur {{total}}",
@@ -159,10 +144,7 @@
       "fund": "Caisse"
     },
     "db": {
-      "label": "Acte enregistré",
-      "date": "Date",
-      "amount": "Montant",
-      "fund": "Caisse"
+      "label": "Acte enregistré"
     },
     "action": {
       "create": "Créer un nouvel acte",
@@ -172,7 +154,6 @@
       "correct_amount": "Appliquer le montant PDF : {{amount}}",
       "correct_fund": "Appliquer la caisse du PDF",
       "correct_date": "Appliquer la date du PDF",
-      "accepted": "Accepté",
       "validate_distribution": "Valider cette distribution",
       "dispute_amount": "Contester (montant réel : {{amount}})",
       "undo": "Modifier",

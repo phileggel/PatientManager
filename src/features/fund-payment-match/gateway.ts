@@ -159,34 +159,6 @@ export async function getUnreconciledProceduresInRange(
 }
 
 /**
- * Generate the post-reconciliation report PDF (FPR-011, FPR-013).
- *
- * The request must already carry every pre-resolved string the renderer will
- * place — translated labels, formatted dates, formatted currency values, and
- * per-correction joined row strings (ADR-006).
- *
- * @param request - Pre-resolved report payload assembled by the hook
- * @returns Generated PDF bytes, or the typed error (F27 pass-through)
- */
-export async function generateReportPdf(
-  request: ReportGenerationRequest,
-): Promise<ServiceResult<Uint8Array, ReportPdfError>> {
-  logger.debug(TAG, "Generating fund reconciliation report PDF");
-  try {
-    const result = await commands.generateFundReconciliationReportPdf(request);
-    if (result.status === "error") {
-      logger.error(TAG, "Failed to generate report PDF", { code: result.error.code });
-      return { success: false, error: result.error };
-    }
-    logger.info(TAG, "Report PDF generated", { bytes: result.data.length });
-    return { success: true, data: new Uint8Array(result.data) };
-  } catch (e) {
-    logger.error(TAG, "generateReportPdf exception", { error: e });
-    return { success: false, error: { code: "PdfGenerationFailed" } };
-  }
-}
-
-/**
  * Render the report, save it to the user's Downloads directory under
  * `filename`, then launch the system default PDF viewer on the saved file
  * (FPR-015, FPR-016).
@@ -197,7 +169,11 @@ export async function generateReportPdf(
  * is inserted before the extension, so the returned path may differ from
  * `Downloads/{filename}`.
  *
- * @param request - Pre-resolved payload, same shape as for `generateReportPdf`
+ * The request must already carry every pre-resolved string the renderer will
+ * place — translated labels, formatted dates, formatted currency values, and
+ * per-correction joined row strings (ADR-006).
+ *
+ * @param request - Pre-resolved report payload assembled by the hook
  * @param filename - Locale-aware leaf name, e.g. `rapport_rapprochement_caisse_2026-05.pdf`
  * @returns Absolute path of the written file, or the typed error (F27 pass-through)
  */

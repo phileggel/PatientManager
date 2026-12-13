@@ -31,14 +31,14 @@ impl BankEntryService {
     }
 
     /// Create a new bank transfer — a direct payment on its technical account,
-    /// whatever account is sent (BSM-026, BAC-056).
+    /// whatever account is sent (BSM-026, BAC-056). The caller tells listeners
+    /// ([`Self::notify_transfers_updated`]).
     pub async fn create_transfer(
         &self,
         transfer_date: String,
         amount: i64,
         transfer_type: BankEntryType,
         bank_account_id: String,
-        is_silent: bool,
     ) -> Result<BankEntry, BankError> {
         let entry = self
             .prepare_transfer(transfer_date, amount, transfer_type, bank_account_id)
@@ -47,11 +47,6 @@ impl BankEntryService {
             tracing::error!(target: BACKEND, err = ?e, "create_transfer: repository failed");
             BankError::DatabaseError
         })?;
-
-        // Publish event
-        if !is_silent {
-            let _ = self.event_bus.publish::<BankEntryUpdated>(BankEntryUpdated);
-        }
 
         Ok(transfer)
     }
@@ -70,21 +65,6 @@ impl BankEntryService {
             tracing::error!(target: BACKEND, err = ?e, "read_all_transfers: repository failed");
             BankError::DatabaseError
         })
-    }
-
-    /// Update a transfer, its account checked first.
-    pub async fn update_transfer(&self, transfer: BankEntry) -> Result<BankEntry, BankError> {
-        self.ensure_account_exists(&transfer).await?;
-        let updated = self
-            .repository
-            .update_transfer(transfer)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "update_transfer: repository failed");
-                BankError::DatabaseError
-            })?;
-        let _ = self.event_bus.publish::<BankEntryUpdated>(BankEntryUpdated);
-        Ok(updated)
     }
 
     /// Check and build a new transfer, writing nothing: a unit of work writes it (ADR-003).
@@ -145,30 +125,6 @@ impl BankEntryService {
     /// them committed (ADR-003).
     pub fn notify_transfers_updated(&self) {
         let _ = self.event_bus.publish::<BankEntryUpdated>(BankEntryUpdated);
-    }
-
-    /// Delete a transfer
-    pub async fn delete_transfer(&self, id: &str) -> Result<(), BankError> {
-        // Verify transfer exists
-        let row = self.repository.read_transfer(id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "delete_transfer: read_transfer failed");
-            BankError::DatabaseError
-        })?;
-        if row.is_none() {
-            return Err(BankError::TransferNotFound {
-                bank_transfer_id: id.to_string(),
-            });
-        }
-
-        self.repository.delete_transfer(id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "delete_transfer: repository failed");
-            BankError::DatabaseError
-        })?;
-
-        // Publish event
-        let _ = self.event_bus.publish::<BankEntryUpdated>(BankEntryUpdated);
-
-        Ok(())
     }
 }
 
@@ -274,20 +230,6 @@ mod tests {
             Ok(vec![])
         }
 
-        async fn update_transfer(&self, transfer: BankEntry) -> anyhow::Result<BankEntry> {
-            if self.should_fail {
-                return Err(anyhow!("Mock repository error"));
-            }
-            Ok(transfer)
-        }
-
-        async fn delete_transfer(&self, _id: &str) -> anyhow::Result<()> {
-            if self.should_fail {
-                return Err(anyhow!("Mock repository error"));
-            }
-            Ok(())
-        }
-
         async fn persist_transfer(&self, transfer: BankEntry) -> anyhow::Result<BankEntry> {
             if self.should_fail {
                 return Err(anyhow!("Mock repository error"));
@@ -336,7 +278,6 @@ mod tests {
                 1500000,
                 BankEntryType::FundWire,
                 "acc-123".to_string(),
-                false,
             )
             .await;
 
@@ -358,7 +299,6 @@ mod tests {
                 20_000,
                 BankEntryType::PatientCash,
                 "acc-123".to_string(),
-                false,
             )
             .await
             .expect("a cash payment is created");
@@ -378,46 +318,13 @@ mod tests {
                 -100000,
                 BankEntryType::FundWire,
                 "acc-123".to_string(),
-                false,
             )
             .await;
 
         assert!(matches!(result, Err(BankError::AmountNotPositive)));
     }
 
-    #[tokio::test]
-    async fn test_delete_transfer_success() {
-        let repo = Arc::new(MockBankEntryRepository { should_fail: false });
-        let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
-        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
-
-        let result = service.delete_transfer("test-id").await;
-
-        assert!(result.is_ok());
-    }
-
     // ============ BankEntryService additional tests ============
-
-    struct MockBankEntryRepositoryReturnsNone;
-
-    #[async_trait::async_trait]
-    impl BankEntryRepository for MockBankEntryRepositoryReturnsNone {
-        async fn read_transfer(&self, _id: &str) -> anyhow::Result<Option<BankEntry>> {
-            Ok(None)
-        }
-        async fn read_all_transfers(&self) -> anyhow::Result<Vec<BankEntry>> {
-            Ok(vec![])
-        }
-        async fn update_transfer(&self, transfer: BankEntry) -> anyhow::Result<BankEntry> {
-            Ok(transfer)
-        }
-        async fn delete_transfer(&self, _id: &str) -> anyhow::Result<()> {
-            Ok(())
-        }
-        async fn persist_transfer(&self, transfer: BankEntry) -> anyhow::Result<BankEntry> {
-            Ok(transfer)
-        }
-    }
 
     #[tokio::test]
     async fn test_read_transfer_returns_some() {
@@ -467,12 +374,11 @@ mod tests {
                 1_000,
                 BankEntryType::FundWire,
                 CHECK_ACCOUNT_ID.to_string(),
-                false,
             )
             .await;
         let edited = service
-            .update_transfer(
-                BankEntry::with_id(
+            .ensure_account_exists(
+                &BankEntry::with_id(
                     "entry-1".to_string(),
                     "2026-03-01".to_string(),
                     1_000,
@@ -483,7 +389,7 @@ mod tests {
             )
             .await;
 
-        for result in [created, edited] {
+        for result in [created.map(|_| ()), edited] {
             assert!(matches!(result, Err(BankError::BankAccountNotFound { .. })));
         }
     }
@@ -514,7 +420,7 @@ mod tests {
         .expect("a valid entry");
 
         for entry in [refund, moved_payment] {
-            let result = service.update_transfer(entry).await;
+            let result = service.ensure_account_exists(&entry).await;
             assert!(matches!(result, Err(BankError::BankAccountNotFound { .. })));
         }
     }
@@ -536,11 +442,11 @@ mod tests {
         )
         .expect("a valid entry");
 
-        assert!(service.update_transfer(entry).await.is_ok());
+        assert!(service.ensure_account_exists(&entry).await.is_ok());
     }
 
     #[tokio::test]
-    async fn test_update_transfer_success() {
+    async fn test_ensure_account_exists_accepts_a_fund_wire_on_a_bank_account() {
         let repo = Arc::new(MockBankEntryRepository { should_fail: false });
         let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
         let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
@@ -555,14 +461,13 @@ mod tests {
         )
         .unwrap();
 
-        let result = service.update_transfer(transfer).await;
+        let result = service.ensure_account_exists(&transfer).await;
 
         assert!(result.is_ok());
-        assert_eq!(result.unwrap().amount, 200000);
     }
 
     #[tokio::test]
-    async fn test_update_transfer_account_not_found() {
+    async fn test_ensure_account_exists_unknown_account_is_refused() {
         let repo = Arc::new(MockBankEntryRepository { should_fail: false });
         let account_repo = Arc::new(MockBankAccountRepositoryReturnsNone);
         let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
@@ -577,23 +482,9 @@ mod tests {
         )
         .unwrap();
 
-        let result = service.update_transfer(transfer).await;
+        let result = service.ensure_account_exists(&transfer).await;
 
         assert!(matches!(result, Err(BankError::BankAccountNotFound { .. })));
-    }
-
-    #[tokio::test]
-    async fn test_delete_transfer_not_found() {
-        let repo = Arc::new(MockBankEntryRepositoryReturnsNone);
-        let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
-        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
-
-        let result = service.delete_transfer("missing-id").await;
-
-        assert!(matches!(
-            result,
-            Err(BankError::TransferNotFound { ref bank_transfer_id }) if bank_transfer_id == "missing-id"
-        ));
     }
 
     #[tokio::test]
@@ -608,7 +499,6 @@ mod tests {
                 1000000,
                 BankEntryType::FundWire,
                 "missing-acc".to_string(),
-                false,
             )
             .await;
 
@@ -619,38 +509,6 @@ mod tests {
     // Each method translates a repository failure into `BankError::DatabaseError`
     // via `.map_err(…)`. These tests drive each `Err` branch that the
     // happy-path / not-found tests above do not reach.
-
-    /// Entry repo whose `read_transfer` returns a row but `delete_transfer`
-    /// fails — isolates the delete path's *second* `.map_err` arm (the first,
-    /// on `read_transfer`, is covered by the `should_fail` mock).
-    struct MockBankEntryRepoReadOkDeleteFails;
-
-    #[async_trait::async_trait]
-    impl BankEntryRepository for MockBankEntryRepoReadOkDeleteFails {
-        async fn read_transfer(&self, _id: &str) -> anyhow::Result<Option<BankEntry>> {
-            let account =
-                BankAccount::restore("acc-123".to_string(), "Main Account".to_string(), None);
-            Ok(Some(BankEntry::with_id(
-                "test-id".to_string(),
-                "2026-02-15".to_string(),
-                1000000,
-                BankEntryType::FundWire,
-                account,
-            )?))
-        }
-        async fn read_all_transfers(&self) -> anyhow::Result<Vec<BankEntry>> {
-            Ok(vec![])
-        }
-        async fn update_transfer(&self, transfer: BankEntry) -> anyhow::Result<BankEntry> {
-            Ok(transfer)
-        }
-        async fn delete_transfer(&self, _id: &str) -> anyhow::Result<()> {
-            Err(anyhow!("Mock repository error"))
-        }
-        async fn persist_transfer(&self, transfer: BankEntry) -> anyhow::Result<BankEntry> {
-            Ok(transfer)
-        }
-    }
 
     #[tokio::test]
     async fn test_create_transfer_read_account_repository_error_translates() {
@@ -665,7 +523,6 @@ mod tests {
                 1000000,
                 BankEntryType::FundWire,
                 "acc-123".to_string(),
-                false,
             )
             .await;
 
@@ -686,7 +543,6 @@ mod tests {
                 1000000,
                 BankEntryType::FundWire,
                 "acc-123".to_string(),
-                false,
             )
             .await;
 
@@ -716,7 +572,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_update_transfer_read_account_repository_error_translates() {
+    async fn test_ensure_account_exists_repository_error_translates() {
         let repo = Arc::new(MockBankEntryRepository { should_fail: false });
         let account_repo = Arc::new(MockBankAccountRepository { should_fail: true });
         let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
@@ -731,53 +587,7 @@ mod tests {
         )
         .unwrap();
 
-        let result = service.update_transfer(transfer).await;
-
-        assert!(matches!(result, Err(BankError::DatabaseError)));
-    }
-
-    #[tokio::test]
-    async fn test_update_transfer_persist_repository_error_translates() {
-        let repo = Arc::new(MockBankEntryRepository { should_fail: true });
-        let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
-        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
-
-        let account = BankAccount::restore("acc-123".to_string(), "Main".to_string(), None);
-        let transfer = BankEntry::with_id(
-            "entry-1".to_string(),
-            "2026-03-01".to_string(),
-            200000,
-            BankEntryType::FundWire,
-            account,
-        )
-        .unwrap();
-
-        let result = service.update_transfer(transfer).await;
-
-        assert!(matches!(result, Err(BankError::DatabaseError)));
-    }
-
-    #[tokio::test]
-    async fn test_delete_transfer_read_repository_error_translates() {
-        // Entry repo fails on the existence-check `read_transfer` call.
-        let repo = Arc::new(MockBankEntryRepository { should_fail: true });
-        let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
-        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
-
-        let result = service.delete_transfer("test-id").await;
-
-        assert!(matches!(result, Err(BankError::DatabaseError)));
-    }
-
-    #[tokio::test]
-    async fn test_delete_transfer_delete_repository_error_translates() {
-        // Row exists (read_transfer Ok) but the `delete_transfer` call fails,
-        // isolating the delete path's second `.map_err` arm.
-        let repo = Arc::new(MockBankEntryRepoReadOkDeleteFails);
-        let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
-        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
-
-        let result = service.delete_transfer("test-id").await;
+        let result = service.ensure_account_exists(&transfer).await;
 
         assert!(matches!(result, Err(BankError::DatabaseError)));
     }

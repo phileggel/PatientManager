@@ -407,18 +407,6 @@ impl ProcedureService {
     ) -> anyhow::Result<Vec<Procedure>> {
         self.repository.find_blocking_in_months(months).await
     }
-
-    /// Find procedures by SSN and date range (for reconciliation)
-    pub async fn find_procedures_by_ssn_and_date_range(
-        &self,
-        ssn: &str,
-        start_date: chrono::NaiveDate,
-        end_date: chrono::NaiveDate,
-    ) -> anyhow::Result<Vec<Procedure>> {
-        self.repository
-            .find_procedures_by_ssn_and_date_range(ssn, start_date, end_date)
-            .await
-    }
 }
 
 #[cfg(test)]

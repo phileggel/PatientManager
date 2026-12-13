@@ -28,12 +28,26 @@
     "components": [
       "Button", "IconButton", "FAB",
       "AmountField", "ComboboxField", "CompactSelectField", "DateField", "SearchField", "SelectField", "TextField",
-      "Dialog", "ConfirmationDialog", "FormModal", "ListModal", "SelectionModal", "TabModal"
+      "Dialog", "ConfirmationDialog", "FormModal", "SelectionModal"
     ],
     "exempt": {
       "FE-3": ["src/features/shell/*"],
       "BE-19": ["src-tauri/src/use_cases/*/sqlx_uow.rs"],
       "FE-19": ["src/features/shell/DesignSystemPage.tsx"]
+    }
+  },
+  "dead-code": {
+    "keep": {
+      "create_procedure": "the tests' seeding and their in-memory unit of work write through it",
+      "delete_procedure": "the tests' seeding and their in-memory unit of work write through it",
+      "update_group_status": "the tests' seeding and their in-memory unit of work write through it",
+      "new": "integration tests open the database with `Database::new`",
+      "TOTAL_LINE_PREFIX": "the fixture generator emits it (IFC codec)",
+      "TOTAL_LINE_SEPARATOR": "the fixture generator emits it (IFC codec)",
+      "TOTAL_LINE_FUND_NUMBER_OPEN": "the fixture generator emits it (IFC codec)",
+      "TOTAL_LINE_FUND_NUMBER_CLOSE": "the fixture generator emits it (IFC codec)",
+      "DATE_RANGE_SEPARATOR": "the fixture generator emits it (IFC codec)",
+      "CURRENCY_SUFFIX": "the fixture generator emits it (IFC codec)"
     }
   },
   "release": {

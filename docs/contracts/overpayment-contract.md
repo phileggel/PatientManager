@@ -84,16 +84,6 @@ The linked refund a procedure is the source or the line of, with what its cancel
 
 ---
 
-### `get_procedure_refund_by_source` — no rule (dead)
-
-Returns the `ProcedureRefundInfo` for a given source procedure ID. No rule backs it and nothing calls it: a cancellation names the source itself (REF-210). Its removal is owed (#646).
-
-- **Args:** `source_procedure_id: String`
-- **Returns:** `ProcedureRefundInfo` (optional — `null` if not found)
-- **Errors:** `DatabaseError`
-
----
-
 ### `get_procedure_refund_by_refund_procedure` — REF-210
 
 Returns the `ProcedureRefundInfo` for a given refund procedure ID. Used by the `OverpaymentRefund` modal to resolve the `source_procedure_id` before initiating cancellation (REF-210).
@@ -197,6 +187,7 @@ Each is published once the command's transaction is committed; none after a refu
 
 ## Changelog
 
+- 2026-12-13 — #871: removed `get_procedure_refund_by_source`, which no rule backed and nothing called.
 - 2026-12-13 — #600, REF-250 to REF-254, REF-256: added `get_refund_sources`, `link_refund` and `get_linked_refund`; `cancel_overpayment` cancels a linked refund too.
 - 2026-12-13 — #896: a refund takes back what was received (REF-020); `ImportFundPaid` is eligible (REF-010); a cancellation follows the wire (REF-259); `get_refund_source` replaces `get_source_bank_account` and adds the amount.
 - 2026-12-13 — #390, REF-050, REF-210: each cascade is one transaction; `cancel_overpayment` lists `DatabaseError`; a source with no fund is refused before any write (REF-011); the fund payment and bank entry events are listed, none after a refusal or a failure.

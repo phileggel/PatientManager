@@ -47,7 +47,6 @@ pub(crate) struct ProcedureWithSSNRow {
 #[derive(sqlx::FromRow)]
 struct UnreconciledProcedureRow {
     procedure_id: String,
-    patient_id: String,
     patient_name: Option<String>,
     patient_ssn: Option<String>,
     procedure_date: NaiveDate,
@@ -59,7 +58,6 @@ impl From<UnreconciledProcedureRow> for UnreconciledProcedure {
     fn from(row: UnreconciledProcedureRow) -> Self {
         UnreconciledProcedure {
             procedure_id: row.procedure_id,
-            patient_id: row.patient_id,
             patient_name: row.patient_name,
             patient_ssn: row.patient_ssn,
             procedure_date: row.procedure_date,
@@ -497,37 +495,6 @@ impl ProcedureRepository for SqliteProcedureRepository {
         Self::delete_in(&mut conn, id).await
     }
 
-    async fn find_procedures_by_ssn_and_date_range(
-        &self,
-        ssn: &str,
-        start_date: NaiveDate,
-        end_date: NaiveDate,
-    ) -> anyhow::Result<Vec<Procedure>> {
-        tracing::trace!(target: BACKEND, start = %start_date, end = %end_date,
-                        "Querying procedures by SSN and date range");
-
-        let rows = sqlx::query_as!(
-            ProcedureRow,
-            r#"
-            SELECT hp.id, hp.patient_id, hp.fund_id, hp.procedure_type_id,
-                   hp.procedure_date AS "procedure_date: NaiveDate", hp.billed_amount, hp.payment_method, hp.fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", hp.confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", hp.paid_amount, hp.payment_status, hp.written_off_on AS "written_off_on?: NaiveDate"
-            FROM procedure hp
-            JOIN patient p ON hp.patient_id = p.id
-            WHERE p.ssn = $1
-              AND hp.procedure_date >= $2
-              AND hp.procedure_date <= $3
-            ORDER BY hp.procedure_date ASC
-            "#,
-            ssn,
-            start_date,
-            end_date,
-        )
-        .fetch_all(&self.pool)
-        .await?;
-
-        Ok(rows.into_iter().map(Procedure::from).collect())
-    }
-
     async fn find_procedures_by_ssns_and_date_range_with_ssn(
         &self,
         ssns: &[String],
@@ -608,42 +575,6 @@ impl ProcedureRepository for SqliteProcedureRepository {
                 (ssn, Procedure::from(proc_row))
             })
             .collect())
-    }
-
-    async fn find_procedure_exact(
-        &self,
-        patient_id: &str,
-        fund_id: Option<&str>,
-        procedure_date: NaiveDate,
-        billed_amount: i64,
-    ) -> anyhow::Result<Option<Procedure>> {
-        tracing::trace!(
-            target: BACKEND, patient_id = %patient_id,
-            fund_id = ?fund_id,
-            procedure_date = %procedure_date,
-            "Querying for exact procedure match"
-        );
-
-        let row = sqlx::query_as!(
-            ProcedureRow,
-            r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
-            FROM procedure
-            WHERE patient_id = $1
-              AND fund_id IS $2
-              AND procedure_date = $3
-              AND billed_amount = $4
-            LIMIT 1
-            "#,
-            patient_id,
-            fund_id,
-            procedure_date,
-            billed_amount,
-        )
-        .fetch_optional(&self.pool)
-        .await?;
-
-        Ok(row.map(Procedure::from))
     }
 
     async fn update_batch(&self, procedures: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>> {
@@ -736,7 +667,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         let rows = sqlx::query_as!(
             UnreconciledProcedureRow,
             r#"
-            SELECT p.id AS procedure_id, p.patient_id,
+            SELECT p.id AS procedure_id,
                    pat.name AS patient_name, pat.ssn AS patient_ssn,
                    p.procedure_date AS "procedure_date: NaiveDate", p.billed_amount AS amount,
                    p.written_off_on IS NOT NULL AS "written_off!: bool"

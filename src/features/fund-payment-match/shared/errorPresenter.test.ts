@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FundPaymentReconciliationError, ReportPdfError } from "@/bindings";
+import en from "@/i18n/locales/en/fund-payment-match.json";
+import fr from "@/i18n/locales/fr/fund-payment-match.json";
 import {
   formatReconciliationError,
   formatReportPdfError,
@@ -9,7 +11,6 @@ import {
 describe("formatReconciliationError", () => {
   it("maps the remaining task guards to their specific keys", () => {
     const cases: Array<[FundPaymentReconciliationError["code"], string]> = [
-      ["NoValidCandidates", "fund-payment-match:errors.no_valid_candidates"],
       [
         "NoValidCandidatesAfterCorrections",
         "fund-payment-match:errors.no_valid_candidates_after_corrections",
@@ -24,6 +25,9 @@ describe("formatReconciliationError", () => {
     ];
     for (const [code, key] of cases) {
       expect(formatReconciliationError({ code } as FundPaymentReconciliationError).key).toBe(key);
+      const name = key.replace("fund-payment-match:errors.", "");
+      expect(en.errors, key).toHaveProperty(name);
+      expect(fr.errors, key).toHaveProperty(name);
     }
   });
 

@@ -258,31 +258,6 @@ impl OverpaymentOrchestrator {
             })?)
     }
 
-    /// Fetch a ProcedureRefund by source_procedure_id.
-    /// Used by the frontend to resolve source_procedure_id from the OverpaymentRefund modal (REF-200).
-    pub async fn get_procedure_refund_by_source(
-        &self,
-        source_procedure_id: &str,
-    ) -> Result<Option<ProcedureRefundInfo>, OverpaymentError> {
-        let record = self
-            .procedure_refund_repo
-            .find_by_source_procedure_id(source_procedure_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e,"DB error finding refund by source procedure");
-                OverpaymentTask::DatabaseError
-            })?;
-
-        Ok(record.map(|r| ProcedureRefundInfo {
-            id: r.id,
-            source_procedure_id: r.source_procedure_id,
-            refund_procedure_id: r.refund_procedure_id,
-            refund_date: r.refund_date.format("%Y-%m-%d").to_string(),
-            reason: r.reason,
-            previous_payment_status: r.previous_payment_status,
-        }))
-    }
-
     /// REF-020, REF-075 — what the refund form shows of its source.
     pub async fn get_refund_source(
         &self,

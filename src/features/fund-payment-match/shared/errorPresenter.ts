@@ -84,8 +84,6 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     // FPA-052 — imported since the statement was read.
     case "PaymentAlreadyImported":
       return { key: "fund-payment-match:errors.payment_already_imported" };
-    case "NoValidCandidates":
-      return { key: "fund-payment-match:errors.no_valid_candidates" };
     case "NoValidCandidatesAfterCorrections":
       return { key: "fund-payment-match:errors.no_valid_candidates_after_corrections" };
     case "InvalidDateRange":
@@ -161,9 +159,8 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
 }
 
 /**
- * Layer 3 of the F27 pipeline for the report-PDF commands
- * (`generate_fund_reconciliation_report_pdf` /
- * `export_and_open_fund_reconciliation_report_pdf`). The report flow surfaces a
+ * Layer 3 of the F27 pipeline for the report-PDF command
+ * (`export_and_open_fund_reconciliation_report_pdf`). The report flow surfaces a
  * single "export failed" toast regardless of cause, so every `ReportPdfError`
  * code maps to one key — but the switch is exhaustive (no `default`), so a new
  * wire variant fails to compile here rather than silently dropping.

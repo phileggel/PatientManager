@@ -82,7 +82,6 @@
   },
   "statement": {
     "title": "Bank Reconciliation",
-    "upload_aria_label": "Upload bank statement PDF",
     "modal": {
       "loading": "Analysing bank statement...",
       "close_aria": "Close",
@@ -249,8 +248,7 @@
     "list": {
       "columns": {
         "name": "Name",
-        "iban": "IBAN",
-        "id": "ID"
+        "iban": "IBAN"
       },
       "loading": "Loading bank accounts...",
       "empty": "No bank accounts found.",

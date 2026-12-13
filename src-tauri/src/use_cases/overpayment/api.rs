@@ -93,24 +93,6 @@ pub async fn get_refund_source(
     orchestrator.get_refund_source(&source_procedure_id).await
 }
 
-/// REF-200 — Fetch ProcedureRefund by source_procedure_id.
-/// Used by the OverpaymentRefund modal to resolve source_procedure_id before cancel.
-#[tauri::command]
-#[specta::specta]
-pub async fn get_procedure_refund_by_source(
-    source_procedure_id: String,
-    orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
-) -> Result<Option<ProcedureRefundInfo>, OverpaymentError> {
-    tracing::info!(
-        target: BACKEND,
-        source_procedure_id = %source_procedure_id,
-        "Processing get_procedure_refund_by_source command"
-    );
-    orchestrator
-        .get_procedure_refund_by_source(&source_procedure_id)
-        .await
-}
-
 /// REF-251, REF-252 — the procedures a validated negative line may take back.
 #[tauri::command]
 #[specta::specta]

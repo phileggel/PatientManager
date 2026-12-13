@@ -17,10 +17,8 @@ export {
   ConfirmationDialog,
   Dialog,
   FormModal,
-  ListModal,
   ModalContainer,
   SelectionModal,
-  TabModal,
 } from "./modal";
 export { SortIcon } from "./SortIcon";
 export { Switch } from "./switch/Switch";

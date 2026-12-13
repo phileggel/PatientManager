@@ -3,21 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PatientsManager } from "./PatientsManager";
 
 // Mock the components
-interface ManagerLayoutProps {
-  title: string;
-  table: React.ReactNode;
-  sidePanelContent: React.ReactNode;
-}
-
-vi.mock("@ui/components/ManagerLayout", () => ({
-  ManagerLayout: ({ title, table, sidePanelContent }: ManagerLayoutProps) => (
-    <div>
-      <h1>{title}</h1>
-      <div data-testid="table">{table}</div>
-      <div data-testid="side-panel">{sidePanelContent}</div>
-    </div>
-  ),
-}));
 
 interface PatientListProps {
   searchTerm: string;

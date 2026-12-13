@@ -3,9 +3,8 @@ use std::fmt;
 use serde::Serialize;
 use specta::Type;
 
-/// Errors produced by the `generate_fund_reconciliation_report_pdf` and
-/// `export_and_open_fund_reconciliation_report_pdf` commands. This is the
-/// FE-facing wire type — each variant serializes as `{ "code": "<Variant>" }`.
+/// Errors produced by the `export_and_open_fund_reconciliation_report_pdf`
+/// command. This is the FE-facing wire type — each variant serializes as `{ "code": "<Variant>" }`.
 ///
 /// The `detail` strings are diagnostic context (which field failed validation,
 /// which font/IO operation broke). They stay server-side for `Display` +

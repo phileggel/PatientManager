@@ -75,7 +75,6 @@
     "date": "DATE",
     "amount": "Amount",
     "payment_method": "Payment Method",
-    "_comment_reconciled_date": "reviewer-frontend FP: camelCase matches every adjacent table.* key — snake_case namespace cleanup is a separate PR",
     "reconciled_date": "Reconciled On",
     "confirmed_date": "Confirmed Date",
     "status": "Status",
@@ -149,18 +148,6 @@
     "ssn_label": "SSN (Optional)",
     "ssn_placeholder": "Enter SSN (optional)",
     "submit": "Create Patient"
-  },
-  "create_procedure_type": {
-    "title": "Create New Procedure Type",
-    "name_label": "Procedure Type Name",
-    "name_placeholder": "Enter procedure type name",
-    "amount_label": "Default Amount",
-    "amount_placeholder": "Enter default amount",
-    "amount_required": "Default amount is required",
-    "amount_invalid": "Default amount must be a valid positive number",
-    "category_label": "Category (Optional)",
-    "category_placeholder": "Enter category (optional)",
-    "submit": "Create Procedure Type"
   },
   "form_errors": {
     "patient_missing": "Choose a patient.",

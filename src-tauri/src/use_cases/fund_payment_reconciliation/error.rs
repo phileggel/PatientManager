@@ -23,10 +23,6 @@ pub enum FundPaymentReconciliationTask {
     #[error("A payment of this validation is already imported")]
     PaymentAlreadyImported,
 
-    /// The validation holds no candidate to process.
-    #[error("No valid candidates to process")]
-    NoValidCandidates,
-
     /// The validation holds no candidate once its auto-corrections are planned.
     #[error("No valid candidates to process after applying corrections")]
     NoValidCandidatesAfterCorrections,
@@ -167,10 +163,6 @@ mod tests {
             (
                 FundPaymentReconciliationTask::PaymentAlreadyImported,
                 "PaymentAlreadyImported",
-            ),
-            (
-                FundPaymentReconciliationTask::NoValidCandidates,
-                "NoValidCandidates",
             ),
             (
                 FundPaymentReconciliationTask::NoValidCandidatesAfterCorrections,

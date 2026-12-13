@@ -6,7 +6,6 @@
   "load_failed": "Impossible de charger les données du tableau de bord",
   "reload_failed": "Impossible de rafraîchir les données du tableau de bord",
   "year": "Année :",
-  "title": "Tableau de Bord",
   "payments": "Paiements {{year}}",
   "procedures": "Actes {{year}}",
   "table": {

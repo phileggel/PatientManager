@@ -45,7 +45,7 @@ locales.
 ## Decision
 
 The frontend resolves every label, currency, and date string before
-invoking `generate_fund_reconciliation_report_pdf`. The backend command
+invoking the report command. The backend
 accepts only pre-resolved strings:
 
 - Pre-translated `title`, `continuation_title`, `correction_section_heading`,

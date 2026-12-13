@@ -22,7 +22,6 @@ import {
 
 vi.mock("../gateway", () => ({
   exportAndOpenReportPdf: vi.fn(),
-  generateReportPdf: vi.fn(),
   extractPdfText: vi.fn(),
   parsePdfText: vi.fn(),
   reconcileAndCreateCandidates: vi.fn(),

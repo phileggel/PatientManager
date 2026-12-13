@@ -75,29 +75,6 @@ impl Patient {
         })
     }
 
-    /// Creates a Patient with an existing ID and validation.
-    /// Does NOT generate a new ID.
-    pub fn with_id(
-        id: String,
-        is_anonymous: bool,
-        name: Option<String>,
-        ssn: Option<String>,
-    ) -> Result<Self, PatientError> {
-        Self::validate(&name, is_anonymous, &ssn)?;
-
-        Ok(Self {
-            id,
-            is_anonymous,
-            name,
-            ssn,
-            temp_id: None,
-            latest_procedure_type: None,
-            latest_fund: None,
-            latest_date: None,
-            latest_procedure_amount: None,
-        })
-    }
-
     /// PDF auto-correction: the SSN a fund statement gives for this patient
     /// replaces the stored one — the statement is authoritative.
     pub fn correct_ssn(&mut self, ssn: String) {
@@ -440,13 +417,5 @@ mod tests {
     fn new_accepts_anonymous_without_name_or_ssn() {
         let result = Patient::new(true, None, None);
         assert!(result.is_ok());
-    }
-
-    #[test]
-    fn with_id_validates_like_new() {
-        let bad = Patient::with_id("id-1".to_string(), false, Some("".to_string()), None);
-        assert!(matches!(bad, Err(PatientError::NameEmpty)));
-        let ok = Patient::with_id("id-1".to_string(), false, Some("Marie".to_string()), None);
-        assert!(ok.is_ok());
     }
 }

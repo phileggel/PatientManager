@@ -168,23 +168,6 @@ mod tests {
         async fn read_procedures_by_patient_id(&self, _: &str) -> anyhow::Result<Vec<Procedure>> {
             unimplemented!()
         }
-        async fn find_procedures_by_ssn_and_date_range(
-            &self,
-            _: &str,
-            _: NaiveDate,
-            _: NaiveDate,
-        ) -> anyhow::Result<Vec<Procedure>> {
-            unimplemented!()
-        }
-        async fn find_procedure_exact(
-            &self,
-            _: &str,
-            _: Option<&str>,
-            _: NaiveDate,
-            _: i64,
-        ) -> anyhow::Result<Option<Procedure>> {
-            unimplemented!()
-        }
         async fn update_batch(&self, _: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>> {
             unimplemented!()
         }

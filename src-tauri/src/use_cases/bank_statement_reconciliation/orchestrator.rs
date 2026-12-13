@@ -137,7 +137,7 @@ impl BankStatementOrchestrator {
             let confirmed_date = chrono::NaiveDate::parse_from_str(&m.date, "%Y-%m-%d")
                 .map_err(|_| BankStatementReconciliationTask::InvalidConfirmedMatchDate)?;
 
-            // Step 1: Create bank transfer (silent - orchestrator will publish once)
+            // Step 1: Create bank transfer (the orchestrator publishes once)
             let transfer = self
                 .bank_transfer_service
                 .create_transfer(
@@ -145,7 +145,6 @@ impl BankStatementOrchestrator {
                     m.amount,
                     BankEntryType::FundWire,
                     bank_account_id.to_string(),
-                    true,
                 )
                 .await?;
 
@@ -547,7 +546,6 @@ mod tests {
         let groups_for_read_one = groups.clone();
         mock.expect_read_group()
             .returning(move |id| Ok(groups_for_read_one.iter().find(|g| g.id == id).cloned()));
-        mock.expect_read_lines_by_group().returning(|_| Ok(vec![]));
         mock.expect_read_all_groups()
             .returning(move || Ok(groups.clone()));
         mock.expect_update_group().returning(Ok);
@@ -576,8 +574,6 @@ mod tests {
         let mut mock = MockBankEntryRepository::new();
         mock.expect_read_transfer().returning(|_| Ok(None));
         mock.expect_read_all_transfers().returning(|| Ok(vec![]));
-        mock.expect_update_transfer().returning(Ok);
-        mock.expect_delete_transfer().returning(|_| Ok(()));
         mock.expect_persist_transfer().returning(Ok);
         mock
     }
@@ -586,12 +582,9 @@ mod tests {
         let mut mock = MockBankEntryLinkRepository::new();
         mock.expect_link_fund_groups().returning(|_, _| Ok(()));
         mock.expect_get_fund_group_ids().returning(|_| Ok(vec![]));
-        mock.expect_unlink_all_fund_groups().returning(|_| Ok(()));
         mock.expect_get_transfer_for_fund_group()
             .returning(|_| Ok(None));
-        mock.expect_link_procedures().returning(|_, _| Ok(()));
         mock.expect_get_procedure_ids().returning(|_| Ok(vec![]));
-        mock.expect_unlink_all_procedures().returning(|_| Ok(()));
         mock
     }
 
@@ -631,12 +624,8 @@ mod tests {
             .returning(|_| Ok(vec![]));
         mock.expect_update_procedure().returning(Ok);
         mock.expect_delete_procedure().returning(|_| Ok(true));
-        mock.expect_find_procedures_by_ssn_and_date_range()
-            .returning(|_, _, _| Ok(vec![]));
         mock.expect_find_procedures_by_ssns_and_date_range_with_ssn()
             .returning(|_, _, _| Ok(vec![]));
-        mock.expect_find_procedure_exact()
-            .returning(|_, _, _, _| Ok(None));
         mock.expect_update_batch().returning(Ok);
         mock.expect_find_unpaid_by_fund().returning(|_| Ok(vec![]));
         mock.expect_find_blocking_in_months()
@@ -1910,9 +1899,6 @@ mod tests {
             .expect_read_group()
             .returning(move |id| Ok(groups_for_read_one.iter().find(|g| g.id == id).cloned()));
         fund_payment_repo
-            .expect_read_lines_by_group()
-            .returning(|_| Ok(vec![]));
-        fund_payment_repo
             .expect_update_group_status()
             .returning(|_, _| Err(anyhow::anyhow!("disk full")));
 
@@ -2374,9 +2360,6 @@ mod tests {
                 Ok(None)
             }
         });
-        fund_payment_repo
-            .expect_read_lines_by_group()
-            .returning(|_| Ok(vec![]));
         fund_payment_repo
             .expect_update_group_status()
             .returning(|_, _| Ok(()));

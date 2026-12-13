@@ -9,8 +9,6 @@
     "name_placeholder": "Enter patient name",
     "ssn": "Social Security Number",
     "ssn_placeholder": "Enter SSN (optional)",
-    "fund_patient_name": "Fund Patient Name",
-    "fund_patient_name_placeholder": "Enter fund patient name (optional)",
     "name_required": "Patient name is required"
   },
   "list": {

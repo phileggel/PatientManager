@@ -67,53 +67,6 @@ vi.mock("./useEditPatientModal", () => ({
   },
 }));
 
-interface DialogProps {
-  id?: string;
-  isOpen: boolean;
-  children: React.ReactNode;
-  actions: React.ReactNode;
-  title?: string;
-  onClose?: () => void;
-}
-
-interface ButtonProps {
-  type?: "button" | "submit" | "reset";
-  onClick?: () => void;
-  variant?: string;
-  disabled?: boolean;
-  loading?: boolean;
-  children?: React.ReactNode;
-}
-
-interface TextFieldProps {
-  id?: string;
-  name?: string;
-  label?: string;
-  placeholder?: string;
-  value?: string;
-  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  error?: string;
-  disabled?: boolean;
-}
-
-vi.mock("@ui/components", () => ({
-  Dialog: ({ id, isOpen, children, actions }: DialogProps) =>
-    isOpen ? (
-      <div id={id} role="dialog">
-        <div>{children}</div>
-        <div>{actions}</div>
-      </div>
-    ) : null,
-  Button: ({ type, onClick, children, disabled }: ButtonProps) => (
-    <button type={type} onClick={onClick} disabled={disabled}>
-      {children}
-    </button>
-  ),
-  TextField: ({ id, name, value, onChange }: TextFieldProps) => (
-    <input id={id} name={name} value={value} onChange={onChange} data-testid={`textfield-${id}`} />
-  ),
-}));
-
 describe("EditPatientModal", () => {
   const mockPatient = makePatient({
     id: "p1",

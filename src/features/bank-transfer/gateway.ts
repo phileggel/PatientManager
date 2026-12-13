@@ -22,34 +22,11 @@ const INFRA_FAILURE: BankManualMatchError = { code: "DatabaseError" };
 
 // ── Bank Transfer CRUD ──────────────────────────────────────────────────────
 
-export async function createBankTransfer(
-  transferDate: string,
-  amount: number,
-  transferType: BankEntryType,
-  bankAccount: string,
-): Promise<ServiceResult<BankEntry, BankError>> {
-  logger.info("[bank-transfer] createBankTransfer", { transferDate, amount, transferType });
-  const result = await commands.createBankTransfer(transferDate, amount, transferType, bankAccount);
-  if (result.status === "ok") return { success: true, data: result.data };
-  logger.error("[bank-transfer] createBankTransfer failed", { code: result.error.code });
-  return { success: false, error: result.error };
-}
-
 export async function readAllBankTransfers(): Promise<ServiceResult<BankEntry[], BankError>> {
   logger.debug("[bank-transfer] readAllBankTransfers");
   const result = await commands.readAllBankTransfers();
   if (result.status === "ok") return { success: true, data: result.data };
   logger.error("[bank-transfer] readAllBankTransfers failed", { code: result.error.code });
-  return { success: false, error: result.error };
-}
-
-export async function updateBankTransfer(
-  transfer: BankEntry,
-): Promise<ServiceResult<BankEntry, BankError>> {
-  logger.info("[bank-transfer] updateBankTransfer", { id: transfer.id });
-  const result = await commands.updateBankTransfer(transfer);
-  if (result.status === "ok") return { success: true, data: result.data };
-  logger.error("[bank-transfer] updateBankTransfer failed", { code: result.error.code });
   return { success: false, error: result.error };
 }
 

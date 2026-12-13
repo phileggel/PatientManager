@@ -590,47 +590,6 @@ async fn update_batch_updates_multiple_in_transaction() {
 }
 
 #[tokio::test]
-async fn find_procedures_by_ssn_and_date_range_returns_matching() {
-    let repo = setup().await;
-    seed_patient(&repo.pool, "patient-1", "123456789012").await;
-    repo.create_procedure(
-        "patient-1".into(),
-        None,
-        "t1".into(),
-        d("2026-03-10"),
-        5000,
-        PaymentMethod::None,
-        None,
-        None,
-        None,
-        ProcedureStatus::Created,
-    )
-    .await
-    .unwrap();
-    repo.create_procedure(
-        "patient-1".into(),
-        None,
-        "t1".into(),
-        d("2026-05-01"),
-        5000,
-        PaymentMethod::None,
-        None,
-        None,
-        None,
-        ProcedureStatus::Created,
-    )
-    .await
-    .unwrap();
-
-    let result = repo
-        .find_procedures_by_ssn_and_date_range("123456789012", d("2026-03-01"), d("2026-03-31"))
-        .await
-        .unwrap();
-    assert_eq!(result.len(), 1);
-    assert_eq!(result[0].patient_id, "patient-1");
-}
-
-#[tokio::test]
 async fn find_procedures_by_ssns_and_date_range_with_ssn_returns_ssn_field() {
     let repo = setup().await;
     seed_patient(&repo.pool, "patient-1", "333333333333").await;
@@ -724,43 +683,6 @@ async fn find_procedures_by_ssns_and_date_range_with_ssn_excludes_already_reconc
 
     assert_eq!(result.len(), 1, "only the Created procedure should match");
     assert_eq!(result[0].1.billed_amount, 3000);
-}
-
-#[tokio::test]
-async fn find_procedure_exact_returns_match() {
-    let repo = setup().await;
-    let created = repo
-        .create_procedure(
-            "p1".into(),
-            Some("fund-1".into()),
-            "t1".into(),
-            d("2026-01-15"),
-            7500,
-            PaymentMethod::None,
-            None,
-            None,
-            None,
-            ProcedureStatus::Created,
-        )
-        .await
-        .unwrap();
-
-    let result = repo
-        .find_procedure_exact("p1", Some("fund-1"), d("2026-01-15"), 7500)
-        .await
-        .unwrap();
-    let found = result.unwrap();
-    assert_eq!(found.id, created.id);
-}
-
-#[tokio::test]
-async fn find_procedure_exact_returns_none_when_no_match() {
-    let repo = setup().await;
-    let result = repo
-        .find_procedure_exact("p1", None, d("2026-01-15"), 9999)
-        .await
-        .unwrap();
-    assert!(result.is_none());
 }
 
 #[tokio::test]

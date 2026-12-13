@@ -54,14 +54,6 @@ impl ProcedureOrchestrationService {
         }
     }
 
-    /// Get a single healthcare procedure by ID (delegates to context service)
-    pub async fn read_procedure(
-        &self,
-        id: &str,
-    ) -> Result<Option<Procedure>, ProcedureOrchestrationError> {
-        Ok(self.context_procedure_service.read_procedure(id).await?)
-    }
-
     /// Get multiple healthcare procedures by their IDs (delegates to context service)
     pub async fn read_procedures_by_ids(
         &self,
@@ -780,12 +772,8 @@ mod tests {
         mock.expect_update_procedure().returning(Ok);
         mock.expect_delete_procedure()
             .returning(|_| panic!("delete_procedure not expected in this test"));
-        mock.expect_find_procedures_by_ssn_and_date_range()
-            .returning(|_, _, _| panic!("not expected"));
         mock.expect_find_procedures_by_ssns_and_date_range_with_ssn()
             .returning(|_, _, _| panic!("not expected"));
-        mock.expect_find_procedure_exact()
-            .returning(|_, _, _, _| panic!("not expected"));
         mock.expect_update_batch()
             .returning(|_| panic!("not expected"));
         mock.expect_find_unpaid_by_fund()

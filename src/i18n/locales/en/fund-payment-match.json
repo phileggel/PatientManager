@@ -37,22 +37,10 @@
       "date": "Procedure date",
       "patient": "Patient",
       "ssn": "SSN",
-      "fund": "Fund",
-      "billed": "Billed amount",
-      "paid": "Paid amount",
-      "original_amount": "Original amount",
-      "corrected_amount": "Corrected amount",
-      "original_fund": "Original fund",
-      "corrected_fund": "Corrected fund",
-      "original_date": "Original date",
-      "corrected_date": "Corrected date",
-      "payment_date": "Payment date"
+      "billed": "Billed amount"
     },
     "continued": "continued",
     "page": "Page"
-  },
-  "page": {
-    "upload_aria_label": "Upload PDF file"
   },
   "modal": {
     "title": "PDF Reconciliation",
@@ -98,7 +86,6 @@
       },
       "export_success": "Report saved to Downloads: {{filename}}",
       "error": {
-        "generation_failed": "Failed to generate report.",
         "export_failed": "Failed to export report."
       }
     },
@@ -113,7 +100,6 @@
     }
   },
   "report": {
-    "tab": "Report",
     "title": "Unreconciled procedures",
     "period": "Period: from {{start}} to {{end}}",
     "empty": "All procedures in the period have been reconciled.",
@@ -131,7 +117,6 @@
     "date_period": "{{start}} to {{end}}"
   },
   "results": {
-    "ssn": "SSN",
     "all_correct": "All correct — no anomalies detected.",
     "progress": "{{resolved}} / {{total}} resolved",
     "step_nav": "Anomaly {{current}} of {{total}}",
@@ -159,10 +144,7 @@
       "fund": "Fund"
     },
     "db": {
-      "label": "Recorded procedure",
-      "date": "Date",
-      "amount": "Amount",
-      "fund": "Fund"
+      "label": "Recorded procedure"
     },
     "action": {
       "create": "Create new procedure",
@@ -172,7 +154,6 @@
       "correct_amount": "Apply PDF amount: {{amount}}",
       "correct_fund": "Apply PDF fund",
       "correct_date": "Apply PDF date",
-      "accepted": "Accepted",
       "validate_distribution": "Validate this distribution",
       "dispute_amount": "Contest (actual amount: {{amount}})",
       "undo": "Modify",

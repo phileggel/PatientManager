@@ -228,13 +228,12 @@ impl FundPaymentReconciliationOrchestrator {
     /// Build the group of every candidate, and add the reconciliation of their
     /// procedures to the plan. Nothing is written.
     ///
-    /// With `keep_disputed`, a procedure a dispute left `PartiallyReconciled` keeps
-    /// its status and its paid amount.
+    /// A procedure a dispute left `PartiallyReconciled` keeps its status and its
+    /// paid amount.
     async fn plan_groups(
         &self,
         plan: &mut ValidationPlan,
         candidates: Vec<FundPaymentGroupCandidate>,
-        keep_disputed: bool,
     ) -> Result<Vec<FundPaymentGroup>, FundPaymentReconciliationError> {
         let mut groups = Vec::new();
         for candidate in candidates {
@@ -289,8 +288,7 @@ impl FundPaymentReconciliationOrchestrator {
                 continue; // corrected, in no group
             };
             procedure.fund_reconciliation_date = Some(*payment_date);
-            let disputed = procedure.payment_status == ProcedureStatus::PartiallyReconciled;
-            if !(keep_disputed && disputed) {
+            if procedure.payment_status != ProcedureStatus::PartiallyReconciled {
                 procedure.payment_status = ProcedureStatus::Reconciled;
                 procedure.paid_amount = Some(procedure.billed_amount);
             }
@@ -305,7 +303,7 @@ impl FundPaymentReconciliationOrchestrator {
         &self,
         plan: ValidationPlan,
         groups: &[FundPaymentGroup],
-        patient_service: Option<&PatientService>,
+        patient_service: &PatientService,
     ) -> Result<(), FundPaymentReconciliationError> {
         let ValidationPlan {
             new_funds,
@@ -352,42 +350,11 @@ impl FundPaymentReconciliationOrchestrator {
             self.fund_service.notify_funds_updated();
         }
         if patients_changed {
-            if let Some(patient_service) = patient_service {
-                patient_service.notify_patients_updated();
-            }
+            patient_service.notify_patients_updated();
         }
         self.procedure_service.notify_procedures_updated();
         self.fund_payment_service.notify_group_updated();
         Ok(())
-    }
-
-    /// Create multiple fund payment groups from reconciliation candidates (batch operation)
-    ///
-    /// 1. Refuses a payment already imported (FPA-052)
-    /// 2. Plans the funds to create, the groups and the reconciliation of
-    ///    their procedures
-    /// 3. Writes the plan on one unit of work (FPA-076), then tells listeners
-    pub async fn create_multiple_from_candidates(
-        &self,
-        candidates: Vec<FundPaymentGroupCandidate>,
-    ) -> Result<Vec<FundPaymentGroup>, FundPaymentReconciliationError> {
-        ensure_totals_are_positive(&candidates)?;
-
-        self.ensure_none_already_imported(&candidates).await?;
-
-        let mut plan = ValidationPlan::default();
-        let groups = self.plan_groups(&mut plan, candidates, false).await?;
-        if groups.is_empty() {
-            return Err(FundPaymentReconciliationTask::NoValidCandidates.into());
-        }
-
-        self.write(plan, &groups, None).await?;
-
-        // Verify integrity of all created groups (SINGLE POINT OF TRUTH), once
-        // the data is committed.
-        self.verify_created_groups(&groups).await;
-
-        Ok(groups)
     }
 
     /// Create multiple fund payment groups with auto-corrections (batch operation)
@@ -434,13 +401,13 @@ impl FundPaymentReconciliationOrchestrator {
 
         // Disputed procedures (PartiallyReconciled) already carry their status
         // and paid amount from the dispute: they keep them.
-        let groups = self.plan_groups(&mut plan, candidates, true).await?;
+        let groups = self.plan_groups(&mut plan, candidates).await?;
         if groups.is_empty() {
             return Err(FundPaymentReconciliationTask::NoValidCandidatesAfterCorrections.into());
         }
         plan.settle_refund_links(&groups)?;
 
-        self.write(plan, &groups, Some(&patient_service)).await?;
+        self.write(plan, &groups, &patient_service).await?;
 
         self.verify_created_groups(&groups).await;
 
@@ -1010,7 +977,7 @@ mod tests {
     /// (no `n°` extraction needed, exact identifier match), the orchestrator
     /// reuses the fund: the group is the fund's and no fund is created.
     #[tokio::test]
-    async fn create_multiple_from_candidates_resolves_existing_fund() -> anyhow::Result<()> {
+    async fn create_multiple_with_auto_corrections_resolves_existing_fund() -> anyhow::Result<()> {
         let mut fund_repo = MockFundRepository::new();
         fund_repo
             .expect_find_fund_by_identifier()
@@ -1042,7 +1009,11 @@ mod tests {
         );
 
         let groups = orchestrator
-            .create_multiple_from_candidates(vec![candidate("CPAM93", 50_000, &["proc-1"])])
+            .create_multiple_with_auto_corrections(
+                vec![candidate("CPAM93", 50_000, &["proc-1"])],
+                vec![],
+                patient_service_finding_nobody(),
+            )
             .await?;
 
         assert_eq!(groups[0].total_amount, 50_000);
@@ -1081,11 +1052,11 @@ mod tests {
         Ok(())
     }
 
-    /// Batch happy path — `create_multiple_from_candidates` with one
+    /// Batch happy path — a validation with one
     /// candidate of an unknown fund hands its unit of work the
     /// fund to create, the group, and the procedure set to `Reconciled`.
     #[tokio::test]
-    async fn create_multiple_from_candidates_creates_groups() -> anyhow::Result<()> {
+    async fn create_multiple_with_auto_corrections_creates_groups() -> anyhow::Result<()> {
         let mut fund_repo = MockFundRepository::new();
         fund_repo
             .expect_find_fund_by_identifier()
@@ -1107,7 +1078,11 @@ mod tests {
         );
 
         let groups = orchestrator
-            .create_multiple_from_candidates(vec![candidate("CPAM n° 75", 75_000, &["proc-1"])])
+            .create_multiple_with_auto_corrections(
+                vec![candidate("CPAM n° 75", 75_000, &["proc-1"])],
+                vec![],
+                patient_service_finding_nobody(),
+            )
             .await?;
 
         let written = manager.committed().expect("committed");

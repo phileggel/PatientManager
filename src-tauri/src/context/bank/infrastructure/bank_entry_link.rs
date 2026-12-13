@@ -134,11 +134,6 @@ impl BankEntryLinkRepository for SqliteBankEntryLinkRepository {
         Ok(rows.into_iter().map(|r| r.fund_payment_group_id).collect())
     }
 
-    async fn unlink_all_fund_groups(&self, bank_transfer_id: &str) -> anyhow::Result<()> {
-        let mut conn = self.pool.acquire().await?;
-        Self::unlink_all_fund_groups_in(&mut conn, bank_transfer_id).await
-    }
-
     async fn get_transfer_for_fund_group(
         &self,
         fund_payment_group_id: &str,
@@ -203,15 +198,6 @@ impl BankEntryLinkRepository for SqliteBankEntryLinkRepository {
             .collect())
     }
 
-    async fn link_procedures(
-        &self,
-        bank_transfer_id: &str,
-        procedure_ids: &[String],
-    ) -> anyhow::Result<()> {
-        let mut conn = self.pool.acquire().await?;
-        Self::link_procedures_in(&mut conn, bank_transfer_id, procedure_ids).await
-    }
-
     async fn get_procedure_ids(&self, bank_transfer_id: &str) -> anyhow::Result<Vec<String>> {
         let rows = sqlx::query!(
             r#"
@@ -226,10 +212,5 @@ impl BankEntryLinkRepository for SqliteBankEntryLinkRepository {
         .context("Failed to read procedure links")?;
 
         Ok(rows.into_iter().map(|r| r.procedure_id).collect())
-    }
-
-    async fn unlink_all_procedures(&self, bank_transfer_id: &str) -> anyhow::Result<()> {
-        let mut conn = self.pool.acquire().await?;
-        Self::unlink_all_procedures_in(&mut conn, bank_transfer_id).await
     }
 }

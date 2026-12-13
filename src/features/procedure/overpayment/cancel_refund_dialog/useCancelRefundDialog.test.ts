@@ -7,7 +7,6 @@ import { useCancelRefundDialog } from "./useCancelRefundDialog";
 vi.mock("../gateway", () => ({
   cancelOverpayment: vi.fn(),
   createOverpayment: vi.fn(),
-  getProcedureRefundBySource: vi.fn(),
   getProcedureRefundByRefundProcedure: vi.fn(),
 }));
 

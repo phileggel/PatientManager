@@ -20,7 +20,6 @@ import {
   createFundPaymentWithAutoCorrections,
   exportAndOpenReportPdf,
   extractPdfText,
-  generateReportPdf,
   getUnreconciledProceduresInRange,
   reconcileAndCreateCandidates,
 } from "./gateway";
@@ -54,52 +53,6 @@ function makeRequest(): ReportGenerationRequest {
     page_label: "Page",
   };
 }
-
-const fakePdfBytes = [37, 80, 68, 70, 45, 49, 46, 52]; // "%PDF-1.4"
-
-// ---------------------------------------------------------------------------
-// generateReportPdf
-// ---------------------------------------------------------------------------
-
-describe("fund-payment-match gateway — generateReportPdf", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("happy path: invokes the command and returns { success: true, data: Uint8Array }", async () => {
-    mockInvoke.mockResolvedValue(fakePdfBytes);
-
-    const request = makeRequest();
-    const result = await generateReportPdf(request);
-
-    expect(mockInvoke).toHaveBeenCalledWith("generate_fund_reconciliation_report_pdf", { request });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data).toBeInstanceOf(Uint8Array);
-      expect(Array.from(result.data)).toEqual(fakePdfBytes);
-    }
-  });
-
-  it("error path: backend returns a typed error → { success: false, error } (F27 pass-through)", async () => {
-    // A non-Error rejection: bindings returns { status: "error", error }.
-    mockInvoke.mockRejectedValue({ code: "PdfGenerationFailed" });
-
-    const result = await generateReportPdf(makeRequest());
-
-    expect(result).toEqual({ success: false, error: { code: "PdfGenerationFailed" } });
-    expect(mockInvoke).toHaveBeenCalledWith("generate_fund_reconciliation_report_pdf", {
-      request: expect.any(Object),
-    });
-  });
-
-  it("error path: backend returns InvalidRequest → { success: false, error }", async () => {
-    mockInvoke.mockRejectedValue({ code: "InvalidRequest" });
-
-    const result = await generateReportPdf(makeRequest());
-
-    expect(result).toEqual({ success: false, error: { code: "InvalidRequest" } });
-  });
-});
 
 // ---------------------------------------------------------------------------
 // exportAndOpenReportPdf
