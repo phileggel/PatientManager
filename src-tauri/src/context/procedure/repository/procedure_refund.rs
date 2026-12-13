@@ -409,4 +409,107 @@ mod tests {
             .expect_err("expected parse error to propagate");
         assert!(err.to_string().contains("BOGUS_VARIANT"));
     }
+
+    fn ids(of: &[&str]) -> Vec<String> {
+        of.iter().map(|id| id.to_string()).collect()
+    }
+
+    fn sorted(mut found: Vec<String>) -> Vec<String> {
+        found.sort();
+        found
+    }
+
+    #[tokio::test]
+    async fn find_by_procedures_gives_the_refund_of_either_side_and_none_for_no_id() {
+        let repo = setup().await;
+        for (source, line) in [("src-1", "ref-1"), ("src-2", "ref-2"), ("src-3", "ref-3")] {
+            insert(&repo, &make_refund(source, line)).await;
+        }
+
+        let found = repo
+            .find_by_procedures(&ids(&["src-1", "ref-2", "other"]))
+            .await
+            .unwrap();
+        let none = repo.find_by_procedures(&[]).await.unwrap();
+
+        let found = found.into_iter().map(|r| r.source_procedure_id).collect();
+        assert_eq!(sorted(found), ["src-1", "src-2"]);
+        assert!(none.is_empty());
+    }
+
+    async fn seed_procedure(
+        repo: &SqliteProcedureRefundRepository,
+        id: &str,
+        patient: &str,
+        date: &str,
+        status: ProcedureStatus,
+    ) {
+        sqlx::query(
+            "INSERT OR IGNORE INTO patient (id, is_anonymous, name, ssn) VALUES (?, 0, ?, NULL)",
+        )
+        .bind(patient)
+        .bind(format!("Name of {patient}"))
+        .execute(&repo.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"INSERT INTO "procedure" (id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount, payment_method, paid_amount, payment_status)
+               VALUES (?, ?, 'fund-1', 'type-1', ?, 50000, 'NONE', 50000, ?)"#,
+        )
+        .bind(id)
+        .bind(patient)
+        .bind(date)
+        .bind(status.as_db_str())
+        .execute(&repo.pool)
+        .await
+        .unwrap();
+    }
+
+    async fn paid_ids(
+        repo: &SqliteProcedureRefundRepository,
+        patient: Option<&str>,
+    ) -> Vec<String> {
+        let day = |d| NaiveDate::from_ymd_opt(2026, 3, d).unwrap();
+        repo.find_paid_by_fund(patient.map(str::to_string), day(1), day(31))
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|paid| paid.procedure.id)
+            .collect()
+    }
+
+    /// REF-251, REF-252 — the latest first, then by id.
+    #[tokio::test]
+    async fn find_paid_by_fund_gives_the_patients_at_any_date_and_anyones_of_the_window() {
+        use ProcedureStatus::{Created, FundPaid, ImportFundPaid, PartiallyFundPaid};
+        let repo = setup().await;
+        for (id, patient, date, status) in [
+            ("old-own", "ana", "2025-01-10", FundPaid),
+            ("old-other", "ben", "2025-01-10", FundPaid),
+            ("first-day", "ben", "2026-03-01", PartiallyFundPaid),
+            ("last-day", "ben", "2026-03-31", ImportFundPaid),
+            ("after", "ben", "2026-04-01", FundPaid),
+            ("unpaid", "ana", "2026-03-10", Created),
+        ] {
+            seed_procedure(&repo, id, patient, date, status).await;
+        }
+
+        let of_ana = paid_ids(&repo, Some("ana")).await;
+        let of_nobody = paid_ids(&repo, None).await;
+
+        assert_eq!(of_ana, ["last-day", "first-day", "old-own"]);
+        assert_eq!(of_nobody, ["last-day", "first-day"]);
+    }
+
+    #[tokio::test]
+    async fn find_paid_by_fund_names_the_patient() {
+        let repo = setup().await;
+        seed_procedure(&repo, "p-1", "ana", "2026-03-10", ProcedureStatus::FundPaid).await;
+        let day = NaiveDate::from_ymd_opt(2026, 3, 10).unwrap();
+
+        let found = repo.find_paid_by_fund(None, day, day).await.unwrap();
+
+        assert_eq!(found[0].patient_name.as_deref(), Some("Name of ana"));
+        assert_eq!(found[0].patient_ssn, None);
+    }
 }

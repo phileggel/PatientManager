@@ -77,7 +77,7 @@ export function BankTransferList({
                 colSpan={isFund ? 5 : 4}
                 className="m3-td text-center py-12 text-m3-error"
               >
-                {t(`transfer.${kind}.load_error`)}
+                <p role="alert">{t(`transfer.${kind}.load_error`)}</p>
               </td>
             </tr>
           ) : transfers.length === 0 ? (

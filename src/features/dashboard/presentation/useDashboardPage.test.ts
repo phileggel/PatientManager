@@ -50,14 +50,14 @@ describe("useDashboardPage", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
-  it("sets error string when fetchDashboardData fails", async () => {
-    mockFetch.mockResolvedValue({ success: false, error: "DB error" });
+  it("#910: says that the dashboard could not be read, never the error's code", async () => {
+    mockFetch.mockResolvedValue({ success: false, error: "DatabaseError" });
 
     const { result } = renderHook(() => useDashboardPage());
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(result.current.error).toBeTruthy();
+    expect(result.current.error).toBe("Failed to load dashboard data");
     expect(result.current.allProcedures).toHaveLength(0);
     expect(result.current.selectedYear).toBeNull();
   });
@@ -111,7 +111,10 @@ describe("useDashboardPage", () => {
     act(() => window.dispatchEvent(new Event("procedure_updated")));
 
     await waitFor(() =>
-      expect(vi.mocked(toastService.show)).toHaveBeenCalledWith("error", expect.any(String)),
+      expect(vi.mocked(toastService.show)).toHaveBeenCalledWith(
+        "error",
+        "Failed to refresh dashboard data",
+      ),
     );
   });
 });

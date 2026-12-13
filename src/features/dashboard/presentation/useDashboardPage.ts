@@ -46,7 +46,7 @@ export function useDashboardPage(): DashboardPageState {
 
         setError(null);
       } else {
-        setError(result.error || t("loadFailed"));
+        setError(t("load_failed"));
       }
 
       setLoading(false);
@@ -67,7 +67,7 @@ export function useDashboardPage(): DashboardPageState {
         setError(null);
       } else {
         logger.error("Dashboard: Failed to reload procedures", { error: result.error });
-        toastService.show("error", t("reloadFailed"));
+        toastService.show("error", t("reload_failed"));
       }
     };
 
