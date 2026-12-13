@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AutoCorrection } from "@/bindings";
+import type { AutoCorrection, ReconciliationMatch } from "@/bindings";
+import { NO_SOURCES, takenBackIssue } from "../shared/__fixtures__/refundSources";
 import { useReconciliationModal } from "./useReconciliationModal";
 
 vi.mock("../gateway", () => ({
@@ -240,6 +241,7 @@ describe("useReconciliationModal — handleAutoCorrectAll with two shared-candid
         amount,
       },
       nearby_candidates: sharedCandidates,
+      refund_sources: NO_SOURCES,
     },
   });
 
@@ -280,6 +282,51 @@ describe("useReconciliationModal — handleAutoCorrectAll with two shared-candid
     expect(result.current.acceptedKeys.has("CreateProcedure-1")).toBe(true);
     // Line 0 was already linked → no CreateProcedure created for it.
     expect(result.current.acceptedKeys.has("CreateProcedure-0")).toBe(false);
+  });
+});
+
+describe("useReconciliationModal — the automatic correction of negative lines (FPA-450)", () => {
+  async function autoCorrect(matches: ReconciliationMatch[], link = false) {
+    vi.clearAllMocks();
+    mockExtract.mockResolvedValue({ success: true, data: "PDF text" });
+    mockParse.mockResolvedValue(PDF_WITH_LINE);
+    mockReconcile.mockResolvedValue({
+      success: true,
+      data: { ...RECONCILE_NO_ANOMALIES, already_imported: false, reconciliation: { matches } },
+    });
+    const { result } = renderHook(() => useReconciliationModal("/test.pdf", vi.fn()));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    if (link) {
+      act(() =>
+        result.current.handleAcceptCorrection("LinkRefund-1", {
+          LinkRefund: {
+            line: takenBackIssue(1).data.pdf_line,
+            source_procedure_id: "paid-1",
+          },
+        }),
+      );
+    }
+    act(() => result.current.handleAutoCorrectAll());
+    return result;
+  }
+
+  it("FPA-S6: leaves a line with a source to the user, and Validate stays disabled", async () => {
+    const result = await autoCorrect([takenBackIssue(1)]);
+
+    expect(result.current.acceptedKeys.size).toBe(0);
+    expect(result.current.canValidate).toBe(false);
+  });
+
+  it("creates a line with no source, with no link", async () => {
+    const result = await autoCorrect([takenBackIssue(1, NO_SOURCES)]);
+
+    expect([...result.current.acceptedKeys]).toEqual(["CreateProcedure-1"]);
+  });
+
+  it("keeps a link, and creates the line its source was the only one of", async () => {
+    const result = await autoCorrect([takenBackIssue(1), takenBackIssue(2)], true);
+
+    expect([...result.current.acceptedKeys]).toEqual(["LinkRefund-1", "CreateProcedure-2"]);
   });
 });
 

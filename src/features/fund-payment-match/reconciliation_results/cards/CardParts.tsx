@@ -1,8 +1,9 @@
 /**
  * Shared rendering primitives used across all reconciliation issue cards.
- * PdfSummary, IssueChip, ResolvedBadge.
+ * PdfSummary, IssueChip, ResolvedBadge, CardDivider.
  */
 
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { NormalizedPdfLine } from "@/bindings";
 import { Tag } from "@/ui/components/tag/Tag";
@@ -50,6 +51,18 @@ export function PdfSummary({ line }: { line: NormalizedPdfLine }) {
 /** #692 — an open anomaly needs an action: orange, a blocking one included. */
 export function IssueChip({ label }: { label: string }) {
   return <Tag tone="action">{label}</Tag>;
+}
+
+// ─── Title of a list of choices ───────────────────────────────────────────────
+
+export function CardDivider({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 text-xs text-m3-on-surface-variant">
+      <div className="flex-1 border-t border-m3-outline/20" />
+      <span>{children}</span>
+      <div className="flex-1 border-t border-m3-outline/20" />
+    </div>
+  );
 }
 
 // ─── Resolved badge ───────────────────────────────────────────────────────────

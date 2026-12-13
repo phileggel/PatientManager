@@ -111,6 +111,15 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     // FPA-212A — a group dispute can type one procedure's paid amount out of range.
     case "DisputedAmountOutOfRange":
       return { key: "fund-payment-match:errors.disputed_amount_out_of_range" };
+    // FPA-243 — a source may have been refunded since the statement was read.
+    case "RefundSourceNotEligible":
+      return { key: "fund-payment-match:errors.refund_source_not_eligible" };
+    case "LinkedLineInNoGroup":
+      return { key: "fund-payment-match:errors.linked_line_in_no_group" };
+    // FPA-243 — the card offers neither of these links.
+    case "RefundSourceLinkedTwice":
+    case "LinkedLineNotNegative":
+      return { key: "fund-payment-match:errors.unexpected" };
 
     // --- shared infra catch-all (BC enums + Task all share this code) ---
     // PRO-333 — a procedure read this feature never asks for.

@@ -72,6 +72,25 @@ pub enum FundPaymentReconciliationTask {
     )]
     DisputedAmountOutOfRange { procedure_id: String },
 
+    /// One procedure is linked to several negative lines (FPA-243): the money it
+    /// received is taken back once.
+    #[error("Procedure {procedure_id} is linked to several negative lines")]
+    RefundSourceLinkedTwice { procedure_id: String },
+
+    /// The procedure linked to a negative line is unknown or cannot be refunded
+    /// any more (REF-254).
+    #[error("Procedure {procedure_id} cannot be linked to a negative line")]
+    RefundSourceNotEligible { procedure_id: String },
+
+    /// A linked line is not negative: it takes nothing back (REF-254).
+    #[error("A linked line is not negative")]
+    LinkedLineNotNegative,
+
+    /// A linked line joins no group of this validation, its payment being
+    /// already imported (REF-254).
+    #[error("A linked line is in no fund payment group of this validation")]
+    LinkedLineInNoGroup,
+
     /// Failure from a repository the reconciliation service holds directly.
     /// Logged at the call site via `tracing::error!`; the wire surface carries
     /// no detail.

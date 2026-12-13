@@ -12,13 +12,9 @@ import { toastService } from "@/ui/components/snackbar";
 import { exportAndOpenReportPdf } from "../gateway";
 import { formatReportPdfError } from "../shared/errorPresenter";
 import { formatLongDateTime, formatShortDate } from "../shared/formatters";
+import { buildLeftOutSection, buildReadingWarningsSection } from "../shared/noteSectionsPresenter";
 import type { ReadingWarnings } from "../shared/readingWarningsPresenter";
-import {
-  buildCorrectionGroups,
-  buildLeftOutSection,
-  buildReadingWarningsSection,
-  buildUnreconciledSection,
-} from "../shared/reportPresenter";
+import { buildCorrectionGroups, buildUnreconciledSection } from "../shared/reportPresenter";
 
 interface UseReportGenerationArgs {
   filePath: string;

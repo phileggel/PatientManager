@@ -14,6 +14,7 @@ const WINDOW_DAYS: i64 = 1;
 pub struct NegativeLine {
     /// None while no patient holds the line's SSN.
     pub patient_id: Option<String>,
+    /// None while no fund is the statement's: no source is then exact.
     pub fund_id: Option<String>,
     pub first_day: NaiveDate,
     pub last_day: NaiveDate,
@@ -47,6 +48,21 @@ pub struct PaidProcedure {
     pub patient_ssn: Option<String>,
 }
 
+impl PaidProcedure {
+    /// REF-252 — what it received beyond a line's amount (negative); negative
+    /// when less.
+    pub fn gap_with(&self, line_amount: i64) -> i64 {
+        self.procedure.received_amount() + line_amount
+    }
+
+    /// FPA-244 — its patient holds an SSN, and it is not this one.
+    pub fn has_other_ssn(&self, ssn: &str) -> bool {
+        self.patient_ssn
+            .as_deref()
+            .is_some_and(|held| !held.trim().is_empty() && held != ssn)
+    }
+}
+
 /// The procedures a negative line may take back.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct RefundSources {
@@ -68,8 +84,9 @@ impl RefundSources {
             .filter(|p| is_the_patients(p) || (first..=last).contains(&p.procedure.procedure_date))
             .partition(|p| {
                 is_the_patients(p)
+                    && line.fund_id.is_some()
                     && p.procedure.fund_id == line.fund_id
-                    && p.procedure.received_amount() == -line.amount
+                    && p.gap_with(line.amount) == 0
             });
         exact.sort_by_key(|p| std::cmp::Reverse(p.procedure.procedure_date));
         nearby.sort_by_key(|p| {

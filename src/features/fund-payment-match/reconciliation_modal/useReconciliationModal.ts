@@ -29,12 +29,14 @@ import {
 } from "../gateway";
 import type { ReconciliationErrorState } from "../shared/errorPresenter";
 import { toReadingWarnings } from "../shared/readingWarningsPresenter";
+import { hasRefundSource } from "../shared/refundSourcePresenter";
 import {
   buildCorrectionKey,
   buildDisputeKey,
   buildLinkProcedureKey,
   buildNotFoundCorrection,
   buildNotFoundKey,
+  buildRefundLinkKey,
   computePdfDateRange,
   countTotalAnomalies,
 } from "../shared/utils";
@@ -169,7 +171,11 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
             buildLinkProcedureKey(match.data.pdf_line.line_index, c.procedure_id),
           ),
         );
-        if (!newAcceptedKeys.has(key) && !isAlreadyLinked) {
+        // FPA-450 — a negative line with a source to offer is the user's choice.
+        const isLeftToUser =
+          newAcceptedKeys.has(buildRefundLinkKey(match.data.pdf_line)) ||
+          hasRefundSource(match.data, newAutoCorrections);
+        if (!newAcceptedKeys.has(key) && !isAlreadyLinked && !isLeftToUser) {
           newAcceptedKeys.add(key);
           newAutoCorrections.set(key, buildNotFoundCorrection(match.data.pdf_line));
         }

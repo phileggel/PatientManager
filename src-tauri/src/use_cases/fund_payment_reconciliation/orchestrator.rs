@@ -5,24 +5,31 @@ use std::sync::Arc;
 use super::dto::AutoCorrection;
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::{fund_identifier_of, loggable_fund_identifier};
+use super::link_corrections::PlannedRefundLink;
 use super::split::read_split;
 use super::uow::StatementValidationTransactionManager;
 use crate::context::fund::{
     Fund, FundError, FundPaymentGroup, FundPaymentGroupCandidate, FundPaymentService, FundService,
 };
 use crate::context::patient::{Patient, PatientService};
-use crate::context::procedure::{PaymentMethod, Procedure, ProcedureService, ProcedureStatus};
+use crate::context::procedure::{
+    PaymentMethod, Procedure, ProcedureRefund, ProcedureService, ProcedureStatus,
+};
 use crate::shared::logger::BACKEND;
 
 /// Everything a validation will write, decided before the first write so that
 /// it is written on one transaction (FPA-076).
 #[derive(Default)]
-struct ValidationPlan {
+pub(super) struct ValidationPlan {
     new_funds: Vec<Fund>,
     new_patients: Vec<Patient>,
-    patients_to_update: Vec<Patient>,
-    new_procedures: Vec<Procedure>,
-    procedures_to_update: HashMap<String, Procedure>,
+    pub(super) patients_to_update: Vec<Patient>,
+    pub(super) new_procedures: Vec<Procedure>,
+    pub(super) procedures_to_update: HashMap<String, Procedure>,
+    /// The patient this validation gives an SSN no stored patient holds (FPA-242).
+    pub(super) patient_of_ssn: HashMap<String, String>,
+    pub(super) refund_links: Vec<PlannedRefundLink>,
+    pub(super) refunds: Vec<ProcedureRefund>,
 }
 
 /// Statistics from correction processing
@@ -96,7 +103,7 @@ fn ensure_no_disputed_amount_corrected(
 /// (FPA-076, ADR-003).
 pub struct FundPaymentReconciliationOrchestrator {
     fund_service: Arc<FundService>,
-    procedure_service: Arc<ProcedureService>,
+    pub(super) procedure_service: Arc<ProcedureService>,
     fund_payment_service: Arc<FundPaymentService>,
     validation: Arc<dyn StatementValidationTransactionManager>,
 }
@@ -336,6 +343,8 @@ impl FundPaymentReconciliationOrchestrator {
             patients_to_update,
             new_procedures,
             procedures_to_update,
+            refunds,
+            ..
         } = plan;
         let procedures_to_update: Vec<Procedure> = procedures_to_update.into_values().collect();
         let funds_created = !new_funds.is_empty();
@@ -350,7 +359,8 @@ impl FundPaymentReconciliationOrchestrator {
                     uow.create_procedures(&new_procedures).await?;
                     uow.update_procedures(&procedures_to_update).await?;
                     uow.update_patients(&patients_to_update).await?;
-                    uow.create_groups(&groups_to_write).await
+                    uow.create_groups(&groups_to_write).await?;
+                    uow.create_refunds(&refunds).await
                 })
             }))
             .await
@@ -477,6 +487,7 @@ impl FundPaymentReconciliationOrchestrator {
         if groups.is_empty() {
             return Err(FundPaymentReconciliationTask::NoValidCandidatesAfterCorrections.into());
         }
+        plan.settle_refund_links(&groups)?;
 
         self.write(plan, &groups, Some(&patient_service)).await?;
 
@@ -575,8 +586,9 @@ impl FundPaymentReconciliationOrchestrator {
     /// Plan the auto-corrections of the anomalies: nothing is written here.
     ///
     /// 1. Update corrections (amount, fund, date, dispute)
-    /// 2. Creation corrections (new procedures, and their patient when unknown)
-    /// 3. Link corrections (existing procedures, their patient's SSN)
+    /// 2. Link corrections (existing procedures, their patient's SSN)
+    /// 3. Refund links (negative lines), settled before a patient is created (FPA-242)
+    /// 4. Creation corrections (new procedures, and their patient when unknown)
     ///
     /// Returns (fund_label, payment_date, procedure_id) for each created or linked procedure.
     async fn plan_auto_corrections(
@@ -588,11 +600,14 @@ impl FundPaymentReconciliationOrchestrator {
         let total_corrections = auto_corrections.len();
 
         let update_stats = self.plan_update_corrections(plan, auto_corrections).await?;
-        let created_procedures = self
-            .plan_create_corrections(plan, auto_corrections, patient_service)
-            .await?;
         let linked_procedures = self
             .plan_link_corrections(plan, auto_corrections, patient_service)
+            .await?;
+        let linked_lines = self
+            .plan_refund_links(plan, auto_corrections, patient_service)
+            .await?;
+        let created_procedures = self
+            .plan_create_corrections(plan, auto_corrections, patient_service)
             .await?;
 
         tracing::info!(
@@ -605,11 +620,13 @@ impl FundPaymentReconciliationOrchestrator {
             corrected_procedures = update_stats.procedure_count,
             created_procedures = created_procedures.len(),
             linked_procedures = linked_procedures.len(),
+            linked_lines = linked_lines.len(),
             "Auto-corrections planned"
         );
 
         let mut all_results = created_procedures;
         all_results.extend(linked_procedures);
+        all_results.extend(linked_lines);
         Ok(all_results)
     }
 
@@ -709,47 +726,6 @@ impl FundPaymentReconciliationOrchestrator {
         Ok(stats)
     }
 
-    /// Plan the link corrections: the patient of a linked procedure takes the
-    /// SSN of the PDF (the PDF is always right).
-    ///
-    /// Returns (fund_label, payment_date, procedure_id) for each linked procedure.
-    async fn plan_link_corrections(
-        &self,
-        plan: &mut ValidationPlan,
-        auto_corrections: &[AutoCorrection],
-        patient_service: &PatientService,
-    ) -> Result<Vec<(String, NaiveDate, String)>, FundPaymentReconciliationError> {
-        let mut result = Vec::new();
-
-        for correction in auto_corrections {
-            if let AutoCorrection::LinkProcedure {
-                procedure_id,
-                pdf_ssn,
-                pdf_fund_label,
-                payment_date,
-            } = correction
-            {
-                let procedures = self
-                    .procedure_service
-                    .read_procedures_by_ids(vec![procedure_id.clone()])
-                    .await?;
-
-                if let Some(procedure) = procedures.into_iter().next() {
-                    if let Some(mut patient) =
-                        patient_service.read_patient(&procedure.patient_id).await?
-                    {
-                        patient.correct_ssn(pdf_ssn.clone());
-                        plan.patients_to_update.push(patient);
-                    }
-                }
-
-                result.push((pdf_fund_label.clone(), *payment_date, procedure_id.clone()));
-            }
-        }
-
-        Ok(result)
-    }
-
     /// Plan the creation corrections: a procedure for each created one and for
     /// each part of a split line (FPA-250, FPA-257), with its patient (found
     /// by SSN, already planned, or new) and its fund. A split is read again
@@ -815,6 +791,7 @@ impl FundPaymentReconciliationOrchestrator {
                 | AutoCorrection::FundMismatch { .. }
                 | AutoCorrection::DateMismatch { .. }
                 | AutoCorrection::LinkProcedure { .. }
+                | AutoCorrection::LinkRefund { .. }
                 | AutoCorrection::DisputeAmount { .. } => {}
             }
         }
@@ -824,7 +801,7 @@ impl FundPaymentReconciliationOrchestrator {
 
     /// Plan one "Import" procedure of a PDF line (FPA-250): its patient found
     /// by SSN, already planned, or new; its fund from the line's label.
-    async fn plan_procedure(
+    pub(super) async fn plan_procedure(
         &self,
         plan: &mut ValidationPlan,
         source: &PlannedSource<'_>,
@@ -833,13 +810,9 @@ impl FundPaymentReconciliationOrchestrator {
         patient_service: &PatientService,
     ) -> Result<String, FundPaymentReconciliationError> {
         let known = patient_service.find_patient_by_ssn(source.ssn).await?;
-        let planned = plan
-            .new_patients
-            .iter()
-            .find(|patient| patient.ssn.as_deref() == Some(source.ssn));
-        let patient_id = match (known, planned) {
+        let patient_id = match (known, plan.patient_of_ssn.get(source.ssn)) {
             (Some(patient), _) => patient.id,
-            (None, Some(patient)) => patient.id.clone(),
+            (None, Some(patient_id)) => patient_id.clone(),
             (None, None) => {
                 tracing::info!(target: BACKEND, "Patient not found by SSN, creating new patient");
                 let patient = Patient::new(
@@ -849,6 +822,8 @@ impl FundPaymentReconciliationOrchestrator {
                 )?;
                 let patient_id = patient.id.clone();
                 plan.new_patients.push(patient);
+                plan.patient_of_ssn
+                    .insert(source.ssn.to_string(), patient_id.clone());
                 patient_id
             }
         };
@@ -874,10 +849,10 @@ impl FundPaymentReconciliationOrchestrator {
 }
 
 /// What a planned procedure takes from its PDF line (FPA-250, FPA-257).
-struct PlannedSource<'a> {
-    ssn: &'a str,
-    patient_name: &'a str,
-    fund_label: &'a str,
+pub(super) struct PlannedSource<'a> {
+    pub(super) ssn: &'a str,
+    pub(super) patient_name: &'a str,
+    pub(super) fund_label: &'a str,
 }
 
 #[cfg(test)]
@@ -946,6 +921,7 @@ mod tests {
         procedures: Vec<Procedure>,
         procedures_updated: Vec<Procedure>,
         groups: Vec<FundPaymentGroup>,
+        refunds: Vec<ProcedureRefund>,
     }
 
     #[async_trait::async_trait]
@@ -972,6 +948,10 @@ mod tests {
         }
         async fn create_groups(&mut self, groups: &[FundPaymentGroup]) -> anyhow::Result<()> {
             self.groups.extend_from_slice(groups);
+            Ok(())
+        }
+        async fn create_refunds(&mut self, refunds: &[ProcedureRefund]) -> anyhow::Result<()> {
+            self.refunds.extend_from_slice(refunds);
             Ok(())
         }
     }

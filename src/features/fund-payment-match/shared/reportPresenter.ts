@@ -2,15 +2,12 @@ import type {
   AutoCorrection,
   CorrectionGroup,
   Fund,
-  LeftOutPdfGroup,
-  NoteSection,
   ReconciliationMatch,
   UnreconciledProcedure,
   UnreconciledRow,
   UnreconciledSection,
 } from "@/bindings";
 import { formatCurrency, formatShortDate } from "./formatters";
-import type { ReadingWarnings } from "./readingWarningsPresenter";
 
 // ────────────────────────────────────────────────────────────────────────────
 // FE-side report presenter (FPR-031 to FPR-042, ADR-006)
@@ -92,6 +89,21 @@ function findMatchData(
   return null;
 }
 
+/** The patient of the line a procedure was linked to by hand (FPA-240). */
+function linkedLinePatient(
+  matches: ReconciliationMatch[],
+  procedureId: string,
+  ssn: string,
+): string {
+  const match = matches.find(
+    (m) =>
+      m.type === "NotFoundIssue" &&
+      m.data.pdf_line.ssn === ssn &&
+      m.data.nearby_candidates.some((c) => c.procedure_id === procedureId),
+  );
+  return match?.data.pdf_line.patient_name ?? "";
+}
+
 function fundLabel(fundId: string | null, fundIdToLabel: Map<string, string>): string {
   if (!fundId) return "";
   return fundIdToLabel.get(fundId) ?? fundId;
@@ -130,11 +142,19 @@ function rowFor(
 
   if (type === "LinkProcedure" && "LinkProcedure" in correction) {
     const { procedure_id, pdf_ssn, pdf_fund_label, payment_date } = correction.LinkProcedure;
-    const m = findMatchData(matches, procedure_id);
-    const patient = m?.pdfPatient ?? "";
+    const patient = linkedLinePatient(matches, procedure_id, pdf_ssn);
     return {
       sortKey: payment_date,
       text: `${patient} | ${pdf_ssn} | ${pdf_fund_label} | ${formatShortDate(payment_date, locale)}`,
+    };
+  }
+
+  // FPA-241 — a negative line linked to what it takes back is listed with the links.
+  if (type === "LinkProcedure" && "LinkRefund" in correction) {
+    const { line } = correction.LinkRefund;
+    return {
+      sortKey: line.payment_date,
+      text: `${line.patient_name} | ${line.ssn} | ${line.fund_name} | ${formatShortDate(line.payment_date, locale)}`,
     };
   }
 
@@ -279,64 +299,4 @@ export function buildUnreconciledSection(
       total_value: formatCurrency(totalThousandths, locale),
     },
   };
-}
-
-/**
- * FPR-050, FPR-051 — Section 3: one line per group the import left out
- * (FPA-070), in the order of the PDF; `null` when none was, which omits it.
- */
-export function buildLeftOutSection(
-  groups: readonly LeftOutPdfGroup[],
-  locale: string,
-  t: (k: string) => string,
-): NoteSection | null {
-  if (groups.length === 0) return null;
-  return {
-    heading: t("print.section3.heading"),
-    note: t("print.section3.note"),
-    rows: groups.map(
-      (g) =>
-        `${g.fund_label} | ${formatShortDate(g.payment_date, locale)} | ${formatCurrency(g.total_amount, locale)}`,
-    ),
-  };
-}
-
-/** FPR-060 to FPR-062 — Section 4 of the report; `null` omits it (FPR-061). */
-export function buildReadingWarningsSection(
-  warnings: ReadingWarnings | null,
-  locale: string,
-  t: (k: string, params?: Record<string, unknown>) => string,
-): NoteSection | null {
-  if (!warnings) return null;
-  const groups = warnings.mismatched.map((g) =>
-    t("print.section4.mismatched_row", {
-      fund: g.fundLabel,
-      date: formatShortDate(g.paymentDate, locale),
-      stated: formatCurrency(g.statedTotal, locale),
-      sum: formatCurrency(g.linesSum, locale),
-    }),
-  );
-  const unparsed =
-    warnings.unparsedCount > 0
-      ? [
-          t("print.section4.unparsed", { count: warnings.unparsedCount }),
-          ...warnings.samples.map(asReportText),
-        ]
-      : [];
-  return {
-    heading: t("print.section4.heading"),
-    note: t("print.section4.note"),
-    rows: [...groups, ...unparsed],
-  };
-}
-
-/** A line of the PDF as the report can print it on one line: no control character, at most
- * 90 characters (the width of a report line), cut between characters, never inside one. */
-function asReportText(line: string): string {
-  const printable = Array.from(line, (char) => {
-    const code = char.charCodeAt(0);
-    // C0, DEL and C1: what the backend refuses as a control character.
-    return code < 32 || (code >= 127 && code <= 159) ? " " : char;
-  }).join("");
-  return Array.from(printable).slice(0, 90).join("") || "?";
 }

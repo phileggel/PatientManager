@@ -2,7 +2,7 @@
 
 > Domain: fund-payment-reconciliation
 > Backend module: use_cases/fund_payment_reconciliation
-> Last updated by: fund-payment-auto-match spec (FPA-500, #597), 2026-12-12
+> Last updated by: fund-payment-auto-match spec (FPA-241 to FPA-244, #600), 2026-12-13
 
 ## Commands
 
@@ -36,9 +36,9 @@ Runs the 8-pass matching algorithm (R4) and classifies each PDF line into a `Rec
 
 ---
 
-### `reconcile_and_create_candidates` — R1, R3, R4, R5, R6, R7, R8, R9, R10, R29, FPA-065, FPA-070, FPA-072
+### `reconcile_and_create_candidates` — FPA-160, FPA-244, R1, R3, R4, R5, R6, R7, R8, R9, R10, R29, FPA-065, FPA-070, FPA-072
 
-Runs the 8-pass matching algorithm and groups results into `FundPaymentGroupCandidate`s for user review. Combines reconciliation and candidate creation in a single call. Negative-amount lines are classified as `NotFoundIssue` (R29). Sets the response flag `already_imported = true` when every candidate corresponds to an existing fund-payment group (same `fund_label` + `payment_date` + `total_amount`), so the frontend can short-circuit a re-import before showing the anomaly UI or dispatching any downstream command (R3, defensive).
+Runs the 8-pass matching algorithm and groups results into `FundPaymentGroupCandidate`s for user review. Combines reconciliation and candidate creation in a single call. Negative-amount lines are classified as `NotFoundIssue` (R29), with the procedures each may take back in `refund_sources` in place of `nearby_candidates` (FPA-160, REF-251, REF-252). Sets the response flag `already_imported = true` when every candidate corresponds to an existing fund-payment group (same `fund_label` + `payment_date` + `total_amount`), so the frontend can short-circuit a re-import before showing the anomaly UI or dispatching any downstream command (R3, defensive).
 
 - **Args:** `parse_result: PdfParseResult`
 - **Returns:** `ReconcileAndCandidatesResponse` — includes `already_imported: bool` and `left_out_groups`, the PDF groups left out because their stated total is not positive (FPA-070): none of their lines is matched. A PDF whose every group is left out is answered, not rejected (FPA-072): `candidates` and `matches` are empty and `already_imported` is `false`
@@ -66,13 +66,13 @@ Checks a split of a `NotFoundIssue` line into procedures before the card accepts
 
 ---
 
-### `create_fund_payment_with_auto_corrections` — R3, R11, R12, R13, R14, R15, R16, R17, R18, R19, R29, FPA-075, FPA-076, FPA-210B, FPA-211, FPA-212, FPA-257, FPA-258
+### `create_fund_payment_with_auto_corrections` — R3, R11, R12, R13, R14, R15, R16, R17, R18, R19, R29, FPA-075, FPA-076, FPA-210B, FPA-211, FPA-212, FPA-241, FPA-242, FPA-243, FPA-257, FPA-258
 
-Creates fund-payment groups and applies user-validated auto-corrections atomically. Correction variants: `AmountMismatch` (R11), `DisputeAmount` (R12), `FundMismatch` (R13), `DateMismatch` (R14), `LinkProcedure` (R15), `CreateProcedure` (R16), `SplitIntoProcedures` (FPA-257, checked again by FPA-258). Unknown funds are resolved and created automatically (R17). Negative-amount procedures via `CreateProcedure` receive `Reconciliated` status directly (R29). Performs the duplicate check (R3).
+Creates fund-payment groups and applies user-validated auto-corrections atomically. Correction variants: `AmountMismatch` (R11), `DisputeAmount` (R12), `FundMismatch` (R13), `DateMismatch` (R14), `LinkProcedure` (R15), `CreateProcedure` (R16), `SplitIntoProcedures` (FPA-257, checked again by FPA-258), `LinkRefund` (FPA-241: the line's procedure is created and recorded as the source's linked refund, REF-253; its patient follows FPA-242). Unknown funds are resolved and created automatically (R17). Negative-amount procedures via `CreateProcedure` receive `Reconciliated` status directly (R29). Performs the duplicate check (R3).
 
 - **Args:** `candidates: Vec<FundPaymentGroupCandidate>, auto_corrections: Vec<AutoCorrection>`
 - **Returns:** `Vec<FundPaymentGroup>`
-- **Errors:** `TotalAmountNotPositive` (FPA-075, answered before any write), `DisputedAmountCorrected { procedure_id }` (FPA-211, `DisputeAmount` and `AmountMismatch` on one procedure, answered before any read), `DisputedAmountOutOfRange { procedure_id }` (FPA-212, a paid amount below zero or not below the billed amount, nothing written), `SplitInvalid` (FPA-258, nothing written), `DuplicatePdf`, `ProcedureNotFound`, `ProcedureAlreadyLinked`, `FundResolutionFailed`, `DatabaseError` (FPA-076, a write failed, nothing kept)
+- **Errors:** `TotalAmountNotPositive` (FPA-075, answered before any write), `DisputedAmountCorrected { procedure_id }` (FPA-211, `DisputeAmount` and `AmountMismatch` on one procedure, answered before any read), `DisputedAmountOutOfRange { procedure_id }` (FPA-212, a paid amount below zero or not below the billed amount, nothing written), `SplitInvalid` (FPA-258, nothing written), and for a `LinkRefund` (FPA-243, nothing written) `RefundSourceLinkedTwice { procedure_id }`, `RefundSourceNotEligible { procedure_id }` (unknown, or REF-010), `LinkedLineNotNegative`, `LinkedLineInNoGroup` (its payment is already imported); `DuplicatePdf`, `ProcedureNotFound`, `ProcedureAlreadyLinked`, `FundResolutionFailed`, `DatabaseError` (FPA-076, a write failed, nothing kept)
 
 ---
 
@@ -126,7 +126,7 @@ Renders the report, writes it to the platform Downloads directory under the call
 
 ## Shared Types
 
-`FundPaymentGroup` is defined in `fund-contract.md`, `Procedure` in `procedure-orchestration-contract.md`.
+`FundPaymentGroup` is defined in `fund-contract.md`, `Procedure` and `ProcedureStatus` in `procedure-orchestration-contract.md`.
 
 ```rust
 // R2, R28 — structured parse result from a PDF statement
@@ -158,7 +158,8 @@ enum ReconciliationMatch {
     SingleMatchIssue   { pdf_line: NormalizedPdfLine, db_match: DbMatch },
     GroupMatchIssue    { pdf_line: NormalizedPdfLine, db_matches: Vec<DbMatch> },
     TooManyMatchIssue  { pdf_line: NormalizedPdfLine, candidate_ids: Vec<String> },
-    NotFoundIssue      { pdf_line: NormalizedPdfLine, nearby_candidates: Vec<NotFoundCandidate> },
+    NotFoundIssue      { pdf_line: NormalizedPdfLine, nearby_candidates: Vec<NotFoundCandidate>,
+                         refund_sources: LineRefundSources },
 }
 
 enum AnomalyType {
@@ -183,6 +184,23 @@ struct NotFoundCandidate {
     amount: i64,
 }
 
+// REF-251, REF-252 — what a negative line may take back; both lists empty for any other line
+struct LineRefundSources {
+    exact: Vec<LineRefundSource>,
+    nearby: Vec<LineRefundSource>,
+}
+
+struct LineRefundSource {
+    procedure_id: String,
+    patient_name: Option<String>,
+    ssn: Option<String>,
+    procedure_date: String,
+    received_amount: i64,            // REF-020
+    payment_status: ProcedureStatus,
+    gap: i64,                        // REF-252 — beyond the line's amount; negative when less
+    has_other_ssn: bool,             // FPA-244
+}
+
 enum AutoCorrection {
     AmountMismatch  { procedure_id: String, pdf_amount: i64 },
     FundMismatch    { procedure_id: String, pdf_fund_label: String },
@@ -191,6 +209,7 @@ enum AutoCorrection {
                       payment_date: String, billed_amount: i64, pdf_fund_label: String },
     LinkProcedure   { procedure_id: String, pdf_ssn: String,
                       pdf_fund_label: String, payment_date: String },
+    LinkRefund      { line: NormalizedPdfLine, source_procedure_id: String }, // FPA-241
     DisputeAmount   { procedure_id: String, paid_amount: i64 },
     SplitIntoProcedures { line: NormalizedPdfLine, parts: Vec<SplitPart> }, // FPA-257
 }
@@ -334,9 +353,9 @@ enum FundPaymentValidationStatus {
 
 ## Events
 
-| Event              | Trigger                                                                                                                                                |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ProcedureUpdated` | After `create_fund_payment_from_candidates` / `create_fund_payment_with_auto_corrections` — procedures move to `Reconciliated` / `PartiallyReconciled` |
+| Event              | Trigger                                                                                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ProcedureUpdated` | After `create_fund_payment_from_candidates` / `create_fund_payment_with_auto_corrections` — procedures move to `Reconciliated` / `PartiallyReconciled`, a linked line's to `OverpaymentRefund` and its source to `Overpaid` (FPA-241) |
 
 ## Changelog
 
@@ -355,3 +374,4 @@ enum FundPaymentValidationStatus {
 - 2026-11-08 — Modified by `fund-payment-report` spec: `ReportGenerationRequest` gains `left_out_section: Option<LeftOutSection>` (FPR-050, FPR-051, #595): the groups left out for a total that is not positive, listed as Section 3.
 - 2026-11-22 — Modified by `fund-payment-report` spec: `ReportGenerationRequest` gains `reading_warnings_section: Option<NoteSection>` (FPR-060 to FPR-062, #662); `LeftOutSection` is renamed `NoteSection`, which both sections use. `PdfProcedureGroup` gains `lines_total` (FPA-020), the sum the warnings show.
 - 2026-12-12 — #597: `get_unreconciled_procedures_in_range` leaves out a written-off procedure (FPA-500, PRO-340); no signature change.
+- 2026-12-13 — #600, FPA-160, FPA-241 to FPA-244: `NotFoundIssue` carries `refund_sources`; `LinkRefund` correction and its four refusals.

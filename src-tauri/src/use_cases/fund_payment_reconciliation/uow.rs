@@ -2,12 +2,12 @@
 //!
 //! A validation writes three bounded contexts: the funds it creates and the
 //! fund payment groups (fund), the patients it creates or corrects (patient),
-//! the procedures it creates, corrects and reconciles (procedure). All of it
-//! happens, or none.
+//! the procedures it creates, corrects and reconciles and the linked refunds
+//! (procedure). All of it happens, or none.
 
 use crate::context::fund::{Fund, FundPaymentGroup};
 use crate::context::patient::Patient;
-use crate::context::procedure::Procedure;
+use crate::context::procedure::{Procedure, ProcedureRefund};
 use crate::shared::uow::UnitOfWorkFuture;
 
 /// The writes a validation makes, on one transaction.
@@ -20,6 +20,8 @@ pub trait StatementValidationUnitOfWork: Send {
     async fn update_procedures(&mut self, procedures: &[Procedure]) -> anyhow::Result<()>;
     /// Each group with its lines.
     async fn create_groups(&mut self, groups: &[FundPaymentGroup]) -> anyhow::Result<()>;
+    /// The linked refunds, once their group is written (FPA-241).
+    async fn create_refunds(&mut self, refunds: &[ProcedureRefund]) -> anyhow::Result<()>;
 }
 
 /// What the orchestrator asks to run atomically.

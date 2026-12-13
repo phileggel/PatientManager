@@ -5,6 +5,7 @@ import type {
   PdfParseResult,
   ReconciliationMatch,
 } from "@/bindings";
+import { NO_SOURCES } from "./__fixtures__/refundSources";
 import {
   buildAutoCorrection,
   buildCorrectionKey,
@@ -126,7 +127,7 @@ describe("sortIssuesByPriority", () => {
       } as ReconciliationMatch,
       {
         type: "NotFoundIssue",
-        data: { pdf_line: makePdfLine(0), nearby_candidates: [] },
+        data: { pdf_line: makePdfLine(0), nearby_candidates: [], refund_sources: NO_SOURCES },
       } as ReconciliationMatch,
       {
         type: "GroupMatchIssue",
@@ -154,7 +155,7 @@ describe("sortIssuesByPriority", () => {
       } as ReconciliationMatch,
       {
         type: "NotFoundIssue",
-        data: { pdf_line: makePdfLine(0), nearby_candidates: [] },
+        data: { pdf_line: makePdfLine(0), nearby_candidates: [], refund_sources: NO_SOURCES },
       } as ReconciliationMatch,
     ];
 
@@ -231,7 +232,7 @@ describe("countTotalAnomalies", () => {
       } as ReconciliationMatch,
       {
         type: "NotFoundIssue",
-        data: { pdf_line: makePdfLine(2), nearby_candidates: [] },
+        data: { pdf_line: makePdfLine(2), nearby_candidates: [], refund_sources: NO_SOURCES },
       } as ReconciliationMatch,
       {
         type: "GroupMatchIssue",
@@ -373,6 +374,7 @@ describe("correctionKeysForMatch", () => {
       type: "NotFoundIssue",
       data: {
         pdf_line: makePdfLine(2),
+        refund_sources: NO_SOURCES,
         nearby_candidates: [
           {
             procedure_id: "p-near",
@@ -384,7 +386,11 @@ describe("correctionKeysForMatch", () => {
         ],
       },
     } as ReconciliationMatch;
-    expect(correctionKeysForMatch(match)).toEqual(["CreateProcedure-2", "LinkProcedure-2-p-near"]);
+    expect(correctionKeysForMatch(match)).toEqual([
+      "CreateProcedure-2",
+      "LinkRefund-2",
+      "LinkProcedure-2-p-near",
+    ]);
   });
 
   it("returns deduped amount/dispute keys per match for a GroupMatchIssue", () => {

@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import type { AutoCorrection, ReconciliationResult } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { Tag } from "@/ui/components/tag/Tag";
+import { hasRefundSource, offeredRefundSources } from "../shared/refundSourcePresenter";
 import {
   buildAutoCorrection,
   buildCorrectionKey,
@@ -88,6 +89,7 @@ export function ReconciliationResultsView({
         return;
       }
       if (currentIssue.type === "NotFoundIssue") {
+        if (hasRefundSource(currentIssue.data, autoCorrections)) return; // FPA-440B
         const key = buildNotFoundKey(currentIssue.data.pdf_line);
         onAcceptCorrection(key, buildNotFoundCorrection(currentIssue.data.pdf_line));
       } else if (currentIssue.type === "SingleMatchIssue") {
@@ -112,7 +114,15 @@ export function ReconciliationResultsView({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentIssue, isResolved, goNext, onAcceptCorrection, acceptedKeys, splitOpen]);
+  }, [
+    currentIssue,
+    isResolved,
+    goNext,
+    onAcceptCorrection,
+    acceptedKeys,
+    autoCorrections,
+    splitOpen,
+  ]);
 
   if (sortedIssues.length === 0) {
     return (
@@ -205,6 +215,7 @@ export function ReconciliationResultsView({
               key={currentIssue.data.pdf_line.line_index}
               line={currentIssue.data.pdf_line}
               nearbyCandidates={currentIssue.data.nearby_candidates}
+              refundSources={offeredRefundSources(currentIssue.data, autoCorrections)}
               acceptedKeys={acceptedKeys}
               autoCorrections={autoCorrections}
               onAcceptCorrection={onAcceptCorrection}

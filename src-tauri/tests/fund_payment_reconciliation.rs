@@ -24,7 +24,8 @@ use patient_manager_app::{
         patient::{PatientService, SqlitePatientRepository},
         procedure::{
             PaymentMethod, ProcedureService, ProcedureStatus, ProcedureTypeService,
-            SqliteProcedureRepository, SqliteProcedureTypeRepository,
+            SqliteProcedureRefundRepository, SqliteProcedureRepository,
+            SqliteProcedureTypeRepository,
         },
     },
     shared::{event_bus::EventBus, uow::SqlxTransactionManager},
@@ -80,7 +81,7 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
     let procedure_service = Arc::new(ProcedureService::new(proc_repo.clone(), bus.clone()));
 
     let patient_repo = Arc::new(SqlitePatientRepository::new(pool.clone()));
-    let patient_service = Arc::new(PatientService::new(patient_repo, bus.clone()));
+    let patient_service = Arc::new(PatientService::new(patient_repo.clone(), bus.clone()));
 
     let pt_repo = Arc::new(SqliteProcedureTypeRepository::new(pool.clone()));
     let procedure_type_service = Arc::new(ProcedureTypeService::new(pt_repo, bus.clone()));
@@ -88,6 +89,8 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
     let reconciliation_service = Arc::new(ReconciliationService::new(
         proc_repo.clone(),
         fund_repo.clone(),
+        patient_repo.clone(),
+        Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
     ));
 
     let orchestrator = Arc::new(FundPaymentReconciliationOrchestrator::new(

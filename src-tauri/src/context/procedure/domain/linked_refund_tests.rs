@@ -160,3 +160,35 @@ fn ref_258_a_linked_refund_takes_the_fields_of_its_wire_and_keeps_its_status() {
     }
     assert_eq!(by_hand.revert_fund_payment(), linked);
 }
+
+/// REF-251 — a line whose fund is unknown has no exact source, even one whose own
+/// fund is unknown too.
+#[test]
+fn ref_251_no_source_is_exact_while_the_fund_is_unknown() {
+    let mut fundless = paid("fundless", "claire", "fund", 14, 76_800);
+    fundless.procedure.fund_id = None;
+    let unknown_fund = NegativeLine {
+        fund_id: None,
+        ..line().as_negative_line()
+    };
+
+    let sources = RefundSources::of(&unknown_fund, vec![fundless]);
+
+    assert_eq!(ids(&sources.exact), Vec::<&str>::new());
+    assert_eq!(ids(&sources.nearby), ["fundless"]);
+}
+
+/// FPA-244 — no SSN, or a blank one, is not another SSN.
+#[test]
+fn fpa_244_only_a_different_ssn_held_is_another_one() {
+    for (held, other) in [
+        (None, false),
+        (Some(" "), false),
+        (Some("1234"), false),
+        (Some("5678"), true),
+    ] {
+        let mut source = paid("source", "claire", "fund", 14, 76_800);
+        source.patient_ssn = held.map(str::to_string);
+        assert_eq!(source.has_other_ssn("1234"), other, "{held:?}");
+    }
+}

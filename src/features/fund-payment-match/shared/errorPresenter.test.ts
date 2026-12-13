@@ -101,3 +101,14 @@ describe("formatReconciliationError — FPA-212A (ticket #424)", () => {
     ).toBe("fund-payment-match:errors.disputed_amount_out_of_range");
   });
 });
+
+describe("a link the validation refuses (FPA-243)", () => {
+  it.each([
+    [{ code: "RefundSourceNotEligible", procedure_id: "p" }, "errors.refund_source_not_eligible"],
+    [{ code: "LinkedLineInNoGroup" }, "errors.linked_line_in_no_group"],
+    [{ code: "RefundSourceLinkedTwice", procedure_id: "p" }, "errors.unexpected"],
+    [{ code: "LinkedLineNotNegative" }, "errors.unexpected"],
+  ] as const)("%o reads %s", (error, key) => {
+    expect(formatReconciliationError(error)).toEqual({ key: `fund-payment-match:${key}` });
+  });
+});

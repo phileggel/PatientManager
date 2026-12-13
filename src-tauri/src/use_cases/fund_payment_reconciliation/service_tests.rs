@@ -1,7 +1,9 @@
 use super::*;
 use crate::context::fund::MockFundRepository;
+use crate::context::patient::MockPatientRepository;
 use crate::context::procedure::{
-    MockProcedureRepository, UnreconciledProcedure as DomainUnreconciled,
+    MockProcedureRefundRepository, MockProcedureRepository,
+    UnreconciledProcedure as DomainUnreconciled,
 };
 use crate::use_cases::fund_payment_reconciliation::dto::{
     NormalizedPdfLine, PdfParseResult, PdfProcedureGroup, ReconciliationMatch,
@@ -12,7 +14,12 @@ fn make_service(
     proc_repo: MockProcedureRepository,
     fund_repo: MockFundRepository,
 ) -> ReconciliationService {
-    ReconciliationService::new(Arc::new(proc_repo), Arc::new(fund_repo))
+    ReconciliationService::new(
+        Arc::new(proc_repo),
+        Arc::new(fund_repo),
+        Arc::new(MockPatientRepository::new()),
+        Arc::new(MockProcedureRefundRepository::new()),
+    )
 }
 
 fn pdf_group(label: &str, total_amount: i64) -> PdfProcedureGroup {

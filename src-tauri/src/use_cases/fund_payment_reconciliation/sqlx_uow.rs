@@ -7,7 +7,9 @@ use crate::context::fund::{
     Fund, FundPaymentGroup, SqliteFundPaymentRepository, SqliteFundRepository,
 };
 use crate::context::patient::{Patient, SqlitePatientRepository};
-use crate::context::procedure::{Procedure, SqliteProcedureRepository};
+use crate::context::procedure::{
+    Procedure, ProcedureRefund, SqliteProcedureRefundRepository, SqliteProcedureRepository,
+};
 use crate::shared::uow::SqlxTransactionManager;
 
 use super::uow::{
@@ -62,6 +64,13 @@ impl StatementValidationUnitOfWork for SqlxStatementValidationUnitOfWork {
         }
         Ok(())
     }
+
+    async fn create_refunds(&mut self, refunds: &[ProcedureRefund]) -> anyhow::Result<()> {
+        for refund in refunds {
+            SqliteProcedureRefundRepository::insert_in(&mut self.tx, refund).await?;
+        }
+        Ok(())
+    }
 }
 
 #[async_trait::async_trait]
@@ -113,7 +122,7 @@ mod tests {
 
     /// What one validation writes: a fund, a patient, a procedure of that
     /// patient, a correction of an existing procedure and of a patient, and a
-    /// group holding both procedures.
+    /// group holding both procedures, one the refund of the other.
     struct Writes {
         fund: Fund,
         patient: Patient,
@@ -121,6 +130,7 @@ mod tests {
         created: Procedure,
         corrected: Procedure,
         group: FundPaymentGroup,
+        refund: ProcedureRefund,
     }
 
     async fn writes(pool: &SqlitePool) -> Writes {
@@ -169,6 +179,7 @@ mod tests {
             vec![created.id.clone(), corrected.id.clone()],
         )
         .expect("group");
+        let refund = ProcedureRefund::linked(&corrected, &created, group.id.clone(), date);
         Writes {
             fund,
             patient,
@@ -176,10 +187,11 @@ mod tests {
             created,
             corrected,
             group,
+            refund,
         }
     }
 
-    /// (funds, patients, procedures, groups, lines, the existing procedure's
+    /// (funds, patients, procedures, groups, lines and refunds, the existing procedure's
     /// billed amount, whether the known patient has an SSN)
     async fn stored(pool: &SqlitePool) -> (i64, i64, i64, i64, i64, i64, bool) {
         let count = |sql: &'static str| async move {
@@ -191,7 +203,7 @@ mod tests {
             count("SELECT COUNT(*) FROM patient").await,
             count(r#"SELECT COUNT(*) FROM "procedure""#).await,
             count("SELECT COUNT(*) FROM fund_payment_group").await,
-            count("SELECT COUNT(*) FROM fund_payment_line").await,
+            count("SELECT (SELECT COUNT(*) FROM fund_payment_line) + (SELECT COUNT(*) FROM procedure_refund)").await,
             count(r#"SELECT billed_amount FROM "procedure" WHERE id = 'existing'"#).await,
             count("SELECT COUNT(*) FROM patient WHERE id = 'known' AND ssn IS NOT NULL").await == 1,
         )
@@ -206,11 +218,13 @@ mod tests {
                     uow.create_procedures(&[w.created]).await?;
                     uow.update_procedures(&[w.corrected]).await?;
                     uow.update_patients(&[w.known]).await?;
-                    uow.create_groups(std::slice::from_ref(&w.group)).await?;
+                    uow.create_groups(&[w.group]).await?;
+                    let mut refunds = vec![w.refund];
                     if then_fail {
-                        // The same group again: the database refuses its identifier.
-                        uow.create_groups(&[w.group]).await?;
+                        // The same refund again: the database refuses its identifier.
+                        refunds.push(refunds[0].clone());
                     }
+                    uow.create_refunds(&refunds).await?;
                     Ok(())
                 })
             }))
@@ -227,7 +241,7 @@ mod tests {
 
         assert_eq!(
             stored(&pool).await,
-            (1, before.1 + 1, before.2 + 1, 1, 2, 60_000, true)
+            (1, before.1 + 1, before.2 + 1, 1, 3, 60_000, true)
         );
     }
 

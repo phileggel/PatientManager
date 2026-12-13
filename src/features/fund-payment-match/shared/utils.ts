@@ -7,6 +7,7 @@ import type { TFunction } from "i18next";
 import type {
   AutoCorrection,
   DbMatch,
+  LineRefundSource,
   NormalizedPdfLine,
   NotFoundCandidate,
   PdfParseResult,
@@ -27,6 +28,11 @@ export function buildNotFoundKey(line: NormalizedPdfLine): string {
 
 export function buildLinkProcedureKey(lineIndex: number, procedureId: string): string {
   return `LinkProcedure-${lineIndex}-${procedureId}`;
+}
+
+/** One key per negative line: it takes back one procedure. */
+export function buildRefundLinkKey(line: NormalizedPdfLine): string {
+  return `LinkRefund-${line.line_index}`;
 }
 
 export function buildDisputeKey(procedureId: string): string {
@@ -62,6 +68,7 @@ export function correctionKeysForMatch(match: ReconciliationMatch): string[] {
     case "NotFoundIssue":
       keys = [
         buildNotFoundKey(match.data.pdf_line),
+        buildRefundLinkKey(match.data.pdf_line),
         ...match.data.nearby_candidates.map((c) =>
           buildLinkProcedureKey(match.data.pdf_line.line_index, c.procedure_id),
         ),
@@ -117,6 +124,14 @@ export function buildLinkProcedureCorrection(
       payment_date: pdfLine.payment_date,
     },
   };
+}
+
+/** A negative line linked to the procedure it takes back (FPA-241). */
+export function buildRefundLinkCorrection(
+  line: NormalizedPdfLine,
+  source: LineRefundSource,
+): AutoCorrection {
+  return { LinkRefund: { line, source_procedure_id: source.procedure_id } };
 }
 
 export function buildDisputeCorrection(procedureId: string, paidAmount: number): AutoCorrection {
