@@ -1,11 +1,11 @@
 // Prevents additional console window on Windows in release
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use patient_manager_app::initialize_app;
 #[cfg(debug_assertions)]
 use patient_manager_app::shared::bindings_path;
 use patient_manager_app::shared::create_specta_builder;
 use patient_manager_app::shared::logger::BACKEND;
+use patient_manager_app::{bring_window_back, initialize_app};
 #[cfg(debug_assertions)]
 use specta_typescript::{BigIntExportBehavior, Typescript};
 
@@ -34,8 +34,17 @@ fn main() {
             .expect("Failed to export typescript bindings");
     }
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
+    let mut app = tauri::Builder::default();
+    // #915 — opening the application again brings its window back instead. First of the
+    // plugins: the second start ends here, before its own set-up opens the database. A
+    // debug build (`just dev`, E2E) starts beside the installed application.
+    if !cfg!(debug_assertions) {
+        app = app.plugin(tauri_plugin_single_instance::init(|running, _, _| {
+            bring_window_back(running);
+        }));
+    }
+
+    app.plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_window_state::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
