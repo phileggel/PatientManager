@@ -245,7 +245,10 @@ impl ReconciliationPass {
     }
 
     /// Process a single match
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "what a pass varies, one argument each"
+    )]
     fn process_single_match(
         &mut self,
         idx: usize,

@@ -42,7 +42,7 @@ pub struct ProcedureRefund {
 
 impl ProcedureRefund {
     /// Creates a new ProcedureRefund with validation and generates ID.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     pub fn new(
         source_procedure_id: String,
         refund_procedure_id: String,
@@ -95,7 +95,7 @@ impl ProcedureRefund {
     }
 
     /// Restores a ProcedureRefund from database storage (no validation).
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     pub fn restore(
         id: String,
         source_procedure_id: String,

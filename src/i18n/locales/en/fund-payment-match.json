@@ -188,6 +188,7 @@
   },
   "errors": {
     "payment_already_imported": "An announced payment of this statement was imported in the meantime: nothing was saved. Close this window and reconcile the statement again.",
+    "procedure_gone": "A procedure of this statement was deleted in the meantime: nothing was saved. Close this window and reconcile the statement again.",
     "no_valid_candidates": "No announced payments to process.",
     "no_valid_candidates_after_corrections": "No announced payments left to process after applying corrections.",
     "invalid_date_range": "Invalid date range.",

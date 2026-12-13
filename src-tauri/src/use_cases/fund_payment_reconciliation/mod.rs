@@ -43,6 +43,8 @@ mod split;
 mod sqlx_uow;
 /// The validation's unit of work, as the orchestrator sees it (FPA-076).
 mod uow;
+/// What a validation will write, decided before the first write (FPA-076).
+mod validation_plan;
 
 // Re-export commonly used types and services
 #[cfg(feature = "app")]

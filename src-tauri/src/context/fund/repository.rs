@@ -403,7 +403,7 @@ impl SqliteFundPaymentRepository {
         let status_str = group_status_to_str(status);
         tracing::info!(target: BACKEND, group_id = %group_id, status = %status_str, "Updating fund payment group status");
 
-        sqlx::query!(
+        let written = sqlx::query!(
             r#"UPDATE fund_payment_group SET status = ? WHERE id = ?"#,
             status_str,
             group_id,
@@ -417,7 +417,7 @@ impl SqliteFundPaymentRepository {
             )
         })?;
 
-        Ok(())
+        crate::shared::uow::ensure_row_reached(&written, "fund payment group", group_id)
     }
 }
 

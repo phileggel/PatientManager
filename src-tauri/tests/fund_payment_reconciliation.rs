@@ -893,11 +893,66 @@ async fn test_fpa_075_a_validation_that_cannot_complete_writes_nothing() {
 }
 
 // ---------------------------------------------------------------------------
+// #378 — a selection that went stale is named, before anything is written
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn a_validation_naming_a_deleted_procedure_says_which_and_writes_nothing() {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    let payment_date = chrono::NaiveDate::from_ymd_opt(2026, 8, 26).unwrap();
+    let candidate = |procedure_ids: Vec<String>| {
+        patient_manager_app::context::fund::FundPaymentGroupCandidate {
+            fund_label: "CPAM n° 941".to_string(),
+            payment_date,
+            total_amount: 38_400,
+            procedure_ids,
+            matched_amount: 38_400,
+            is_fully_covered: true,
+        }
+    };
+    let link = AutoCorrection::LinkProcedure {
+        procedure_id: "deleted".to_string(),
+        pdf_ssn: "1111111111111".to_string(),
+        pdf_fund_label: "CPAM n° 941".to_string(),
+        payment_date,
+    };
+
+    for (how, candidates, auto_corrections) in [
+        (
+            "matched",
+            vec![candidate(vec!["deleted".to_string()])],
+            vec![],
+        ),
+        ("linked", vec![candidate(vec![])], vec![link]),
+    ] {
+        let err = create_fund_payment_with_auto_corrections_fn(
+            CreateFundPaymentWithAutoCorrectionsRequest {
+                candidates,
+                auto_corrections,
+            },
+            ctx.patient_service.clone(),
+            ctx.orchestrator.clone(),
+        )
+        .await
+        .expect_err("the procedure is gone");
+
+        assert_eq!(
+            serde_json::to_value(&err).unwrap(),
+            serde_json::json!({ "code": "ProcedureNotFound", "procedure_id": "deleted" }),
+            "{how}"
+        );
+        let funds = ctx.fund_service.read_all_funds().await.unwrap();
+        assert!(funds.is_empty(), "{how}");
+    }
+}
+
+// ---------------------------------------------------------------------------
 // FPA-076 — a validation is written as a whole, or not at all
 //
-// The group names a procedure that does not exist: its line is refused by the
-// database, after the corrections, the patient, the procedure and the fund of
-// the same validation were written on the same transaction.
+// A trigger refuses the lines of the group, after the corrections, the patient,
+// the procedure and the fund of the same validation were written on the same
+// transaction.
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
@@ -934,13 +989,20 @@ async fn test_fpa_076_a_validation_whose_last_write_fails_keeps_nothing() {
         )
         .await
         .unwrap();
+    sqlx::query(
+        "CREATE TRIGGER refuse_lines BEFORE INSERT ON fund_payment_line
+         BEGIN SELECT RAISE(ABORT, 'refused by the test'); END",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     let request = || CreateFundPaymentWithAutoCorrectionsRequest {
         candidates: vec![
             patient_manager_app::context::fund::FundPaymentGroupCandidate {
                 fund_label: "CPAM n° 941".to_string(),
                 payment_date,
                 total_amount: 98_400,
-                procedure_ids: vec![existing.id.clone(), "no-such-procedure".to_string()],
+                procedure_ids: vec![existing.id.clone()],
                 matched_amount: 98_400,
                 is_fully_covered: true,
             },
@@ -969,7 +1031,7 @@ async fn test_fpa_076_a_validation_whose_last_write_fails_keeps_nothing() {
             ctx.orchestrator.clone(),
         )
         .await
-        .expect_err("a line on a procedure that does not exist cannot be written");
+        .expect_err("the lines of the group are refused");
         assert_eq!(
             serde_json::to_value(&err).unwrap(),
             serde_json::json!({ "code": "DatabaseError" }),

@@ -88,7 +88,8 @@ impl SqlitePatientRepository {
             patient.ssn,
         )
         .execute(conn)
-        .await?;
+        .await
+        .context("Failed to insert a patient")?;
 
         Ok(())
     }
@@ -102,7 +103,7 @@ impl SqlitePatientRepository {
         let patient_id = &patient.id;
         tracing::trace!(target: BACKEND, patient_id = %patient_id, "Updating patient in database");
 
-        sqlx::query!(
+        let written = sqlx::query!(
             r#"
             UPDATE patient
             SET
@@ -128,7 +129,7 @@ impl SqlitePatientRepository {
         .await
         .with_context(|| format!("Failed to update patient {}", patient_id))?;
 
-        Ok(())
+        crate::shared::uow::ensure_row_reached(&written, "patient", patient_id)
     }
 
     /// PDU-026 — remove the dismissals that involve a patient, on a connection

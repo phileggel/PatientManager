@@ -8,7 +8,8 @@ use chrono::NaiveDate;
 
 use super::dto::{AutoCorrection, NormalizedPdfLine};
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
-use super::orchestrator::{FundPaymentReconciliationOrchestrator, PlannedSource, ValidationPlan};
+use super::orchestrator::{FundPaymentReconciliationOrchestrator, PlannedSource};
+use super::validation_plan::ValidationPlan;
 use crate::context::fund::FundPaymentGroup;
 use crate::context::patient::{Patient, PatientService};
 use crate::context::procedure::{Procedure, ProcedureRefund};

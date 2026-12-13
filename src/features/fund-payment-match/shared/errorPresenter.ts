@@ -84,6 +84,9 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     // FPA-052 — imported since the statement was read.
     case "PaymentAlreadyImported":
       return { key: "fund-payment-match:errors.payment_already_imported" };
+    // #378 — a procedure of the statement was deleted since it was read.
+    case "ProcedureNotFound":
+      return { key: "fund-payment-match:errors.procedure_gone" };
     case "NoValidCandidatesAfterCorrections":
       return { key: "fund-payment-match:errors.no_valid_candidates_after_corrections" };
     case "InvalidDateRange":
@@ -144,7 +147,6 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     case "PatientNotFound":
     // --- ProcedureError domain invariants ---
     case "ProcedureInvalid":
-    case "ProcedureNotFound":
     case "ProcedureStatusNotCreated":
     case "ProcedureStatusNotReconciled":
     case "ProcedureTypeNameEmpty":

@@ -5,32 +5,15 @@ use std::sync::Arc;
 use super::dto::AutoCorrection;
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::{fund_identifier_of, loggable_fund_identifier};
-use super::link_corrections::PlannedRefundLink;
 use super::split::read_split;
 use super::uow::StatementValidationTransactionManager;
+use super::validation_plan::ValidationPlan;
 use crate::context::fund::{
     Fund, FundError, FundPaymentGroup, FundPaymentGroupCandidate, FundPaymentService, FundService,
 };
 use crate::context::patient::{Patient, PatientService};
-use crate::context::procedure::{
-    PaymentMethod, Procedure, ProcedureRefund, ProcedureService, ProcedureStatus,
-};
+use crate::context::procedure::{PaymentMethod, Procedure, ProcedureService, ProcedureStatus};
 use crate::shared::logger::BACKEND;
-
-/// Everything a validation will write, decided before the first write so that
-/// it is written on one transaction (FPA-076).
-#[derive(Default)]
-pub(super) struct ValidationPlan {
-    new_funds: Vec<Fund>,
-    new_patients: Vec<Patient>,
-    pub(super) patients_to_update: Vec<Patient>,
-    pub(super) new_procedures: Vec<Procedure>,
-    pub(super) procedures_to_update: HashMap<String, Procedure>,
-    /// The patient this validation gives an SSN no stored patient holds (FPA-242).
-    pub(super) patient_of_ssn: HashMap<String, String>,
-    pub(super) refund_links: Vec<PlannedRefundLink>,
-    pub(super) refunds: Vec<ProcedureRefund>,
-}
 
 /// Statistics from correction processing
 #[derive(Default, Debug)]
@@ -235,7 +218,7 @@ impl FundPaymentReconciliationOrchestrator {
         plan: &mut ValidationPlan,
         candidates: Vec<FundPaymentGroupCandidate>,
     ) -> Result<Vec<FundPaymentGroup>, FundPaymentReconciliationError> {
-        let mut groups = Vec::new();
+        let mut groups = Vec::with_capacity(candidates.len());
         for candidate in candidates {
             let fund_id = self.plan_fund_id(plan, &candidate.fund_label).await?;
             let iso_date = candidate.payment_date.format("%Y-%m-%d").to_string();
@@ -258,25 +241,13 @@ impl FundPaymentReconciliationOrchestrator {
             })
             .collect();
 
-        // The procedures the plan does not hold yet are read; the others carry
-        // their corrections, or are still to be created.
-        let to_read: Vec<String> = date_of
-            .keys()
-            .filter(|id| {
-                !plan.procedures_to_update.contains_key(*id)
-                    && !plan.new_procedures.iter().any(|p| &p.id == *id)
-            })
-            .cloned()
-            .collect();
+        let to_read = plan.procedures_to_read(date_of.keys());
         if !to_read.is_empty() {
-            for procedure in self
+            let read = self
                 .procedure_service
-                .read_procedures_by_ids(to_read)
-                .await?
-            {
-                plan.procedures_to_update
-                    .insert(procedure.id.clone(), procedure);
-            }
+                .read_procedures_by_ids(to_read.clone())
+                .await?;
+            plan.hold_read(to_read, read)?;
         }
 
         for procedure in plan
@@ -820,7 +791,7 @@ mod tests {
         Fund, FundRepository, FundService, MockFundPaymentRepository, MockFundRepository,
     };
     use crate::context::procedure::{
-        MockProcedureRepository, PaymentMethod, Procedure, ProcedureRepository,
+        MockProcedureRepository, PaymentMethod, Procedure, ProcedureRefund, ProcedureRepository,
     };
     use crate::shared::event_bus::EventBus;
 

@@ -15,6 +15,7 @@ describe("formatReconciliationError", () => {
         "NoValidCandidatesAfterCorrections",
         "fund-payment-match:errors.no_valid_candidates_after_corrections",
       ],
+      ["ProcedureNotFound", "fund-payment-match:errors.procedure_gone"],
       ["InvalidDateRange", "fund-payment-match:errors.invalid_date_range"],
       ["PdfPathRejected", "fund-payment-match:errors.pdf_path_rejected"],
       ["PdfExtractionFailed", "fund-payment-match:errors.pdf_extraction_failed"],
@@ -40,12 +41,6 @@ describe("formatReconciliationError", () => {
   it("maps unreachable BC domain invariants to the generic unexpected key", () => {
     expect(
       formatReconciliationError({ code: "InvalidSsn" } as FundPaymentReconciliationError).key,
-    ).toBe("fund-payment-match:errors.unexpected");
-    expect(
-      formatReconciliationError({
-        code: "ProcedureNotFound",
-        procedure_id: "p-1",
-      } as FundPaymentReconciliationError).key,
     ).toBe("fund-payment-match:errors.unexpected");
     expect(
       formatReconciliationError({ code: "DisputedAmountCorrected", procedure_id: "p-1" }).key,

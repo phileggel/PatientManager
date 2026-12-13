@@ -90,7 +90,7 @@ pub struct Procedure {
 
 impl Procedure {
     /// Creates a new Procedure with validation and generates ID.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     pub fn new(
         patient_id: String,
         fund_id: Option<String>,
@@ -124,7 +124,7 @@ impl Procedure {
     /// Creates a Procedure with an existing ID and validation.
     /// Used when updating a procedure from external input (API, imports, etc.).
     /// Does NOT generate a new ID.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     pub fn with_id(
         id: String,
         patient_id: String,
@@ -158,7 +158,7 @@ impl Procedure {
 
     /// Restores a Procedure from database storage (no validation).
     /// Data from storage is already validated.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     pub fn restore(
         id: String,
         patient_id: String,
@@ -474,7 +474,7 @@ pub struct OpenProcedureCandidate {
 #[cfg_attr(test, mockall::automock)]
 #[async_trait::async_trait]
 pub trait ProcedureRepository: Send + Sync {
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     async fn create_procedure(
         &self,
         patient_id: String,
