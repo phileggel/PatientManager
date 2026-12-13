@@ -18,16 +18,16 @@ use super::split::{SplitInvalidReason, SplitPartInvalidReason};
 #[derive(Debug, Clone, Error, Serialize, Type)]
 #[serde(tag = "code")]
 pub enum FundPaymentReconciliationTask {
-    /// Every candidate in the batch already exists as a fund-payment group —
-    /// the PDF was almost certainly already imported.
-    #[error("All {count} payment groups already exist")]
-    AllDuplicates { count: usize },
+    /// A payment of the validation is already imported (FPA-052): it was recorded
+    /// after the statement was read.
+    #[error("A payment of this validation is already imported")]
+    PaymentAlreadyImported,
 
-    /// No non-duplicate candidate remained to process.
+    /// The validation holds no candidate to process.
     #[error("No valid candidates to process")]
     NoValidCandidates,
 
-    /// No non-duplicate candidate remained after applying auto-corrections.
+    /// The validation holds no candidate once its auto-corrections are planned.
     #[error("No valid candidates to process after applying corrections")]
     NoValidCandidatesAfterCorrections,
 
@@ -86,11 +86,6 @@ pub enum FundPaymentReconciliationTask {
     #[error("A linked line is not negative")]
     LinkedLineNotNegative,
 
-    /// A linked line joins no group of this validation, its payment being
-    /// already imported (REF-254).
-    #[error("A linked line is in no fund payment group of this validation")]
-    LinkedLineInNoGroup,
-
     /// Failure from a repository the reconciliation service holds directly.
     /// Logged at the call site via `tracing::error!`; the wire surface carries
     /// no detail.
@@ -147,13 +142,6 @@ mod tests {
         );
 
         // Task variant with a payload.
-        let dup: FundPaymentReconciliationError =
-            FundPaymentReconciliationTask::AllDuplicates { count: 3 }.into();
-        assert_eq!(
-            to_value(&dup).unwrap(),
-            json!({ "code": "AllDuplicates", "count": 3 }),
-        );
-
         let disputed: FundPaymentReconciliationError =
             FundPaymentReconciliationTask::DisputedAmountCorrected {
                 procedure_id: "proc-1".to_string(),
@@ -176,6 +164,10 @@ mod tests {
 
         // Task unit variants must still emit their code (never null).
         for (err, code) in [
+            (
+                FundPaymentReconciliationTask::PaymentAlreadyImported,
+                "PaymentAlreadyImported",
+            ),
             (
                 FundPaymentReconciliationTask::NoValidCandidates,
                 "NoValidCandidates",

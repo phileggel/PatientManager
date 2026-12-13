@@ -1,0 +1,41 @@
+/**
+ * PdfGroupsNotice — names the groups of the statement that are not reconciled: left
+ * out (FPA-071) or already imported (FPA-051).
+ * Presentational: the list comes from the backend, nothing is decided here.
+ */
+import type { AlreadyImportedPdfGroup, LeftOutPdfGroup } from "@/bindings";
+import { useFormatters } from "@/ui/format/formatters";
+
+interface PdfGroupsNoticeProps {
+  id: string;
+  title: string;
+  body: string;
+  groups: (LeftOutPdfGroup | AlreadyImportedPdfGroup)[];
+}
+
+export function PdfGroupsNotice({ id, title, body, groups }: PdfGroupsNoticeProps) {
+  const { formatCurrency, formatDate } = useFormatters();
+
+  if (groups.length === 0) return null;
+
+  return (
+    <output
+      id={id}
+      className="mb-4 block rounded-lg bg-m3-surface-container-high px-5 py-4 text-sm text-m3-on-surface"
+    >
+      <p className="font-medium">{title}</p>
+      <ul className="mt-2 space-y-1">
+        {groups.map((group) => (
+          <li
+            key={`${group.fund_label}-${group.payment_date}-${group.total_amount}`}
+            className="tabular-nums"
+          >
+            {group.fund_label} · {formatDate(group.payment_date)} ·{" "}
+            {formatCurrency(group.total_amount)}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-m3-on-surface-variant">{body}</p>
+    </output>
+  );
+}

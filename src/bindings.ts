@@ -1104,6 +1104,20 @@ async exportAndOpenFundReconciliationReportPdf(request: ReportGenerationRequest,
 /** user-defined types **/
 
 /**
+ * A group of the PDF already imported: a recorded fund-payment group has its fund,
+ * payment date and total (FPA-050). It is named to the user; none of its lines is
+ * matched (FPA-051).
+ */
+export type AlreadyImportedPdfGroup = { 
+/**
+ * Fund label as the PDF states it
+ */
+fund_label: string; payment_date: string; 
+/**
+ * Total stated in the PDF (thousandths of a euro)
+ */
+total_amount: number }
+/**
  * Type of detected anomaly
  */
 export type AnomalyType = 
@@ -2134,16 +2148,16 @@ export type FundPaymentReconciliationError = FundError | PatientError | Procedur
  */
 export type FundPaymentReconciliationTask = 
 /**
- * Every candidate in the batch already exists as a fund-payment group —
- * the PDF was almost certainly already imported.
+ * A payment of the validation is already imported (FPA-052): it was recorded
+ * after the statement was read.
  */
-{ code: "AllDuplicates"; count: number } | 
+{ code: "PaymentAlreadyImported" } | 
 /**
- * No non-duplicate candidate remained to process.
+ * The validation holds no candidate to process.
  */
 { code: "NoValidCandidates" } | 
 /**
- * No non-duplicate candidate remained after applying auto-corrections.
+ * The validation holds no candidate once its auto-corrections are planned.
  */
 { code: "NoValidCandidatesAfterCorrections" } | 
 /**
@@ -2196,11 +2210,6 @@ export type FundPaymentReconciliationTask =
  * A linked line is not negative: it takes nothing back (REF-254).
  */
 { code: "LinkedLineNotNegative" } | 
-/**
- * A linked line joins no group of this validation, its payment being
- * already imported (REF-254).
- */
-{ code: "LinkedLineInNoGroup" } | 
 /**
  * Failure from a repository the reconciliation service holds directly.
  * Logged at the call site via `tracing::error!`; the wire surface carries
@@ -2983,14 +2992,14 @@ candidates: FundPaymentGroupCandidate[];
  */
 reconciliation: ReconciliationResult; 
 /**
- * `true` when every candidate maps to an existing `FundPaymentGroup`
- * (same `fund_label` + `payment_date` + `total_amount`). The frontend
- * renders an "already imported" empty-state instead of the anomaly UI
- * and refuses to dispatch downstream commands — guarding against the
- * silent partial mutation that would otherwise occur if the user
- * reached the auto-correction step.
+ * `true` when every group left to reconcile is already imported (FPA-050): the
+ * frontend shows an "already imported" empty state, with nothing to validate.
  */
 already_imported: boolean; 
+/**
+ * Groups already imported (FPA-051), in the order of the PDF.
+ */
+already_imported_groups: AlreadyImportedPdfGroup[]; 
 /**
  * Groups left out of the import (FPA-070), in the order of the PDF.
  */

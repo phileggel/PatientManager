@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as gateway from "../gateway";
@@ -110,6 +110,7 @@ const mockReconciliationNoAnomalies = {
       is_fully_covered: true,
     },
   ],
+  already_imported_groups: [],
   left_out_groups: [],
   reconciliation: {
     matches: [
@@ -135,6 +136,7 @@ const mockReconciliationWithAnomaly = {
       is_fully_covered: false,
     },
   ],
+  already_imported_groups: [],
   left_out_groups: [],
   reconciliation: {
     matches: [
@@ -470,6 +472,30 @@ describe("ReconciliationModal", () => {
     expect(screen.getByRole("button", { name: "Validate" })).toBeEnabled();
   });
 
+  // FPA-S9 — a statement imported in part.
+  it("names the payments already imported above the lines left to handle", async () => {
+    (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: {
+        ...mockReconciliationWithAnomaly,
+        already_imported_groups: [
+          { fund_label: "CPAM n° 931", payment_date: "2026-11-06", total_amount: 136800 },
+          { fund_label: "CPAM n° 751", payment_date: "2026-11-09", total_amount: 60000 },
+        ],
+      },
+    });
+
+    render(<ReconciliationModal filePath={mockFilePath} onClose={mockOnClose} />);
+
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent("2 announced payments of this statement are already imported");
+    const rows = within(notice).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(/CPAM n° 931.*136[.,]80/);
+    expect(rows[1]).toHaveTextContent(/CPAM n° 751.*60[.,]00/);
+    expect(screen.getByRole("button", { name: "Validate" })).toBeDisabled();
+  });
+
   it("offers nothing to validate when every group was left out", async () => {
     (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
       success: true,
@@ -477,6 +503,7 @@ describe("ReconciliationModal", () => {
         candidates: [],
         reconciliation: { matches: [] },
         already_imported: false,
+        already_imported_groups: [],
         left_out_groups: [
           { fund_label: "CPAM n° 951", payment_date: "2026-08-26", total_amount: -26500 },
         ],

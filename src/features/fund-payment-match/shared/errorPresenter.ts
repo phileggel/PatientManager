@@ -81,11 +81,9 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
 } {
   switch (err.code) {
     // --- FundPaymentReconciliationTask (use-case guards) ---
-    case "AllDuplicates":
-      return {
-        key: "fund-payment-match:errors.already_imported",
-        params: { count: err.count },
-      };
+    // FPA-052 — imported since the statement was read.
+    case "PaymentAlreadyImported":
+      return { key: "fund-payment-match:errors.payment_already_imported" };
     case "NoValidCandidates":
       return { key: "fund-payment-match:errors.no_valid_candidates" };
     case "NoValidCandidatesAfterCorrections":
@@ -114,8 +112,6 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     // FPA-243 — a source may have been refunded since the statement was read.
     case "RefundSourceNotEligible":
       return { key: "fund-payment-match:errors.refund_source_not_eligible" };
-    case "LinkedLineInNoGroup":
-      return { key: "fund-payment-match:errors.linked_line_in_no_group" };
     // FPA-243 — the card offers neither of these links.
     case "RefundSourceLinkedTwice":
     case "LinkedLineNotNegative":

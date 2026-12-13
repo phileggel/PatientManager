@@ -197,16 +197,17 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     tracing::info!(target: BACKEND, "Procedure orchestration service created");
 
     // Create reconciliation service
+    let fund_payment_repository = Arc::new(SqliteFundPaymentRepository::new(db.get_pool().clone()));
     let reconciliation_service = Arc::new(ReconciliationService::new(
         procedure_repository.clone(),
         fund_repository.clone(),
+        fund_payment_repository.clone(),
         patient_repository.clone(),
         procedure_refund_repository.clone(),
     ));
     tracing::info!(target: BACKEND, "Reconciliation service created");
 
     // Create fund payment service with database as repository and event bus
-    let fund_payment_repository = Arc::new(SqliteFundPaymentRepository::new(db.get_pool().clone()));
     let fund_payment_service = Arc::new(FundPaymentService::new(
         fund_payment_repository,
         event_bus.clone(),

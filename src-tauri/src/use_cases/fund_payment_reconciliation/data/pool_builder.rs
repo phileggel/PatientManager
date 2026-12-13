@@ -86,11 +86,12 @@ impl ProcedurePoolBuilder {
             "Fetched procedures from database"
         );
 
-        // Group by SSN, keeping the candidates of an automatic fund match only (FPA-010).
+        // Group by SSN, keeping the candidates of an automatic fund match only (FPA-010);
+        // a negative procedure is for a negative line only (FPA-042).
         let mut pool: HashMap<String, Vec<Procedure>> = HashMap::new();
         let mut excluded_count = 0;
         for (ssn, proc) in all_procedures {
-            if proc.payment_status.is_fund_match_candidate() {
+            if proc.payment_status.is_fund_match_candidate() && proc.billed_amount >= 0 {
                 pool.entry(ssn).or_default().push(proc);
             } else {
                 excluded_count += 1;

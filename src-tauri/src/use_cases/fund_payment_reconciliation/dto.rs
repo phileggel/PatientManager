@@ -185,6 +185,19 @@ pub struct LeftOutPdfGroup {
     pub total_amount: i64,
 }
 
+/// A group of the PDF already imported: a recorded fund-payment group has its fund,
+/// payment date and total (FPA-050). It is named to the user; none of its lines is
+/// matched (FPA-051).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct AlreadyImportedPdfGroup {
+    /// Fund label as the PDF states it
+    pub fund_label: String,
+    #[specta(type = String)]
+    pub payment_date: NaiveDate,
+    /// Total stated in the PDF (thousandths of a euro)
+    pub total_amount: i64,
+}
+
 /// Response from PDF reconciliation workflow
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ReconcileAndCandidatesResponse {
@@ -192,13 +205,11 @@ pub struct ReconcileAndCandidatesResponse {
     pub candidates: Vec<FundPaymentCandidateFromPdf>,
     /// Raw reconciliation details for reference
     pub reconciliation: ReconciliationResult,
-    /// `true` when every candidate maps to an existing `FundPaymentGroup`
-    /// (same `fund_label` + `payment_date` + `total_amount`). The frontend
-    /// renders an "already imported" empty-state instead of the anomaly UI
-    /// and refuses to dispatch downstream commands — guarding against the
-    /// silent partial mutation that would otherwise occur if the user
-    /// reached the auto-correction step.
+    /// `true` when every group left to reconcile is already imported (FPA-050): the
+    /// frontend shows an "already imported" empty state, with nothing to validate.
     pub already_imported: bool,
+    /// Groups already imported (FPA-051), in the order of the PDF.
+    pub already_imported_groups: Vec<AlreadyImportedPdfGroup>,
     /// Groups left out of the import (FPA-070), in the order of the PDF.
     pub left_out_groups: Vec<LeftOutPdfGroup>,
 }

@@ -31,6 +31,8 @@ pub mod error;
 mod fund_label;
 /// Linking a procedure to a line, or a negative line to its source (FPA-240 to FPA-243).
 mod link_corrections;
+/// The procedure a negative line finds already there (FPA-041).
+mod negative_lines;
 pub mod orchestrator;
 /// What a negative line may take back (FPA-160, FPA-244).
 mod refund_sources;

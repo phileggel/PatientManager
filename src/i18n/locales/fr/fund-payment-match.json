@@ -78,6 +78,12 @@
       "body_one": "Son total est négatif ou nul : la caisse reprend une somme. Notez ce montant, l'import ne l'enregistre pas.",
       "body_other": "Leur total est négatif ou nul : la caisse reprend une somme. Notez ces montants, l'import ne les enregistre pas."
     },
+    "already_imported_groups": {
+      "title_one": "{{count}} paiement annoncé de ce relevé est déjà importé",
+      "title_other": "{{count}} paiements annoncés de ce relevé sont déjà importés",
+      "body_one": "Ses lignes ne sont pas proposées ci-dessous : la validation n'importe que le reste du relevé.",
+      "body_other": "Leurs lignes ne sont pas proposées ci-dessous : la validation n'importe que le reste du relevé."
+    },
     "already_imported": {
       "title": "PDF déjà importé",
       "body": "Tous les paiements de ce PDF correspondent à des rapprochements déjà enregistrés. Aucune action n'est nécessaire."
@@ -200,7 +206,7 @@
     }
   },
   "errors": {
-    "already_imported": "Ce relevé semble déjà avoir été importé ({{count}} paiements annoncés existent déjà).",
+    "payment_already_imported": "Un paiement annoncé de ce relevé a été importé entre-temps : rien n'a été enregistré. Fermez cette fenêtre et relancez le rapprochement du relevé.",
     "no_valid_candidates": "Aucun paiement annoncé à traiter.",
     "no_valid_candidates_after_corrections": "Aucun paiement annoncé à traiter après application des corrections.",
     "invalid_date_range": "Plage de dates invalide.",
@@ -212,8 +218,7 @@
     "database_error": "Une erreur de base de données s'est produite. Veuillez réessayer.",
     "unexpected": "Une erreur inattendue s'est produite lors du rapprochement.",
     "split_invalid": "Cette répartition ne correspond pas à la ligne, ou l'un de ses actes n'est pas valide.",
-    "refund_source_not_eligible": "L'acte choisi pour une somme reprise ne peut plus être lié : il a été remboursé ou n'est plus réglé. Modifiez ce choix, puis validez à nouveau.",
-    "linked_line_in_no_group": "Une somme reprise que vous avez liée fait partie d'un paiement déjà importé. Modifiez ce choix, puis liez-la depuis la page Actes."
+    "refund_source_not_eligible": "L'acte choisi pour une somme reprise ne peut plus être lié : il a été remboursé ou n'est plus réglé. Modifiez ce choix, puis validez à nouveau."
   },
   "split": {
     "action": "Répartir en plusieurs actes",

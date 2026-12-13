@@ -24,13 +24,8 @@ pub async fn reconcile_pdf_procedures_fn(
 pub async fn reconcile_and_create_candidates_fn(
     parse_result: PdfParseResult,
     service: Arc<ReconciliationService>,
-    orchestrator: Arc<super::FundPaymentReconciliationOrchestrator>,
 ) -> Result<ReconcileAndCandidatesResponse, FundPaymentReconciliationError> {
-    let mut response = service.reconcile(parse_result).await?;
-    response.already_imported = orchestrator
-        .all_candidates_are_duplicates(&response.candidates)
-        .await?;
-    Ok(response)
+    service.reconcile(parse_result).await
 }
 
 pub async fn create_fund_payment_from_candidates_fn(
@@ -173,15 +168,10 @@ pub async fn reconcile_pdf_procedures(
 pub async fn reconcile_and_create_candidates(
     parse_result: PdfParseResult,
     service: State<'_, Arc<ReconciliationService>>,
-    orchestrator: State<'_, Arc<super::FundPaymentReconciliationOrchestrator>>,
 ) -> Result<ReconcileAndCandidatesResponse, FundPaymentReconciliationError> {
     tracing::info!(target: BACKEND, "Starting complete reconciliation workflow");
-    reconcile_and_create_candidates_fn(
-        parse_result,
-        service.inner().clone(),
-        orchestrator.inner().clone(),
-    )
-    .await
+    reconcile_and_create_candidates_fn(parse_result, service.inner().clone())
+        .await
         .inspect(|resp| {
             let issue_count = resp.reconciliation.issue_count();
             tracing::info!(
@@ -356,13 +346,14 @@ mod tests {
     /// carry zero expectations, so any DB call would panic the test.
     #[tokio::test]
     async fn get_unreconciled_in_range_invalid_date_returns_typed_error() {
-        use crate::context::fund::MockFundRepository;
+        use crate::context::fund::{MockFundPaymentRepository, MockFundRepository};
         use crate::context::patient::MockPatientRepository;
         use crate::context::procedure::{MockProcedureRefundRepository, MockProcedureRepository};
 
         let service = Arc::new(ReconciliationService::new(
             Arc::new(MockProcedureRepository::new()),
             Arc::new(MockFundRepository::new()),
+            Arc::new(MockFundPaymentRepository::new()),
             Arc::new(MockPatientRepository::new()),
             Arc::new(MockProcedureRefundRepository::new()),
         ));

@@ -65,10 +65,8 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
     let bus = Arc::new(EventBus::new());
     let fund_repo = Arc::new(SqliteFundRepository::new(pool.clone()));
     let funds = Arc::new(FundService::new(fund_repo.clone(), bus.clone()));
-    let payments = Arc::new(FundPaymentService::new(
-        Arc::new(SqliteFundPaymentRepository::new(pool.clone())),
-        bus.clone(),
-    ));
+    let payment_repo = Arc::new(SqliteFundPaymentRepository::new(pool.clone()));
+    let payments = Arc::new(FundPaymentService::new(payment_repo.clone(), bus.clone()));
     let procedure_repo = Arc::new(SqliteProcedureRepository::new(pool.clone()));
     let procedures = Arc::new(ProcedureService::new(procedure_repo.clone(), bus.clone()));
     let patient_repo = Arc::new(SqlitePatientRepository::new(pool.clone()));
@@ -90,6 +88,7 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
         reading: ReconciliationService::new(
             procedure_repo,
             fund_repo,
+            payment_repo,
             patient_repo,
             refunds.clone(),
         ),
@@ -319,11 +318,10 @@ async fn fpa_s1_a_payment_taken_back_is_linked_at_the_validation() -> anyhow::Re
     Ok(())
 }
 
-/// FPA-040 — A negative line is matched to no procedure, not even to one of the same
+/// FPA-041 — A negative line takes no positive procedure, not even one of the same
 /// patient and day that waits for its payment.
 #[tokio::test]
-async fn fpa_040_a_negative_line_takes_no_procedure_waiting_for_its_payment() -> anyhow::Result<()>
-{
+async fn fpa_041_a_negative_line_takes_no_positive_procedure() -> anyhow::Result<()> {
     let ctx = build_ctx().await?;
     let claire = patient(&ctx, "Claire EXEMPLE", Some(LINE_SSN)).await?;
     let source = paid(&ctx, &claire, day(9, 2), 76_800).await?;
@@ -555,7 +553,7 @@ async fn fpa_243_a_link_refused_writes_nothing() -> anyhow::Result<()> {
         (
             "a line of no payment",
             vec![link(of_no_payment, &source)],
-            json!({ "code": "LinkedLineInNoGroup" }),
+            json!({ "code": "PaymentAlreadyImported" }),
         ),
     ];
     for (case, corrections, refusal) in refusals {

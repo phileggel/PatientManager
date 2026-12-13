@@ -64,6 +64,7 @@ const RECONCILE_WITH_ANOMALY = {
       is_fully_covered: false,
     },
   ],
+  already_imported_groups: [],
   left_out_groups: [],
   reconciliation: {
     matches: [
@@ -108,6 +109,7 @@ const RECONCILE_NO_ANOMALIES = {
       is_fully_covered: false,
     },
   ],
+  already_imported_groups: [],
   left_out_groups: [],
   reconciliation: { matches: [] },
 };
@@ -208,6 +210,58 @@ describe("useReconciliationModal — handleValidate null dateRange calls onClose
   });
 });
 
+describe("useReconciliationModal — a statement imported in part", () => {
+  it("counts the lines of the payment already imported in the report and its warnings (FPA-053)", async () => {
+    const imported = PDF_WITH_LINE.groups.map((group) => ({
+      ...group,
+      payment_date: "2026-01-20",
+      is_total_valid: false,
+      lines_total: 49000,
+      lines: group.lines.map((line) => ({
+        ...line,
+        line_index: 1,
+        procedure_start_date: "2026-01-12",
+        procedure_end_date: "2026-01-12",
+      })),
+    }));
+    mockExtract.mockResolvedValue({ success: true, data: "text" });
+    mockParse.mockResolvedValue({
+      ...PDF_WITH_LINE,
+      groups: [...imported, ...PDF_WITH_LINE.groups],
+    });
+    mockReconcile.mockResolvedValue({
+      success: true,
+      data: {
+        ...RECONCILE_NO_ANOMALIES,
+        already_imported: false,
+        already_imported_groups: [
+          { fund_label: "CPAM", payment_date: "2026-01-20", total_amount: 50000 },
+        ],
+      },
+    });
+    vi.mocked(gateway.createFundPaymentWithAutoCorrections).mockResolvedValue({
+      success: true,
+      data: [],
+    });
+    vi.mocked(gateway.getUnreconciledProceduresInRange).mockResolvedValue({
+      success: true,
+      data: [],
+    });
+
+    const onClose = vi.fn();
+    const { result } = renderHook(() => useReconciliationModal("/test.pdf", onClose));
+    await waitFor(() => expect(result.current.canValidate).toBe(true));
+    await act(async () => {
+      await result.current.handleValidate();
+    });
+
+    expect(result.current.reportDateRange).toEqual({ start: "2026-01-12", end: "2026-02-28" });
+    expect(result.current.readingWarnings?.mismatched.map((g) => g.paymentDate)).toEqual([
+      "2026-01-20",
+    ]);
+  });
+});
+
 // #61: two NotFoundIssue lines on the same date share one nearby_candidates
 // list. handleAutoCorrectAll must give the second line its own CreateProcedure
 // correction even when the first line already has a (line-scoped) link.
@@ -247,6 +301,7 @@ describe("useReconciliationModal — handleAutoCorrectAll with two shared-candid
 
   const RECONCILE_TWO_NOT_FOUND = {
     candidates: [],
+    already_imported_groups: [],
     left_out_groups: [],
     reconciliation: { matches: [makeNotFound(0, 23000), makeNotFound(1, 3500)] },
   };

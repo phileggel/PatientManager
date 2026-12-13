@@ -78,6 +78,12 @@
       "body_one": "Its total is negative or zero: the fund is taking money back. Note this amount, the import does not record it.",
       "body_other": "Their total is negative or zero: the fund is taking money back. Note these amounts, the import does not record them."
     },
+    "already_imported_groups": {
+      "title_one": "{{count}} announced payment of this statement is already imported",
+      "title_other": "{{count}} announced payments of this statement are already imported",
+      "body_one": "Its lines are not offered below: validating imports only the rest of the statement.",
+      "body_other": "Their lines are not offered below: validating imports only the rest of the statement."
+    },
     "already_imported": {
       "title": "PDF already imported",
       "body": "Every payment in this PDF matches an existing reconciliation. No action is needed."
@@ -200,7 +206,7 @@
     }
   },
   "errors": {
-    "already_imported": "This statement appears to have already been imported ({{count}} announced payments already exist).",
+    "payment_already_imported": "An announced payment of this statement was imported in the meantime: nothing was saved. Close this window and reconcile the statement again.",
     "no_valid_candidates": "No announced payments to process.",
     "no_valid_candidates_after_corrections": "No announced payments left to process after applying corrections.",
     "invalid_date_range": "Invalid date range.",
@@ -212,8 +218,7 @@
     "database_error": "A database error occurred. Please try again.",
     "unexpected": "An unexpected error occurred during reconciliation.",
     "split_invalid": "This split does not add up to the line, or one of its parts is not valid.",
-    "refund_source_not_eligible": "The procedure chosen for an amount taken back can no longer be linked: it was refunded or is no longer paid. Change this choice, then validate again.",
-    "linked_line_in_no_group": "An amount taken back that you linked belongs to a payment already imported. Change this choice, then link it from the Procedures page."
+    "refund_source_not_eligible": "The procedure chosen for an amount taken back can no longer be linked: it was refunded or is no longer paid. Change this choice, then validate again."
   },
   "split": {
     "action": "Split into several procedures",
