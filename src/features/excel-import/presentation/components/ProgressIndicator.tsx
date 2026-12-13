@@ -1,12 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 type Step =
-  | "upload"
-  | "parsing"
-  | "sheet_selection"
-  | "mapping_procedure_types"
-  | "importing"
-  | "complete";
+  "upload" | "parsing" | "sheet_selection" | "mapping_procedure_types" | "importing" | "complete";
 
 interface ProgressIndicatorProps {
   currentStep: Step;

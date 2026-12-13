@@ -145,22 +145,25 @@ describe("ProcedureList", () => {
   test.each([
     ["Amount", { billedAmount: 2000 }, { billedAmount: 1000 }],
     ["Status", { status: "RECONCILIATED" }, { status: "CREATED" }],
-  ] as const)("PRO-170A, PRO-170F: the '%s' header sorts the rows and takes the arrow", (headerText, high, low) => {
-    const rows = [
-      makeProcedureRow({ rowId: "r-b", patientName: "Bob", ...high }),
-      makeProcedureRow({ rowId: "r-a", patientName: "Alice", ...low }),
-    ];
-    const { container } = render(
-      <ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />,
-    );
-    const header = screen.getByText(headerText).closest("th") as Element;
+  ] as const)(
+    "PRO-170A, PRO-170F: the '%s' header sorts the rows and takes the arrow",
+    (headerText, high, low) => {
+      const rows = [
+        makeProcedureRow({ rowId: "r-b", patientName: "Bob", ...high }),
+        makeProcedureRow({ rowId: "r-a", patientName: "Alice", ...low }),
+      ];
+      const { container } = render(
+        <ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />,
+      );
+      const header = screen.getByText(headerText).closest("th") as Element;
 
-    fireEvent.click(header);
+      fireEvent.click(header);
 
-    expect(firstColumn(container)).toEqual(["Alice", "Bob"]);
-    expect(header.querySelector(".lucide-arrow-up")).not.toBeNull();
-    expect(container.querySelectorAll("thead svg.lucide-arrow-up")).toHaveLength(1);
-  });
+      expect(firstColumn(container)).toEqual(["Alice", "Bob"]);
+      expect(header.querySelector(".lucide-arrow-up")).not.toBeNull();
+      expect(container.querySelectorAll("thead svg.lucide-arrow-up")).toHaveLength(1);
+    },
+  );
 
   test("renders formatted Stage 1 + Stage 2 dates when both are set", () => {
     const row = makeProcedureRow({

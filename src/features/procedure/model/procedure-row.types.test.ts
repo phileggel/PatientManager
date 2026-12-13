@@ -15,14 +15,12 @@ describe("isBlockingStatus", () => {
     expect(isBlockingStatus(status)).toBe(true);
   });
 
-  it.each([
-    "CREATED",
-    "NONE",
-    "IMPORT_DIRECTLY_PAID",
-    "IMPORT_FUND_PAID",
-  ])("returns false for non-blocking status %s", (status) => {
-    expect(isBlockingStatus(status)).toBe(false);
-  });
+  it.each(["CREATED", "NONE", "IMPORT_DIRECTLY_PAID", "IMPORT_FUND_PAID"])(
+    "returns false for non-blocking status %s",
+    (status) => {
+      expect(isBlockingStatus(status)).toBe(false);
+    },
+  );
 
   it("returns false for null", () => {
     expect(isBlockingStatus(null)).toBe(false);
@@ -49,12 +47,14 @@ describe("canWriteOff", () => {
     );
   });
 
-  it.each([
-    "IMPORT_FUND_PAID",
-    "IMPORT_DIRECTLY_PAID",
-  ])("pro-s1 refuses %s paid in full", (status) => {
-    expect(canWriteOff(makeProcedureRow({ status, billedAmount: 50, paidAmount: 50 }))).toBe(false);
-  });
+  it.each(["IMPORT_FUND_PAID", "IMPORT_DIRECTLY_PAID"])(
+    "pro-s1 refuses %s paid in full",
+    (status) => {
+      expect(canWriteOff(makeProcedureRow({ status, billedAmount: 50, paidAmount: 50 }))).toBe(
+        false,
+      );
+    },
+  );
 
   it("refuses a row that awaits nothing or is already written off", () => {
     expect(
