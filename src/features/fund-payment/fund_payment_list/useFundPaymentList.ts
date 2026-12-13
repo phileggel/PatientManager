@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
+import { useBackendRead } from "@/infra/cache/useBackendRead";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { deleteFundPaymentGroup, readProceduresByIds } from "../gateway";
@@ -12,7 +13,7 @@ import { FundPaymentPresenter } from "../shared/presenter";
  * Hook for FundPaymentList component
  * - Reads groups from store
  * - Fetches the procedures referenced by group lines so the presenter can
- *   derive the care-period range cell (FPM-360)
+ *   derive the care-period range cell (FPM-360), again when a procedure changes
  * - Applies view-specific toRow() transformation
  * - Provides delete operation
  */
@@ -25,7 +26,7 @@ export function useFundPaymentList() {
   const [procedures, setProcedures] = useState<Procedure[]>([]);
 
   // String key (value-stable across re-renders that don't change procedure
-  // membership) so the effect doesn't re-fetch when a group's payment_date
+  // membership) so the list doesn't read again when a group's payment_date
   // changes without the procedure set itself changing.
   const procedureIdsKey = useMemo(() => {
     const set = new Set<string>();
@@ -33,26 +34,21 @@ export function useFundPaymentList() {
     return Array.from(set).toSorted().join(",");
   }, [groups]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const ids = procedureIdsKey ? procedureIdsKey.split(",") : [];
-    (async () => {
-      const result = await readProceduresByIds(ids);
-      if (cancelled) return;
-      if (result.success) {
-        setProcedures(result.data);
-      } else {
-        logger.error("[FundPaymentList] Failed to load procedures for care-period range", {
-          error: result.error,
-        });
-        setProcedures([]);
-        toastService.show("error", t("list.errors.procedures_fetch_failed"));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [procedureIdsKey, t]);
+  const read = useCallback(
+    () => readProceduresByIds(procedureIdsKey ? procedureIdsKey.split(",") : []),
+    [procedureIdsKey],
+  );
+  useBackendRead(read, "procedure_updated", (result, isRefresh) => {
+    if (result.success) {
+      setProcedures(result.data);
+      return;
+    }
+    logger.error("[FundPaymentList] Failed to load procedures for care-period range", {
+      error: result.error,
+    });
+    if (!isRefresh) setProcedures([]);
+    toastService.show("error", t("list.errors.procedures_fetch_failed"));
+  });
 
   const proceduresById = useMemo(() => new Map(procedures.map((p) => [p.id, p])), [procedures]);
 

@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCacheStore } from "@/infra/cache/store";
 import { makeFund } from "@/tests/fund.factory";
@@ -91,6 +91,50 @@ describe("useFundPaymentList", () => {
     const row = result.current.fundPaymentRows[0];
     expect(row?.procedureStartDate).toBeUndefined();
     expect(row?.procedureEndDate).toBeUndefined();
+  });
+
+  describe("#875: a procedure changes while the list is shown", () => {
+    const changed = () => act(async () => window.dispatchEvent(new Event("procedure_updated")));
+
+    async function listed() {
+      seedStore([
+        makeFundPaymentGroup({
+          id: "g-1",
+          fund_id: "fund-1",
+          lines: [{ id: "l1", fund_payment_group_id: "g-1", procedure_id: "p1" }],
+        }),
+      ]);
+      mockRead.mockResolvedValueOnce({
+        success: true,
+        data: [makeProcedure({ id: "p1", procedure_date: "2026-01-15" })],
+      });
+      const { result } = renderHook(() => useFundPaymentList());
+      const careStart = () => result.current.fundPaymentRows[0]?.procedureStartDate;
+      await waitFor(() => expect(careStart()).toBe("2026-01-15"));
+      return careStart;
+    }
+
+    it("its new date is in the care period", async () => {
+      const careStart = await listed();
+      mockRead.mockResolvedValueOnce({
+        success: true,
+        data: [makeProcedure({ id: "p1", procedure_date: "2026-03-02" })],
+      });
+
+      await changed();
+
+      expect(careStart()).toBe("2026-03-02");
+    });
+
+    it("a read that fails leaves the care period shown, and says so", async () => {
+      const careStart = await listed();
+      mockRead.mockResolvedValueOnce({ success: false, error: "boom" });
+
+      await changed();
+
+      expect(careStart()).toBe("2026-01-15");
+      expect(mockToast).toHaveBeenCalledWith("error", expect.any(String));
+    });
   });
 
   it("deleteGroup returns true and shows a success toast with the fund name", async () => {

@@ -12,7 +12,7 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 
 ## Data
 
-**F28** — The cache is the Zustand store of `src/infra/cache/`: `sync.ts` fills it at start and refreshes it on the backend's events. No server-state library (TanStack Query, SWR): one user, one process and an in-process backend leave nothing to revalidate. A widget's own runtime state stays with it (`ui/components/snackbar/`). A hook that starts with a `commands.*` call or a `listen()` wraps it in try/catch, logging through `@/infra/logger`, so that a test without the Tauri runtime leaks no rejection.
+**F28** — The cache is the Zustand store of `src/infra/cache/`: `sync.ts` fills it at start and refreshes it on the backend's events. No server-state library (TanStack Query, SWR): one user, one process and an in-process backend leave nothing to revalidate. A view's own read, outside the cache, uses `useBackendRead` (same folder); a form being filled in is the exception (FE-12). A widget's own runtime state stays with it (`ui/components/snackbar/`). A hook that starts with a `commands.*` call or a `listen()` wraps it in try/catch, logging through `@/infra/logger`, so that a test without the Tauri runtime leaks no rejection.
 
 **F20** — `listen()` races with the cleanup FE-14 asks for (React StrictMode runs an effect twice): guard it with a `cancelled` flag and, if the cleanup ran first, call at once the unlisten it resolves to.
 
