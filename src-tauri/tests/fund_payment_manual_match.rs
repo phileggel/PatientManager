@@ -780,16 +780,13 @@ async fn manual_edit_data_returns_current_and_available_for_fund() -> anyhow::Re
 async fn ref_240_manual_delete_of_a_refund_group_is_refused() -> anyhow::Result<()> {
     let ctx = build_ctx().await;
     let proc_id = create_procedure(&ctx, 56_000, ProcedureStatus::Created).await;
-    let refund_group = FundPaymentGroup::refund(
+    let group = FundPaymentGroup::refund(
         ctx.fund_id.clone(),
         NaiveDate::from_ymd_opt(2026, 10, 17).unwrap(),
         56_000,
         proc_id,
     )?;
-    let group = ctx
-        .fund_payment_service
-        .persist_refund_group(refund_group)
-        .await?;
+    SqliteFundPaymentRepository::insert_group_in(&mut *ctx.pool.acquire().await?, &group).await?;
 
     let result = ctx.orchestrator.delete_group_with_cleanup(&group.id).await;
 

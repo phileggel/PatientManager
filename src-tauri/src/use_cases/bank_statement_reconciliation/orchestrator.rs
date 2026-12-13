@@ -578,7 +578,6 @@ mod tests {
         mock.expect_delete_lines_by_group().returning(|_| Ok(()));
         mock.expect_delete_group().returning(|_| Ok(()));
         mock.expect_exists_group().returning(|_, _, _| Ok(false));
-        mock.expect_persist_group().returning(Ok);
         mock
     }
 
@@ -2575,7 +2574,7 @@ mod tests {
         );
     }
 
-    // ADR-002/003 — a failed born-group creation must fail the whole validate
+    // ADR-003 — a failed born-group creation must fail the whole validate
     // loudly. A swallowed failure here would leave no group at all while the
     // procedures stay Created — silent data loss, not merely an unlocked group.
     #[tokio::test]
@@ -2641,7 +2640,7 @@ mod tests {
 
         assert!(
             result.is_err(),
-            "a swallowed born-group creation failure must not report success (ADR-002/003)"
+            "a swallowed born-group creation failure must not report success (ADR-003)"
         );
     }
 

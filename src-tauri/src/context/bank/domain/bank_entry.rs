@@ -124,6 +124,23 @@ impl BankEntry {
         })
     }
 
+    /// REF-110 — the bank entry of a refund: the refunded amount, leaving one of
+    /// the user's accounts.
+    pub fn refund(
+        transfer_date: NaiveDate,
+        refunded_amount: i64,
+        transfer_type: BankEntryType,
+        bank_account: BankAccount,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            transfer_date,
+            amount: -refunded_amount,
+            transfer_type,
+            bank_account,
+        }
+    }
+
     /// Creates a BankEntry with an existing ID and validation.
     /// Does NOT generate a new ID.
     pub fn with_id(
@@ -217,6 +234,17 @@ mod tests {
             "Main Account".to_string(),
             None,
         )
+    }
+
+    #[test]
+    fn ref_110_a_refund_takes_the_refunded_amount_out_of_the_account() {
+        let date = NaiveDate::from_ymd_opt(2026, 2, 1).unwrap();
+
+        let entry = BankEntry::refund(date, 56_000, BankEntryType::PatientCheck, make_account());
+
+        assert_eq!(entry.amount, -56_000);
+        assert_eq!(entry.transfer_date, date);
+        assert!(entry.is_on_its_own_account(&make_account()));
     }
 
     #[test]

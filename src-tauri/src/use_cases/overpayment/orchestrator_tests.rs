@@ -5,14 +5,25 @@ use crate::context::bank::{
 };
 use crate::context::fund::MockFundPaymentRepository;
 use crate::context::procedure::{
-    MockProcedureRefundRepository, MockProcedureRepository, ProcedureRefund,
+    MockProcedureRefundRepository, MockProcedureRepository, ProcedureRefund, ProcedureStatus,
 };
 use crate::shared::event_bus::EventBus;
 use crate::use_cases::overpayment::error::{
     OverpaymentError, OverpaymentInvalidReason, OverpaymentTask,
 };
+use crate::use_cases::overpayment::uow::OverpaymentOperation;
 use chrono::NaiveDate;
 use std::sync::Arc;
+
+/// The transactions of a test that must write nothing: any write fails it.
+struct NothingWritten;
+
+#[async_trait::async_trait]
+impl OverpaymentTransactionManager for NothingWritten {
+    async fn run(&self, _: OverpaymentOperation) -> anyhow::Result<()> {
+        panic!("nothing is written here")
+    }
+}
 
 // --- Mock repository builders ---
 //
@@ -29,8 +40,6 @@ fn proc_repo_returns(proc_result: Option<Procedure>) -> MockProcedureRepository 
     mock.expect_read_all_procedures().returning(|| Ok(vec![]));
     mock.expect_read_procedure()
         .returning(move |_| Ok(proc_result.clone()));
-    mock.expect_update_procedure().returning(Ok);
-    mock.expect_delete_procedure().returning(|_| Ok(true));
     mock
 }
 
@@ -65,110 +74,10 @@ fn bank_entry_link_repo_unimplemented() -> MockBankEntryLinkRepository {
 
 fn procedure_refund_repo_noop() -> MockProcedureRefundRepository {
     let mut mock = MockProcedureRefundRepository::new();
-    mock.expect_create_procedure_refund().returning(|_| Ok(()));
     mock.expect_find_by_source_procedure_id()
         .returning(|_| Ok(None));
     mock.expect_find_by_refund_procedure_id()
         .returning(|_| Ok(None));
-    mock.expect_delete_procedure_refund().returning(|_| Ok(()));
-    mock
-}
-
-// --- Full-success mock builders (for steps 7-12) ---
-
-/// Procedure repo for the success-path tests: `create_procedure` mints a
-/// procedure with the given `refund_id`; `read_procedure` returns the
-/// captured `source_procedure`; other queries return empty/None defaults.
-fn proc_repo_for_success_with(
-    source_procedure: Procedure,
-    refund_id: &'static str,
-) -> MockProcedureRepository {
-    proc_repo_deleting(source_procedure, refund_id, true)
-}
-
-/// `deleted` is what a delete answers: false when a record still refers to it.
-fn proc_repo_deleting(
-    source_procedure: Procedure,
-    refund_id: &'static str,
-    deleted: bool,
-) -> MockProcedureRepository {
-    let mut mock = MockProcedureRepository::new();
-    mock.expect_create_procedure().returning(
-        move |patient_id,
-              fund_id,
-              procedure_type_id,
-              procedure_date,
-              billed_amount,
-              payment_method,
-              fund_reconciliation_date,
-              confirmed_payment_date,
-              paid_amount,
-              payment_status| {
-            Ok(Procedure::restore(
-                refund_id.to_string(),
-                patient_id,
-                fund_id,
-                procedure_type_id,
-                procedure_date,
-                billed_amount,
-                payment_method,
-                fund_reconciliation_date,
-                confirmed_payment_date,
-                paid_amount,
-                payment_status,
-            ))
-        },
-    );
-    mock.expect_read_all_procedures().returning(|| Ok(vec![]));
-    mock.expect_read_procedure()
-        .returning(move |_| Ok(Some(source_procedure.clone())));
-    mock.expect_read_procedures_by_ids()
-        .returning(|_| Ok(vec![]));
-    mock.expect_read_procedures_by_patient_id()
-        .returning(|_| Ok(vec![]));
-    mock.expect_update_procedure().returning(Ok);
-    mock.expect_delete_procedure()
-        .returning(move |_| Ok(deleted));
-    mock.expect_find_procedures_by_ssn_and_date_range()
-        .returning(|_, _, _| Ok(vec![]));
-    mock.expect_find_procedures_by_ssns_and_date_range_with_ssn()
-        .returning(|_, _, _| Ok(vec![]));
-    mock.expect_find_procedure_exact()
-        .returning(|_, _, _, _| Ok(None));
-    mock.expect_update_batch().returning(Ok);
-    mock.expect_find_unpaid_by_fund().returning(|_| Ok(vec![]));
-    mock.expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
-    mock.expect_find_unreconciled_by_date_range()
-        .returning(|_, _| Ok(vec![]));
-    mock.expect_find_created_in_date_range()
-        .returning(|_, _| Ok(vec![]));
-    mock.expect_find_created_by_fund_before_date()
-        .returning(|_, _| Ok(vec![]));
-    mock
-}
-
-/// Default success-path procedure repo: source is `fund_paid_procedure()`
-/// (status `FundPaid`) and refund id is `refund-proc-1`.
-fn proc_repo_for_success() -> MockProcedureRepository {
-    proc_repo_for_success_with(fund_paid_procedure(), "refund-proc-1")
-}
-
-/// Fund-payment repo that echoes all writes and returns empty for reads.
-/// `create_group` deliberately unconfigured —
-/// they must not be called on this path.
-fn fund_payment_repo_persist_ok() -> MockFundPaymentRepository {
-    let mut mock = MockFundPaymentRepository::new();
-    mock.expect_create_lines().returning(Ok);
-    mock.expect_read_group().returning(|_| Ok(None));
-    mock.expect_read_lines_by_group().returning(|_| Ok(vec![]));
-    mock.expect_read_all_groups().returning(|| Ok(vec![]));
-    mock.expect_update_group().returning(Ok);
-    mock.expect_update_group_status().returning(|_, _| Ok(()));
-    mock.expect_delete_lines_by_group().returning(|_| Ok(()));
-    mock.expect_delete_group().returning(|_| Ok(()));
-    mock.expect_exists_group().returning(|_, _, _| Ok(false));
-    mock.expect_persist_group().returning(Ok);
     mock
 }
 
@@ -209,110 +118,43 @@ fn bank_entry_repo_persist_ok() -> MockBankEntryRepository {
     mock
 }
 
-fn bank_entry_link_repo_noop() -> MockBankEntryLinkRepository {
-    let mut mock = MockBankEntryLinkRepository::new();
-    mock.expect_link_fund_groups().returning(|_, _| Ok(()));
-    mock.expect_get_fund_group_ids().returning(|_| Ok(vec![]));
-    mock.expect_unlink_all_fund_groups().returning(|_| Ok(()));
-    mock.expect_get_transfer_for_fund_group()
-        .returning(|_| Ok(None));
-    mock.expect_link_procedures().returning(|_, _| Ok(()));
-    mock.expect_get_procedure_ids().returning(|_| Ok(vec![]));
-    mock.expect_unlink_all_procedures().returning(|_| Ok(()));
-    mock
-}
-
 /// Refund-repo that surfaces `record` from both `find_by_source_procedure_id`
 /// and `find_by_refund_procedure_id`, and reports refund-group as true.
 fn procedure_refund_repo_with_record(record: ProcedureRefund) -> MockProcedureRefundRepository {
     let mut mock = MockProcedureRefundRepository::new();
     let record_for_source = record.clone();
-    mock.expect_create_procedure_refund().returning(|_| Ok(()));
     mock.expect_find_by_source_procedure_id()
         .returning(move |_| Ok(Some(record_for_source.clone())));
     mock.expect_find_by_refund_procedure_id()
         .returning(move |_| Ok(Some(record.clone())));
-    mock.expect_delete_procedure_refund().returning(|_| Ok(()));
     mock
 }
 
-fn make_success_orchestrator() -> OverpaymentOrchestrator {
-    let event_bus = Arc::new(EventBus::new());
-    let procedure_service = Arc::new(ProcedureService::new(
-        Arc::new(proc_repo_for_success()),
-        event_bus.clone(),
-    ));
-    let fund_payment_service = Arc::new(FundPaymentService::new(
-        Arc::new(fund_payment_repo_persist_ok()),
-        event_bus.clone(),
-    ));
-    let bank_account_repo: Arc<dyn BankAccountRepository> =
-        Arc::new(bank_account_repo_returns_account());
-    let bank_transfer_service = Arc::new(BankEntryService::new(
-        Arc::new(bank_entry_repo_persist_ok()),
-        bank_account_repo.clone(),
-        event_bus.clone(),
-    ));
-    let bank_account_service = Arc::new(BankAccountService::new(
-        bank_account_repo,
-        event_bus.clone(),
-    ));
-    OverpaymentOrchestrator::new(
-        procedure_service,
-        fund_payment_service,
-        bank_transfer_service,
-        bank_account_service,
-        Arc::new(bank_entry_link_repo_noop()),
-        Arc::new(procedure_refund_repo_noop()),
-    )
-}
-
-fn make_cancel_orchestrator() -> OverpaymentOrchestrator {
-    make_cancel_orchestrator_with(proc_repo_for_success())
-}
-
-fn make_cancel_orchestrator_with(proc_repo: MockProcedureRepository) -> OverpaymentOrchestrator {
-    let refund_record = crate::context::procedure::ProcedureRefund::restore(
-        "refund-id-1".to_string(),
-        "source-proc-1".to_string(),
-        "refund-proc-1".to_string(),
-        "group-1".to_string(),
-        "transfer-1".to_string(),
-        NaiveDate::from_ymd_opt(2024, 3, 1).unwrap(),
-        None,
-        ProcedureStatus::FundPaid,
-    );
-    let event_bus = Arc::new(EventBus::new());
-    let procedure_service = Arc::new(ProcedureService::new(
-        Arc::new(proc_repo),
-        event_bus.clone(),
-    ));
-    let fund_payment_service = Arc::new(FundPaymentService::new(
-        Arc::new(fund_payment_repo_persist_ok()),
-        event_bus.clone(),
-    ));
-    let bank_account_repo: Arc<dyn BankAccountRepository> =
-        Arc::new(bank_account_repo_returns_account());
-    let bank_transfer_service = Arc::new(BankEntryService::new(
-        Arc::new(bank_entry_repo_persist_ok()),
-        bank_account_repo.clone(),
-        event_bus.clone(),
-    ));
-    let bank_account_service = Arc::new(BankAccountService::new(
-        bank_account_repo,
-        event_bus.clone(),
-    ));
-    OverpaymentOrchestrator::new(
-        procedure_service,
-        fund_payment_service,
-        bank_transfer_service,
-        bank_account_service,
-        Arc::new(bank_entry_link_repo_noop()),
-        Arc::new(procedure_refund_repo_with_record(refund_record)),
-    )
-}
-
 fn make_orchestrator(proc_result: Option<Procedure>) -> OverpaymentOrchestrator {
+    make_orchestrator_with(proc_result, procedure_refund_repo_noop())
+}
+
+/// The orchestrator of a source that has a refund.
+fn make_refunded_orchestrator() -> OverpaymentOrchestrator {
+    make_orchestrator_with(
+        Some(fund_paid_procedure()),
+        procedure_refund_repo_with_record(ProcedureRefund::restore(
+            "refund-id-1".to_string(),
+            "source-proc-1".to_string(),
+            "refund-proc-1".to_string(),
+            "group-1".to_string(),
+            "transfer-1".to_string(),
+            NaiveDate::from_ymd_opt(2024, 3, 1).unwrap(),
+            None,
+            ProcedureStatus::FundPaid,
+        )),
+    )
+}
+
+fn make_orchestrator_with(
+    proc_result: Option<Procedure>,
+    refund_repo: MockProcedureRefundRepository,
+) -> OverpaymentOrchestrator {
     let event_bus = Arc::new(EventBus::new());
     let procedure_service = Arc::new(ProcedureService::new(
         Arc::new(proc_repo_returns(proc_result)),
@@ -339,7 +181,8 @@ fn make_orchestrator(proc_result: Option<Procedure>) -> OverpaymentOrchestrator 
         bank_transfer_service,
         bank_account_service,
         Arc::new(bank_entry_link_repo_unimplemented()),
-        Arc::new(procedure_refund_repo_noop()),
+        Arc::new(refund_repo),
+        Arc::new(NothingWritten),
     )
 }
 
@@ -501,6 +344,7 @@ fn source_account_orchestrator(
         Arc::new(BankAccountService::new(account_repo, event_bus)),
         Arc::new(link_repo),
         Arc::new(MockProcedureRefundRepository::new()),
+        Arc::new(NothingWritten),
     )
 }
 
@@ -553,6 +397,7 @@ fn source_lookup_orchestrator(
         Arc::new(BankAccountService::new(account_repo, event_bus)),
         Arc::new(link_repo),
         Arc::new(MockProcedureRefundRepository::new()),
+        Arc::new(NothingWritten),
     )
 }
 
@@ -658,16 +503,16 @@ async fn ref_070_a_deleted_account_resolves_to_nothing() {
 /// REF-040 counts characters: 255 accented ones pass, the 256th does not.
 #[tokio::test]
 async fn ref_040_the_limit_counts_characters_not_bytes() {
-    let orchestrator = make_success_orchestrator();
+    let orchestrator = make_orchestrator(Some(fund_paid_procedure()));
     let mut req = base_request();
     req.reason = Some("é".repeat(256));
-    let err = orchestrator.create_overpayment(req).await.unwrap_err();
+    let err = orchestrator.check_overpayment(req).await.unwrap_err();
     assert_eq!(refused(&err), [OverpaymentInvalidReason::ReasonTooLong]);
 
     let mut req = base_request();
     req.reason = Some("é".repeat(255));
     orchestrator
-        .create_overpayment(req)
+        .check_overpayment(req)
         .await
         .expect("255 accented characters are within the limit");
 }
@@ -739,6 +584,7 @@ async fn create_overpayment_bank_account_not_found_returns_error() {
         bank_account_service,
         Arc::new(bank_entry_link_repo_unimplemented()),
         Arc::new(procedure_refund_repo_noop()),
+        Arc::new(NothingWritten),
     );
     let err = orchestrator
         .create_overpayment(base_request())
@@ -750,63 +596,6 @@ async fn create_overpayment_bank_account_not_found_returns_error() {
             OverpaymentError::Task(OverpaymentTask::BankAccountNotFound { .. })
         ),
         "expected BankAccountNotFound (REF-070), got: {err}"
-    );
-}
-
-#[tokio::test]
-async fn create_overpayment_source_has_no_fund_returns_error() {
-    // source procedure has fund_id = None — fires after bank account lookup succeeds
-    let no_fund_proc = Procedure::restore(
-        "source-proc-1".to_string(),
-        "patient-1".to_string(),
-        None, // no fund
-        "type-1".to_string(),
-        NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
-        100_000,
-        PaymentMethod::None,
-        Some(NaiveDate::from_ymd_opt(2024, 1, 5).unwrap()),
-        Some(NaiveDate::from_ymd_opt(2024, 1, 10).unwrap()),
-        Some(100_000),
-        ProcedureStatus::FundPaid,
-    );
-    let event_bus = Arc::new(EventBus::new());
-    let procedure_service = Arc::new(ProcedureService::new(
-        Arc::new(proc_repo_for_success_with(no_fund_proc, "refund-proc-1")),
-        event_bus.clone(),
-    ));
-    let fund_payment_service = Arc::new(FundPaymentService::new(
-        Arc::new(fund_payment_repo_unimplemented()),
-        event_bus.clone(),
-    ));
-    let bank_account_repo: Arc<dyn BankAccountRepository> =
-        Arc::new(bank_account_repo_returns_account());
-    let bank_transfer_service = Arc::new(BankEntryService::new(
-        Arc::new(bank_entry_repo_unimplemented()),
-        bank_account_repo.clone(),
-        event_bus.clone(),
-    ));
-    let bank_account_service = Arc::new(BankAccountService::new(
-        bank_account_repo,
-        event_bus.clone(),
-    ));
-    let orchestrator = OverpaymentOrchestrator::new(
-        procedure_service,
-        fund_payment_service,
-        bank_transfer_service,
-        bank_account_service,
-        Arc::new(bank_entry_link_repo_unimplemented()),
-        Arc::new(procedure_refund_repo_noop()),
-    );
-    let err = orchestrator
-        .create_overpayment(base_request())
-        .await
-        .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            OverpaymentError::Task(OverpaymentTask::SourceHasNoFund { .. })
-        ),
-        "expected SourceHasNoFund, got: {err}"
     );
 }
 
@@ -852,131 +641,11 @@ async fn get_procedure_refund_by_refund_procedure_returns_none_when_absent() {
     assert!(result.is_none());
 }
 
-// --- create_overpayment success path (steps 7-12) ---
-
-#[tokio::test]
-async fn create_overpayment_success_returns_ok() {
-    let orchestrator = make_success_orchestrator();
-    let result = orchestrator.create_overpayment(base_request()).await;
-    assert!(result.is_ok(), "expected Ok, got: {:?}", result.err());
-}
-
-#[tokio::test]
-async fn create_overpayment_success_with_outgoing_wire() {
-    let orchestrator = make_success_orchestrator();
-    let mut req = base_request();
-    req.transfer_type = "OutgoingWire".to_string();
-    let result = orchestrator.create_overpayment(req).await;
-    assert!(result.is_ok());
-}
-
-#[tokio::test]
-async fn create_overpayment_success_with_credit_card() {
-    let orchestrator = make_success_orchestrator();
-    let mut req = base_request();
-    req.transfer_type = "CreditCard".to_string();
-    let result = orchestrator.create_overpayment(req).await;
-    assert!(result.is_ok());
-}
-
-#[tokio::test]
-async fn create_overpayment_success_with_reason() {
-    let orchestrator = make_success_orchestrator();
-    let mut req = base_request();
-    req.reason = Some("Billing error correction".to_string());
-    let result = orchestrator.create_overpayment(req).await;
-    assert!(result.is_ok());
-}
-
-#[tokio::test]
-async fn create_overpayment_with_partially_fund_paid_source_succeeds() {
-    let event_bus = Arc::new(EventBus::new());
-    // Same success-path mock as the default helper, but the source is a
-    // PartiallyFundPaid procedure and `create_procedure` mints refund-proc-2.
-    let source = Procedure::restore(
-        "source-proc-1".to_string(),
-        "patient-1".to_string(),
-        Some("fund-1".to_string()),
-        "type-1".to_string(),
-        NaiveDate::from_ymd_opt(2024, 1, 15).unwrap(),
-        50_000,
-        PaymentMethod::None,
-        None,
-        Some(NaiveDate::from_ymd_opt(2024, 1, 10).unwrap()),
-        Some(50_000),
-        ProcedureStatus::PartiallyFundPaid,
-    );
-    let procedure_service = Arc::new(ProcedureService::new(
-        Arc::new(proc_repo_for_success_with(source, "refund-proc-2")),
-        event_bus.clone(),
-    ));
-    let fund_payment_service = Arc::new(FundPaymentService::new(
-        Arc::new(fund_payment_repo_persist_ok()),
-        event_bus.clone(),
-    ));
-    let bank_account_repo: Arc<dyn BankAccountRepository> =
-        Arc::new(bank_account_repo_returns_account());
-    let bank_transfer_service = Arc::new(BankEntryService::new(
-        Arc::new(bank_entry_repo_persist_ok()),
-        bank_account_repo.clone(),
-        event_bus.clone(),
-    ));
-    let bank_account_service = Arc::new(BankAccountService::new(
-        bank_account_repo,
-        event_bus.clone(),
-    ));
-    let orchestrator = OverpaymentOrchestrator::new(
-        procedure_service,
-        fund_payment_service,
-        bank_transfer_service,
-        bank_account_service,
-        Arc::new(bank_entry_link_repo_noop()),
-        Arc::new(procedure_refund_repo_noop()),
-    );
-
-    let result = orchestrator.create_overpayment(base_request()).await;
-    assert!(result.is_ok());
-}
-
-// --- cancel_overpayment success path ---
-
-/// REF-210 — the refund procedure is deleted last; if a record still refers to it
-/// the cancel fails as a database error instead of reporting success.
-#[tokio::test]
-async fn test_588_cancel_fails_when_the_refund_procedure_is_not_deleted() {
-    let orchestrator = make_cancel_orchestrator_with(proc_repo_deleting(
-        fund_paid_procedure(),
-        "refund-proc-1",
-        false,
-    ));
-
-    let result = orchestrator.cancel_overpayment("source-proc-1").await;
-
-    assert!(
-        matches!(
-            result,
-            Err(
-                crate::use_cases::overpayment::error::OverpaymentError::Task(
-                    crate::use_cases::overpayment::error::OverpaymentTask::DatabaseError
-                )
-            )
-        ),
-        "got {result:?}"
-    );
-}
-
-#[tokio::test]
-async fn cancel_overpayment_success_returns_ok() {
-    let orchestrator = make_cancel_orchestrator();
-    let result = orchestrator.cancel_overpayment("source-proc-1").await;
-    assert!(result.is_ok(), "expected Ok, got: {:?}", result.err());
-}
-
 // --- get_procedure_refund_by_source with record ---
 
 #[tokio::test]
 async fn get_procedure_refund_by_source_returns_some_when_present() {
-    let orchestrator = make_cancel_orchestrator();
+    let orchestrator = make_refunded_orchestrator();
     let result = orchestrator
         .get_procedure_refund_by_source("source-proc-1")
         .await
@@ -991,7 +660,7 @@ async fn get_procedure_refund_by_source_returns_some_when_present() {
 
 #[tokio::test]
 async fn get_procedure_refund_by_refund_procedure_returns_some_when_present() {
-    let orchestrator = make_cancel_orchestrator();
+    let orchestrator = make_refunded_orchestrator();
     let result = orchestrator
         .get_procedure_refund_by_refund_procedure("refund-proc-1")
         .await

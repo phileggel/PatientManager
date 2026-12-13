@@ -317,26 +317,6 @@ impl FundPaymentService {
             .publish::<FundPaymentGroupUpdated>(FundPaymentGroupUpdated);
     }
 
-    /// Persist a fully-constructed FundPaymentGroup directly, preserving status and amount.
-    /// Used for overpayment refund groups (BankPaid status + negative total_amount, REF-100).
-    pub async fn persist_refund_group(
-        &self,
-        group: FundPaymentGroup,
-    ) -> Result<FundPaymentGroup, FundError> {
-        let result = self.repository.persist_group(group).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "persist_refund_group: repository failed");
-            FundError::DatabaseError
-        })?;
-
-        let _ = self
-            .event_bus
-            .publish::<crate::shared::event_bus::FundPaymentGroupUpdated>(
-                crate::shared::event_bus::FundPaymentGroupUpdated,
-            );
-
-        Ok(result)
-    }
-
     /// Delete fund payment group
     pub async fn delete_group(&self, group_id: String) -> Result<(), FundError> {
         tracing::info!(target: BACKEND, group_id = %group_id, "Deleting fund payment group");
@@ -546,7 +526,6 @@ mod tests {
         mock.expect_delete_group().returning(|_| Ok(()));
         mock.expect_exists_group().returning(|_, _, _| Ok(false));
         mock.expect_update_group_status().returning(|_, _| Ok(()));
-        mock.expect_persist_group().returning(Ok);
         mock
     }
 
@@ -713,42 +692,6 @@ mod tests {
         let service = FundPaymentService::new(Arc::new(mock), Arc::new(EventBus::new()));
         let result = service.read_lines_by_group("group-1").await.unwrap();
         assert!(result.is_empty());
-    }
-
-    #[tokio::test]
-    async fn fund_payment_service_persist_refund_group_delegates() {
-        let service =
-            FundPaymentService::new(Arc::new(make_payment_repo_ok()), Arc::new(EventBus::new()));
-        let group = FundPaymentGroup::restore(
-            "g1".into(),
-            "fund-1".into(),
-            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-            10000,
-            vec![],
-            FundPaymentGroupStatus::BankPaid,
-            crate::context::fund::GroupOrigin::Refund,
-        );
-        let result = service.persist_refund_group(group).await.unwrap();
-        assert_eq!(result.fund_id, "fund-1");
-    }
-
-    #[tokio::test]
-    async fn fund_payment_service_persist_refund_group_db_error_returns_database_error() {
-        let mut mock = MockFundPaymentRepository::new();
-        mock.expect_persist_group()
-            .returning(|_| Err(anyhow!("Mock repository error")));
-        let service = FundPaymentService::new(Arc::new(mock), Arc::new(EventBus::new()));
-        let group = FundPaymentGroup::restore(
-            "g1".into(),
-            "fund-1".into(),
-            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-            10000,
-            vec![],
-            FundPaymentGroupStatus::BankPaid,
-            crate::context::fund::GroupOrigin::Refund,
-        );
-        let result = service.persist_refund_group(group).await;
-        assert!(matches!(result, Err(FundError::DatabaseError)));
     }
 
     #[tokio::test]

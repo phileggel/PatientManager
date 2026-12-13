@@ -318,18 +318,20 @@ impl SqliteFundPaymentRepository {
         conn: &mut sqlx::SqliteConnection,
         group: &FundPaymentGroup,
     ) -> anyhow::Result<()> {
+        let status_str = group_status_to_str(group.status);
         let origin_str = group_origin_to_str(group.origin);
         sqlx::query!(
             r#"
                 INSERT INTO fund_payment_group (
                     id, fund_id, payment_date, total_amount, status, origin
                 )
-                VALUES ($1, $2, $3, $4, 'ACTIVE', $5)
+                VALUES ($1, $2, $3, $4, $5, $6)
                 "#,
             group.id,
             group.fund_id,
             group.payment_date,
             group.total_amount,
+            status_str,
             origin_str,
         )
         .execute(&mut *conn)
@@ -352,6 +354,40 @@ impl SqliteFundPaymentRepository {
             .await
             .context("Failed to insert fund payment line")?;
         }
+
+        Ok(())
+    }
+
+    /// Delete a group's lines on a connection the caller owns (ADR-003).
+    pub(crate) async fn delete_lines_in(
+        conn: &mut sqlx::SqliteConnection,
+        group_id: &str,
+    ) -> anyhow::Result<()> {
+        tracing::trace!(target: BACKEND, group_id = %group_id, "Deleting fund payment lines");
+
+        sqlx::query!(
+            "DELETE FROM fund_payment_line WHERE fund_payment_group_id = ?",
+            group_id
+        )
+        .execute(conn)
+        .await
+        .context("Failed to delete fund payment lines")?;
+
+        Ok(())
+    }
+
+    /// Delete a group, its lines gone already, on a connection the caller owns
+    /// (ADR-003).
+    pub(crate) async fn delete_group_in(
+        conn: &mut sqlx::SqliteConnection,
+        group_id: &str,
+    ) -> anyhow::Result<()> {
+        tracing::trace!(target: BACKEND, group_id = %group_id, "Deleting fund payment group");
+
+        sqlx::query!(r#"DELETE FROM fund_payment_group WHERE id = ?"#, group_id)
+            .execute(conn)
+            .await
+            .with_context(|| format!("Failed to delete fund payment group {}", group_id))?;
 
         Ok(())
     }
@@ -640,28 +676,11 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
     }
 
     async fn delete_lines_by_group(&self, group_id: &str) -> anyhow::Result<()> {
-        tracing::trace!(target: BACKEND, group_id = %group_id, "Deleting fund payment lines");
-
-        sqlx::query!(
-            "DELETE FROM fund_payment_line WHERE fund_payment_group_id = ?",
-            group_id
-        )
-        .execute(&self.pool)
-        .await
-        .with_context(|| "Failed to delete fund payment lines")?;
-
-        Ok(())
+        Self::delete_lines_in(&mut *self.pool.acquire().await?, group_id).await
     }
 
     async fn delete_group(&self, group_id: &str) -> anyhow::Result<()> {
-        tracing::trace!(target: BACKEND, group_id = %group_id, "Deleting fund payment group");
-
-        sqlx::query!(r#"DELETE FROM fund_payment_group WHERE id = ?"#, group_id)
-            .execute(&self.pool)
-            .await
-            .with_context(|| format!("Failed to delete fund payment group {}", group_id))?;
-
-        Ok(())
+        Self::delete_group_in(&mut *self.pool.acquire().await?, group_id).await
     }
 
     async fn exists_group(
@@ -684,68 +703,6 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
         .await?;
 
         Ok(count > 0)
-    }
-
-    /// Persist a fully-constructed FundPaymentGroup with its lines, preserving status/is_locked.
-    /// Used for overpayment refund groups (BankPaid status + negative amount, REF-100).
-    async fn persist_group(&self, group: FundPaymentGroup) -> anyhow::Result<FundPaymentGroup> {
-        let payment_date_str = group.payment_date.format("%Y-%m-%d").to_string();
-        let status_str = group_status_to_str(group.status);
-        let origin_str = group_origin_to_str(group.origin);
-
-        tracing::info!(
-            target: BACKEND,
-            group_id = %group.id,
-            fund_id = %group.fund_id,
-            status = %status_str,
-            line_count = group.lines.len(),
-            "Persisting fund payment group (bypass validation)"
-        );
-
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .context("Failed to begin transaction")?;
-
-        sqlx::query!(
-            r#"
-            INSERT INTO fund_payment_group (
-                id, fund_id, payment_date, total_amount, status, origin
-            )
-            VALUES ($1, $2, $3, $4, $5, $6)
-            "#,
-            group.id,
-            group.fund_id,
-            payment_date_str,
-            group.total_amount,
-            status_str,
-            origin_str,
-        )
-        .execute(&mut *tx)
-        .await
-        .context("Failed to insert fund payment group")?;
-
-        for line in &group.lines {
-            sqlx::query!(
-                r#"
-                INSERT INTO fund_payment_line (
-                    id, fund_payment_group_id, procedure_id
-                )
-                VALUES ($1, $2, $3)
-                "#,
-                line.id,
-                line.fund_payment_group_id,
-                line.procedure_id,
-            )
-            .execute(&mut *tx)
-            .await
-            .context("Failed to insert fund payment line")?;
-        }
-
-        tx.commit().await.context("Failed to commit transaction")?;
-
-        Ok(group)
     }
 }
 
@@ -1044,7 +1001,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn persist_group_stores_bank_paid_status_and_origin() {
+    async fn insert_group_in_stores_bank_paid_status_and_origin() {
         let (fund_repo, payment_repo) = setup_payment_repos().await;
         let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
 
@@ -1058,8 +1015,12 @@ mod tests {
             GroupOrigin::Refund,
         );
 
-        let stored = payment_repo.persist_group(group).await.unwrap();
-        let read = payment_repo.read_group(&stored.id).await.unwrap().unwrap();
+        let mut conn = payment_repo.pool.acquire().await.unwrap();
+        SqliteFundPaymentRepository::insert_group_in(&mut conn, &group)
+            .await
+            .unwrap();
+        drop(conn);
+        let read = payment_repo.read_group(&group.id).await.unwrap().unwrap();
         assert_eq!(read.status, FundPaymentGroupStatus::BankPaid);
         assert!(read.is_locked);
         assert_eq!(read.origin, GroupOrigin::Refund);
