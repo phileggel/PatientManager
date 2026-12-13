@@ -25,6 +25,11 @@ use patient_manager_app::{
     },
     shared::event_bus::{BankEntryUpdated, EventBus, FundPaymentGroupUpdated, ProcedureUpdated},
     shared::uow::SqlxTransactionManager,
+    use_cases::bank_manual_match::BankManualMatchOrchestrator,
+    use_cases::fund_payment_manual_management::{
+        FundPaymentManualManagementError, FundPaymentManualManagementOrchestrator,
+        FundPaymentManualManagementTask,
+    },
     use_cases::overpayment::{
         error::{OverpaymentInvalidReason, OverpaymentTask},
         CreateOverpaymentRequest, OverpaymentError, OverpaymentOrchestrator,
@@ -38,6 +43,8 @@ const BILLED: i64 = 56_000;
 struct Ctx {
     orchestrator: OverpaymentOrchestrator,
     procedure_orchestration: ProcedureOrchestrationService,
+    payments: FundPaymentManualManagementOrchestrator,
+    wires: BankManualMatchOrchestrator,
     procedure_service: Arc<ProcedureService>,
     procedure_type_service: Arc<ProcedureTypeService>,
     fund_payment_service: Arc<FundPaymentService>,
@@ -116,6 +123,19 @@ async fn build_ctx_paid_as(status: &str) -> Ctx {
         Arc::new(SqlxTransactionManager::new(pool.clone())),
     );
 
+    let payments = FundPaymentManualManagementOrchestrator::new(
+        procedure_service.clone(),
+        fund_payment_service.clone(),
+        bus.clone(),
+    );
+    let wires = BankManualMatchOrchestrator::new(
+        bank_entry_service.clone(),
+        link_repo.clone(),
+        fund_payment_service.clone(),
+        procedure_service.clone(),
+        Arc::new(SqlxTransactionManager::new(pool.clone())),
+    );
+
     let patient = patient_service
         .create_patient(Some("Jeanne EXEMPLE".to_string()), None)
         .await
@@ -158,6 +178,8 @@ async fn build_ctx_paid_as(status: &str) -> Ctx {
     Ctx {
         orchestrator,
         procedure_orchestration,
+        payments,
+        wires,
         procedure_service,
         procedure_type_service,
         fund_payment_service,
@@ -911,4 +933,328 @@ async fn ref_170_a_type_that_does_not_reach_the_refund_changes_nothing() -> anyh
     assert!(result.is_err(), "{result:?}");
     assert_eq!(stored(&ctx).await?, before);
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// REF-S6 to REF-S9 (#896) — the refund follows what the fund really paid
+// ---------------------------------------------------------------------------
+
+/// The source in an announced payment settled by a wire: the ids of both.
+async fn paid_by_a_wire(ctx: &Ctx) -> anyhow::Result<(String, String)> {
+    sqlx::query(r#"UPDATE "procedure" SET payment_status = 'CREATED' WHERE id = ?"#)
+        .bind(&ctx.source_id)
+        .execute(&ctx.pool)
+        .await?;
+    let group = ctx
+        .payments
+        .create_group(
+            ctx.fund_id.clone(),
+            "2026-01-18".to_string(),
+            vec![ctx.source_id.clone()],
+        )
+        .await?;
+    let wire = ctx
+        .wires
+        .create_fund_transfer(
+            ctx.account_id.clone(),
+            "2026-01-20".to_string(),
+            vec![group.id.clone()],
+        )
+        .await?;
+    Ok((group.id, wire.transfer_id))
+}
+
+/// The source as an import stored it: 50,00 € billed, `received` paid by the fund.
+async fn imported_with(ctx: &Ctx, received: Option<i64>) -> anyhow::Result<()> {
+    sqlx::query(
+        r#"UPDATE "procedure" SET payment_status = 'IMPORT_FUND_PAYED', billed_amount = 50000,
+           paid_amount = ? WHERE id = ?"#,
+    )
+    .bind(received)
+    .bind(&ctx.source_id)
+    .execute(&ctx.pool)
+    .await?;
+    Ok(())
+}
+
+async fn source_of(ctx: &Ctx) -> anyhow::Result<Procedure> {
+    let source = ctx.procedure_service.read_procedure(&ctx.source_id).await?;
+    Ok(source.expect("the source procedure"))
+}
+
+/// REF-S6 — Once its wire is deleted, the payment of a refunded procedure is
+/// neither deleted nor edited: the refund is cancelled first.
+#[tokio::test]
+async fn ref_s6_the_payment_of_a_refunded_procedure_is_kept() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group_id, wire_id) = paid_by_a_wire(&ctx).await?;
+    create_paid_by(&ctx, "CreditCard").await;
+    ctx.wires.delete_fund_transfer(wire_id).await?;
+    let before = stored(&ctx).await?;
+
+    let deletion = ctx.payments.delete_group_with_cleanup(&group_id).await;
+    let edit = ctx
+        .payments
+        .update_group(
+            group_id,
+            "2026-01-19".to_string(),
+            vec![ctx.source_id.clone()],
+        )
+        .await
+        .map(|_| ());
+
+    for refused in [deletion, edit] {
+        assert!(
+            matches!(
+                refused,
+                Err(FundPaymentManualManagementError::Task(
+                    FundPaymentManualManagementTask::GroupHoldsRefund
+                ))
+            ),
+            "{refused:?}"
+        );
+    }
+    assert_eq!(stored(&ctx).await?, before);
+    Ok(())
+}
+
+/// REF-S7 — An imported procedure paid in part is refunded what was received.
+#[tokio::test]
+async fn ref_s7_a_refund_takes_back_the_amount_received() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    imported_with(&ctx, Some(30_000)).await?;
+    let shown = ctx.orchestrator.get_refund_source(&ctx.source_id).await?;
+    assert_eq!(shown.refund_amount, 30_000);
+
+    create_paid_by(&ctx, "CreditCard").await;
+
+    let record = ctx
+        .refund_repo
+        .find_by_source_procedure_id(&ctx.source_id)
+        .await?
+        .expect("a refund record");
+    let refund = ctx
+        .procedure_service
+        .read_procedure(&record.refund_procedure_id)
+        .await?
+        .expect("the refund procedure");
+    let group = ctx
+        .fund_payment_service
+        .read_group(&record.refund_fund_payment_group_id)
+        .await?
+        .expect("the refund's payment");
+    let entry = ctx
+        .bank_entry_service
+        .read_transfer(&record.refund_bank_transfer_id)
+        .await?
+        .expect("the refund's bank entry");
+    assert_eq!(
+        source_of(&ctx).await?.payment_status,
+        ProcedureStatus::Overpaid
+    );
+    assert_eq!(
+        [
+            refund.billed_amount,
+            refund.paid_amount.unwrap_or(0),
+            group.total_amount,
+            entry.amount
+        ],
+        [-30_000; 4]
+    );
+    Ok(())
+}
+
+/// REF-010 — Nothing received, nothing to refund.
+#[tokio::test]
+async fn ref_010_a_source_with_nothing_received_is_refused() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    imported_with(&ctx, Some(0)).await?;
+    let before = stored(&ctx).await?;
+
+    let result = ctx
+        .orchestrator
+        .create_overpayment(request(&ctx, "2026-02-01", "Check", &ctx.account_id))
+        .await;
+
+    assert!(
+        matches!(
+            result,
+            Err(OverpaymentError::Task(OverpaymentTask::SourceNotRefundable))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(stored(&ctx).await?, before);
+    Ok(())
+}
+
+/// REF-S8 — A refund cancelled once the wire is deleted leaves the procedure
+/// reconciled, not paid.
+#[tokio::test]
+async fn ref_s8_a_source_whose_wire_is_gone_is_no_longer_paid() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (_, wire_id) = paid_by_a_wire(&ctx).await?;
+    create_paid_by(&ctx, "CreditCard").await;
+    ctx.wires.delete_fund_transfer(wire_id).await?;
+
+    ctx.orchestrator.cancel_overpayment(&ctx.source_id).await?;
+
+    let source = source_of(&ctx).await?;
+    assert_eq!(source.payment_status, ProcedureStatus::Reconciled);
+    assert_eq!(source.payment_method, PaymentMethod::None);
+    assert_eq!(source.confirmed_payment_date, None);
+    assert_eq!(source.paid_amount, Some(BILLED));
+    Ok(())
+}
+
+/// REF-259 — A wire whose date was edited since gives the source that date; one
+/// left alone gives it back as it was.
+#[tokio::test]
+async fn ref_259_the_source_takes_the_date_its_wire_has_now() -> anyhow::Result<()> {
+    for edited_to in [None, NaiveDate::from_ymd_opt(2026, 1, 25)] {
+        let ctx = build_ctx().await;
+        let (group_id, wire_id) = paid_by_a_wire(&ctx).await?;
+        let paid = source_of(&ctx).await?;
+        create_paid_by(&ctx, "CreditCard").await;
+        if let Some(date) = edited_to {
+            ctx.wires
+                .update_fund_transfer(wire_id, date.to_string(), vec![group_id])
+                .await?;
+        }
+
+        ctx.orchestrator.cancel_overpayment(&ctx.source_id).await?;
+
+        let expected = match edited_to {
+            None => paid,
+            date => paid.with_confirmed_payment_date(date),
+        };
+        assert_eq!(source_of(&ctx).await?, expected);
+    }
+    Ok(())
+}
+
+/// REF-259 — Paid in part, then its wire deleted: reconciled in part, the amount
+/// received kept.
+#[tokio::test]
+async fn ref_259_a_source_paid_in_part_is_reconciled_in_part() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (_, wire_id) = paid_by_a_wire(&ctx).await?;
+    sqlx::query(
+        r#"UPDATE "procedure" SET payment_status = 'PARTIALLY_FUND_PAYED', paid_amount = 30000
+           WHERE id = ?"#,
+    )
+    .bind(&ctx.source_id)
+    .execute(&ctx.pool)
+    .await?;
+    create_paid_by(&ctx, "CreditCard").await;
+    ctx.wires.delete_fund_transfer(wire_id).await?;
+
+    ctx.orchestrator.cancel_overpayment(&ctx.source_id).await?;
+
+    let source = source_of(&ctx).await?;
+    assert_eq!(source.payment_status, ProcedureStatus::PartiallyReconciled);
+    assert_eq!(source.confirmed_payment_date, None);
+    assert_eq!(source.paid_amount, Some(30_000));
+    Ok(())
+}
+
+/// REF-259 — Its payment taken off the wire: no wire pays the source any more.
+#[tokio::test]
+async fn ref_259_a_source_whose_payment_left_the_wire_is_no_longer_paid() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (_, wire_id) = paid_by_a_wire(&ctx).await?;
+    create_paid_by(&ctx, "CreditCard").await;
+    let source = source_of(&ctx).await?;
+    let other = ctx
+        .procedure_service
+        .create_procedure(
+            source.patient_id,
+            source.fund_id,
+            source.procedure_type_id,
+            source.procedure_date,
+            BILLED,
+            PaymentMethod::None,
+            None,
+            None,
+            None,
+            ProcedureStatus::Created,
+        )
+        .await?;
+    let other_group = ctx
+        .payments
+        .create_group(
+            ctx.fund_id.clone(),
+            "2026-01-18".to_string(),
+            vec![other.id],
+        )
+        .await?;
+    ctx.wires
+        .update_fund_transfer(wire_id, "2026-01-20".to_string(), vec![other_group.id])
+        .await?;
+
+    ctx.orchestrator.cancel_overpayment(&ctx.source_id).await?;
+
+    let source = source_of(&ctx).await?;
+    assert_eq!(source.payment_status, ProcedureStatus::Reconciled);
+    assert_eq!(source.confirmed_payment_date, None);
+    Ok(())
+}
+
+/// REF-259 — Its wire deleted, then recorded again: paid on the new wire's date.
+#[tokio::test]
+async fn ref_259_a_source_whose_wire_is_recorded_again_is_paid_by_it() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group_id, wire_id) = paid_by_a_wire(&ctx).await?;
+    create_paid_by(&ctx, "CreditCard").await;
+    ctx.wires.delete_fund_transfer(wire_id).await?;
+    ctx.wires
+        .create_fund_transfer(
+            ctx.account_id.clone(),
+            "2026-01-28".to_string(),
+            vec![group_id],
+        )
+        .await?;
+
+    ctx.orchestrator.cancel_overpayment(&ctx.source_id).await?;
+
+    let source = source_of(&ctx).await?;
+    assert_eq!(source.payment_status, ProcedureStatus::FundPaid);
+    assert_eq!(
+        source.confirmed_payment_date,
+        NaiveDate::from_ymd_opt(2026, 1, 28)
+    );
+    Ok(())
+}
+
+/// REF-S9 — The refund of an imported procedure is cancelled: it is imported
+/// again, its received amount kept.
+#[tokio::test]
+async fn ref_s9_an_imported_source_is_imported_again() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    imported_with(&ctx, Some(30_000)).await?;
+    let imported = source_of(&ctx).await?;
+    create_paid_by(&ctx, "CreditCard").await;
+
+    ctx.orchestrator.cancel_overpayment(&ctx.source_id).await?;
+
+    assert_eq!(source_of(&ctx).await?, imported);
+    assert_eq!(imported.payment_status, ProcedureStatus::ImportFundPaid);
+    Ok(())
+}
+
+/// REF-020 — An unknown source has no amount to show.
+#[tokio::test]
+async fn ref_020_an_unknown_source_is_refused() {
+    let ctx = build_ctx().await;
+
+    let result = ctx.orchestrator.get_refund_source("unknown").await;
+
+    assert!(
+        matches!(
+            result,
+            Err(OverpaymentError::Task(
+                OverpaymentTask::SourceProcedureNotFound { .. }
+            ))
+        ),
+        "{result:?}"
+    );
 }

@@ -8,7 +8,9 @@ mod uow;
 
 #[cfg(feature = "app")]
 pub use api::*;
-pub use domain::{CancelOverpaymentRequest, CreateOverpaymentRequest, ProcedureRefundInfo};
+pub use domain::{
+    CancelOverpaymentRequest, CreateOverpaymentRequest, ProcedureRefundInfo, RefundSource,
+};
 pub use error::OverpaymentError;
 pub use orchestrator::OverpaymentOrchestrator;
 pub use uow::{OverpaymentOperation, OverpaymentTransactionManager, OverpaymentUnitOfWork};

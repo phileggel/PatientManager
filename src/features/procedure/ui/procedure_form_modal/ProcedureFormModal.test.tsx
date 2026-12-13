@@ -384,6 +384,23 @@ describe("ProcedureFormModal — view mode saves a changed procedure type (DEBT-
   });
 });
 
+describe("ProcedureFormModal — an imported procedure is refunded from its edit window (REF-S7)", () => {
+  it("offers Refund beside Update", () => {
+    useCacheStore.setState({ bankAccounts: [BANK_ACCOUNT] });
+    render(
+      <ProcedureFormModal
+        mode="edit"
+        procedure={{ ...MOCK_PROCEDURE, payment_status: "IMPORT_FUND_PAID", paid_amount: 3000 }}
+        isOpen
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Refund" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Update" })).toBeInTheDocument();
+  });
+});
+
 describe("ProcedureFormModal — refund button without a bank account (REF-070)", () => {
   it("explains itself in words, never a raw key", () => {
     useCacheStore.setState({ bankAccounts: [] });

@@ -8,7 +8,7 @@ use crate::context::bank::{
     BankAccountService, BankEntryLinkRepository, BankEntryService, BankEntryType, BankError,
 };
 use crate::context::fund::{FundError, FundPaymentService, FundService};
-use crate::context::procedure::{ProcedureService, ProcedureStatus};
+use crate::context::procedure::ProcedureService;
 use crate::shared::event_bus::{BankEntryUpdated, EventBus, ProcedureUpdated};
 use crate::shared::logger::BACKEND;
 use crate::shared::pdf_extractor;
@@ -193,30 +193,7 @@ impl BankStatementOrchestrator {
 
             let updated_procedures: Vec<_> = procedures_to_update
                 .into_iter()
-                .map(|mut procedure| {
-                    // Disputed procedures keep their paid_amount (pdf amount)
-                    // and transition to PartiallyFundPaid instead of FundPaid.
-                    let (new_status, paid_amount) =
-                        if procedure.payment_status == ProcedureStatus::PartiallyReconciled {
-                            (ProcedureStatus::PartiallyFundPaid, procedure.paid_amount)
-                        } else {
-                            (ProcedureStatus::FundPaid, Some(procedure.billed_amount))
-                        };
-                    procedure.payment_status = new_status;
-                    procedure = procedure.with_payment_info(
-                        crate::context::procedure::PaymentMethod::BankTransfer,
-                        Some(confirmed_date),
-                        paid_amount,
-                    );
-                    // BAS-115 — a born-group procedure went through no earlier
-                    // fund-payment-match step, so Stage 1 is still unset; fold
-                    // it into validate (= the bank line date). Procedures from
-                    // the fund-PDF flow keep their existing Stage 1 date.
-                    if procedure.fund_reconciliation_date.is_none() {
-                        procedure = procedure.with_fund_reconciliation_date(Some(confirmed_date));
-                    }
-                    procedure
-                })
+                .map(|procedure| procedure.settle_by_statement(confirmed_date))
                 .collect();
 
             // Step 4: Write the procedures and the group's BankPaid status in one
@@ -767,7 +744,7 @@ mod tests {
     // with the bank transfer date and BankTransfer method.
     #[tokio::test]
     async fn validate_reconciliation_moves_procedures_to_terminal_statuses() {
-        use crate::context::procedure::{PaymentMethod, Procedure};
+        use crate::context::procedure::{PaymentMethod, Procedure, ProcedureStatus};
 
         let mapping = BankFundLabelMapping {
             id: "m1".to_string(),
@@ -2273,7 +2250,7 @@ mod tests {
         MockProcedureRepository,
         Arc<std::sync::Mutex<Vec<Procedure>>>,
     ) {
-        use crate::context::procedure::{OpenProcedureCandidate, PaymentMethod};
+        use crate::context::procedure::{OpenProcedureCandidate, PaymentMethod, ProcedureStatus};
 
         let captured: Arc<std::sync::Mutex<Vec<Procedure>>> =
             Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -2483,7 +2460,10 @@ mod tests {
         assert_eq!(updated.len(), 1);
         let proc = &updated[0];
         let line_date = NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
-        assert_eq!(proc.payment_status, ProcedureStatus::FundPaid);
+        assert_eq!(
+            proc.payment_status,
+            crate::context::procedure::ProcedureStatus::FundPaid
+        );
         assert_eq!(proc.paid_amount, Some(100_000), "paid = billed (BAS-115)");
         assert_eq!(proc.confirmed_payment_date, Some(line_date));
         assert_eq!(

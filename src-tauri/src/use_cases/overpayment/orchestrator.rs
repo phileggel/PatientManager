@@ -12,7 +12,7 @@ use crate::context::procedure::{
 };
 use crate::shared::logger::BACKEND;
 
-use super::domain::{CreateOverpaymentRequest, ProcedureRefundInfo, ReadRefund};
+use super::domain::{CreateOverpaymentRequest, ProcedureRefundInfo, ReadRefund, RefundSource};
 use super::error::{OverpaymentError, OverpaymentTask};
 use super::uow::{
     record_refund, remove_refund, OverpaymentTransactionManager, RefundCreation, RefundRemoval,
@@ -91,7 +91,7 @@ impl OverpaymentOrchestrator {
             .ok_or_else(|| OverpaymentTask::SourceProcedureNotFound {
                 id: req.source_procedure_id.clone(),
             })?;
-        if !source.payment_status.is_refundable() {
+        if !source.is_refundable() {
             return Err(OverpaymentTask::SourceNotRefundable.into());
         }
         let fund_id = source
@@ -176,6 +176,7 @@ impl OverpaymentOrchestrator {
                 id: source_procedure_id.to_string(),
             })?
             .undo_overpaid(&refund);
+        let source = self.follow_its_wire(source).await?;
 
         remove_refund(self.transactions.as_ref(), RefundRemoval { source, refund })
             .await
@@ -191,6 +192,55 @@ impl OverpaymentOrchestrator {
             "Overpayment refund cancelled successfully"
         );
         Ok(())
+    }
+
+    /// REF-259 — the source as its wire leaves it now: the wire of its payment may
+    /// have been deleted, edited or recorded again while it was `Overpaid`. An
+    /// imported source has neither.
+    async fn follow_its_wire(&self, source: Procedure) -> Result<Procedure, OverpaymentError> {
+        let Some(group_id) = self.group_of(&source.id).await? else {
+            return Ok(source);
+        };
+        let unpaid = source.revert_fund_payment();
+        match self.wire_of_group(&group_id).await? {
+            Some(wire) => Ok(unpaid.settle_by_fund_group(wire.transfer_date)?),
+            None => Ok(unpaid),
+        }
+    }
+
+    /// The fund payment that holds the procedure, if any.
+    async fn group_of(&self, procedure_id: &str) -> Result<Option<String>, OverpaymentError> {
+        Ok(self
+            .fund_payment_service
+            .find_group_id_by_procedure(procedure_id)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, err = ?e, "DB error finding the source's group");
+                OverpaymentTask::DatabaseError
+            })?)
+    }
+
+    /// The bank entry that settles the fund payment, if any.
+    async fn wire_of_group(&self, group_id: &str) -> Result<Option<BankEntry>, OverpaymentError> {
+        let Some(entry_id) = self
+            .transfer_link_repo
+            .get_transfer_for_fund_group(group_id)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, err = ?e, "DB error finding the source's transfer");
+                OverpaymentTask::DatabaseError
+            })?
+        else {
+            return Ok(None);
+        };
+        Ok(self
+            .bank_transfer_service
+            .read_transfer(&entry_id)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, err = ?e, "DB error reading the source's transfer");
+                OverpaymentTask::DatabaseError
+            })?)
     }
 
     /// Fetch a ProcedureRefund by source_procedure_id.
@@ -218,43 +268,34 @@ impl OverpaymentOrchestrator {
         }))
     }
 
-    /// REF-070 — the bank account of the source's original bank transfer, when it
+    /// REF-020, REF-075 — what the refund form shows of its source.
+    pub async fn get_refund_source(
+        &self,
+        source_procedure_id: &str,
+    ) -> Result<RefundSource, OverpaymentError> {
+        let source = self
+            .procedure_service
+            .read_procedure(source_procedure_id)
+            .await?
+            .ok_or_else(|| OverpaymentTask::SourceProcedureNotFound {
+                id: source_procedure_id.to_string(),
+            })?;
+        Ok(RefundSource {
+            refund_amount: source.received_amount(),
+            bank_account_id: self.get_source_bank_account(source_procedure_id).await?,
+        })
+    }
+
+    /// REF-075 — the bank account of the source's original bank transfer, when it
     /// resolves to an existing account: procedure → fund group → bank transfer.
-    pub async fn get_source_bank_account(
+    async fn get_source_bank_account(
         &self,
         source_procedure_id: &str,
     ) -> Result<Option<String>, OverpaymentError> {
-        let Some(group_id) = self
-            .fund_payment_service
-            .find_group_id_by_procedure(source_procedure_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "DB error finding the source's group");
-                OverpaymentTask::DatabaseError
-            })?
-        else {
+        let Some(group_id) = self.group_of(source_procedure_id).await? else {
             return Ok(None);
         };
-        let Some(transfer_id) = self
-            .transfer_link_repo
-            .get_transfer_for_fund_group(&group_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "DB error finding the source's transfer");
-                OverpaymentTask::DatabaseError
-            })?
-        else {
-            return Ok(None);
-        };
-        let Some(transfer) = self
-            .bank_transfer_service
-            .read_transfer(&transfer_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "DB error reading the source's transfer");
-                OverpaymentTask::DatabaseError
-            })?
-        else {
+        let Some(transfer) = self.wire_of_group(&group_id).await? else {
             return Ok(None);
         };
         match self
@@ -317,23 +358,19 @@ fn build_refund(
         BankEntryType::FundOutgoingWire => PaymentMethod::BankTransfer,
         _ => PaymentMethod::None,
     };
+    let received = source.received_amount();
     let refund_procedure = source.refund(refund_date, payment_method)?;
     let group = FundPaymentGroup::refund(
         fund_id,
         refund_date,
-        source.billed_amount,
+        received,
         refund_procedure.id.clone(),
     )
     .map_err(|e| {
         tracing::error!(target: BACKEND, err = ?e, "Failed to build the refund fund payment group");
         OverpaymentTask::DatabaseError
     })?;
-    let entry = BankEntry::refund(
-        refund_date,
-        source.billed_amount,
-        transfer_type,
-        bank_account,
-    );
+    let entry = BankEntry::refund(refund_date, received, transfer_type, bank_account);
     let refund = ProcedureRefund::new(
         source.id.clone(),
         refund_procedure.id.clone(),

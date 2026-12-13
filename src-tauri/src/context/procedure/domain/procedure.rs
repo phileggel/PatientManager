@@ -365,12 +365,17 @@ impl Procedure {
         self.clear_payment_info()
     }
 
-    /// Reverts the Stage 2 (bank-side) payment when a FUND bank
-    /// transfer is deleted. Clears `payment_method` and
-    /// `confirmed_payment_date`; preserves `fund_reconciliation_date`
-    /// (Stage 1 unchanged by Stage 2 rollback) and `paid_amount`
-    /// (per R8 spec).
+    /// R8 — The wire that settled its group gone: `FundPaid` → `Reconciled`,
+    /// `PartiallyFundPaid` → `PartiallyReconciled`, the wire's method and date
+    /// cleared, its fund reconciliation date and paid amount kept. An `Overpaid`
+    /// procedure is left as it is (owner, #602).
     pub fn revert_fund_payment(mut self) -> Self {
+        self.payment_status = match self.payment_status {
+            ProcedureStatus::Overpaid => return self,
+            ProcedureStatus::FundPaid => ProcedureStatus::Reconciled,
+            ProcedureStatus::PartiallyFundPaid => ProcedureStatus::PartiallyReconciled,
+            other => other,
+        };
         self.payment_method = PaymentMethod::None;
         self.confirmed_payment_date = None;
         self

@@ -101,8 +101,19 @@ impl ProcedureRefund {
 
 /// What an overpayment makes of a procedure.
 impl Procedure {
+    /// REF-020 — what the fund has really paid: a paid source with no paid amount
+    /// counts as received in full.
+    pub fn received_amount(&self) -> i64 {
+        self.paid_amount.unwrap_or(self.billed_amount)
+    }
+
+    /// REF-010 — a refund can be recorded: a fund paid it, something was received.
+    pub fn is_refundable(&self) -> bool {
+        self.payment_status.is_paid_by_fund() && self.received_amount() > 0
+    }
+
     /// REF-090 — the refund procedure of this source: its patient, fund and type,
-    /// its billed amount taken back (REF-020) and paid on the refund date.
+    /// its received amount taken back (REF-020) and paid on the refund date.
     pub fn refund(
         &self,
         refund_date: NaiveDate,
@@ -113,11 +124,11 @@ impl Procedure {
             self.fund_id.clone(),
             self.procedure_type_id.clone(),
             refund_date,
-            -self.billed_amount,
+            -self.received_amount(),
             payment_method,
             Some(refund_date),
             Some(refund_date),
-            Some(-self.billed_amount),
+            Some(-self.received_amount()),
             ProcedureStatus::OverpaymentRefund,
         )
     }
@@ -128,7 +139,8 @@ impl Procedure {
         self
     }
 
-    /// REF-210 — the source once its refund is cancelled: the status it had.
+    /// REF-210 — the source once its refund is cancelled: the status it had. What
+    /// its wire became since is the caller's to apply (REF-259).
     pub fn undo_overpaid(mut self, refund: &ProcedureRefund) -> Self {
         self.payment_status = refund.previous_payment_status;
         self
@@ -243,17 +255,44 @@ mod tests {
     }
 
     #[test]
-    fn ref_090_the_refund_procedure_takes_the_billed_amount_back() {
+    fn ref_020_090_the_refund_procedure_takes_the_received_amount_back() {
         let date = NaiveDate::from_ymd_opt(2026, 2, 1).unwrap();
 
-        let refund = source().refund(date, PaymentMethod::Check).unwrap();
+        let mut paid_in_part = source();
+        paid_in_part.paid_amount = Some(30_000);
+
+        let refund = paid_in_part.refund(date, PaymentMethod::Check).unwrap();
 
         assert_ne!(refund.id, "source");
-        assert_eq!(refund.billed_amount, -56_000);
-        assert_eq!(refund.paid_amount, Some(-56_000));
+        assert_eq!(refund.billed_amount, -30_000);
+        assert_eq!(refund.paid_amount, Some(-30_000));
         assert_eq!(refund.procedure_date, date);
         assert_eq!(refund.confirmed_payment_date, Some(date));
         assert_eq!(refund.payment_status, ProcedureStatus::OverpaymentRefund);
+    }
+
+    #[test]
+    fn ref_010_020_only_what_a_fund_paid_is_refundable() {
+        for (status, paid_amount, expected) in [
+            (ProcedureStatus::FundPaid, Some(56_000), true),
+            (ProcedureStatus::PartiallyFundPaid, Some(30_000), true),
+            (ProcedureStatus::ImportFundPaid, Some(30_000), true),
+            (ProcedureStatus::ImportFundPaid, None, true),
+            (ProcedureStatus::ImportFundPaid, Some(0), false),
+            (ProcedureStatus::Reconciled, Some(56_000), false),
+            (ProcedureStatus::ImportDirectlyPaid, Some(56_000), false),
+            (ProcedureStatus::Overpaid, Some(56_000), false),
+        ] {
+            let mut procedure = source();
+            procedure.payment_status = status;
+            procedure.paid_amount = paid_amount;
+
+            assert_eq!(
+                procedure.is_refundable(),
+                expected,
+                "{status:?}, {paid_amount:?}"
+            );
+        }
     }
 
     #[test]

@@ -1,0 +1,33 @@
+use chrono::NaiveDate;
+
+use super::procedure::Procedure;
+use super::procedure_status::{PaymentMethod, ProcedureStatus};
+
+impl Procedure {
+    /// BAS-071 — Settled by a bank statement's line that settles its group: paid by
+    /// bank transfer on the line's date, for its billed amount, or for what was
+    /// reconciled when that was a part. An `Overpaid` procedure is left as it is.
+    ///
+    /// BAS-115 — A procedure of a group born from the line went through no earlier
+    /// fund reconciliation: it is dated the same day. The others keep their date.
+    pub fn settle_by_statement(mut self, line_date: NaiveDate) -> Self {
+        let paid_amount = match self.payment_status {
+            ProcedureStatus::Overpaid => return self,
+            ProcedureStatus::PartiallyReconciled => {
+                self.payment_status = ProcedureStatus::PartiallyFundPaid;
+                self.paid_amount
+            }
+            _ => {
+                self.payment_status = ProcedureStatus::FundPaid;
+                Some(self.billed_amount)
+            }
+        };
+        let reconciled_on = self.fund_reconciliation_date.or(Some(line_date));
+        self.with_payment_info(PaymentMethod::BankTransfer, Some(line_date), paid_amount)
+            .with_fund_reconciliation_date(reconciled_on)
+    }
+}
+
+#[cfg(test)]
+#[path = "procedure_settlement_tests.rs"]
+mod tests;

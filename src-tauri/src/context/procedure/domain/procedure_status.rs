@@ -140,12 +140,28 @@ impl ProcedureStatus {
         )
     }
 
-    /// REF-010 — paid by the fund, in full or in part: a refund can be recorded.
-    pub fn is_refundable(self) -> bool {
+    /// REF-010 — a fund has paid it, in full or in part, the import saying so or
+    /// its wire.
+    pub fn is_paid_by_fund(self) -> bool {
+        matches!(
+            self,
+            ProcedureStatus::FundPaid
+                | ProcedureStatus::PartiallyFundPaid
+                | ProcedureStatus::ImportFundPaid
+        )
+    }
+
+    /// FPM-330 — a wire of the application pays it: its group is locked.
+    pub fn locks_its_group(self) -> bool {
         matches!(
             self,
             ProcedureStatus::FundPaid | ProcedureStatus::PartiallyFundPaid
         )
+    }
+
+    /// REF-257 — its refund is cancelled before its group changes.
+    pub fn holds_its_group(self) -> bool {
+        matches!(self, ProcedureStatus::Overpaid)
     }
 
     /// True for statuses that block deletion and restrict editing

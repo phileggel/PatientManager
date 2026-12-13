@@ -17,6 +17,11 @@ pub enum FundPaymentManualManagementTask {
     /// `PartiallyFundPaid`); it cannot be modified or deleted (R9).
     #[error("The fund payment group contains bank-reconciled procedures")]
     GroupLocked,
+
+    /// REF-257 — the group holds an overpaid procedure: its refund is cancelled
+    /// first.
+    #[error("The fund payment group holds a refunded procedure")]
+    GroupHoldsRefund,
 }
 
 /// Composite error for the manual fund-payment-management use case.
@@ -54,6 +59,13 @@ mod tests {
         let locked: FundPaymentManualManagementError =
             FundPaymentManualManagementTask::GroupLocked.into();
         assert_eq!(to_value(&locked).unwrap(), json!({ "code": "GroupLocked" }));
+
+        let refunded: FundPaymentManualManagementError =
+            FundPaymentManualManagementTask::GroupHoldsRefund.into();
+        assert_eq!(
+            to_value(&refunded).unwrap(),
+            json!({ "code": "GroupHoldsRefund" })
+        );
 
         // BC-wrapped variants flatten through the untagged composite.
         let fund: FundPaymentManualManagementError = FundError::PaymentGroupNotFound {
