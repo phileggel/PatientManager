@@ -81,7 +81,7 @@ impl SqliteBankEntryRepository {
 
         let transfer_date_str = transfer.transfer_date.format("%Y-%m-%d").to_string();
 
-        sqlx::query!(
+        let written = sqlx::query!(
             r#"
             UPDATE bank_transfer
             SET transfer_date = ?, amount = ?, transfer_type = ?, bank_account_id = ?
@@ -97,7 +97,7 @@ impl SqliteBankEntryRepository {
         .await
         .context("Failed to update bank transfer")?;
 
-        Ok(())
+        crate::shared::uow::ensure_row_reached(&written, "bank entry", &transfer.id)
     }
 }
 

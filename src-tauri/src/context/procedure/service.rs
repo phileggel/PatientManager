@@ -261,7 +261,7 @@ impl ProcedureService {
     }
 
     /// Create a new procedure (basic CRUD, no cross-context logic)
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     pub async fn create_procedure(
         &self,
         patient_id: String,

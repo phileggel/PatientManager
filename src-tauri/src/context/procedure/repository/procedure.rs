@@ -228,7 +228,7 @@ impl SqliteProcedureRepository {
             "Updating procedure in database"
         );
 
-        sqlx::query!(
+        let written = sqlx::query!(
             r#"
             UPDATE procedure
             SET patient_id = $1, fund_id = $2, procedure_type_id = $3, procedure_date = $4, billed_amount = $5, payment_method = $6, fund_reconciliation_date = $7, confirmed_payment_date = $8, paid_amount = $9, payment_status = $10,
@@ -252,7 +252,7 @@ impl SqliteProcedureRepository {
         .await
         .with_context(|| format!("Failed to update procedure {}", procedure.id))?;
 
-        Ok(())
+        crate::shared::uow::ensure_row_reached(&written, "procedure", &procedure.id)
     }
 }
 
@@ -327,7 +327,7 @@ impl SqliteProcedureRepository {
 
 #[async_trait::async_trait]
 impl ProcedureRepository for SqliteProcedureRepository {
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     async fn create_procedure(
         &self,
         patient_id: String,
@@ -579,7 +579,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
 
     async fn update_batch(&self, procedures: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>> {
         let mut tx = self.pool.begin().await?;
-        let mut updated_procedures = Vec::new();
+        let mut updated_procedures = Vec::with_capacity(procedures.len());
 
         for procedure in procedures {
             Self::update_in(&mut tx, &procedure).await?;

@@ -49,7 +49,7 @@ pub struct BankStatementOrchestrator {
 }
 
 impl BankStatementOrchestrator {
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "one argument per service")]
     pub fn new(
         bank_account_service: Arc<BankAccountService>,
         fund_service: Arc<FundService>,

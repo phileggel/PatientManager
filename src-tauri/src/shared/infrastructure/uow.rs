@@ -8,6 +8,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use anyhow::Context;
+use sqlx::sqlite::SqliteQueryResult;
 use sqlx::{Sqlite, SqlitePool, Transaction};
 
 /// What a unit of work operation returns: its writes, awaited on the transaction.
@@ -30,4 +31,11 @@ impl SqlxTransactionManager {
             .await
             .context("Failed to open a transaction")
     }
+}
+
+/// A row writer that updates one row fails when that row is gone: its unit of work is
+/// then rolled back, never committed without one of its writes.
+pub fn ensure_row_reached(written: &SqliteQueryResult, row: &str, id: &str) -> anyhow::Result<()> {
+    anyhow::ensure!(written.rows_affected() > 0, "No {row} {id} to update");
+    Ok(())
 }

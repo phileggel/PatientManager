@@ -143,7 +143,7 @@ impl Patient {
 
     /// Restores a Patient from database storage (no validation).
     /// Data from storage is already validated.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     pub fn restore(
         id: String,
         is_anonymous: bool,

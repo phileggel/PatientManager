@@ -188,6 +188,7 @@
   },
   "errors": {
     "payment_already_imported": "Un paiement annoncé de ce relevé a été importé entre-temps : rien n'a été enregistré. Fermez cette fenêtre et relancez le rapprochement du relevé.",
+    "procedure_gone": "Un acte de ce relevé a été supprimé entre-temps : rien n'a été enregistré. Fermez cette fenêtre et relancez le rapprochement du relevé.",
     "no_valid_candidates": "Aucun paiement annoncé à traiter.",
     "no_valid_candidates_after_corrections": "Aucun paiement annoncé à traiter après application des corrections.",
     "invalid_date_range": "Plage de dates invalide.",
