@@ -79,17 +79,23 @@ export function LinkRefundModal({ line, patientName, onClose, onSuccess }: LinkR
           })}
         </p>
         {loadFailed && (
-          <p role="alert" className="text-sm text-m3-error">
+          <p id="link-refund-modal-error" role="alert" className="text-sm text-m3-error">
             {t("link.load_failed")}
           </p>
         )}
-        {!loadFailed && sources == null && <p className="text-sm">{tc("state.loading")}</p>}
+        {!loadFailed && sources == null && (
+          <p id="link-refund-modal-loading" className="text-sm">
+            {tc("state.loading")}
+          </p>
+        )}
         {sources && (
           <>
             {renderSources(t("link.exact"), sources.exact, true)}
             {renderSources(t("link.nearby"), sources.nearby, false)}
             {sources.exact.length + sources.nearby.length === 0 && (
-              <p className="text-sm">{t("link.none")}</p>
+              <p id="link-refund-modal-empty" className="text-sm">
+                {t("link.none")}
+              </p>
             )}
           </>
         )}
