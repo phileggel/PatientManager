@@ -565,10 +565,11 @@ async fn test_bas_046_deleting_a_bank_account_deletes_its_labels() {
         .is_empty());
 }
 
-/// BAS-063A — validating an import for an account that was really deleted is
-/// refused with `BankAccountNotFound`, and no label or bank entry is saved.
+/// BAS-063A, BAC-055A — validating an import for an account that was really deleted, or
+/// for a technical one, is refused with `BankAccountNotFound`, and no label or bank entry
+/// is saved.
 #[tokio::test]
-async fn test_584_validate_for_a_deleted_account_saves_nothing() {
+async fn test_584_validate_for_a_deleted_or_technical_account_saves_nothing() {
     let pool = setup_pool().await;
     insert_bank_account(&pool, "acc-1").await;
     insert_fund(&pool, "fund-1", "93", "CPAM 93").await;
@@ -577,7 +578,6 @@ async fn test_584_validate_for_a_deleted_account_saves_nothing() {
         .execute(&pool)
         .await
         .unwrap();
-
     let parse_result = parse_result_with_one_line("CPAM93", "2026-01-15", 100_000);
     let corrections = vec![BankStatementCorrection::LinkFund {
         bank_label: "CPAM93".to_string(),
@@ -585,33 +585,37 @@ async fn test_584_validate_for_a_deleted_account_saves_nothing() {
             fund_id: "fund-1".to_string(),
         },
     }];
-    let result = ctx
-        .orchestrator
-        .validate_reconciliation("acc-1", &parse_result, &corrections)
-        .await;
 
-    assert!(
-        matches!(
-            result,
-            Err(BankStatementReconciliationError::Bank(
-                patient_manager_app::context::bank::BankError::BankAccountNotFound { .. }
-            ))
-        ),
-        "{result:?}"
-    );
-    let labels: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM bank_fund_label_mapping")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    let entries: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM bank_transfer")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(
-        (labels, entries),
-        (0, 0),
-        "no label and no bank entry saved"
-    );
+    for account_id in [
+        "acc-1",
+        "cash-account-default",
+        "check-account-default",
+        "card-account-default",
+    ] {
+        let result = ctx
+            .orchestrator
+            .validate_reconciliation(account_id, &parse_result, &corrections)
+            .await;
+
+        assert!(
+            matches!(
+                result,
+                Err(BankStatementReconciliationError::Bank(
+                    patient_manager_app::context::bank::BankError::BankAccountNotFound { .. }
+                ))
+            ),
+            "{account_id}: {result:?}"
+        );
+        let labels: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM bank_fund_label_mapping")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        let entries: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM bank_transfer")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!((labels, entries), (0, 0), "{account_id}");
+    }
 }
 
 /// BAS-071, REF-259 (#896) — A statement that brings the wire of a refunded

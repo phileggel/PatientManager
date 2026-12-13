@@ -1,6 +1,6 @@
 use super::*;
 use crate::context::bank::{
-    BankAccount, BankAccountRepository, BankEntry, MockBankAccountRepository,
+    BankAccount, BankAccountRepository, BankAccountType, BankEntry, MockBankAccountRepository,
     MockBankEntryLinkRepository, MockBankEntryRepository,
 };
 use crate::context::fund::MockFundPaymentRepository;
@@ -347,7 +347,7 @@ fn source_account_orchestrator(
 }
 
 #[tokio::test]
-async fn ref_070_the_source_account_comes_from_its_original_transfer() {
+async fn ref_075_the_source_account_comes_from_its_original_transfer() {
     let account = source_account_orchestrator(Some("group-1"), Some("transfer-1"), true)
         .get_source_bank_account("source-1")
         .await
@@ -356,7 +356,7 @@ async fn ref_070_the_source_account_comes_from_its_original_transfer() {
 }
 
 #[tokio::test]
-async fn ref_070_a_source_without_a_group_or_a_transfer_resolves_to_nothing() {
+async fn ref_075_a_source_without_a_group_or_a_transfer_resolves_to_nothing() {
     for orchestrator in [
         source_account_orchestrator(None, None, true),
         source_account_orchestrator(Some("group-1"), None, true),
@@ -416,7 +416,7 @@ fn link_repo_finds_transfer() -> MockBankEntryLinkRepository {
 /// The transfer's read joins its account and filters deleted ones, so a deleted
 /// account reaches the orchestrator as no transfer at all.
 #[tokio::test]
-async fn ref_070_a_transfer_read_that_finds_nothing_resolves_to_nothing() {
+async fn ref_075_a_transfer_read_that_finds_nothing_resolves_to_nothing() {
     let mut entry_repo = MockBankEntryRepository::new();
     entry_repo.expect_read_transfer().returning(|_| Ok(None));
     let orchestrator = source_lookup_orchestrator(
@@ -490,11 +490,35 @@ async fn ref_071_a_failed_read_at_any_step_is_a_database_error() {
 }
 
 #[tokio::test]
-async fn ref_070_a_deleted_account_resolves_to_nothing() {
+async fn ref_075_a_deleted_account_resolves_to_nothing() {
     let account = source_account_orchestrator(Some("group-1"), Some("transfer-1"), false)
         .get_source_bank_account("source-1")
         .await
         .unwrap();
+    assert_eq!(account, None);
+}
+
+/// REF-075, BAC-055A — a transfer on a technical account gives no account to refund from.
+#[tokio::test]
+async fn ref_075_a_technical_account_resolves_to_nothing() {
+    let mut account_repo = MockBankAccountRepository::new();
+    account_repo.expect_read_account().returning(|id| {
+        Ok(Some(BankAccount::restore_of_type(
+            id.to_string(),
+            "Checks".to_string(),
+            None,
+            BankAccountType::Check,
+        )))
+    });
+    let account = source_lookup_orchestrator(
+        fund_repo_finds_group(),
+        link_repo_finds_transfer(),
+        bank_entry_repo_persist_ok(),
+        account_repo,
+    )
+    .get_source_bank_account("source-1")
+    .await
+    .unwrap();
     assert_eq!(account, None);
 }
 
