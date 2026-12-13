@@ -93,6 +93,15 @@ fn transfer_type_of(name: &str) -> Option<BankEntryType> {
     }
 }
 
+/// What the refund form shows of its source before anything is recorded.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct RefundSource {
+    /// REF-020 — what a refund takes back, in thousandths of a euro.
+    pub refund_amount: i64,
+    /// REF-075 — the account of its original bank entry, when there is one.
+    pub bank_account_id: Option<String>,
+}
+
 /// Request DTO for cancelling an overpayment (REF-210).
 /// The frontend always passes the source_procedure_id as identifier.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]

@@ -12,7 +12,7 @@ vi.mock("../gateway", () => ({
   cancelOverpayment: vi.fn(),
   getProcedureRefundBySource: vi.fn(),
   getProcedureRefundByRefundProcedure: vi.fn(),
-  getSourceBankAccount: vi.fn(),
+  getRefundSource: vi.fn(),
 }));
 
 import * as gateway from "../gateway";
@@ -25,7 +25,12 @@ const refusal = (...reasons: OverpaymentInvalidReason[]) => ({
   success: false as const,
   error: { code: "OverpaymentInvalid" as const, reasons },
 });
-const mockSourceAccount = vi.mocked(gateway.getSourceBankAccount);
+const mockSource = vi.mocked(gateway.getRefundSource);
+/** The backend's answer on the source: 30,00 € received, and its original account. */
+const sourceWith = (bank_account_id: string | null) => ({
+  success: true as const,
+  data: { refund_amount: 30_000, bank_account_id },
+});
 const mockToast = vi.mocked(toastService.show);
 
 const SOURCE_PROCEDURE = makeProcedure({
@@ -47,6 +52,7 @@ const makeHook = (sourceProcedure = SOURCE_PROCEDURE) => {
 describe("useRecordOverpaymentModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockSource.mockResolvedValue(sourceWith(null));
     useCacheStore.setState({ bankAccounts: [] });
   });
 
@@ -62,27 +68,27 @@ describe("useRecordOverpaymentModal", () => {
 
     it("pre-fills the account of the source's original transfer", async () => {
       useCacheStore.setState({ bankAccounts: [MOCK_ACCOUNT, second] });
-      mockSourceAccount.mockResolvedValue({ success: true, data: "ba-2" });
+      mockSource.mockResolvedValue(sourceWith("ba-2"));
       const { result } = makeHook();
       await waitFor(() => expect(result.current.bankAccountId).toBe("ba-2"));
-      expect(mockSourceAccount).toHaveBeenCalledWith("proc-1");
+      expect(mockSource).toHaveBeenCalledWith("proc-1");
     });
 
     it.each([
-      ["not resolvable", { success: true as const, data: null }],
-      ["no longer in the list", { success: true as const, data: "ba-gone" }],
+      ["not resolvable", sourceWith(null)],
+      ["no longer in the list", sourceWith("ba-gone")],
     ])("stays empty when the account is %s", async (_case, answer) => {
       useCacheStore.setState({ bankAccounts: [MOCK_ACCOUNT, second] });
-      mockSourceAccount.mockResolvedValue(answer);
+      mockSource.mockResolvedValue(answer);
       const { result } = makeHook();
-      await waitFor(() => expect(mockSourceAccount).toHaveBeenCalled());
+      await waitFor(() => expect(mockSource).toHaveBeenCalled());
       await act(async () => {});
       expect(result.current.bankAccountId).toBe("");
     });
 
     it("REF-071: stays empty when the account cannot be read", async () => {
       useCacheStore.setState({ bankAccounts: [MOCK_ACCOUNT, second] });
-      mockSourceAccount.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
+      mockSource.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
       const { result } = makeHook();
       await waitFor(() => expect(mockToast).toHaveBeenCalledWith("error", expect.any(String)));
       expect(result.current.bankAccountId).toBe("");
@@ -90,7 +96,7 @@ describe("useRecordOverpaymentModal", () => {
 
     it("REF-071: stays empty when the lookup throws", async () => {
       useCacheStore.setState({ bankAccounts: [MOCK_ACCOUNT, second] });
-      mockSourceAccount.mockRejectedValue(new Error("ipc down"));
+      mockSource.mockRejectedValue(new Error("ipc down"));
       const { result } = makeHook();
       await waitFor(() => expect(mockToast).toHaveBeenCalledWith("error", "ipc down"));
       expect(result.current.bankAccountId).toBe("");
@@ -98,24 +104,24 @@ describe("useRecordOverpaymentModal", () => {
 
     it("REF-072: the selector is usable while the pre-fill is pending", async () => {
       useCacheStore.setState({ bankAccounts: [MOCK_ACCOUNT, second] });
-      mockSourceAccount.mockReturnValue(new Promise(() => {}));
+      mockSource.mockReturnValue(new Promise(() => {}));
       const { result } = makeHook();
-      await waitFor(() => expect(mockSourceAccount).toHaveBeenCalled());
+      await waitFor(() => expect(mockSource).toHaveBeenCalled());
       expect(result.current.bankAccountId).toBe("");
       expect(result.current.loading).toBe(false);
     });
 
     it("REF-073: never overwrites a choice the user already made", async () => {
       useCacheStore.setState({ bankAccounts: [MOCK_ACCOUNT, second] });
-      let answer: (value: { success: true; data: string }) => void = () => {};
-      mockSourceAccount.mockReturnValue(
+      let answer: (value: ReturnType<typeof sourceWith>) => void = () => {};
+      mockSource.mockReturnValue(
         new Promise((resolve) => {
           answer = resolve;
         }),
       );
       const { result } = makeHook();
       act(() => result.current.setBankAccountId("ba-1"));
-      await act(async () => answer({ success: true, data: "ba-2" }));
+      await act(async () => answer(sourceWith("ba-2")));
       expect(result.current.bankAccountId).toBe("ba-1");
     });
   });

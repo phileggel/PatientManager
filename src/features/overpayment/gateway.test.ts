@@ -6,7 +6,7 @@ import {
   createOverpayment,
   getProcedureRefundByRefundProcedure,
   getProcedureRefundBySource,
-  getSourceBankAccount,
+  getRefundSource,
 } from "./gateway";
 
 /**
@@ -25,7 +25,7 @@ vi.mock("@/bindings", async () => {
       cancelOverpayment: vi.fn(),
       getProcedureRefundBySource: vi.fn(),
       getProcedureRefundByRefundProcedure: vi.fn(),
-      getSourceBankAccount: vi.fn(),
+      getRefundSource: vi.fn(),
     },
   };
 });
@@ -189,22 +189,22 @@ describe("getProcedureRefundByRefundProcedure", () => {
   });
 });
 
-describe("getSourceBankAccount", () => {
-  it("returns the account id on success", async () => {
-    vi.mocked(commands.getSourceBankAccount).mockResolvedValueOnce({
+describe("getRefundSource", () => {
+  it("returns the amount and the account on success", async () => {
+    vi.mocked(commands.getRefundSource).mockResolvedValueOnce({
       status: "ok",
-      data: "account-1",
+      data: { refund_amount: 30_000, bank_account_id: "account-1" },
     });
-    expect(await getSourceBankAccount("source-proc-1")).toEqual({
+    expect(await getRefundSource("source-proc-1")).toEqual({
       success: true,
-      data: "account-1",
+      data: { refund_amount: 30_000, bank_account_id: "account-1" },
     });
-    expect(commands.getSourceBankAccount).toHaveBeenCalledWith("source-proc-1");
+    expect(commands.getRefundSource).toHaveBeenCalledWith("source-proc-1");
   });
 
   it("surfaces the typed error verbatim", async () => {
     const error: OverpaymentError = { code: "DatabaseError" };
-    vi.mocked(commands.getSourceBankAccount).mockResolvedValueOnce({ status: "error", error });
-    expect(await getSourceBankAccount("source-proc-1")).toEqual({ success: false, error });
+    vi.mocked(commands.getRefundSource).mockResolvedValueOnce({ status: "error", error });
+    expect(await getRefundSource("source-proc-1")).toEqual({ success: false, error });
   });
 });

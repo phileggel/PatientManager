@@ -613,3 +613,69 @@ async fn test_584_validate_for_a_deleted_account_saves_nothing() {
         "no label and no bank entry saved"
     );
 }
+
+/// BAS-071, REF-259 (#896) — A statement that brings the wire of a refunded
+/// procedure's payment again leaves that procedure `Overpaid`, what it received
+/// kept; the rest of the payment is paid.
+#[tokio::test]
+async fn bas_071_an_overpaid_procedure_stays_overpaid() -> anyhow::Result<()> {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    insert_bank_account(&pool, "acc-1").await;
+    insert_fund(&pool, "fund-1", "93", "CPAM 93").await;
+    insert_label_mapping(&pool, "map-1", "acc-1", "CPAM93", Some("fund-1")).await;
+    insert_fund_payment_group(&pool, "group-1", "fund-1", "2026-01-15", 80_000, "ACTIVE").await;
+    sqlx::query("INSERT INTO patient (id, name) VALUES ('patient-1', 'Petit Emma')")
+        .execute(&pool)
+        .await?;
+    sqlx::query(
+        "INSERT INTO procedure_type (id, name, default_amount) VALUES ('type-1', 'Visite', 50000)",
+    )
+    .execute(&pool)
+    .await?;
+    for (id, status, received) in [
+        ("overpaid", "OVERPAID", 30_000),
+        ("reconciled", "RECONCILED", 50_000),
+    ] {
+        sqlx::query(
+            r#"INSERT INTO "procedure" (id, patient_id, fund_id, procedure_type_id,
+               procedure_date, billed_amount, payment_method, payment_status, paid_amount)
+               VALUES (?, 'patient-1', 'fund-1', 'type-1', '2026-01-10', 50000, 'NONE', ?, ?)"#,
+        )
+        .bind(id)
+        .bind(status)
+        .bind(received)
+        .execute(&pool)
+        .await?;
+        sqlx::query(
+            "INSERT INTO fund_payment_line (id, fund_payment_group_id, procedure_id) VALUES (?, 'group-1', ?)",
+        )
+        .bind(id)
+        .bind(id)
+        .execute(&pool)
+        .await?;
+    }
+
+    let settled = ctx
+        .orchestrator
+        .validate_reconciliation(
+            "acc-1",
+            &parse_result_with_one_line("CPAM93", "2026-01-15", 80_000),
+            &[],
+        )
+        .await?;
+
+    let stored: Vec<(String, String, i64)> =
+        sqlx::query_as(r#"SELECT id, payment_status, paid_amount FROM "procedure" ORDER BY id"#)
+            .fetch_all(&pool)
+            .await?;
+    assert_eq!(settled, 1);
+    assert_eq!(
+        stored,
+        [
+            ("overpaid".to_string(), "OVERPAID".to_string(), 30_000),
+            ("reconciled".to_string(), "FUND_PAYED".to_string(), 50_000),
+        ]
+    );
+    Ok(())
+}

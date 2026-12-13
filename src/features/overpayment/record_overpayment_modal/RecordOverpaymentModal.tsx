@@ -9,6 +9,7 @@
  * Using an inline confirmation step (not ConfirmationDialog) so the modal remains mounted
  * during the async window and the confirm button can carry a loading/disabled state.
  *
+ * REF-020: the amount shown is the one received, which the refund takes back.
  * REF-030: refundDate validation.
  * REF-040: reason max 255 chars.
  * REF-060: transferType restricted to CreditCard, Check, OutgoingWire.
@@ -50,6 +51,7 @@ export function RecordOverpaymentModal({
   const { formatCurrency, formatDate } = useFormatters();
 
   const {
+    refundAmount,
     bankAccounts,
     refundDate,
     setRefundDate,
@@ -66,6 +68,10 @@ export function RecordOverpaymentModal({
     handleConfirm,
     handleCancelConfirmation,
   } = useRecordOverpaymentModal({ sourceProcedure, onSuccess, onClose });
+
+  // REF-020 — the amount the refund takes back, once read.
+  const sourceLabel =
+    refundAmount == null ? patientLabel : `${patientLabel} — ${formatCurrency(refundAmount)}`;
 
   const transferTypeOptions = [
     { value: "", label: t("form.select_payment_method") },
@@ -121,7 +127,7 @@ export function RecordOverpaymentModal({
             <TextField
               id="sourceProcedurePatient"
               label={t("form.source_procedure")}
-              value={`${patientLabel} — ${formatCurrency(sourceProcedure.billed_amount ?? 0)} (${formatDate(sourceProcedure.procedure_date)})`}
+              value={`${sourceLabel} (${formatDate(sourceProcedure.procedure_date)})`}
               readOnly
             />
 
@@ -174,7 +180,7 @@ export function RecordOverpaymentModal({
             <TextField
               id="confirmPatient"
               label={t("form.source_procedure")}
-              value={`${patientLabel} — ${formatCurrency(sourceProcedure.billed_amount ?? 0)}`}
+              value={sourceLabel}
               readOnly
             />
             <TextField
@@ -246,7 +252,7 @@ export function RecordOverpaymentModal({
               onClick={handleConfirm}
               variant="primary"
               loading={loading}
-              disabled={loading}
+              disabled={loading || refundAmount == null}
               className="flex-1"
             >
               {t("action.confirm_refund")}

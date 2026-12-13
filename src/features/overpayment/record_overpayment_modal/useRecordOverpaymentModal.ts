@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { OverpaymentError, Procedure } from "@/bindings";
+import type { OverpaymentError, Procedure, RefundSource } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
@@ -53,6 +53,7 @@ export function useRecordOverpaymentModal({
   const [transferType, setTransferType] = useState("");
   const [bankAccountId, setBankAccountId] = useState("");
   const [reason, setReason] = useState("");
+  const [source, setSource] = useState<RefundSource | null>(null);
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<RefundFieldErrors>({});
 
@@ -72,16 +73,11 @@ export function useRecordOverpaymentModal({
     };
   }, []);
 
-  // REF-070: the only account, or the source's original one; a choice already made stays.
+  // What the refund takes back (REF-020) and the source's original account (REF-075).
   useEffect(() => {
-    if (bankAccounts.length === 1 && bankAccounts[0]) {
-      setBankAccountId(bankAccounts[0].id);
-      return;
-    }
-    if (bankAccounts.length < 2) return;
     let stale = false;
     gateway
-      .getSourceBankAccount(sourceProcedure.id)
+      .getRefundSource(sourceProcedure.id)
       .then((result) => {
         if (stale) return;
         if (!result.success) {
@@ -89,20 +85,26 @@ export function useRecordOverpaymentModal({
           toastService.show("error", t(key, params));
           return;
         }
-        const accountId = result.data;
-        if (accountId && bankAccounts.some((account) => account.id === accountId)) {
-          setBankAccountId((current) => current || accountId);
-        }
+        setSource(result.data);
       })
       .catch((error) => {
-        logger.error(`${TAG} Exception fetching the source's bank account`, { error });
+        logger.error(`${TAG} Exception reading the refund's source`, { error });
         if (stale) return;
         toastService.show("error", error instanceof Error ? error.message : tc("error.unknown"));
       });
     return () => {
       stale = true;
     };
-  }, [bankAccounts, sourceProcedure.id, t, tc]);
+  }, [sourceProcedure.id, t, tc]);
+
+  // REF-070: the only account, or the source's original one; a choice already made stays.
+  useEffect(() => {
+    const accountId =
+      bankAccounts.length === 1 ? bankAccounts[0]?.id : (source?.bank_account_id ?? undefined);
+    if (accountId && bankAccounts.some((account) => account.id === accountId)) {
+      setBankAccountId((current) => current || accountId);
+    }
+  }, [bankAccounts, source]);
 
   const request = useMemo(
     () => ({
@@ -175,6 +177,7 @@ export function useRecordOverpaymentModal({
   }, []);
 
   return {
+    refundAmount: source?.refund_amount ?? null,
     bankAccounts,
     refundDate,
     setRefundDate: setters.setRefundDate,

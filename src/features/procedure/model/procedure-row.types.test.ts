@@ -1,8 +1,22 @@
 /// <reference types="vitest/globals" />
 
 import { describe, expect, it } from "vitest";
+import type { ProcedureStatus } from "@/bindings";
 import { makeProcedureRow } from "@/tests/procedure.factory";
-import { canWriteOff, isBlockingStatus } from "./procedure-row.types";
+import { canWriteOff, isBlockingStatus, isPaidByFundStatus } from "./procedure-row.types";
+
+describe("isPaidByFundStatus (REF-010)", () => {
+  it.each<[ProcedureStatus, boolean]>([
+    ["FUND_PAID", true],
+    ["PARTIALLY_FUND_PAID", true],
+    ["IMPORT_FUND_PAID", true],
+    ["RECONCILED", false],
+    ["IMPORT_DIRECTLY_PAID", false],
+    ["OVERPAID", false],
+  ])("%s: %s", (status, expected) => {
+    expect(isPaidByFundStatus(status)).toBe(expected);
+  });
+});
 
 describe("isBlockingStatus", () => {
   it.each([

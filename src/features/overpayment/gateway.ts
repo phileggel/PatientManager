@@ -4,6 +4,7 @@ import {
   commands,
   type OverpaymentError,
   type ProcedureRefundInfo,
+  type RefundSource,
 } from "@/bindings";
 import { logger } from "@/infra/logger";
 import type { ServiceResult } from "@/types";
@@ -52,15 +53,15 @@ export async function cancelOverpayment(
   return { success: false, error: result.error };
 }
 
-export async function getSourceBankAccount(
+export async function getRefundSource(
   sourceProcedureId: string,
-): Promise<ServiceResult<string | null, OverpaymentError>> {
-  logger.debug("Fetching the source's bank account", { sourceProcedureId });
-  const result = await commands.getSourceBankAccount(sourceProcedureId);
+): Promise<ServiceResult<RefundSource, OverpaymentError>> {
+  logger.debug("Reading the refund's source", { sourceProcedureId });
+  const result = await commands.getRefundSource(sourceProcedureId);
   if (result.status === "ok") {
     return { success: true, data: result.data };
   }
-  logger.error("Failed to fetch the source's bank account", { code: result.error.code });
+  logger.error("Failed to read the refund's source", { code: result.error.code });
   return { success: false, error: result.error };
 }
 

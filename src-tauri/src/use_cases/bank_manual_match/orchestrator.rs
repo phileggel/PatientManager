@@ -11,9 +11,7 @@ use crate::context::bank::{
 use crate::context::fund::{
     FundError, FundPaymentGroup, FundPaymentGroupStatus, FundPaymentService,
 };
-use crate::context::procedure::{
-    PaymentMethod, Procedure, ProcedureError, ProcedureService, ProcedureStatus,
-};
+use crate::context::procedure::{PaymentMethod, Procedure, ProcedureError, ProcedureService};
 
 use super::error::{BankManualMatchError, BankManualMatchTask};
 use super::uow::{
@@ -168,7 +166,7 @@ impl BankManualMatchOrchestrator {
                 continue;
             };
             for procedure in self.read_group_procedures(&group).await? {
-                procedures.insert(procedure.id.clone(), reverted_from_fund(procedure));
+                procedures.insert(procedure.id.clone(), procedure.revert_fund_payment());
             }
             group.revert_bank_payment();
             statuses.insert(group_id.clone(), group.status);
@@ -935,21 +933,6 @@ impl BankManualMatchOrchestrator {
 // ======================================================================
 // Pure conversion helpers (testable)
 // ======================================================================
-
-/// R8 — A procedure of a reverted group: Stage 2 (payment_method and
-/// confirmed_payment_date) cleared; fund_reconciliation_date and paid_amount stay.
-/// An `Overpaid` procedure is left as it is (owner, #602).
-fn reverted_from_fund(mut p: Procedure) -> Procedure {
-    if p.payment_status == ProcedureStatus::Overpaid {
-        return p;
-    }
-    p.payment_status = match p.payment_status {
-        ProcedureStatus::FundPaid => ProcedureStatus::Reconciled,
-        ProcedureStatus::PartiallyFundPaid => ProcedureStatus::PartiallyReconciled,
-        other => other, // Unexpected — leave as-is
-    };
-    p.revert_fund_payment()
-}
 
 fn parse_date(s: &str) -> Result<NaiveDate, BankError> {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| BankError::InvalidTransferDateFormat)

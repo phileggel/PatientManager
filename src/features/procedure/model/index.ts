@@ -9,4 +9,5 @@ export {
   isFundReconciledStatus,
   isOverpaidStatus,
   isOverpaymentRefundStatus,
+  isPaidByFundStatus,
 } from "./procedure-row.types";

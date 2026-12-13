@@ -165,22 +165,13 @@ impl FundPaymentManualManagementOrchestrator {
         let old_procedure_ids: Vec<String> =
             group.lines.iter().map(|l| l.procedure_id.clone()).collect();
 
-        // Step 1b: R9 — reject if any procedure is bank-reconciled
+        // Step 1b: R9, REF-257 — reject if any procedure is bank-reconciled or overpaid
         let existing_procedures = self
             .procedure_service
             .read_procedures_by_ids(old_procedure_ids.clone())
             .await?;
 
-        let is_locked = existing_procedures.iter().any(|p| {
-            matches!(
-                p.payment_status,
-                ProcedureStatus::FundPaid | ProcedureStatus::PartiallyFundPaid
-            )
-        });
-
-        if is_locked {
-            return Err(FundPaymentManualManagementTask::GroupLocked.into());
-        }
+        ensure_changeable(&existing_procedures)?;
 
         // FPM-300B — nothing written, no event published.
         if group.is_unchanged_by(parsed_payment_date, &new_procedure_ids) {
@@ -315,7 +306,7 @@ impl FundPaymentManualManagementOrchestrator {
     /// Steps:
     /// 1. Read the group to get its lines (procedure IDs); reject a refund's
     ///    group (REF-240)
-    /// 2. Reject if any linked procedure is bank-reconciled (R9)
+    /// 2. Reject if any linked procedure is bank-reconciled (R9) or overpaid (REF-257)
     /// 3. Reset each procedure: status → Created, clear confirmed_payment_date, clear paid_amount
     /// 4. Really delete the lines, then the group
     pub async fn delete_group_with_cleanup(
@@ -344,16 +335,7 @@ impl FundPaymentManualManagementOrchestrator {
             .read_procedures_by_ids(procedure_ids)
             .await?;
 
-        let is_locked = procedures.iter().any(|p| {
-            matches!(
-                p.payment_status,
-                ProcedureStatus::FundPaid | ProcedureStatus::PartiallyFundPaid
-            )
-        });
-
-        if is_locked {
-            return Err(FundPaymentManualManagementTask::GroupLocked.into());
-        }
+        ensure_changeable(&procedures)?;
 
         // Step 3: Reset Stage 1 reconciliation data in a single batch transaction (FPM-400).
         let procedures_to_reset: Vec<_> = procedures
@@ -444,6 +426,26 @@ impl FundPaymentManualManagementOrchestrator {
 
         Ok((current_procedures, available_procedures))
     }
+}
+
+/// A group is neither edited nor deleted while a wire pays one of its procedures
+/// (FPM-330), nor while one is overpaid: its refund is cancelled first (REF-257).
+fn ensure_changeable(procedures: &[Procedure]) -> Result<(), FundPaymentManualManagementTask> {
+    let holds = |statuses: &[ProcedureStatus]| {
+        procedures
+            .iter()
+            .any(|p| statuses.contains(&p.payment_status))
+    };
+    if holds(&[
+        ProcedureStatus::FundPaid,
+        ProcedureStatus::PartiallyFundPaid,
+    ]) {
+        return Err(FundPaymentManualManagementTask::GroupLocked);
+    }
+    if holds(&[ProcedureStatus::Overpaid]) {
+        return Err(FundPaymentManualManagementTask::GroupHoldsRefund);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

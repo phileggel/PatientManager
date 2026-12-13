@@ -20,6 +20,8 @@ export function formatManualManagementError(err: FundPaymentManualManagementErro
     // --- FundPaymentManualManagementTask (use-case guards) ---
     case "GroupLocked":
       return { key: "fund-payment:errors.group_locked" };
+    case "GroupHoldsRefund":
+      return { key: "fund-payment:errors.group_holds_refund" };
 
     // --- FundError: REF-240, a refund's group is not deleted directly ---
     case "RefundGroupProtected":

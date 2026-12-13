@@ -4,7 +4,9 @@ use tauri::State;
 
 use crate::shared::logger::BACKEND;
 
-use super::domain::{CancelOverpaymentRequest, CreateOverpaymentRequest, ProcedureRefundInfo};
+use super::domain::{
+    CancelOverpaymentRequest, CreateOverpaymentRequest, ProcedureRefundInfo, RefundSource,
+};
 use super::error::OverpaymentError;
 use super::orchestrator::OverpaymentOrchestrator;
 
@@ -74,22 +76,20 @@ pub async fn get_procedure_refund_by_refund_procedure(
         .await
 }
 
-/// REF-070 — the bank account of the source procedure's original bank transfer,
-/// when it resolves; the refund form pre-fills it.
+/// REF-020, REF-075 — what a refund of the procedure takes back, and the account
+/// the refund form pre-fills.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_source_bank_account(
+pub async fn get_refund_source(
     source_procedure_id: String,
     orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
-) -> Result<Option<String>, OverpaymentError> {
+) -> Result<RefundSource, OverpaymentError> {
     tracing::info!(
         target: BACKEND,
         source_procedure_id = %source_procedure_id,
-        "Processing get_source_bank_account command"
+        "Processing get_refund_source command"
     );
-    orchestrator
-        .get_source_bank_account(&source_procedure_id)
-        .await
+    orchestrator.get_refund_source(&source_procedure_id).await
 }
 
 /// REF-200 — Fetch ProcedureRefund by source_procedure_id.

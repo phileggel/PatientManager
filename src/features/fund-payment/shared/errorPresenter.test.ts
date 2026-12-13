@@ -6,6 +6,7 @@ describe("formatManualManagementError", () => {
   it("maps the use-case guards + reachable lookups to specific keys", () => {
     const cases: Array<[FundPaymentManualManagementError["code"], string]> = [
       ["GroupLocked", "fund-payment:errors.group_locked"],
+      ["GroupHoldsRefund", "fund-payment:errors.group_holds_refund"],
       ["RefundGroupProtected", "fund-payment:errors.refund_group_protected"],
       ["PaymentGroupNotFound", "fund-payment:errors.group_not_found"],
       ["InvalidPaymentDateFormat", "fund-payment:errors.invalid_payment_date"],

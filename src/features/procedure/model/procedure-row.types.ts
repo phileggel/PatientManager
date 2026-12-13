@@ -102,6 +102,17 @@ export function isBlockingStatus(status: string | null): boolean {
   return status != null && BLOCKING_STATUSES.has(status);
 }
 
+const PAID_BY_FUND_STATUSES = new Set<ProcedureStatus>([
+  "FUND_PAID",
+  "PARTIALLY_FUND_PAID",
+  "IMPORT_FUND_PAID",
+]);
+
+/** Returns true if a fund paid the procedure: its refund is offered (REF-010), the backend judges it. */
+export function isPaidByFundStatus(status: ProcedureStatus): boolean {
+  return PAID_BY_FUND_STATUSES.has(status);
+}
+
 /** Returns true if the procedure is a source that has been overpaid (REF-160). */
 export function isOverpaidStatus(status: string | null): boolean {
   return status === "OVERPAID";

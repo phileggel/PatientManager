@@ -988,12 +988,12 @@ async getProcedureRefundBySource(sourceProcedureId: string) : Promise<Result<Pro
 }
 },
 /**
- * REF-070 — the bank account of the source procedure's original bank transfer,
- * when it resolves; the refund form pre-fills it.
+ * REF-020, REF-075 — what a refund of the procedure takes back, and the account
+ * the refund form pre-fills.
  */
-async getSourceBankAccount(sourceProcedureId: string) : Promise<Result<string | null, OverpaymentError>> {
+async getRefundSource(sourceProcedureId: string) : Promise<Result<RefundSource, OverpaymentError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_source_bank_account", { sourceProcedureId }) };
+    return { status: "ok", data: await TAURI_INVOKE("get_refund_source", { sourceProcedureId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2045,7 +2045,12 @@ export type FundPaymentManualManagementTask =
  * The group contains bank-reconciled procedures (`FundPaid` /
  * `PartiallyFundPaid`); it cannot be modified or deleted (R9).
  */
-{ code: "GroupLocked" }
+{ code: "GroupLocked" } | 
+/**
+ * REF-257 — the group holds an overpaid procedure: its refund is cancelled
+ * first.
+ */
+{ code: "GroupHoldsRefund" }
 /**
  * Composite error for the fund-payment-reconciliation use case.
  * 
@@ -2877,6 +2882,18 @@ export type ReconciliationResult = {
  * Unified array of all reconciliation matches (perfect + issues)
  */
 matches: ReconciliationMatch[] }
+/**
+ * What the refund form shows of its source before anything is recorded.
+ */
+export type RefundSource = { 
+/**
+ * REF-020 — what a refund takes back, in thousandths of a euro.
+ */
+refund_amount: number; 
+/**
+ * REF-075 — the account of its original bank entry, when there is one.
+ */
+bank_account_id: string | null }
 /**
  * A selected sheet whose month was not imported.
  */

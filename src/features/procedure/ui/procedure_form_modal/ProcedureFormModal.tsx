@@ -5,6 +5,7 @@
  *                 (search only), calls addProcedure on submit.
  * mode="edit":    ComboboxField for Patient (no inline creation, R29/R32), SelectField
  *                 for Fund, payment fields absent (R30), calls updateProcedure.
+ *                 Shows "Refund" button for ImportFundPaid status (REF-010).
  * mode="view":    procedure_type_id editable only (R26), all other fields read-only,
  *                 patient displayed as "NOM (INS)" (R28), calls updateProcedure.
  *                 Shows "Refund" button for FundPaid/PartiallyFundPaid status (REF-010).
@@ -19,7 +20,6 @@ import { CancelRefundDialog } from "@/features/overpayment/cancel_refund_dialog/
 import * as overpaymentGateway from "@/features/overpayment/gateway";
 import { RecordOverpaymentModal } from "@/features/overpayment/record_overpayment_modal/RecordOverpaymentModal";
 import { formatOverpaymentError } from "@/features/overpayment/shared/presenter";
-import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import {
   AmountField,
@@ -32,9 +32,10 @@ import {
 } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
 import { useFormatters } from "@/ui/format/formatters";
-import { formatPatientLabel } from "../../model";
+import { formatPatientLabel, isPaidByFundStatus } from "../../model";
 import { CreatePatientForm } from "../form/CreatePatientForm";
 import { ProcedureFormModalHeader } from "./ProcedureFormModalHeader";
+import { RefundButton } from "./RefundButton";
 import { useProcedureFormModal } from "./useProcedureFormModal";
 
 interface ProcedureFormModalProps {
@@ -56,7 +57,6 @@ export function ProcedureFormModal({
   const { t: tc } = useTranslation("common");
   const { t: tov } = useTranslation("overpayment");
   const { formatCurrency, formatDate } = useFormatters();
-  const bankAccounts = useCacheStore((state) => state.bankAccounts);
 
   const [showRefundModal, setShowRefundModal] = useState(false);
   const [showCancelRefundDialog, setShowCancelRefundDialog] = useState(false);
@@ -121,11 +121,11 @@ export function ProcedureFormModal({
   // Refund mode: all read-only (REF-200)
   const isProcedureTypeEditable = mode !== "refund";
 
-  // "Refund" button: shown in view mode for FundPaid/PartiallyFundPaid (REF-010)
+  // "Refund" button (REF-010): an imported procedure stays editable, the others are viewed
   const canShowRefundButton =
-    mode === "view" &&
-    (procedure?.payment_status === "FUND_PAID" ||
-      procedure?.payment_status === "PARTIALLY_FUND_PAID");
+    (mode === "view" || mode === "edit") &&
+    procedure != null &&
+    isPaidByFundStatus(procedure.payment_status);
 
   const handleRefundClick = () => setShowRefundModal(true);
 
@@ -347,24 +347,8 @@ export function ProcedureFormModal({
             {isReadOnlyMode ? tc("action.close") : tc("action.cancel")}
           </Button>
 
-          {/* Refund button — view mode with FundPaid/PartiallyFundPaid (REF-010, REF-070) */}
-          {canShowRefundButton && (
-            <span
-              title={bankAccounts.length === 0 ? tov("no_account_tooltip") : undefined}
-              className="flex-1"
-            >
-              <Button
-                id="procedure-form-modal-refund"
-                type="button"
-                onClick={handleRefundClick}
-                variant="primary"
-                disabled={bankAccounts.length === 0 || loading}
-                className="w-full"
-              >
-                {tov("action.refund")}
-              </Button>
-            </span>
-          )}
+          {/* Refund button — a procedure a fund has paid (REF-010, REF-070) */}
+          {canShowRefundButton && <RefundButton disabled={loading} onClick={handleRefundClick} />}
 
           {/* Cancel Refund — after Close in overpaid/refund modes (REF-190, REF-200) */}
           {(isOverpaidMode || isRefundMode) && (
@@ -436,7 +420,7 @@ export function ProcedureFormModal({
         />
       )}
 
-      {/* Record Overpayment modal — view mode with eligible procedure (REF-010) */}
+      {/* Record Overpayment modal — eligible procedure (REF-010) */}
       {showRefundModal && procedure && (
         <RecordOverpaymentModal
           isOpen={showRefundModal}

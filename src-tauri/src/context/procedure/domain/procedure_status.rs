@@ -140,11 +140,14 @@ impl ProcedureStatus {
         )
     }
 
-    /// REF-010 — paid by the fund, in full or in part: a refund can be recorded.
-    pub fn is_refundable(self) -> bool {
+    /// REF-010 — a fund has paid it, in full or in part, the import saying so or
+    /// its wire.
+    pub fn is_paid_by_fund(self) -> bool {
         matches!(
             self,
-            ProcedureStatus::FundPaid | ProcedureStatus::PartiallyFundPaid
+            ProcedureStatus::FundPaid
+                | ProcedureStatus::PartiallyFundPaid
+                | ProcedureStatus::ImportFundPaid
         )
     }
 

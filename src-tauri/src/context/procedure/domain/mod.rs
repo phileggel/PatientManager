@@ -1,5 +1,6 @@
 pub mod procedure;
 pub mod procedure_refund;
+mod procedure_settlement;
 pub mod procedure_status;
 pub mod procedure_type;
 pub mod unpaid;
