@@ -34,6 +34,7 @@ export function BankEntryManager({ kind }: BankEntryManagerProps) {
     count,
     settledGroupCounts,
     loading: entriesLoading,
+    loadFailed,
   } = useBankEntryManager(kind, searchTerm, noGroupOnly);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editing, setEditing] = useState<BankEntry | null>(null);
@@ -92,6 +93,7 @@ export function BankEntryManager({ kind }: BankEntryManagerProps) {
           settledGroupCounts={kind === "fund" ? settledGroupCounts : undefined}
           isFiltered={noGroupOnly || searchTerm.trim() !== ""}
           loading={isLoading || entriesLoading}
+          loadFailed={loadFailed}
           onEdit={setEditing}
           onDelete={setToDelete}
         />

@@ -18,9 +18,10 @@ import { useBankTransferController } from "./useBankTransferController";
 export function useBankEntryManager(kind: BankEntryKind, searchTerm: string, noGroupOnly = false) {
   const { t } = useTranslation("bank");
   const { formatCurrency, formatDate } = useFormatters();
-  const { transfers } = useBankTransferController();
+  const { transfers, error } = useBankTransferController();
   const [fundWires, setFundWires] = useState<FundWireSettlement[]>([]);
   const [fundWiresRead, setFundWiresRead] = useState(false);
+  const [fundWiresFailed, setFundWiresFailed] = useState(false);
 
   useEffect(() => {
     if (kind !== "fund") return;
@@ -30,6 +31,7 @@ export function useBankEntryManager(kind: BankEntryKind, searchTerm: string, noG
     void getFundWires().then((result) => {
       if (cancelled) return;
       setFundWiresRead(true);
+      setFundWiresFailed(!result.success);
       if (result.success) setFundWires(result.data);
       else {
         logger.error("[useBankEntryManager] fund wires not read", { code: result.error.code });
@@ -68,5 +70,11 @@ export function useBankEntryManager(kind: BankEntryKind, searchTerm: string, noG
   // The fund page waits for its first read rather than showing an empty list.
   const loading = kind === "fund" && !fundWiresRead;
 
-  return { entries, count: entries.length, settledGroupCounts, loading };
+  // #869 — nothing to list because nothing was read; entries already listed stay.
+  const loadFailed =
+    kind === "fund"
+      ? fundWiresFailed && fundWires.length === 0
+      : error !== null && transfers.length === 0;
+
+  return { entries, count: entries.length, settledGroupCounts, loading, loadFailed };
 }

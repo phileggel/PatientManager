@@ -19,6 +19,7 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
   const { formatCurrency, formatDate } = useFormatters();
   const {
     loading,
+    loadFailed,
     isExpanded,
     fundFilter,
     setFundFilter,
@@ -94,6 +95,10 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
       ) : loading ? (
         <p className="text-sm text-m3-on-surface-variant py-2">
           {t("transfer.select_groups.loading")}
+        </p>
+      ) : loadFailed ? (
+        <p id="bank-transfer-group-candidate-load-error" className="text-sm text-m3-error py-2">
+          {t("transfer.select_groups.load_error")}
         </p>
       ) : filteredCandidates.length === 0 ? (
         <p className="text-sm text-m3-on-surface-variant py-2">

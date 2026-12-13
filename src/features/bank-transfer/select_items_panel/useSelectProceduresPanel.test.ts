@@ -111,7 +111,7 @@ describe("useSelectProceduresPanel", () => {
     expect(mockGetEligible).not.toHaveBeenCalled();
   });
 
-  it("keeps candidates empty when gateway fetch fails", async () => {
+  it("#869: a failed read is told apart from an empty list", async () => {
     mockGetEligible.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
 
     const { result } = renderHook(() =>
@@ -124,6 +124,7 @@ describe("useSelectProceduresPanel", () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.filteredCandidates).toHaveLength(0);
+    expect(result.current.loadFailed).toBe(true);
   });
 
   it("toggleProcedure adds a procedure and calls onSelectionChange with ids and total", async () => {
