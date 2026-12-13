@@ -29,7 +29,8 @@ export async function tauriInvoke<T>(
   try {
     // A typed error (`{ code, … }`) is caught in the page, where it is still an
     // object, and returned as its JSON: past the page, WebdriverIO turns it into
-    // "[object Object]".
+    // "[object Object]". The field is not named `error`: WebdriverIO takes a result
+    // that has one for its own failure, retries the call and rewrites the message.
     const outcome = await browser.execute(
       async (command, invokeArgs) => {
         // biome-ignore lint/suspicious/noExplicitAny: __TAURI_INTERNALS__ is untyped
@@ -40,19 +41,21 @@ export async function tauriInvoke<T>(
         try {
           return { ok: true as const, data: await invoke(command, invokeArgs) };
         } catch (e) {
-          const error =
+          const refusal =
             typeof e === "string"
               ? e
               : e instanceof Error
                 ? e.message
                 : (JSON.stringify(e) ?? String(e));
-          return { ok: false as const, error };
+          return { ok: false as const, refusal };
         }
       },
       cmd,
       args,
     );
-    return outcome.ok ? { ok: true, data: outcome.data as T } : outcome;
+    return outcome.ok
+      ? { ok: true, data: outcome.data as T }
+      : { ok: false, error: outcome.refusal };
   } catch (err) {
     const raw = err instanceof Error ? err.message : String(err);
     // WebdriverIO prepends "WebDriverError: <msg>" or "<msg>: WebDriverError: <msg>"
