@@ -36,6 +36,7 @@ const baseExecutionResult: ImportExecutionResult = {
   procedures_deleted: 0,
   months_imported: 1,
   refused_sheets: [],
+  blocked_months: [],
   skipped_procedures: [],
 };
 

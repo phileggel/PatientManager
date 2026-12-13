@@ -214,8 +214,8 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
             isOpen={showParsingReport}
             parsingIssues={parsed.parsing_issues}
             executeSkippedRows={importResult?.skipped_procedures}
+            blockedMonths={importResult?.blocked_months}
             onClose={() => setShowParsingReport(false)}
-            skippedRowsCount={parsed.parsing_issues.skipped_rows.length}
           />
         )}
 

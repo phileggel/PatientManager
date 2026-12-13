@@ -8,6 +8,40 @@ use crate::context::procedure::domain::{
 
 use super::procedure::ProcedureRow;
 
+struct RefundRow {
+    id: String,
+    source_procedure_id: String,
+    refund_procedure_id: String,
+    refund_fund_payment_group_id: String,
+    refund_bank_transfer_id: Option<String>,
+    refund_date: String,
+    reason: Option<String>,
+    previous_payment_status: String,
+}
+
+impl TryFrom<RefundRow> for ProcedureRefund {
+    type Error = anyhow::Error;
+
+    fn try_from(r: RefundRow) -> anyhow::Result<Self> {
+        let date = NaiveDate::parse_from_str(&r.refund_date, "%Y-%m-%d")
+            .with_context(|| format!("Invalid refund_date in DB: {}", r.refund_date))?;
+        let status = r
+            .previous_payment_status
+            .parse::<ProcedureStatus>()
+            .map_err(|e| anyhow::anyhow!("Invalid previous_payment_status in DB: '{}'", e))?;
+        Ok(ProcedureRefund::restore(
+            r.id,
+            r.source_procedure_id,
+            r.refund_procedure_id,
+            r.refund_fund_payment_group_id,
+            r.refund_bank_transfer_id,
+            date,
+            r.reason,
+            status,
+        ))
+    }
+}
+
 pub struct SqliteProcedureRefundRepository {
     pool: SqlitePool,
 }
@@ -74,7 +108,8 @@ impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
         &self,
         source_id: &str,
     ) -> anyhow::Result<Option<ProcedureRefund>> {
-        let row = sqlx::query!(
+        sqlx::query_as!(
+            RefundRow,
             r#"
             SELECT
                 id,
@@ -93,26 +128,8 @@ impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
         )
         .fetch_optional(&self.pool)
         .await
-        .context("Failed to find procedure_refund by source_procedure_id")?;
-
-        row.map(|r| -> anyhow::Result<ProcedureRefund> {
-            let date = NaiveDate::parse_from_str(&r.refund_date, "%Y-%m-%d")
-                .with_context(|| format!("Invalid refund_date in DB: {}", r.refund_date))?;
-            let status = r
-                .previous_payment_status
-                .parse::<ProcedureStatus>()
-                .map_err(|e| anyhow::anyhow!("Invalid previous_payment_status in DB: '{}'", e))?;
-            Ok(ProcedureRefund::restore(
-                r.id,
-                r.source_procedure_id,
-                r.refund_procedure_id,
-                r.refund_fund_payment_group_id,
-                r.refund_bank_transfer_id,
-                date,
-                r.reason,
-                status,
-            ))
-        })
+        .context("Failed to find procedure_refund by source_procedure_id")?
+        .map(ProcedureRefund::try_from)
         .transpose()
     }
 
@@ -120,7 +137,8 @@ impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
         &self,
         refund_procedure_id: &str,
     ) -> anyhow::Result<Option<ProcedureRefund>> {
-        let row = sqlx::query!(
+        sqlx::query_as!(
+            RefundRow,
             r#"
             SELECT
                 id,
@@ -139,27 +157,37 @@ impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
         )
         .fetch_optional(&self.pool)
         .await
-        .context("Failed to find procedure_refund by refund_procedure_id")?;
-
-        row.map(|r| -> anyhow::Result<ProcedureRefund> {
-            let date = NaiveDate::parse_from_str(&r.refund_date, "%Y-%m-%d")
-                .with_context(|| format!("Invalid refund_date in DB: {}", r.refund_date))?;
-            let status = r
-                .previous_payment_status
-                .parse::<ProcedureStatus>()
-                .map_err(|e| anyhow::anyhow!("Invalid previous_payment_status in DB: '{}'", e))?;
-            Ok(ProcedureRefund::restore(
-                r.id,
-                r.source_procedure_id,
-                r.refund_procedure_id,
-                r.refund_fund_payment_group_id,
-                r.refund_bank_transfer_id,
-                date,
-                r.reason,
-                status,
-            ))
-        })
+        .context("Failed to find procedure_refund by refund_procedure_id")?
+        .map(ProcedureRefund::try_from)
         .transpose()
+    }
+
+    async fn find_by_procedures(&self, ids: &[String]) -> anyhow::Result<Vec<ProcedureRefund>> {
+        let ids = serde_json::to_string(ids).context("Failed to list the procedures")?;
+        sqlx::query_as!(
+            RefundRow,
+            r#"
+            SELECT
+                id,
+                source_procedure_id,
+                refund_procedure_id,
+                refund_fund_payment_group_id,
+                refund_bank_transfer_id,
+                refund_date,
+                reason,
+                previous_payment_status
+            FROM procedure_refund
+            WHERE source_procedure_id IN (SELECT value FROM json_each($1))
+               OR refund_procedure_id IN (SELECT value FROM json_each($1))
+            "#,
+            ids,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .context("Failed to find the refunds of procedures")?
+        .into_iter()
+        .map(ProcedureRefund::try_from)
+        .collect()
     }
 
     async fn find_paid_by_fund(

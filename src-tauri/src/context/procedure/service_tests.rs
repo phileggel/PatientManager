@@ -341,8 +341,8 @@ fn make_mock_proc_repo() -> MockProcedureRepository {
     );
     mock.expect_update_procedure().returning(Ok);
     mock.expect_delete_procedure().returning(|_| Ok(true));
-    mock.expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+    mock.expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
     mock
 }
 
@@ -373,12 +373,11 @@ async fn test_procedure_service_delete_succeeds() {
 }
 
 #[tokio::test]
-async fn test_procedure_service_has_blocking_returns_false() {
+async fn test_procedure_service_finds_no_blocking_procedure() {
     let service = ProcedureService::new(Arc::new(make_mock_proc_repo()), Arc::new(EventBus::new()));
-    assert!(!service
-        .has_blocking_procedures_in_month("2026-01")
-        .await
-        .unwrap());
+    let months = ["2026-01".to_string()];
+    let found = service.find_blocking_in_months(&months).await.unwrap();
+    assert!(found.is_empty());
 }
 
 #[tokio::test]

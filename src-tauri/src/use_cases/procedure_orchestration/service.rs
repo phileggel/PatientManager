@@ -790,7 +790,7 @@ mod tests {
             .returning(|_| panic!("not expected"));
         mock.expect_find_unpaid_by_fund()
             .returning(|_| panic!("not expected"));
-        mock.expect_has_blocking_procedures_in_month()
+        mock.expect_find_blocking_in_months()
             .returning(|_| panic!("not expected"));
         mock.expect_find_unreconciled_by_date_range()
             .returning(|_, _| panic!("not expected"));

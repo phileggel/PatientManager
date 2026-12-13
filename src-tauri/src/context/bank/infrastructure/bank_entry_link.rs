@@ -159,6 +159,50 @@ impl BankEntryLinkRepository for SqliteBankEntryLinkRepository {
         Ok(row.map(|r| r.bank_transfer_id))
     }
 
+    async fn find_entries_of_fund_groups(
+        &self,
+        group_ids: &[String],
+    ) -> anyhow::Result<Vec<(String, String)>> {
+        let ids = serde_json::to_string(group_ids).context("Failed to list the groups")?;
+        let rows = sqlx::query!(
+            r#"
+            SELECT fund_payment_group_id, bank_transfer_id
+            FROM bank_transfer_fund_group_link
+            WHERE fund_payment_group_id IN (SELECT value FROM json_each($1))
+            "#,
+            ids,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .context("Failed to read the transfers of fund groups")?;
+        Ok(rows
+            .into_iter()
+            .map(|r| (r.fund_payment_group_id, r.bank_transfer_id))
+            .collect())
+    }
+
+    async fn find_entries_of_procedures(
+        &self,
+        procedure_ids: &[String],
+    ) -> anyhow::Result<Vec<(String, String)>> {
+        let ids = serde_json::to_string(procedure_ids).context("Failed to list the procedures")?;
+        let rows = sqlx::query!(
+            r#"
+            SELECT procedure_id, bank_transfer_id
+            FROM bank_transfer_procedure_link
+            WHERE procedure_id IN (SELECT value FROM json_each($1))
+            "#,
+            ids,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .context("Failed to read the transfers of procedures")?;
+        Ok(rows
+            .into_iter()
+            .map(|r| (r.procedure_id, r.bank_transfer_id))
+            .collect())
+    }
+
     async fn link_procedures(
         &self,
         bank_transfer_id: &str,

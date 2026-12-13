@@ -7,6 +7,7 @@
 mod amount_mapping_repo;
 #[cfg(feature = "app")]
 mod api;
+mod blocked_months;
 /// Types the core and the command adapters both use (B47).
 mod dto;
 pub mod error;
@@ -24,6 +25,7 @@ pub use amount_mapping_repo::{
 };
 #[cfg(feature = "app")]
 pub use api::*;
+pub use blocked_months::BlockedMonthReader;
 pub use dto::*;
 pub use error::ExcelImportError;
 pub use orchestrator::ExcelImportOrchestrator;

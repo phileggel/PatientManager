@@ -1,0 +1,110 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT\n                id,\n                source_procedure_id,\n                refund_procedure_id,\n                refund_fund_payment_group_id,\n                refund_bank_transfer_id,\n                refund_date,\n                reason,\n                previous_payment_status\n            FROM procedure_refund\n            WHERE source_procedure_id IN (SELECT value FROM json_each($1))\n               OR refund_procedure_id IN (SELECT value FROM json_each($1))\n            ",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure_refund",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "source_procedure_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure_refund",
+            "name": "source_procedure_id"
+          }
+        }
+      },
+      {
+        "name": "refund_procedure_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure_refund",
+            "name": "refund_procedure_id"
+          }
+        }
+      },
+      {
+        "name": "refund_fund_payment_group_id",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure_refund",
+            "name": "refund_fund_payment_group_id"
+          }
+        }
+      },
+      {
+        "name": "refund_bank_transfer_id",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure_refund",
+            "name": "refund_bank_transfer_id"
+          }
+        }
+      },
+      {
+        "name": "refund_date",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure_refund",
+            "name": "refund_date"
+          }
+        }
+      },
+      {
+        "name": "reason",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure_refund",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "name": "previous_payment_status",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure_refund",
+            "name": "previous_payment_status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "70d522bcbe8838e2151cb2bc585c8f89d5de3f73f92ac5f92bb51e43245b024f"
+}

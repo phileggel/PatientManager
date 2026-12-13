@@ -1,22 +1,24 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import type { ParsingIssues, SkippedRow } from "@/bindings";
+import type { BlockedMonth, ParsingIssues, SkippedRow } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { Button, Dialog } from "@/ui/components";
 import { SHEET_ORDER } from "../../shared/sheets";
 import { formatSkipReason } from "../../shared/skipReasonPresenter";
+import { BlockedMonthSection } from "./BlockedMonthSection";
 
 interface ParsingReportModalProps {
   isOpen: boolean;
   onClose: () => void;
   parsingIssues: ParsingIssues;
-  skippedRowsCount: number;
   /**
    * EXI-290 — execute-time skipped procedures. Merged into the same flat
    * table as parse-time skips (EXI-220) — the pipeline origin is not
    * surfaced separately in the UI.
    */
   executeSkippedRows?: SkippedRow[];
+  /** EXI-220 — the months the import left as they were, with what blocks each. */
+  blockedMonths?: BlockedMonth[];
 }
 
 function compareRows(a: SkippedRow, b: SkippedRow): number {
@@ -29,8 +31,8 @@ export function ParsingReportModal({
   isOpen,
   onClose,
   parsingIssues,
-  skippedRowsCount: _skippedRowsCount,
   executeSkippedRows,
+  blockedMonths = [],
 }: ParsingReportModalProps) {
   const { t } = useTranslation("excel-import");
 
@@ -47,7 +49,7 @@ export function ParsingReportModal({
 
   const hasSkippedRows = skippedRows.length > 0;
   const hasMissingSheets = parsingIssues.missing_sheets.length > 0;
-  const hasAnyIssue = hasSkippedRows || hasMissingSheets;
+  const hasAnyIssue = hasSkippedRows || hasMissingSheets || blockedMonths.length > 0;
 
   return (
     <Dialog
@@ -55,7 +57,7 @@ export function ParsingReportModal({
       isOpen={isOpen}
       onClose={onClose}
       title={t("parsing_report.unified_title")}
-      maxWidth="max-w-2xl"
+      maxWidth="max-w-4xl"
       actions={
         <Button id="excel-parsing-report-close" variant="primary" onClick={onClose}>
           {t("parsing_report.close")}
@@ -68,6 +70,10 @@ export function ParsingReportModal({
           <h3 className="font-semibold text-m3-on-surface mb-2">{t("parsing_report.summary")}</h3>
           <div className="space-y-1 text-sm text-m3-on-surface-variant">
             <p>
+              <span className="font-medium">{t("parsing_report.blocked_months")}</span>{" "}
+              {blockedMonths.length}
+            </p>
+            <p>
               <span className="font-medium">{t("parsing_report.skipped_rows")}</span>{" "}
               {skippedRows.length}
             </p>
@@ -77,6 +83,10 @@ export function ParsingReportModal({
             </p>
           </div>
         </div>
+
+        {blockedMonths.map((blocked) => (
+          <BlockedMonthSection key={blocked.month} blocked={blocked} />
+        ))}
 
         {/* Missing Sheets */}
         {hasMissingSheets && (

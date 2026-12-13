@@ -13,6 +13,7 @@ const result: ImportExecutionResult = {
   procedures_deleted: 0,
   months_imported: 0,
   refused_sheets: [],
+  blocked_months: [],
   skipped_procedures: [],
 };
 

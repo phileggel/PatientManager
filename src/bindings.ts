@@ -1649,6 +1649,26 @@ export type BankStatementReconciliationTask =
  */
 { code: "DatabaseError" }
 /**
+ * A month the import left as it was, with what blocks it (EXI-220).
+ */
+export type BlockedMonth = { 
+/**
+ * Canonical sheet name, as in `ExcelProcedure.sheet_month`.
+ */
+sheet: string; 
+/**
+ * YYYY-MM.
+ */
+month: string; procedures: BlockingProcedure[] }
+/**
+ * EXI-163 — a recorded procedure that blocks its month.
+ */
+export type BlockingProcedure = { procedure_id: string; procedure_date: string; patient_name: string | null; billed_amount: number; payment_status: ProcedureStatus; 
+/**
+ * In the order to undo them; empty when its status alone blocks.
+ */
+holds: ProcedureHold[] }
+/**
  * Request DTO for cancelling an overpayment (REF-210, REF-256).
  * The frontend always passes the source_procedure_id as identifier.
  */
@@ -2228,9 +2248,14 @@ procedures_skipped: number; procedures_deleted: number;
  */
 months_imported: number; 
 /**
- * EXI-210 — every other selected sheet, with why its month was left as it was.
+ * EXI-210 — every other selected sheet, and those the parse skipped whole
+ * (EXI-211), in month order, with why the month was left as it was.
  */
 refused_sheets: RefusedSheet[]; 
+/**
+ * EXI-220 — the blocked months among them, in month order.
+ */
+blocked_months: BlockedMonth[]; 
 /**
  * EXI-290 — every skipped row of a selected sheet (the EXI-220 `SkippedRow`
  * shape): source sheet name, 1-based row number and a typed reason.
@@ -2793,6 +2818,22 @@ export type ProcedureError =
  * call site via `tracing::error!`; the wire surface carries no detail.
  */
 { code: "DatabaseError" }
+/**
+ * What holds a blocking procedure, so what the user undoes (EXI-164).
+ */
+export type ProcedureHold = 
+/**
+ * EXI-166 — the refund of another procedure of its fund payment group.
+ */
+{ kind: "OtherRefund"; date: string; amount: number; patient_name: string | null } | 
+/**
+ * Its own refund.
+ */
+{ kind: "Refund"; date: string; amount: number } | { kind: "WriteOff"; date: string } | 
+/**
+ * The bank entry that pays it, or settles its fund payment group.
+ */
+{ kind: "BankEntry"; date: string; amount: number; entry_type: BankEntryType } | { kind: "FundPayment"; date: string; amount: number; fund_name: string | null; other_month_procedures: number }
 /**
  * Why a procedure is refused; one per invalid field (PRO-125).
  */

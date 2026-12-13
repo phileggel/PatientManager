@@ -87,6 +87,7 @@
   "parsing_report": {
     "unified_title": "Import report",
     "summary": "Summary",
+    "blocked_months": "Blocked months:",
     "skipped_rows": "Skipped rows:",
     "missing_sheets": "Missing sheets:",
     "missing_sheets_title": "Missing Month Sheets",
@@ -115,6 +116,29 @@
       "unmapped_amount": "No procedure type mapped to this amount",
       "month_blocked": "Month {{month}} blocked: it holds a payment or a written-off procedure",
       "patient_not_resolved": "Patient not found in the file"
+    }
+  },
+  "blocked": {
+    "title_one": "{{month}} blocked by {{count}} procedure",
+    "title_other": "{{month}} blocked by {{count}} procedures",
+    "instructions": "Undo what is listed for each procedure, from top to bottom, then import the sheet again.",
+    "col_date": "Date",
+    "col_patient": "Patient",
+    "col_amount": "Amount",
+    "col_status": "Status",
+    "col_undo": "To undo",
+    "page": "“{{page}}” page",
+    "other_months_one": "This payment also holds {{count}} procedure of another month, to reconcile again.",
+    "other_months_other": "This payment also holds {{count}} procedures of other months, to reconcile again.",
+    "hold": {
+      "other_refund": "Refund of {{date}}, {{patient}}, {{amount}}",
+      "refund": "Refund of {{date}}, {{amount}}",
+      "write_off": "Write-off of {{date}}",
+      "fund_wire": "Fund wire of {{date}}, {{amount}}",
+      "check": "Check of {{date}}, {{amount}}",
+      "card": "Bank card payment of {{date}}, {{amount}}",
+      "cash": "Cash payment of {{date}}, {{amount}}",
+      "fund_payment": "Announced payment of {{date}}, {{fund}}, {{amount}}"
     }
   }
 }

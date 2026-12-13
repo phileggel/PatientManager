@@ -197,6 +197,9 @@ pub trait ProcedureRefundRepository: Send + Sync {
         refund_procedure_id: &str,
     ) -> anyhow::Result<Option<ProcedureRefund>>;
 
+    /// EXI-164 — the refunds whose source or whose refund procedure is one of these.
+    async fn find_by_procedures(&self, ids: &[String]) -> anyhow::Result<Vec<ProcedureRefund>>;
+
     /// REF-251, REF-252 — the procedures a fund has paid, with their patient: the
     /// given patient's whatever their date, anyone's dated from `first` to `last`.
     async fn find_paid_by_fund(

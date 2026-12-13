@@ -87,6 +87,7 @@
   "parsing_report": {
     "unified_title": "Rapport d'import",
     "summary": "Résumé",
+    "blocked_months": "Mois bloqués :",
     "skipped_rows": "Lignes ignorées :",
     "missing_sheets": "Feuilles manquantes :",
     "missing_sheets_title": "Feuilles de mois manquantes",
@@ -115,6 +116,29 @@
       "unmapped_amount": "Aucun type d'acte associé à ce montant",
       "month_blocked": "Mois {{month}} bloqué : il contient un paiement ou un acte passé en perte",
       "patient_not_resolved": "Patient introuvable dans le fichier"
+    }
+  },
+  "blocked": {
+    "title_one": "{{month}} bloqué par {{count}} acte",
+    "title_other": "{{month}} bloqué par {{count}} actes",
+    "instructions": "Défaites ce qui est indiqué pour chaque acte, de haut en bas, puis réimportez la feuille.",
+    "col_date": "Date",
+    "col_patient": "Patient",
+    "col_amount": "Montant",
+    "col_status": "Statut",
+    "col_undo": "À défaire",
+    "page": "Page « {{page}} »",
+    "other_months_one": "Ce paiement contient aussi {{count}} acte d'un autre mois, à rapprocher de nouveau.",
+    "other_months_other": "Ce paiement contient aussi {{count}} actes d'autres mois, à rapprocher de nouveau.",
+    "hold": {
+      "other_refund": "Remboursement du {{date}}, {{patient}}, {{amount}}",
+      "refund": "Remboursement du {{date}}, {{amount}}",
+      "write_off": "Passage en perte du {{date}}",
+      "fund_wire": "Virement de caisse du {{date}}, {{amount}}",
+      "check": "Chèque du {{date}}, {{amount}}",
+      "card": "Carte bancaire du {{date}}, {{amount}}",
+      "cash": "Espèces du {{date}}, {{amount}}",
+      "fund_payment": "Paiement annoncé du {{date}}, {{fund}}, {{amount}}"
     }
   }
 }

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT procedure_id, bank_transfer_id\n            FROM bank_transfer_procedure_link\n            WHERE procedure_id IN (SELECT value FROM json_each($1))\n            ",
+  "describe": {
+    "columns": [
+      {
+        "name": "procedure_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bank_transfer_procedure_link",
+            "name": "procedure_id"
+          }
+        }
+      },
+      {
+        "name": "bank_transfer_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bank_transfer_procedure_link",
+            "name": "bank_transfer_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ece56056d755ee1b38cbf5096ddba26ccdade30a6c045e1acb618ca7fe811d3e"
+}
