@@ -4,5 +4,5 @@
 # After a move, delete target/llvm-cov-target: objects of the old compiler falsify the
 # local coverage figure (75.84% for 91.71%, #674).
 [toolchain]
-channel = "1.100.0"
+channel = "1.100.1"
 components = ["rustfmt", "clippy", "llvm-tools-preview"]
