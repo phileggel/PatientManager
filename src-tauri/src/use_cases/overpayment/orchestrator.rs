@@ -21,13 +21,13 @@ use super::uow::{
 /// Orchestrator for the overpayment refund feature (REF).
 /// Cross-context: coordinates Procedure, Fund, and Bank bounded contexts.
 pub struct OverpaymentOrchestrator {
-    procedure_service: Arc<ProcedureService>,
-    fund_payment_service: Arc<FundPaymentService>,
+    pub(super) procedure_service: Arc<ProcedureService>,
+    pub(super) fund_payment_service: Arc<FundPaymentService>,
     bank_transfer_service: Arc<BankEntryService>,
     bank_account_service: Arc<BankAccountService>,
     transfer_link_repo: Arc<dyn BankEntryLinkRepository>,
-    procedure_refund_repo: Arc<dyn ProcedureRefundRepository>,
-    transactions: Arc<dyn OverpaymentTransactionManager>,
+    pub(super) procedure_refund_repo: Arc<dyn ProcedureRefundRepository>,
+    pub(super) transactions: Arc<dyn OverpaymentTransactionManager>,
 }
 
 impl OverpaymentOrchestrator {
@@ -148,7 +148,8 @@ impl OverpaymentOrchestrator {
     }
 
     /// Cancel an overpayment refund, reversing the full creation cascade, all or
-    /// nothing (REF-210). Always receives `source_procedure_id` as identifier.
+    /// nothing (REF-210), or the link alone when it is linked (REF-256).
+    /// Always receives `source_procedure_id` as identifier.
     pub async fn cancel_overpayment(
         &self,
         source_procedure_id: &str,
@@ -168,15 +169,10 @@ impl OverpaymentOrchestrator {
                 OverpaymentTask::DatabaseError
             })?
             .ok_or(OverpaymentTask::RefundRecordNotFound)?;
-        let source = self
-            .procedure_service
-            .read_procedure(source_procedure_id)
-            .await?
-            .ok_or_else(|| OverpaymentTask::SourceProcedureNotFound {
-                id: source_procedure_id.to_string(),
-            })?
-            .undo_overpaid(&refund);
-        let source = self.follow_its_wire(source).await?;
+        let source = self.source_once_cancelled(&refund).await?;
+        if refund.is_linked() {
+            return self.cancel_linked_refund(source, refund).await;
+        }
 
         remove_refund(self.transactions.as_ref(), RefundRemoval { source, refund })
             .await
@@ -194,6 +190,22 @@ impl OverpaymentOrchestrator {
         Ok(())
     }
 
+    /// REF-259 — the source of a refund as its cancellation gives it back.
+    pub(super) async fn source_once_cancelled(
+        &self,
+        refund: &ProcedureRefund,
+    ) -> Result<Procedure, OverpaymentError> {
+        let source = self
+            .procedure_service
+            .read_procedure(&refund.source_procedure_id)
+            .await?
+            .ok_or_else(|| OverpaymentTask::SourceProcedureNotFound {
+                id: refund.source_procedure_id.clone(),
+            })?
+            .undo_overpaid(refund);
+        self.follow_its_wire(source).await
+    }
+
     /// REF-259 — the source as its wire leaves it now: the wire of its payment may
     /// have been deleted, edited or recorded again while it was `Overpaid`. An
     /// imported source has neither.
@@ -209,7 +221,10 @@ impl OverpaymentOrchestrator {
     }
 
     /// The fund payment that holds the procedure, if any.
-    async fn group_of(&self, procedure_id: &str) -> Result<Option<String>, OverpaymentError> {
+    pub(super) async fn group_of(
+        &self,
+        procedure_id: &str,
+    ) -> Result<Option<String>, OverpaymentError> {
         Ok(self
             .fund_payment_service
             .find_group_id_by_procedure(procedure_id)

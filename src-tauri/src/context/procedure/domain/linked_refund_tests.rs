@@ -1,0 +1,162 @@
+use super::*;
+use crate::context::procedure::domain::PaymentMethod;
+
+fn day(d: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(2026, 9, d).unwrap()
+}
+
+/// A procedure of 14/09/2026 unless told otherwise, of `patient` at `fund`.
+fn paid(id: &str, patient: &str, fund: &str, on: u32, received: i64) -> PaidProcedure {
+    PaidProcedure {
+        procedure: Procedure::restore(
+            id.to_string(),
+            patient.to_string(),
+            Some(fund.to_string()),
+            "visit".to_string(),
+            day(on),
+            received,
+            PaymentMethod::BankTransfer,
+            None,
+            None,
+            Some(received),
+            ProcedureStatus::FundPaid,
+        ),
+        patient_name: None,
+        patient_ssn: None,
+    }
+}
+
+/// Claire's line of 14/09/2026: -76,80 €.
+fn line() -> Procedure {
+    Procedure::restore(
+        "line".to_string(),
+        "claire".to_string(),
+        Some("fund".to_string()),
+        "imported".to_string(),
+        day(14),
+        -76_800,
+        PaymentMethod::None,
+        Some(day(20)),
+        None,
+        Some(-76_800),
+        ProcedureStatus::Reconciled,
+    )
+}
+
+fn ids(list: &[PaidProcedure]) -> Vec<&str> {
+    list.iter().map(|p| p.procedure.id.as_str()).collect()
+}
+
+#[test]
+fn ref_251_the_exact_sources_share_patient_fund_and_amount_the_latest_first() {
+    let sources = RefundSources::of(
+        &line().as_negative_line(),
+        vec![
+            paid("old", "claire", "fund", 2, 76_800),
+            paid("recent", "claire", "fund", 14, 76_800),
+            paid("other-amount", "claire", "fund", 14, 80_000),
+            paid("other-fund", "claire", "fund-2", 14, 76_800),
+            paid("other-patient", "julie", "fund", 14, 76_800),
+        ],
+    );
+
+    assert_eq!(ids(&sources.exact), ["recent", "old"]);
+}
+
+#[test]
+fn ref_252_the_nearby_sources_are_the_patients_own_then_the_closest() {
+    let sources = RefundSources::of(
+        &line().as_negative_line(),
+        vec![
+            paid("day-before", "julie", "fund-2", 13, 10_000),
+            paid("same-day", "julie", "fund", 14, 76_800),
+            paid("out-of-window", "julie", "fund", 16, 76_800),
+            paid("hers-far", "claire", "fund", 2, 80_000),
+            paid("hers-close", "claire", "fund", 12, 80_000),
+        ],
+    );
+
+    assert!(sources.exact.is_empty());
+    assert_eq!(
+        ids(&sources.nearby),
+        ["hers-close", "hers-far", "same-day", "day-before"]
+    );
+}
+
+#[test]
+fn ref_010_251_a_procedure_already_overpaid_is_not_offered() {
+    let mut overpaid = paid("overpaid", "claire", "fund", 14, 76_800);
+    overpaid.procedure = overpaid.procedure.become_overpaid();
+
+    let sources = RefundSources::of(&line().as_negative_line(), vec![overpaid]);
+
+    assert_eq!(sources, RefundSources::default());
+}
+
+#[test]
+fn fpa_160_a_line_over_a_period_is_searched_around_both_ends() {
+    let period = NegativeLine {
+        patient_id: None,
+        last_day: day(18),
+        ..line().as_negative_line()
+    };
+
+    let sources = RefundSources::of(
+        &period,
+        vec![
+            paid("before", "claire", "fund", 12, 76_800),
+            paid("within", "claire", "fund", 16, 76_800),
+            paid("day-after", "claire", "fund", 19, 76_800),
+        ],
+    );
+
+    assert_eq!(ids(&sources.nearby), ["within", "day-after"]);
+}
+
+#[test]
+fn ref_254_only_an_amount_taken_back_and_not_yet_a_refund_is_linkable() {
+    let refund = line().become_refund_of(&paid("s", "claire", "fund", 14, 76_800).procedure);
+
+    assert!(line().is_linkable_line());
+    assert!(!refund.is_linkable_line());
+    assert!(!paid("s", "claire", "fund", 14, 76_800)
+        .procedure
+        .is_linkable_line());
+}
+
+#[test]
+fn ref_253_256_a_linked_line_takes_the_type_and_comes_back_as_its_group_is() {
+    let linked = line().become_refund_of(&paid("s", "julie", "fund", 2, 80_000).procedure);
+
+    let expected = |status| {
+        let mut expected = line();
+        expected.procedure_type_id = "visit".to_string();
+        expected.payment_status = status;
+        expected
+    };
+    assert_eq!(linked, expected(ProcedureStatus::OverpaymentRefund));
+    assert_eq!(
+        linked.clone().undo_refund(false),
+        expected(ProcedureStatus::Reconciled)
+    );
+    assert_eq!(
+        linked.undo_refund(true),
+        expected(ProcedureStatus::FundPaid)
+    );
+}
+
+#[test]
+fn ref_258_a_linked_refund_takes_the_fields_of_its_wire_and_keeps_its_status() {
+    let linked = line().become_refund_of(&paid("s", "claire", "fund", 14, 76_800).procedure);
+
+    let by_hand = linked.clone().settle_by_fund_group(day(25)).unwrap();
+    let by_statement = linked.clone().settle_by_statement(day(25));
+
+    for settled in [&by_hand, &by_statement] {
+        assert_eq!(settled.payment_status, ProcedureStatus::OverpaymentRefund);
+        assert_eq!(settled.payment_method, PaymentMethod::BankTransfer);
+        assert_eq!(settled.confirmed_payment_date, Some(day(25)));
+        assert_eq!(settled.paid_amount, Some(-76_800));
+    }
+    assert_eq!(by_hand.revert_fund_payment(), linked);
+}

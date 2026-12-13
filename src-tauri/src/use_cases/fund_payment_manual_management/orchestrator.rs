@@ -429,7 +429,7 @@ impl FundPaymentManualManagementOrchestrator {
 }
 
 /// A group is neither edited nor deleted while a wire pays one of its procedures
-/// (FPM-330), nor while one is overpaid: its refund is cancelled first (REF-257).
+/// (FPM-330), nor while one is overpaid or a refund: that is cancelled first (REF-257).
 fn ensure_changeable(procedures: &[Procedure]) -> Result<(), FundPaymentManualManagementTask> {
     let holds =
         |decides: fn(ProcedureStatus) -> bool| procedures.iter().any(|p| decides(p.payment_status));

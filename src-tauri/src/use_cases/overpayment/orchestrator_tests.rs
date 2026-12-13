@@ -143,7 +143,7 @@ fn make_refunded_orchestrator() -> OverpaymentOrchestrator {
             "source-proc-1".to_string(),
             "refund-proc-1".to_string(),
             "group-1".to_string(),
-            "transfer-1".to_string(),
+            Some("transfer-1".to_string()),
             NaiveDate::from_ymd_opt(2024, 3, 1).unwrap(),
             None,
             ProcedureStatus::FundPaid,

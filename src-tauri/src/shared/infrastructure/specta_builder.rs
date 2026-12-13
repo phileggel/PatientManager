@@ -58,6 +58,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<patient_duplicates::DuplicatePair>()
         .typ::<overpayment::CreateOverpaymentRequest>()
         .typ::<overpayment::CancelOverpaymentRequest>()
+        .typ::<overpayment::LinkRefundRequest>()
         .typ::<overpayment::ProcedureRefundInfo>()
         .typ::<fund_payment_report_pdf::ReportGenerationRequest>()
         .typ::<fund_payment_report_pdf::UnreconciledSection>()
@@ -152,6 +153,9 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             overpayment::cancel_overpayment,
             overpayment::get_procedure_refund_by_source,
             overpayment::get_refund_source,
+            overpayment::get_refund_sources,
+            overpayment::link_refund,
+            overpayment::get_linked_refund,
             overpayment::get_procedure_refund_by_refund_procedure,
             fund_payment_report_pdf::generate_fund_reconciliation_report_pdf,
             fund_payment_report_pdf::export_and_open_fund_reconciliation_report_pdf,

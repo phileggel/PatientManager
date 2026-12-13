@@ -16,8 +16,9 @@ vi.mock("@/features/procedure/api/gateway", () => ({
   readAllProcedures: vi.fn(),
 }));
 
-vi.mock("@/features/overpayment/gateway", () => ({
+vi.mock("../../overpayment/gateway", () => ({
   getProcedureRefundByRefundProcedure: vi.fn(),
+  getLinkedRefund: vi.fn(),
 }));
 
 vi.mock("@/ui/components/snackbar", () => ({
@@ -26,10 +27,10 @@ vi.mock("@/ui/components/snackbar", () => ({
 
 // The nested windows are other features' screens, tested by their own suites.
 vi.mock("../form/CreatePatientForm", () => ({ CreatePatientForm: () => null }));
-vi.mock("@/features/overpayment/cancel_refund_dialog/CancelRefundDialog", () => ({
+vi.mock("../../overpayment/cancel_refund_dialog/CancelRefundDialog", () => ({
   CancelRefundDialog: () => null,
 }));
-vi.mock("@/features/overpayment/record_overpayment_modal/RecordOverpaymentModal", () => ({
+vi.mock("../../overpayment/record_overpayment_modal/RecordOverpaymentModal", () => ({
   RecordOverpaymentModal: () => null,
 }));
 
@@ -65,8 +66,8 @@ const MOCK_PROCEDURE: Procedure = {
   paid_amount: null,
 };
 
-import * as overpaymentGateway from "@/features/overpayment/gateway";
 import * as procedureGateway from "@/features/procedure/api/gateway";
+import * as overpaymentGateway from "../../overpayment/gateway";
 
 // --- Setup ---
 
@@ -78,6 +79,7 @@ beforeEach(() => {
     bankAccounts: [BANK_ACCOUNT],
   });
   vi.clearAllMocks();
+  vi.mocked(overpaymentGateway.getLinkedRefund).mockResolvedValue({ success: true, data: null });
   vi.mocked(procedureGateway.addProcedure).mockResolvedValue({
     success: true,
     data: MOCK_PROCEDURE,
@@ -205,6 +207,13 @@ describe("ProcedureFormModal — refund mode (Cancel Refund / F27 typed-error pi
     );
   }
 
+  // Enabled once the refund is known not to be a linked one (REF-256).
+  async function clickCancelRefund() {
+    const button = screen.getByRole("button", { name: "Cancel Refund" });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+  }
+
   it("opens the cancel dialog when the source procedure resolves", async () => {
     mockResolve.mockResolvedValue({
       success: true,
@@ -219,7 +228,7 @@ describe("ProcedureFormModal — refund mode (Cancel Refund / F27 typed-error pi
     });
     renderRefund();
 
-    await userEvent.click(screen.getByRole("button", { name: "Cancel Refund" }));
+    await clickCancelRefund();
 
     await waitFor(() => {
       expect(mockResolve).toHaveBeenCalledWith("proc-1");
@@ -234,7 +243,7 @@ describe("ProcedureFormModal — refund mode (Cancel Refund / F27 typed-error pi
     });
     renderRefund();
 
-    await userEvent.click(screen.getByRole("button", { name: "Cancel Refund" }));
+    await clickCancelRefund();
 
     await waitFor(() => {
       expect(mockToast).toHaveBeenCalledWith(
@@ -248,7 +257,7 @@ describe("ProcedureFormModal — refund mode (Cancel Refund / F27 typed-error pi
     mockResolve.mockResolvedValue({ success: true, data: null });
     renderRefund();
 
-    await userEvent.click(screen.getByRole("button", { name: "Cancel Refund" }));
+    await clickCancelRefund();
 
     await waitFor(() => {
       expect(mockToast).toHaveBeenCalledWith("error", expect.any(String));
@@ -259,7 +268,7 @@ describe("ProcedureFormModal — refund mode (Cancel Refund / F27 typed-error pi
     mockResolve.mockRejectedValue(new Error("network down"));
     renderRefund();
 
-    await userEvent.click(screen.getByRole("button", { name: "Cancel Refund" }));
+    await clickCancelRefund();
 
     await waitFor(() => {
       expect(mockToast).toHaveBeenCalledWith("error", "network down");

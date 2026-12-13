@@ -2158,7 +2158,7 @@ mod tests {
             source_id.to_string(),
             refund_proc_id.to_string(),
             "group-1".to_string(),
-            "transfer-1".to_string(),
+            Some("transfer-1".to_string()),
             NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
             None,
             ProcedureStatus::FundPaid,

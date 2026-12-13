@@ -1,7 +1,7 @@
 # Contract — Bank Statement Auto-Match
 
 > Domain: bank-statement-auto-match
-> Last updated by: `bank-statement-auto-match` spec (#741), 2026-11-28
+> Last updated by: `bank-statement-auto-match` spec (#741) and `overpayment` spec, REF-258 (#600), 2026-12-13
 
 > Wire errors are the composite `BankStatementReconciliationError` (untagged union of `BankError`, `FundError`, and the use-case `BankStatementReconciliationTask`). Each variant serializes as `{ "code": "<Variant>", ... }`; the rows below list the codes reachable per command. `DatabaseError` is the shared infra catch-all and may surface on any command that touches a repository.
 
@@ -312,7 +312,7 @@ struct BankStatementProcedureCandidate {
 
 | Event                     | Trigger                                                                                                                                                                                                                |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ProcedureUpdated`        | After `validate_bank_statement_reconciliation` — procedures move to `FundPaid` / `PartiallyFundPaid` (BAS-071)                                                                                                         |
+| `ProcedureUpdated`        | After `validate_bank_statement_reconciliation` — procedures move to `FundPaid` / `PartiallyFundPaid`, a linked refund's keeps its status (BAS-071, REF-258)                                                            |
 | `BankEntryUpdated`        | After `validate_bank_statement_reconciliation` — new `BankEntry` records created, N per multi-group line (BAS-093)                                                                                                     |
 | `FundPaymentGroupUpdated` | After `validate_bank_statement_reconciliation` — settled groups move to `BankPaid` and lock (BAS-072–073); also fires for a group **born** at validate (BAS-115 — a new record for cache listeners, not a status flip) |
 
@@ -339,3 +339,4 @@ struct BankStatementProcedureCandidate {
 - 2026-11-21 — #644: `validate_bank_statement_reconciliation` cites BAS-053A to BAS-053C, the rules of a group settled since the draft; no signature change.
 - 2026-11-22 — #720: `compute_bank_statement_reconciliation` says which lines a link re-matches: those with no settlement item and no hold (BAS-062A); no signature change.
 - 2026-11-28 — #741: `compute_bank_statement_reconciliation`: a line the re-attempt matches drops a lone acknowledgment (BAS-066D); no signature change.
+- 2026-12-13 — #600, REF-258: a linked refund's procedure takes the wire's fields and keeps its status.

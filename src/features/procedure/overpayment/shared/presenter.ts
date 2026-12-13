@@ -1,4 +1,4 @@
-import type { OverpaymentError, OverpaymentInvalidReason } from "@/bindings";
+import type { OverpaymentError, OverpaymentInvalidReason, ProcedureStatus } from "@/bindings";
 
 /**
  * Layer 3 of the F27 typed-error pipeline for the overpayment use case.
@@ -26,6 +26,8 @@ export function formatOverpaymentError(err: OverpaymentError): {
       return { key: "overpayment:errors.source_has_no_fund" };
     case "RefundRecordNotFound":
       return { key: "overpayment:errors.refund_record_not_found" };
+    case "LineNotLinkable":
+      return { key: "overpayment:errors.line_not_linkable" };
     // --- ProcedureError (BC) variants reachable via composite ---
     case "ProcedureNotFound":
       return { key: "overpayment:errors.source_procedure_not_found" };
@@ -79,4 +81,18 @@ const FIELD_KEYS: Record<OverpaymentInvalidReason, [RefundField, string]> = {
 export function refundFieldErrorKeys(err: OverpaymentError): RefundFieldErrors | null {
   if (err.code !== "OverpaymentInvalid") return null;
   return Object.fromEntries(err.reasons.map((reason) => FIELD_KEYS[reason]));
+}
+
+/** A status as a sentence names it: what the list's badge says, the import apart. */
+export function statusNameKey(status: ProcedureStatus): string {
+  if (status === "FUND_PAID") return "procedure:status.paid";
+  return `procedure:status.${status.toLowerCase()}`;
+}
+
+/** REF-252 — a source's gap with the line: its text and the amount it names; null for none. */
+export function gapText(gap: number): { key: string; amount: number } | null {
+  if (gap === 0) return null;
+  return gap > 0
+    ? { key: "overpayment:link.gap_more", amount: gap }
+    : { key: "overpayment:link.gap_less", amount: -gap };
 }

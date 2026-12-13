@@ -7,7 +7,8 @@ export {
   canWriteOff,
   isBlockingStatus,
   isFundReconciledStatus,
+  isLinkOffered,
   isOverpaidStatus,
   isOverpaymentRefundStatus,
-  isPaidByFundStatus,
+  isRefundOffered,
 } from "./procedure-row.types";

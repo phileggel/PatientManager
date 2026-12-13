@@ -2,10 +2,15 @@
 
 import { describe, expect, it } from "vitest";
 import type { ProcedureStatus } from "@/bindings";
-import { makeProcedureRow } from "@/tests/procedure.factory";
-import { canWriteOff, isBlockingStatus, isPaidByFundStatus } from "./procedure-row.types";
+import { makeProcedure, makeProcedureRow } from "@/tests/procedure.factory";
+import {
+  canWriteOff,
+  isBlockingStatus,
+  isLinkOffered,
+  isRefundOffered,
+} from "./procedure-row.types";
 
-describe("isPaidByFundStatus (REF-010)", () => {
+describe("isRefundOffered (REF-010)", () => {
   it.each<[ProcedureStatus, boolean]>([
     ["FUND_PAID", true],
     ["PARTIALLY_FUND_PAID", true],
@@ -14,7 +19,26 @@ describe("isPaidByFundStatus (REF-010)", () => {
     ["IMPORT_DIRECTLY_PAID", false],
     ["OVERPAID", false],
   ])("%s: %s", (status, expected) => {
-    expect(isPaidByFundStatus(status)).toBe(expected);
+    expect(isRefundOffered(makeProcedure({ payment_status: status }))).toBe(expected);
+  });
+
+  it("is not offered on an amount the fund took back", () => {
+    const line = makeProcedure({ payment_status: "FUND_PAID", billed_amount: -76800 });
+    expect(isRefundOffered(line)).toBe(false);
+  });
+});
+
+describe("isLinkOffered (REF-250)", () => {
+  it.each<[ProcedureStatus, number, boolean]>([
+    ["RECONCILED", -76800, true],
+    ["FUND_PAID", -76800, true],
+    ["FUND_PAID", 76800, false],
+    ["CREATED", -76800, false],
+    ["DIRECTLY_PAID", -76800, false],
+    ["OVERPAYMENT_REFUND", -76800, false],
+  ])("%s, %i: %s", (status, amount, expected) => {
+    const line = makeProcedure({ payment_status: status, billed_amount: amount });
+    expect(isLinkOffered(line)).toBe(expected);
   });
 });
 

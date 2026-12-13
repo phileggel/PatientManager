@@ -4,6 +4,7 @@ use specta::Type;
 use uuid::Uuid;
 
 use super::super::error::ProcedureError;
+use super::linked_refund::PaidProcedure;
 use super::procedure::Procedure;
 use super::procedure_status::{PaymentMethod, ProcedureStatus};
 
@@ -20,12 +21,15 @@ pub struct ProcedureRefund {
     pub id: String,
     /// The original procedure that was overpaid.
     pub source_procedure_id: String,
-    /// The new negative-amount procedure created to represent the refund (REF-090).
+    /// The negative procedure that represents the refund: created with it (REF-090),
+    /// or the statement's negative line (REF-250).
     pub refund_procedure_id: String,
-    /// The fund payment group created for the refund (REF-100). Used for REF-240 guard.
+    /// The fund payment group created for the refund (REF-100), or the statement's
+    /// own when the refund is linked (REF-250).
     pub refund_fund_payment_group_id: String,
-    /// The bank transfer created for the refund (REF-110).
-    pub refund_bank_transfer_id: String,
+    /// The bank transfer created for the refund (REF-110); none when it is linked:
+    /// the fund took the money back itself (REF-250).
+    pub refund_bank_transfer_id: Option<String>,
     /// The date the refund was recorded/paid.
     #[specta(type = String)]
     pub refund_date: NaiveDate,
@@ -58,11 +62,36 @@ impl ProcedureRefund {
             source_procedure_id,
             refund_procedure_id,
             refund_fund_payment_group_id,
-            refund_bank_transfer_id,
+            refund_bank_transfer_id: Some(refund_bank_transfer_id),
             refund_date: parsed_date,
             reason,
             previous_payment_status,
         })
+    }
+
+    /// REF-253 — the record of a linked refund: the line's procedure, in its
+    /// statement's group, takes the source's payment back on the group's date.
+    pub fn linked(
+        source: &Procedure,
+        line: &Procedure,
+        group_id: String,
+        group_date: NaiveDate,
+    ) -> Self {
+        Self {
+            id: Uuid::new_v4().to_string(),
+            source_procedure_id: source.id.clone(),
+            refund_procedure_id: line.id.clone(),
+            refund_fund_payment_group_id: group_id,
+            refund_bank_transfer_id: None,
+            refund_date: group_date,
+            reason: None,
+            previous_payment_status: source.payment_status,
+        }
+    }
+
+    /// REF-250 — the fund took the money back itself: no bank entry.
+    pub fn is_linked(&self) -> bool {
+        self.refund_bank_transfer_id.is_none()
     }
 
     /// Restores a ProcedureRefund from database storage (no validation).
@@ -72,7 +101,7 @@ impl ProcedureRefund {
         source_procedure_id: String,
         refund_procedure_id: String,
         refund_fund_payment_group_id: String,
-        refund_bank_transfer_id: String,
+        refund_bank_transfer_id: Option<String>,
         refund_date: NaiveDate,
         reason: Option<String>,
         previous_payment_status: ProcedureStatus,
@@ -167,6 +196,15 @@ pub trait ProcedureRefundRepository: Send + Sync {
         &self,
         refund_procedure_id: &str,
     ) -> anyhow::Result<Option<ProcedureRefund>>;
+
+    /// REF-251, REF-252 — the procedures a fund has paid, with their patient: the
+    /// given patient's whatever their date, anyone's dated from `first` to `last`.
+    async fn find_paid_by_fund(
+        &self,
+        patient_id: Option<String>,
+        first: NaiveDate,
+        last: NaiveDate,
+    ) -> anyhow::Result<Vec<PaidProcedure>>;
 }
 
 #[cfg(test)]

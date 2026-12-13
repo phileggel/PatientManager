@@ -28,7 +28,7 @@ describe("useCancelRefundDialog", () => {
     mockCancel.mockResolvedValue({ success: true, data: null });
 
     const { result } = renderHook(() =>
-      useCancelRefundDialog({ sourceProcedureId: "proc-1", onSuccess, onClose }),
+      useCancelRefundDialog({ sourceProcedureId: "proc-1", isLink: false, onSuccess, onClose }),
     );
 
     await act(async () => {
@@ -47,7 +47,7 @@ describe("useCancelRefundDialog", () => {
     });
 
     const { result } = renderHook(() =>
-      useCancelRefundDialog({ sourceProcedureId: "proc-1", onSuccess, onClose }),
+      useCancelRefundDialog({ sourceProcedureId: "proc-1", isLink: false, onSuccess, onClose }),
     );
 
     await act(async () => {
@@ -64,7 +64,7 @@ describe("useCancelRefundDialog", () => {
     mockCancel.mockRejectedValue(new Error("network error"));
 
     const { result } = renderHook(() =>
-      useCancelRefundDialog({ sourceProcedureId: "proc-1", onSuccess, onClose }),
+      useCancelRefundDialog({ sourceProcedureId: "proc-1", isLink: false, onSuccess, onClose }),
     );
 
     await act(async () => {
@@ -80,7 +80,7 @@ describe("useCancelRefundDialog", () => {
     mockCancel.mockRejectedValue("plain string rejection");
 
     const { result } = renderHook(() =>
-      useCancelRefundDialog({ sourceProcedureId: "proc-1", onSuccess, onClose }),
+      useCancelRefundDialog({ sourceProcedureId: "proc-1", isLink: false, onSuccess, onClose }),
     );
 
     await act(async () => {

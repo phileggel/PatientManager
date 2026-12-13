@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::context::bank::BankEntryType;
-use crate::context::procedure::ProcedureStatus;
+use crate::context::procedure::{PaidProcedure, ProcedureStatus};
 use crate::shared::domain::iso_date::read_iso_date;
 
 use super::error::{OverpaymentInvalidReason, OverpaymentTask};
@@ -102,7 +102,71 @@ pub struct RefundSource {
     pub bank_account_id: Option<String>,
 }
 
-/// Request DTO for cancelling an overpayment (REF-210).
+/// Request DTO for linking a negative line to the procedure it takes back (REF-250).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct LinkRefundRequest {
+    pub source_procedure_id: String,
+    /// The procedure of the statement's negative line.
+    pub refund_procedure_id: String,
+}
+
+/// A procedure a negative line may take back, as the user chooses it.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub struct RefundSourceCandidate {
+    pub procedure_id: String,
+    pub patient_name: Option<String>,
+    pub ssn: Option<String>,
+    #[specta(type = String)]
+    pub procedure_date: NaiveDate,
+    /// REF-020, in thousandths of a euro.
+    pub received_amount: i64,
+    pub payment_status: ProcedureStatus,
+    /// REF-252 — what it received beyond the line's amount; negative when less.
+    pub gap: i64,
+}
+
+impl RefundSourceCandidate {
+    /// `line_amount` is the line's own, negative.
+    pub fn of(paid: PaidProcedure, line_amount: i64) -> Self {
+        let received_amount = paid.procedure.received_amount();
+        Self {
+            procedure_id: paid.procedure.id,
+            patient_name: paid.patient_name,
+            ssn: paid.patient_ssn,
+            procedure_date: paid.procedure.procedure_date,
+            received_amount,
+            payment_status: paid.procedure.payment_status,
+            gap: received_amount + line_amount,
+        }
+    }
+}
+
+/// REF-251, REF-252 — the sources of a negative line, each list in its order.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub struct RefundSourceList {
+    pub exact: Vec<RefundSourceCandidate>,
+    pub nearby: Vec<RefundSourceCandidate>,
+}
+
+/// A linked refund, as the windows of its source and of its line show it.
+#[derive(Debug, Clone, PartialEq, Serialize, Type)]
+pub struct LinkedRefund {
+    pub source_procedure_id: String,
+    pub source_patient_id: String,
+    #[specta(type = String)]
+    pub source_procedure_date: NaiveDate,
+    pub source_received_amount: i64,
+    /// REF-259 — the status a cancellation would give the source now.
+    pub source_status_once_cancelled: ProcedureStatus,
+    /// What the fund took back: the line's amount, negative.
+    pub refund_amount: i64,
+    /// The date of the payment that holds the line.
+    #[specta(type = String)]
+    pub payment_date: NaiveDate,
+}
+
+/// Request DTO for cancelling an overpayment (REF-210, REF-256).
 /// The frontend always passes the source_procedure_id as identifier.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]

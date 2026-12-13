@@ -19,6 +19,11 @@ pub enum OverpaymentTask {
     #[error("Source procedure is not eligible for a refund")]
     SourceNotRefundable,
 
+    /// REF-254 — the line's procedure is unknown, not negative, in no fund
+    /// payment, or already a refund.
+    #[error("This procedure cannot be linked to an overpaid one")]
+    LineNotLinkable,
+
     /// REF-045 — every refused field of a refund at once, nothing written.
     #[error("Refund refused: {reasons:?}")]
     OverpaymentInvalid {
@@ -149,6 +154,7 @@ mod tests {
                 "SourceNotRefundable",
                 OverpaymentTask::SourceNotRefundable.into(),
             ),
+            ("LineNotLinkable", OverpaymentTask::LineNotLinkable.into()),
             (
                 "RefundRecordNotFound",
                 OverpaymentTask::RefundRecordNotFound.into(),

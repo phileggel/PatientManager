@@ -178,9 +178,18 @@ and a procedure mapped to it is stored with the reserved type (EXI-131).
 An internal entity of the procedure context. Records the full audit trail of an overpayment
 refund: the source procedure, the negative-amount refund procedure, and the IDs of the
 associated fund payment group and bank transfer (opaque cross-context references — no domain
-types are imported from those contexts). Immutable once created.
+types are imported from those contexts); a linked refund has no bank transfer. Immutable
+once created.
 
 > Status: confirmed
+
+### Linked refund
+
+Money a fund takes back itself, through a negative line of its payment statement, once the
+user has linked that line to the overpaid procedure. The user pays nothing, so there is no
+bank entry.
+
+> Status: confirmed (owner, 2026-12-13, #600)
 
 ### ProcedureStatus
 
@@ -196,7 +205,8 @@ Lifecycle/reconciliation status of a `Procedure`.
 - `ImportDirectlyPaid` — imported from Excel as directly paid (ES/CH); non-blocking re-import.
 - `ImportFundPaid` — imported from Excel with a fund; non-blocking re-import.
 - `Overpaid` — source procedure whose overpayment has been fully recorded.
-- `OverpaymentRefund` — mirror negative procedure created to offset an overpayment.
+- `OverpaymentRefund` — negative procedure that offsets an overpayment: created with the
+  refund, or the negative line of a linked one.
   > Status: confirmed
   > ⚠️ Code discrepancy: the variants and the wire use these names (`RECONCILED`, `FUND_PAID`, …);
   > the database still stores `RECONCILIATED`, `DIRECTLY_PAYED`, `FUND_PAYED`, `PARTIALLY_FUND_PAYED`,

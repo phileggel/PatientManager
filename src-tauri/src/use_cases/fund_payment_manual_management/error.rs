@@ -18,8 +18,8 @@ pub enum FundPaymentManualManagementTask {
     #[error("The fund payment group contains bank-reconciled procedures")]
     GroupLocked,
 
-    /// REF-257 — the group holds an overpaid procedure: its refund is cancelled
-    /// first.
+    /// REF-257 — the group holds an overpaid procedure or a refund's: that refund
+    /// is cancelled first.
     #[error("The fund payment group holds a refunded procedure")]
     GroupHoldsRefund,
 }

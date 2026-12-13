@@ -2,6 +2,7 @@
 mod api;
 mod domain;
 pub mod error;
+mod linked_refund;
 mod orchestrator;
 mod sqlx_uow;
 mod uow;
@@ -9,7 +10,8 @@ mod uow;
 #[cfg(feature = "app")]
 pub use api::*;
 pub use domain::{
-    CancelOverpaymentRequest, CreateOverpaymentRequest, ProcedureRefundInfo, RefundSource,
+    CancelOverpaymentRequest, CreateOverpaymentRequest, LinkRefundRequest, LinkedRefund,
+    ProcedureRefundInfo, RefundSource, RefundSourceCandidate, RefundSourceList,
 };
 pub use error::OverpaymentError;
 pub use orchestrator::OverpaymentOrchestrator;
