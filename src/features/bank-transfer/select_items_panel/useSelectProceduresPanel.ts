@@ -25,6 +25,7 @@ export function useSelectProceduresPanel({
   const [candidates, setCandidates] = useState<DirectPaymentProcedureCandidate[]>([]);
   const candidateMapRef = useRef<Map<string, DirectPaymentProcedureCandidate>>(new Map());
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   // Track which date has been "expanded" — resets automatically when transferDate changes
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   // R20 — search input, only active in expanded mode
@@ -49,6 +50,7 @@ export function useSelectProceduresPanel({
   useEffect(() => {
     // #459 — only the 7-day list needs the date; the broadened search runs without one.
     const isExpanded = expandedDate === transferDate;
+    setLoadFailed(false);
     if (!transferDate && !isExpanded) {
       setCandidates([]);
       return;
@@ -76,6 +78,7 @@ export function useSelectProceduresPanel({
         } else {
           logger.error("[SelectProceduresPanel] fetch failed", { code: result.error.code });
           setCandidates([]);
+          setLoadFailed(true);
         }
       })
       .finally(() => setLoading(false));
@@ -127,6 +130,7 @@ export function useSelectProceduresPanel({
 
   return {
     loading,
+    loadFailed,
     isExpanded,
     searchQuery,
     setSearchQuery,

@@ -28,6 +28,7 @@ export function useSelectOpenProceduresPanel({
 }: UseSelectOpenProceduresPanelProps) {
   const [candidates, setCandidates] = useState<FundWireProcedureCandidate[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
   const windowDays = getProcedureWindowDays();
 
@@ -37,6 +38,7 @@ export function useSelectOpenProceduresPanel({
 
   useEffect(() => {
     setShowOlder(false);
+    setLoadFailed(false);
     if (!fundId) {
       setCandidates([]);
       return;
@@ -51,6 +53,7 @@ export function useSelectOpenProceduresPanel({
         } else {
           logger.error("[SelectOpenProceduresPanel] fetch failed", { code: result.error.code });
           setCandidates([]);
+          setLoadFailed(true);
         }
       })
       .finally(() => {
@@ -83,6 +86,7 @@ export function useSelectOpenProceduresPanel({
 
   return {
     loading,
+    loadFailed,
     windowDays,
     visible,
     hasCandidates: candidates.length > 0,

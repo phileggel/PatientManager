@@ -21,6 +21,7 @@ export function SelectOpenProceduresPanel(props: SelectOpenProceduresPanelProps)
   const { formatCurrency, formatDate } = useFormatters();
   const {
     loading,
+    loadFailed,
     windowDays,
     visible,
     hasCandidates,
@@ -39,6 +40,13 @@ export function SelectOpenProceduresPanel(props: SelectOpenProceduresPanelProps)
   if (loading) {
     return (
       <p className="text-sm text-m3-on-surface-variant">{t("transfer.open_procedures.loading")}</p>
+    );
+  }
+  if (loadFailed) {
+    return (
+      <p id={`${idPrefix}-load-error`} className="text-sm text-m3-error">
+        {t("transfer.open_procedures.load_error")}
+      </p>
     );
   }
   if (!hasCandidates) {

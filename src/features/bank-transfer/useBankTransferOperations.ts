@@ -63,7 +63,7 @@ export function useBankTransferOperations() {
       const result = await readAllBankTransfers();
       if (!isMounted) return;
       if (result.success && result.data) {
-        useBankTransferStore.setState({ transfers: result.data });
+        useBankTransferStore.setState({ transfers: result.data, error: null });
       }
     };
 

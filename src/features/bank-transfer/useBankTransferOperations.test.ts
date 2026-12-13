@@ -63,6 +63,17 @@ describe("useBankTransferOperations", () => {
     expect(result.current.transfers[0]?.id).toBe("t2");
   });
 
+  it("#869: a re-fetch that succeeds clears the error of the first read", async () => {
+    mockRead.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
+    const { result } = renderHook(() => useBankTransferOperations());
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+
+    mockRead.mockResolvedValue({ success: true, data: [] });
+    act(() => window.dispatchEvent(new Event("banktransfer_updated")));
+
+    await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
   it("leaves existing transfers untouched when a re-fetch from the event fails", async () => {
     mockRead.mockResolvedValue({ success: true, data: [TRANSFER_1] });
     const { result } = renderHook(() => useBankTransferOperations());

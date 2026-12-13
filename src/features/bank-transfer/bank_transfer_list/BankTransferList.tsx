@@ -18,6 +18,8 @@ interface BankTransferListProps {
   /** A filter or a search is on: an empty list says no entry matches. */
   isFiltered?: boolean;
   loading: boolean;
+  /** #869 — the entries could not be read: said in place of the empty message. */
+  loadFailed: boolean;
   onEdit: (transfer: BankEntry) => void;
   onDelete: (transfer: BankEntry) => void;
 }
@@ -28,6 +30,7 @@ export function BankTransferList({
   settledGroupCounts,
   isFiltered = false,
   loading,
+  loadFailed,
   onEdit,
   onDelete,
 }: BankTransferListProps) {
@@ -65,6 +68,16 @@ export function BankTransferList({
                 <span className="text-m3-on-surface-variant animate-pulse">
                   {t("transfer.list.loading")}
                 </span>
+              </td>
+            </tr>
+          ) : loadFailed ? (
+            <tr>
+              <td
+                id={`${idBase}-load-error`}
+                colSpan={isFund ? 5 : 4}
+                className="m3-td text-center py-12 text-m3-error"
+              >
+                {t(`transfer.${kind}.load_error`)}
               </td>
             </tr>
           ) : transfers.length === 0 ? (

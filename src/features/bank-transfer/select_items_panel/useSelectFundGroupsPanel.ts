@@ -23,6 +23,7 @@ export function useSelectFundGroupsPanel({
   // Accumulates all ever-fetched candidates to compute totals for any selected id
   const candidateMapRef = useRef<Map<string, FundGroupCandidate>>(new Map());
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   // Track which date has been "expanded" — resets automatically when transferDate changes
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   // R12 — fund filter input, only active in expanded mode
@@ -47,6 +48,7 @@ export function useSelectFundGroupsPanel({
   useEffect(() => {
     // #459 — only the 7-day list needs the date; the broadened search runs without one.
     const isExpanded = expandedDate === transferDate;
+    setLoadFailed(false);
     if (!transferDate && !isExpanded) {
       setCandidates([]);
       return;
@@ -72,6 +74,7 @@ export function useSelectFundGroupsPanel({
         } else {
           logger.error("[SelectFundGroupsPanel] fetch failed", { code: result.error.code });
           setCandidates([]);
+          setLoadFailed(true);
         }
       })
       .finally(() => setLoading(false));
@@ -122,6 +125,7 @@ export function useSelectFundGroupsPanel({
 
   return {
     loading,
+    loadFailed,
     isExpanded,
     fundFilter,
     setFundFilter,

@@ -115,7 +115,7 @@ describe("useSelectOpenProceduresPanel (#712, BSM-050)", () => {
     await waitFor(() => expect(result.current.hasOlder).toBe(true));
   });
 
-  it("shows nothing when the read fails", async () => {
+  it("#869: a failed read is told apart from a fund with no open procedure", async () => {
     mockGetOpen.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
     const { result } = renderHook(() =>
       useSelectOpenProceduresPanel({
@@ -126,7 +126,8 @@ describe("useSelectOpenProceduresPanel (#712, BSM-050)", () => {
       }),
     );
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.loadFailed).toBe(true));
+    expect(result.current.loading).toBe(false);
     expect(result.current.visible).toEqual([]);
   });
 });

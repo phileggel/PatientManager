@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeBankEntry } from "@/tests/bank.factory";
@@ -107,6 +107,38 @@ describe("BankEntryManager (#642)", () => {
         "An unexpected database error occurred",
       ),
     );
+    // #869 — the list says so too, in place of its empty message.
+    expect(document.getElementById("fund-wire-load-error")).toHaveTextContent(
+      "The fund wires could not be loaded.",
+    );
+    expect(screen.queryByText(/^No fund wire/)).toBeNull();
+  });
+
+  it("#869: wires already listed stay when reading them again fails", async () => {
+    const wire = makeBankEntry({ id: "w-1" });
+    getFundWires.mockResolvedValueOnce({
+      success: true,
+      data: [{ wire, settled_group_count: 1 }],
+    });
+    getFundWires.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
+    render(<BankEntryManager kind="fund" />);
+    await waitFor(() => expect(document.getElementById("fund-wire-row-w-1")).not.toBeNull());
+
+    act(() => useBankTransferStore.setState({ transfers: [wire] }));
+
+    await waitFor(() => expect(toastService.show).toHaveBeenCalled());
+    expect(document.getElementById("fund-wire-row-w-1")).not.toBeNull();
+    expect(document.getElementById("fund-wire-load-error")).toBeNull();
+  });
+
+  it("#869: direct payments that cannot be read are not said to be none", () => {
+    useBankTransferStore.setState({ transfers: [], error: { code: "DatabaseError" } });
+    render(<BankEntryManager kind="direct" />);
+
+    expect(document.getElementById("direct-payment-load-error")).toHaveTextContent(
+      "The direct payments could not be loaded.",
+    );
+    expect(screen.queryByText(/^No direct payment/)).toBeNull();
   });
 
   it("#733: a filter that keeps no wire says that none matches", async () => {

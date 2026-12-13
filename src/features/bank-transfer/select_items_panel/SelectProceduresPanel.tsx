@@ -19,6 +19,7 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
   const { formatCurrency, formatDate } = useFormatters();
   const {
     loading,
+    loadFailed,
     isExpanded,
     searchQuery,
     setSearchQuery,
@@ -96,6 +97,10 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
       ) : loading ? (
         <p className="text-sm text-m3-on-surface-variant py-2">
           {t("transfer.select_procedures.loading")}
+        </p>
+      ) : loadFailed ? (
+        <p id="bank-transfer-procedure-candidate-load-error" className="text-sm text-m3-error py-2">
+          {t("transfer.select_procedures.load_error")}
         </p>
       ) : filteredCandidates.length === 0 ? (
         <p className="text-sm text-m3-on-surface-variant py-2">
