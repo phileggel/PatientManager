@@ -22,4 +22,4 @@ pub(crate) use shared::logger::BACKEND;
 #[cfg(feature = "app")]
 mod app;
 #[cfg(feature = "app")]
-pub use app::initialize_app;
+pub use app::{bring_window_back, initialize_app};

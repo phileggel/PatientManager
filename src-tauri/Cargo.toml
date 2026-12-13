@@ -54,10 +54,15 @@ tauri-plugin-dialog = { version = "2", optional = true }
 tauri-plugin-window-state = { version = "2", optional = true }
 tauri-plugin-updater = { version = "2", optional = true }
 tauri-plugin-process = { version = "2", optional = true }
+tauri-plugin-single-instance = { version = "2", optional = true }
 tauri-plugin-opener = { version = "2", optional = true }
 sha2 = "0.11"
 printpdf = "0.13"
 rust_xlsxwriter = { version = "0.105", optional = true }
+
+# The version Tauri uses, for the `present` of a window (`bring_window_back`).
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { version = "0.19", optional = true }
 
 [dev-dependencies]
 tempfile = "3"
@@ -78,7 +83,9 @@ app = [
     "dep:tauri-plugin-window-state",
     "dep:tauri-plugin-updater",
     "dep:tauri-plugin-process",
+    "dep:tauri-plugin-single-instance",
     "dep:tauri-plugin-opener",
+    "dep:gtk",
 ]
 # by default Tauri runs in strict mode where all net requests are blocked
 # this flag allows you to build the project without this whitelist for debugging purposes

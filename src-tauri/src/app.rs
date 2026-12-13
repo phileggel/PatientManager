@@ -371,6 +371,39 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     tracing::info!(target: BACKEND, "Application backend initialized successfully");
 }
 
+/// #915 — put the window of the application already running in front of the others,
+/// restored when it was minimised.
+pub fn bring_window_back<R: tauri::Runtime>(app: &AppHandle<R>) {
+    tracing::info!(target: BACKEND, "Opened again: the window is brought back");
+    let Some(window) = app.get_webview_window("main") else {
+        tracing::warn!(target: BACKEND, "Opened again: no window to bring back");
+        return;
+    };
+    if let Err(e) = window.unminimize().and_then(|()| focus(&window)) {
+        tracing::warn!(target: BACKEND, err = ?e, "Opened again: the window did not follow");
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn focus<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) -> tauri::Result<()> {
+    window.set_focus()
+}
+
+/// On Linux `set_focus` does nothing to a window still known as minimised, and GNOME
+/// restores one only when it is presented.
+#[cfg(target_os = "linux")]
+fn focus<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) -> tauri::Result<()> {
+    use gtk::prelude::GtkWindowExt;
+
+    let presented = window.clone();
+    window.run_on_main_thread(move || match presented.gtk_window() {
+        Ok(gtk_window) => gtk_window.present(),
+        Err(e) => {
+            tracing::warn!(target: BACKEND, err = ?e, "Opened again: the window did not follow");
+        }
+    })
+}
+
 /// DGR-040, DGR-045 — hold the failure for `get_startup_failure`; no service is built.
 fn record_startup_failure<R: tauri::Runtime>(
     app: &AppHandle<R>,
