@@ -67,6 +67,24 @@ async fn test_create_account_with_a_taken_name_is_refused() {
     );
 }
 
+/// BAC-059 — An account the user creates is a `bank` one.
+#[tokio::test]
+async fn bac_059_a_created_account_is_stored_as_a_bank_one() {
+    let pool = make_pool().await;
+
+    let created = service(&pool)
+        .create_account("Main".into(), None)
+        .await
+        .expect("the account is created");
+
+    let stored: String = sqlx::query_scalar("SELECT account_type FROM bank_account WHERE id = ?")
+        .bind(&created.id)
+        .fetch_one(&pool)
+        .await
+        .expect("read the account");
+    assert_eq!(stored, "bank");
+}
+
 #[tokio::test]
 async fn test_update_account_to_a_taken_name_is_refused() {
     let pool = make_pool().await;

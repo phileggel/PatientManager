@@ -66,6 +66,7 @@ async fn setup_with_bus() -> (BankManualMatchOrchestrator, SqlitePool, Arc<Event
 /// given type, linked to its refund group (REF-120).
 async fn seed_refund_transfer(pool: &SqlitePool, transfer_type: &str) -> String {
     for statement in [
+        "INSERT INTO bank_account (id, name) VALUES ('refund-account', 'Bank')",
         "INSERT INTO fund (id, fund_identifier, name) VALUES ('fund-1', '93', 'CPAM n° 93')",
         "INSERT INTO fund_payment_group (id, fund_id, payment_date, total_amount, status, origin)
          VALUES ('refund-group', 'fund-1', '2026-03-10', -150000, 'BANK_PAYED', 'REFUND')",
@@ -77,7 +78,7 @@ async fn seed_refund_transfer(pool: &SqlitePool, transfer_type: &str) -> String 
     }
     sqlx::query(
         "INSERT INTO bank_transfer (id, transfer_date, amount, transfer_type, bank_account_id)
-         VALUES ('refund-transfer', '2026-03-10', -150000, ?, 'cash-account-default')",
+         VALUES ('refund-transfer', '2026-03-10', -150000, ?, 'refund-account')",
     )
     .bind(transfer_type)
     .execute(pool)
