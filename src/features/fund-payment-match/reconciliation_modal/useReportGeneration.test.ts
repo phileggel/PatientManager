@@ -90,6 +90,7 @@ const mockReconciliationData: ReconcileAndCandidatesResponse = {
   candidates: [],
   reconciliation: { matches: [] },
   already_imported: false,
+  already_imported_groups: [],
   left_out_groups: [],
 };
 

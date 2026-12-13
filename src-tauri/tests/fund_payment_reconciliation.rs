@@ -75,7 +75,7 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
     let fund_service = Arc::new(FundService::new(fund_repo.clone(), bus.clone()));
 
     let fp_repo = Arc::new(SqliteFundPaymentRepository::new(pool.clone()));
-    let fund_payment_service = Arc::new(FundPaymentService::new(fp_repo, bus.clone()));
+    let fund_payment_service = Arc::new(FundPaymentService::new(fp_repo.clone(), bus.clone()));
 
     let proc_repo = Arc::new(SqliteProcedureRepository::new(pool.clone()));
     let procedure_service = Arc::new(ProcedureService::new(proc_repo.clone(), bus.clone()));
@@ -89,6 +89,7 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
     let reconciliation_service = Arc::new(ReconciliationService::new(
         proc_repo.clone(),
         fund_repo.clone(),
+        fp_repo,
         patient_repo.clone(),
         Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
     ));
@@ -472,13 +473,10 @@ async fn test_full_chain_via_reconciliation_service() {
     };
 
     // ---- Step 1: reconcile (same call as frontend) --------------------
-    let reconcile_response = reconcile_and_create_candidates_fn(
-        parse_result,
-        ctx.reconciliation_service.clone(),
-        ctx.orchestrator.clone(),
-    )
-    .await
-    .unwrap();
+    let reconcile_response =
+        reconcile_and_create_candidates_fn(parse_result, ctx.reconciliation_service.clone())
+            .await
+            .unwrap();
 
     // Assert reconciliation result: 2 perfect + 1 issue
     assert_eq!(reconcile_response.reconciliation.matches.len(), 3);
@@ -639,14 +637,14 @@ async fn create_multiple_from_candidates_auto_creates_unknown_fund() {
 }
 
 // ---------------------------------------------------------------------------
-// Scenario 4 — FPA-050 (R3) all-duplicates rejection
+// Scenario 4 — FPA-052, a payment already imported is refused
 //
 // Re-submitting the same fund/date/amount triple — even with a different
-// procedure list — must be rejected with an "already exist" error.
+// procedure list — must be refused as already imported.
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
-async fn create_multiple_from_candidates_all_duplicates_returns_error() {
+async fn create_multiple_from_candidates_refuses_a_payment_already_imported() {
     let pool = setup_pool().await;
     let ctx = build_ctx(&pool);
 
@@ -724,7 +722,7 @@ async fn create_multiple_from_candidates_all_duplicates_returns_error() {
         .await;
 
     assert!(result.is_err());
-    assert!(result.unwrap_err().to_string().contains("already exist"));
+    assert!(result.unwrap_err().to_string().contains("already imported"));
 }
 
 // ---------------------------------------------------------------------------
@@ -744,7 +742,6 @@ async fn test_fpa_065_a_pdf_with_no_pdf_line_is_refused_by_both_reconcile_comman
             unparsed_lines: vec![],
         },
         ctx.reconciliation_service.clone(),
-        ctx.orchestrator.clone(),
     )
     .await
     .expect_err("an empty PDF gives nothing to reconcile");
@@ -828,7 +825,6 @@ async fn test_fpa_070_a_group_taken_back_by_the_fund_is_left_out_and_named() {
             unparsed_lines: vec![],
         },
         ctx.reconciliation_service.clone(),
-        ctx.orchestrator.clone(),
     )
     .await
     .expect("the statement is reconciled without its refund group");

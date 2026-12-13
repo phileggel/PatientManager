@@ -1,4 +1,4 @@
-use crate::context::fund::{FundPaymentGroup, FundRepository};
+use crate::context::fund::{FundPaymentGroup, FundPaymentRepository, FundRepository};
 use crate::context::patient::PatientRepository;
 use crate::context::procedure::{ProcedureRefundRepository, ProcedureRepository};
 use crate::shared::logger::BACKEND;
@@ -9,8 +9,9 @@ use std::sync::Arc;
 
 use super::data::{FundCache, ProcedurePoolBuilder};
 use super::dto::{
-    DbMatch, LeftOutPdfGroup, LineRefundSources, NormalizedPdfLine, PdfParseResult,
-    PdfProcedureGroup, ReconcileAndCandidatesResponse, ReconciliationMatch, ReconciliationResult,
+    AlreadyImportedPdfGroup, DbMatch, LeftOutPdfGroup, LineRefundSources, NormalizedPdfLine,
+    PdfParseResult, PdfProcedureGroup, ReconcileAndCandidatesResponse, ReconciliationMatch,
+    ReconciliationResult,
 };
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::loggable_fund_identifier;
@@ -30,8 +31,9 @@ pub(super) fn db_error(
 }
 
 pub struct ReconciliationService {
-    procedure_repository: Arc<dyn ProcedureRepository>,
+    pub(super) procedure_repository: Arc<dyn ProcedureRepository>,
     fund_repository: Arc<dyn FundRepository>,
+    fund_payment_repository: Arc<dyn FundPaymentRepository>,
     pub(super) patient_repository: Arc<dyn PatientRepository>,
     pub(super) refund_repository: Arc<dyn ProcedureRefundRepository>,
 }
@@ -40,12 +42,14 @@ impl ReconciliationService {
     pub fn new(
         procedure_repository: Arc<dyn ProcedureRepository>,
         fund_repository: Arc<dyn FundRepository>,
+        fund_payment_repository: Arc<dyn FundPaymentRepository>,
         patient_repository: Arc<dyn PatientRepository>,
         refund_repository: Arc<dyn ProcedureRefundRepository>,
     ) -> Self {
         Self {
             procedure_repository,
             fund_repository,
+            fund_payment_repository,
             patient_repository,
             refund_repository,
         }
@@ -69,25 +73,75 @@ impl ReconciliationService {
         let (parse_result, left_out_groups) = split_out_groups_without_positive_total(parse_result);
         ensure_something_to_reconcile(&parse_result, &left_out_groups)?;
 
+        // FPA-051 — nor do the groups already imported reach the matching.
+        let fund_cache = FundCache::build(self.fund_repository.clone())
+            .await
+            .map_err(db_error("fund_cache"))?;
+        let (groups, already_imported_groups) = self
+            .set_aside_imported_groups(parse_result.groups, &fund_cache)
+            .await?;
+
         // Run matching algorithm
-        let reconciliation = self.reconcile_groups(&parse_result.groups).await?;
+        let reconciliation = self.reconcile_groups(&groups, &fund_cache).await?;
 
         // Group into fund payment candidates
-        let candidates = PdfCandidateMapper::map(&reconciliation, &parse_result.groups)
+        let candidates = PdfCandidateMapper::map(&reconciliation, &groups)
             .map_err(db_error("candidate_mapping"))?;
 
         Ok(ReconcileAndCandidatesResponse {
             candidates,
             reconciliation,
-            already_imported: false,
+            // FPA-050 — nothing is left to reconcile beside them.
+            already_imported: !already_imported_groups.is_empty()
+                && groups.iter().all(|group| group.lines.is_empty()),
+            already_imported_groups,
             left_out_groups,
         })
+    }
+
+    /// FPA-050 — split the groups a recorded fund-payment group already holds (same
+    /// fund, payment date and total) from those to reconcile, in the order of the PDF.
+    async fn set_aside_imported_groups(
+        &self,
+        groups: Vec<PdfProcedureGroup>,
+        fund_cache: &FundCache,
+    ) -> Result<
+        (Vec<PdfProcedureGroup>, Vec<AlreadyImportedPdfGroup>),
+        FundPaymentReconciliationError,
+    > {
+        let (mut to_reconcile, mut imported) = (Vec::new(), Vec::new());
+        for group in groups {
+            let is_imported = match fund_cache.fund_id_of(&group.fund_label) {
+                Some(fund_id) => self
+                    .fund_payment_repository
+                    .exists_group(
+                        &fund_id,
+                        &group.payment_date.to_string(),
+                        group.total_amount,
+                    )
+                    .await
+                    .map_err(db_error("imported_groups"))?,
+                None => false, // an unknown fund has no recorded group
+            };
+            if is_imported {
+                imported.push(AlreadyImportedPdfGroup {
+                    fund_label: group.fund_label,
+                    payment_date: group.payment_date,
+                    total_amount: group.total_amount,
+                });
+            } else {
+                to_reconcile.push(group);
+            }
+        }
+        tracing::info!(target: BACKEND, count = imported.len(), "PDF groups already imported set aside");
+        Ok((to_reconcile, imported))
     }
 
     /// Internal: run the reconciliation matching algorithm on normalized groups.
     async fn reconcile_groups(
         &self,
         groups: &[PdfProcedureGroup],
+        fund_cache: &FundCache,
     ) -> Result<ReconciliationResult, FundPaymentReconciliationError> {
         let all_lines: Vec<&NormalizedPdfLine> =
             groups.iter().flat_map(|g| g.lines.iter()).collect();
@@ -102,12 +156,8 @@ impl ReconciliationService {
 
         let pdf_lines_count = all_lines.len();
 
-        // Load data
-        let fund_cache = FundCache::build(self.fund_repository.clone())
-            .await
-            .map_err(db_error("fund_cache"))?;
-
-        // FPA-040 — a negative line is matched to no procedure: the passes never see it.
+        // FPA-041 — a negative line takes its waiting procedure only: the passes never see it.
+        let mut waiting = self.waiting_procedures(&all_lines, fund_cache).await?;
         let matchable: Vec<&NormalizedPdfLine> = all_lines
             .iter()
             .copied()
@@ -128,7 +178,7 @@ impl ReconciliationService {
         let mut pass = ReconciliationPass::new(pool);
         for pass_num in 1..=8u8 {
             tracing::debug!(target: BACKEND, pass = pass_num, "Running reconciliation pass");
-            pass.run(pass_num, &matchable, &fund_cache)
+            pass.run(pass_num, &matchable, fund_cache)
                 .await
                 .map_err(db_error("reconciliation_pass"))?;
         }
@@ -148,6 +198,14 @@ impl ReconciliationService {
 
         for normalized_line in all_lines.into_iter().cloned() {
             let line_index = normalized_line.line_index;
+
+            if let Some(db_match) = waiting.remove(&line_index) {
+                matches.push(ReconciliationMatch::PerfectSingleMatch {
+                    pdf_line: normalized_line,
+                    db_match,
+                });
+                continue;
+            }
 
             if let Some(candidate_ids) = pass_result.too_many_issues.get(&line_index) {
                 matches.push(ReconciliationMatch::TooManyMatchIssue {
@@ -169,7 +227,7 @@ impl ReconciliationService {
                     );
                     // FPA-160 — a negative line is offered what it may take back instead.
                     let (nearby_candidates, refund_sources) = if normalized_line.amount < 0 {
-                        let sources = self.refund_sources(&normalized_line, &fund_cache).await?;
+                        let sources = self.refund_sources(&normalized_line, fund_cache).await?;
                         (Vec::new(), sources)
                     } else {
                         let nearby = self
@@ -218,6 +276,8 @@ impl ReconciliationService {
 
         candidate_rows
             .into_iter()
+            // FPA-042 — a negative procedure is for a negative line only.
+            .filter(|r| r.amount.unwrap_or(0) >= 0)
             .filter(|r| !already_matched_ids.contains(&r.procedure_id))
             .map(|r| super::dto::NotFoundCandidate {
                 procedure_id: r.procedure_id,

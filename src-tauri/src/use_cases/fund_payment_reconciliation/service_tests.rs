@@ -1,5 +1,5 @@
 use super::*;
-use crate::context::fund::MockFundRepository;
+use crate::context::fund::{MockFundPaymentRepository, MockFundRepository};
 use crate::context::patient::MockPatientRepository;
 use crate::context::procedure::{
     MockProcedureRefundRepository, MockProcedureRepository,
@@ -17,6 +17,7 @@ fn make_service(
     ReconciliationService::new(
         Arc::new(proc_repo),
         Arc::new(fund_repo),
+        Arc::new(MockFundPaymentRepository::new()),
         Arc::new(MockPatientRepository::new()),
         Arc::new(MockProcedureRefundRepository::new()),
     )
@@ -207,7 +208,8 @@ async fn test_fpa_072_a_pdf_with_only_left_out_groups_is_answered_not_refused() 
     proc_repo
         .expect_find_unreconciled_by_date_range()
         .returning(|_, _| Ok(vec![]));
-    let fund_repo = MockFundRepository::new();
+    let mut fund_repo = MockFundRepository::new();
+    fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
 
     let service = make_service(proc_repo, fund_repo);
     // Group exists but has no lines — still empty all_lines

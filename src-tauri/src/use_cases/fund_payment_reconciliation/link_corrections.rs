@@ -210,9 +210,11 @@ impl ValidationPlan {
                 .new_procedures
                 .iter_mut()
                 .find(|procedure| procedure.id == line_procedure_id);
-            // A payment already imported is not created again: its line has no group.
+            // Its payment is not of this validation: set aside as already imported (FPA-051).
             let (Some(group), Some(line)) = (group, line) else {
-                return Err(refused(FundPaymentReconciliationTask::LinkedLineInNoGroup));
+                return Err(refused(
+                    FundPaymentReconciliationTask::PaymentAlreadyImported,
+                ));
             };
             *line = line.clone().become_refund_of(&source);
             self.refunds.push(ProcedureRefund::linked(

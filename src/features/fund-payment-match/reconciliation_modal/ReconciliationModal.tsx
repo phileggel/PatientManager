@@ -21,7 +21,7 @@ import {
 } from "../shared/errorPresenter";
 import { buildFundIdToLabel } from "../shared/reportPresenter";
 import { UnreconciledReportView } from "../unreconciled_report/UnreconciledReport";
-import { LeftOutGroupsNotice } from "./LeftOutGroupsNotice";
+import { PdfGroupsNotice } from "./PdfGroupsNotice";
 import { ReadingWarningsNotice } from "./ReadingWarningsNotice";
 import { useReconciliationModal } from "./useReconciliationModal";
 import { useReportGeneration } from "./useReportGeneration";
@@ -73,6 +73,9 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
   };
   const errorMessage = error ? translateError(error) : null;
   const validationErrorMessage = validationError ? translateError(validationError) : null;
+
+  const leftOutCount = reconciliationData?.left_out_groups.length ?? 0;
+  const importedCount = reconciliationData?.already_imported_groups.length ?? 0;
 
   const funds = useCacheStore((state) => state.funds);
   const fundIdToLabel = useMemo(() => buildFundIdToLabel(funds), [funds]);
@@ -172,7 +175,18 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
             ) : reconciliationData ? (
               <>
                 <ReadingWarningsNotice warnings={readingWarnings} />
-                <LeftOutGroupsNotice groups={reconciliationData.left_out_groups} />
+                <PdfGroupsNotice
+                  id="reconciliation-modal-left-out-groups"
+                  title={t("modal.left_out_groups.title", { count: leftOutCount })}
+                  body={t("modal.left_out_groups.body", { count: leftOutCount })}
+                  groups={reconciliationData.left_out_groups}
+                />
+                <PdfGroupsNotice
+                  id="reconciliation-modal-already-imported-groups"
+                  title={t("modal.already_imported_groups.title", { count: importedCount })}
+                  body={t("modal.already_imported_groups.body", { count: importedCount })}
+                  groups={reconciliationData.already_imported_groups}
+                />
                 {/* FPA-070 — with every group left out there is nothing to review or validate. */}
                 {reconciliationData.candidates.length > 0 && (
                   <ReconciliationResultsView

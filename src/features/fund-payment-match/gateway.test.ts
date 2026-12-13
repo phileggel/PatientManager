@@ -198,10 +198,10 @@ describe("fund-payment-match gateway — typed ServiceResult pass-through", () =
       data: [],
     });
 
-    mockInvoke.mockRejectedValueOnce({ code: "AllDuplicates", count: 2 });
+    mockInvoke.mockRejectedValueOnce({ code: "PaymentAlreadyImported" });
     expect(await createFundPaymentWithAutoCorrections(request)).toEqual({
       success: false,
-      error: { code: "AllDuplicates", count: 2 },
+      error: { code: "PaymentAlreadyImported" },
     });
   });
 

@@ -7,13 +7,6 @@ import {
 } from "./errorPresenter";
 
 describe("formatReconciliationError", () => {
-  it("maps AllDuplicates to the already_imported key with the count param", () => {
-    expect(formatReconciliationError({ code: "AllDuplicates", count: 3 })).toEqual({
-      key: "fund-payment-match:errors.already_imported",
-      params: { count: 3 },
-    });
-  });
-
   it("maps the remaining task guards to their specific keys", () => {
     const cases: Array<[FundPaymentReconciliationError["code"], string]> = [
       ["NoValidCandidates", "fund-payment-match:errors.no_valid_candidates"],
@@ -66,9 +59,9 @@ describe("presentReconciliationErrorState", () => {
     expect(
       presentReconciliationErrorState({
         kind: "typed",
-        error: { code: "AllDuplicates", count: 2 },
+        error: { code: "PaymentAlreadyImported" },
       }),
-    ).toEqual({ key: "fund-payment-match:errors.already_imported", params: { count: 2 } });
+    ).toEqual({ key: "fund-payment-match:errors.payment_already_imported" });
   });
 
   it("maps the unexpected case to the generic unknown key", () => {
@@ -105,7 +98,7 @@ describe("formatReconciliationError — FPA-212A (ticket #424)", () => {
 describe("a link the validation refuses (FPA-243)", () => {
   it.each([
     [{ code: "RefundSourceNotEligible", procedure_id: "p" }, "errors.refund_source_not_eligible"],
-    [{ code: "LinkedLineInNoGroup" }, "errors.linked_line_in_no_group"],
+    [{ code: "PaymentAlreadyImported" }, "errors.payment_already_imported"],
     [{ code: "RefundSourceLinkedTwice", procedure_id: "p" }, "errors.unexpected"],
     [{ code: "LinkedLineNotNegative" }, "errors.unexpected"],
   ] as const)("%o reads %s", (error, key) => {

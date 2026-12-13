@@ -162,34 +162,6 @@ impl FundPaymentReconciliationOrchestrator {
         Ok(fund_id)
     }
 
-    /// Return `true` iff every supplied candidate corresponds to an existing
-    /// fund-payment group (same `fund_label` + `payment_date` + `total_amount`).
-    /// An empty input returns `false` — there's nothing to be a duplicate of.
-    ///
-    /// Used by `reconcile_and_create_candidates_fn` to short-circuit a PDF
-    /// re-import before the user is shown the anomaly UI.
-    pub async fn all_candidates_are_duplicates(
-        &self,
-        candidates: &[super::dto::FundPaymentCandidateFromPdf],
-    ) -> Result<bool, FundPaymentReconciliationError> {
-        if candidates.is_empty() {
-            return Ok(false);
-        }
-        for candidate in candidates {
-            if !self
-                .is_duplicate_candidate(
-                    &candidate.fund_label,
-                    candidate.payment_date,
-                    candidate.total_amount,
-                )
-                .await?
-            {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
     /// Check if a candidate would create a duplicate fund payment group
     pub async fn is_duplicate_candidate(
         &self,
@@ -231,43 +203,41 @@ impl FundPaymentReconciliationOrchestrator {
         Ok(None)
     }
 
-    /// Which candidates already exist as a fund-payment group, in their order.
-    async fn duplicate_flags(
+    /// FPA-052 — refuse a validation holding a payment already imported, before the
+    /// first write: the groups already imported were set aside before the matching.
+    async fn ensure_none_already_imported(
         &self,
         candidates: &[FundPaymentGroupCandidate],
-    ) -> Result<Vec<bool>, FundPaymentReconciliationError> {
-        let mut flags = Vec::with_capacity(candidates.len());
+    ) -> Result<(), FundPaymentReconciliationError> {
         for candidate in candidates {
-            flags.push(
-                self.is_duplicate_candidate(
+            if self
+                .is_duplicate_candidate(
                     &candidate.fund_label,
                     candidate.payment_date,
                     candidate.total_amount,
                 )
-                .await?,
-            );
+                .await?
+            {
+                tracing::warn!(target: BACKEND, "Validation refused: a payment is already imported");
+                return Err(FundPaymentReconciliationTask::PaymentAlreadyImported.into());
+            }
         }
-        Ok(flags)
+        Ok(())
     }
 
-    /// Build the group of every candidate that is not a duplicate, and add the
-    /// reconciliation of their procedures to the plan. Nothing is written.
+    /// Build the group of every candidate, and add the reconciliation of their
+    /// procedures to the plan. Nothing is written.
     ///
-    /// `duplicate_flags[i]` is the flag of `candidates[i]`. With
-    /// `keep_disputed`, a procedure a dispute left
-    /// `PartiallyReconciled` keeps its status and its paid amount.
+    /// With `keep_disputed`, a procedure a dispute left `PartiallyReconciled` keeps
+    /// its status and its paid amount.
     async fn plan_groups(
         &self,
         plan: &mut ValidationPlan,
         candidates: Vec<FundPaymentGroupCandidate>,
-        duplicate_flags: Vec<bool>,
         keep_disputed: bool,
     ) -> Result<Vec<FundPaymentGroup>, FundPaymentReconciliationError> {
         let mut groups = Vec::new();
-        for (candidate, is_duplicate) in candidates.into_iter().zip(duplicate_flags) {
-            if is_duplicate {
-                continue;
-            }
+        for candidate in candidates {
             let fund_id = self.plan_fund_id(plan, &candidate.fund_label).await?;
             let iso_date = candidate.payment_date.format("%Y-%m-%d").to_string();
             groups.push(FundPaymentGroup::new(
@@ -393,7 +363,7 @@ impl FundPaymentReconciliationOrchestrator {
 
     /// Create multiple fund payment groups from reconciliation candidates (batch operation)
     ///
-    /// 1. Checks for duplicates
+    /// 1. Refuses a payment already imported (FPA-052)
     /// 2. Plans the funds to create, the groups and the reconciliation of
     ///    their procedures
     /// 3. Writes the plan on one unit of work (FPA-076), then tells listeners
@@ -403,19 +373,10 @@ impl FundPaymentReconciliationOrchestrator {
     ) -> Result<Vec<FundPaymentGroup>, FundPaymentReconciliationError> {
         ensure_totals_are_positive(&candidates)?;
 
-        let duplicate_flags = self.duplicate_flags(&candidates).await?;
-        let duplicate_count = duplicate_flags.iter().filter(|&&d| d).count();
-        if !candidates.is_empty() && duplicate_count == candidates.len() {
-            return Err(FundPaymentReconciliationTask::AllDuplicates {
-                count: duplicate_count,
-            }
-            .into());
-        }
+        self.ensure_none_already_imported(&candidates).await?;
 
         let mut plan = ValidationPlan::default();
-        let groups = self
-            .plan_groups(&mut plan, candidates, duplicate_flags, false)
-            .await?;
+        let groups = self.plan_groups(&mut plan, candidates, false).await?;
         if groups.is_empty() {
             return Err(FundPaymentReconciliationTask::NoValidCandidates.into());
         }
@@ -431,8 +392,7 @@ impl FundPaymentReconciliationOrchestrator {
 
     /// Create multiple fund payment groups with auto-corrections (batch operation)
     ///
-    /// 1. Checks for duplicate groups — bails if every candidate is a
-    ///    duplicate, so a re-imported PDF changes nothing.
+    /// 1. Refuses a payment already imported, the whole batch with it (FPA-052)
     /// 2. Plans the auto-corrections (corrected, created and linked
     ///    procedures, created and corrected patients, created funds)
     /// 3. Adds the created and linked procedures to their candidates
@@ -448,14 +408,7 @@ impl FundPaymentReconciliationOrchestrator {
         ensure_totals_are_positive(&candidates)?;
         ensure_no_disputed_amount_corrected(&auto_corrections)?;
 
-        let duplicate_flags = self.duplicate_flags(&candidates).await?;
-        let duplicate_count = duplicate_flags.iter().filter(|&&d| d).count();
-        if !candidates.is_empty() && duplicate_count == candidates.len() {
-            return Err(FundPaymentReconciliationTask::AllDuplicates {
-                count: duplicate_count,
-            }
-            .into());
-        }
+        self.ensure_none_already_imported(&candidates).await?;
 
         let mut plan = ValidationPlan::default();
         let created_procs = self
@@ -481,9 +434,7 @@ impl FundPaymentReconciliationOrchestrator {
 
         // Disputed procedures (PartiallyReconciled) already carry their status
         // and paid amount from the dispute: they keep them.
-        let groups = self
-            .plan_groups(&mut plan, candidates, duplicate_flags, true)
-            .await?;
+        let groups = self.plan_groups(&mut plan, candidates, true).await?;
         if groups.is_empty() {
             return Err(FundPaymentReconciliationTask::NoValidCandidatesAfterCorrections.into());
         }
@@ -1130,134 +1081,8 @@ mod tests {
         Ok(())
     }
 
-    fn make_candidate(
-        fund_label: &str,
-        payment_date: NaiveDate,
-        total_amount: i64,
-    ) -> super::super::dto::FundPaymentCandidateFromPdf {
-        super::super::dto::FundPaymentCandidateFromPdf {
-            fund_label: fund_label.to_string(),
-            payment_date,
-            total_amount,
-            procedure_ids: vec![],
-            matched_amount: total_amount,
-            is_fully_covered: true,
-        }
-    }
-
-    /// Empty candidate list is treated as "nothing to be a duplicate of" —
-    /// the helper returns `false` so the frontend never enters the
-    /// already-imported empty-state for a parse that yielded no groups.
-    #[tokio::test]
-    async fn all_candidates_are_duplicates_empty_returns_false() -> anyhow::Result<()> {
-        let orchestrator = make_orchestrator(
-            MockFundRepository::new(),
-            MockFundPaymentRepository::new(),
-            MockProcedureRepository::new(),
-        );
-
-        let result = orchestrator.all_candidates_are_duplicates(&[]).await?;
-
-        assert!(!result);
-        Ok(())
-    }
-
-    /// A single non-duplicate candidate short-circuits the helper to `false`,
-    /// even when the rest of the list is duplicate — the frontend keeps the
-    /// anomaly UI open so the new candidate can still be validated.
-    #[tokio::test]
-    async fn all_candidates_are_duplicates_mixed_returns_false() -> anyhow::Result<()> {
-        let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|identifier| {
-                if identifier == "EXISTING" {
-                    Ok(Some(Fund::restore(
-                        "fund-1".to_string(),
-                        "EXISTING".to_string(),
-                        "Existing".to_string(),
-                    )))
-                } else {
-                    Ok(None)
-                }
-            });
-
-        let mut fund_payment_repo = MockFundPaymentRepository::new();
-        fund_payment_repo
-            .expect_exists_group()
-            .returning(|_, _, _| Ok(true));
-
-        let orchestrator =
-            make_orchestrator(fund_repo, fund_payment_repo, MockProcedureRepository::new());
-
-        let candidates = vec![
-            make_candidate(
-                "EXISTING",
-                NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-                50_000,
-            ),
-            make_candidate(
-                "BRAND NEW FUND",
-                NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-                30_000,
-            ),
-        ];
-
-        let result = orchestrator
-            .all_candidates_are_duplicates(&candidates)
-            .await?;
-
-        assert!(!result);
-        Ok(())
-    }
-
-    /// Every candidate maps to an existing fund-payment group → the helper
-    /// returns `true` so the frontend renders the already-imported empty
-    /// state without dispatching any downstream command.
-    #[tokio::test]
-    async fn all_candidates_are_duplicates_all_match_returns_true() -> anyhow::Result<()> {
-        let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|identifier| {
-                Ok(Some(Fund::restore(
-                    "fund-1".to_string(),
-                    identifier.to_string(),
-                    identifier.to_string(),
-                )))
-            });
-
-        let mut fund_payment_repo = MockFundPaymentRepository::new();
-        fund_payment_repo
-            .expect_exists_group()
-            .returning(|_, _, _| Ok(true));
-
-        let orchestrator =
-            make_orchestrator(fund_repo, fund_payment_repo, MockProcedureRepository::new());
-
-        let candidates = vec![
-            make_candidate(
-                "FUND A",
-                NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-                50_000,
-            ),
-            make_candidate(
-                "FUND B",
-                NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-                30_000,
-            ),
-        ];
-
-        let result = orchestrator
-            .all_candidates_are_duplicates(&candidates)
-            .await?;
-
-        assert!(result);
-        Ok(())
-    }
-
     /// Batch happy path — `create_multiple_from_candidates` with one
-    /// non-duplicate candidate of an unknown fund hands its unit of work the
+    /// candidate of an unknown fund hands its unit of work the
     /// fund to create, the group, and the procedure set to `Reconciled`.
     #[tokio::test]
     async fn create_multiple_from_candidates_creates_groups() -> anyhow::Result<()> {
@@ -1705,13 +1530,12 @@ mod tests {
         assert!(manager.committed().is_none());
     }
 
-    /// Regression — `create_multiple_with_auto_corrections` plans nothing and
-    /// writes nothing when every candidate is a duplicate of an existing
-    /// fund-payment group: the duplicate check comes first. The procedure and
-    /// patient mocks have no expectation, so the first read of a correction
-    /// would crash the test, and nothing reaches the unit of work.
+    /// FPA-052 — `create_multiple_with_auto_corrections` plans nothing and writes
+    /// nothing when a payment is already imported: that check comes first. The
+    /// procedure and patient mocks have no expectation, so the first read of a
+    /// correction would crash the test, and nothing reaches the unit of work.
     #[tokio::test]
-    async fn create_multiple_with_auto_corrections_bails_before_writes_on_duplicates(
+    async fn create_multiple_with_auto_corrections_bails_before_writes_on_a_payment_imported(
     ) -> anyhow::Result<()> {
         use crate::context::patient::{MockPatientRepository, PatientService};
 
@@ -1760,10 +1584,10 @@ mod tests {
             matches!(
                 result,
                 Err(FundPaymentReconciliationError::Task(
-                    FundPaymentReconciliationTask::AllDuplicates { count: 1 }
+                    FundPaymentReconciliationTask::PaymentAlreadyImported
                 ))
             ),
-            "all-duplicate batch must return AllDuplicates {{ count: 1 }}, got: {result:?}",
+            "got: {result:?}",
         );
         Ok(())
     }
