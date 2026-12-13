@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use sha2::{Digest, Sha384};
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions, SqliteSynchronous};
 use sqlx::{AssertSqlSafe, ConnectOptions, Connection};
 use std::collections::HashSet;
 use std::fs;
@@ -179,6 +179,11 @@ impl Database {
             db_path: db_path.clone(),
         };
 
+        let is_new = holds_nothing(&db.pool)
+            .await
+            .context("Failed to read the database")
+            .map_err(DatabaseStartError::at(Stage::Open, false))?;
+
         // Snapshot the current database before mutating it, so a failed
         // migration or heal can be rolled back by restoring the backup file.
         // Skipped on fresh installs and when no migrations are pending.
@@ -224,10 +229,7 @@ impl Database {
         // 2. Run `cd src-tauri && sqlx database setup` to apply migrations to dev database
         // 3. This ensures SQLx compile-time verification works correctly
         tracing::info!(target: BACKEND, "Running database migrations");
-        let mut migrate_conn = SqliteConnectOptions::new()
-            .filename(&db_path)
-            .foreign_keys(false)
-            .disable_statement_logging()
+        let mut migrate_conn = migration_options(&db_path, is_new)
             .connect()
             .await
             .with_context(|| "Failed to open migration connection")
@@ -276,6 +278,11 @@ impl Database {
             .await
             .with_context(|| "Failed to close migration connection")
             .map_err(DatabaseStartError::at(Stage::Migration, backup_taken))?;
+        if is_new {
+            flush_to_disk(&db_path)
+                .context("Failed to flush the new database to disk")
+                .map_err(DatabaseStartError::at(Stage::Migration, backup_taken))?;
+        }
         tracing::info!(target: BACKEND, "Database migrations applied");
 
         Ok(db)
@@ -288,6 +295,37 @@ impl Database {
     pub fn get_path(&self) -> &PathBuf {
         &self.db_path
     }
+}
+
+/// Whether the database was just created: no table yet, so nothing to lose.
+async fn holds_nothing(pool: &SqlitePool) -> Result<bool> {
+    let objects: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sqlite_master")
+        .fetch_one(pool)
+        .await?;
+    Ok(objects == 0)
+}
+
+/// The connection the migrations run on, foreign keys off (gh#67).
+///
+/// SQLite waits for the disk several times per migration. A database that holds
+/// data needs it; a new one applies them all in a row while the window is still
+/// empty (2.5 s in the median on a Windows runner, more on a slow disk: #863),
+/// so it is flushed once, when they are done (`flush_to_disk`).
+fn migration_options(db_path: &Path, is_new: bool) -> SqliteConnectOptions {
+    let options = SqliteConnectOptions::new()
+        .filename(db_path)
+        .foreign_keys(false)
+        .disable_statement_logging();
+    if is_new {
+        options.synchronous(SqliteSynchronous::Off)
+    } else {
+        options
+    }
+}
+
+/// Wait until the file is on the disk. Windows flushes only a file open for writing.
+fn flush_to_disk(db_path: &Path) -> std::io::Result<()> {
+    fs::OpenOptions::new().write(true).open(db_path)?.sync_all()
 }
 
 /// Snapshot the database file as a sibling backup before any migration step

@@ -559,3 +559,36 @@ async fn test_732_a_failed_pre_migration_step_stops_the_start() {
     assert_eq!(err.migration_version, None);
     assert!(!err.backup_taken);
 }
+
+/// #863 — only a database with nothing in it skips the disk's confirmation
+/// while it migrates; one that holds data keeps it.
+#[tokio::test]
+async fn test_863_only_a_new_database_migrates_without_waiting_for_the_disk() {
+    async fn waits_for_the_disk(path: &Path) -> bool {
+        let pool = SqlitePoolOptions::new()
+            .connect_with(
+                SqliteConnectOptions::new()
+                    .filename(path)
+                    .create_if_missing(true),
+            )
+            .await
+            .unwrap();
+        let is_new = holds_nothing(&pool).await.unwrap();
+        pool.close().await;
+        let mut conn = migration_options(path, is_new).connect().await.unwrap();
+        let synchronous: i64 = sqlx::query_scalar("PRAGMA synchronous")
+            .fetch_one(&mut conn)
+            .await
+            .unwrap();
+        synchronous != 0
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("new.db");
+    assert!(!waits_for_the_disk(&db_path).await);
+
+    let migrated = Database::new(dir.path().to_path_buf(), false)
+        .await
+        .unwrap();
+
+    assert!(waits_for_the_disk(migrated.get_path()).await);
+}
