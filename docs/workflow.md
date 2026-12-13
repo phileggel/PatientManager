@@ -16,8 +16,8 @@ what is this project's; where it and they disagree on what they state, they are 
   its own; `mock`, a Design needing a mock.
 - **Priority**, one label each when filed or refined (owner, 2026-11-22, #750): `P1` a bug, checked
   against the code before it keeps the label; `P2` a feature; `P3` a task where something can go wrong
-  (security, data, robustness, decided tooling); `P4` refactoring, drift and cleanup. The bugs first:
-  a `P1` counts as what the owner asked to have next, the first rule of `method.md` § 2; `P2` to `P4` leave its order as it is.
+  (security, data, robustness, decided tooling); `P4` refactoring, drift and cleanup. The
+  priority decides what enters a batch, not its order (`method.md` § 2).
 - **No expiry** (owner, 2026-11-07, ticket #575): an open issue is never closed for its age.
 
 ## Spec and design
@@ -38,7 +38,7 @@ declare an emergency release in chat: the next batch's audit covers it and says 
 
 `just harness` runs it locally, scoped to the touched layers; `--coverage` adds the floors of
 `coverage-gates.json`, before a first push. The script unit tests never run in a hook (hooks export
-`GIT_DIR`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. The agent files a problem
+`GIT_DIR`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes, on Windows for `main` and a manual run only. The agent files a problem
 seen in tauri-ci or daneel as an issue there (owner, #821, #879). Beside the loop's checks:
 
 - **Lint, format, types, build** — `scripts/check.py`, every PR.

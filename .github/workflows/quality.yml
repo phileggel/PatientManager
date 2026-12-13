@@ -118,12 +118,13 @@ jobs:
         run: python3 -m unittest discover -s scripts/tests -p "test_*.py"
 
   # The shared quality checks (phileggel/tauri-ci): Frontend, Backend with the Rust
-  # coverage, E2E on Linux and Windows, the app built on the release's platforms, and
-  # the lockfile audit when a lockfile changes, summed in `quality / Quality`. Each runs a
-  # `ci-*` recipe of the justfile, which holds this project's floors and B47.
+  # coverage, E2E, the app built as the release builds it, and the lockfile audit when a
+  # lockfile changes, summed in `quality / Quality`. Each runs a `ci-*` recipe of the
+  # justfile, which holds this project's floors and B47. A pull request runs the E2E and
+  # the build on Linux alone; `main` and a manual run, on every platform named below.
   quality:
     if: github.event.action != 'closed'
-    uses: phileggel/tauri-ci/.github/workflows/quality.yml@3c20c5522347bddc6370ab6537c18b3b2ae9c967  # v0.6.4
+    uses: phileggel/tauri-ci/.github/workflows/quality.yml@477c39e87a0bc49eee939a8146d0aab497afcadf  # v0.7.0
     permissions:
       contents: read
     with:
