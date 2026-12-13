@@ -53,9 +53,11 @@ export function useSelectProceduresPanel({
     setLoadFailed(false);
     if (!transferDate && !isExpanded) {
       setCandidates([]);
+      setLoading(false);
       return;
     }
 
+    let active = true;
     setLoading(true);
     const promise = isExpanded
       ? getAllEligibleProceduresForDirectPayment()
@@ -63,6 +65,7 @@ export function useSelectProceduresPanel({
 
     promise
       .then((result) => {
+        if (!active) return;
         if (result.success && result.data) {
           for (const c of result.data) candidateMapRef.current.set(c.procedure_id, c);
           setCandidates(result.data);
@@ -81,7 +84,12 @@ export function useSelectProceduresPanel({
           setLoadFailed(true);
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [transferDate, expandedDate]);
 
   const isExpanded = expandedDate === transferDate;

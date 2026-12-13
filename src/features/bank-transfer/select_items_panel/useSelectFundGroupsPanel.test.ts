@@ -65,6 +65,33 @@ describe("useSelectFundGroupsPanel", () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it("#875: the answer of a date left behind does not replace the list of the new one", async () => {
+    let answerOld: (answer: Awaited<ReturnType<typeof mockGetUnsettled>>) => void = () => {};
+    mockGetUnsettled.mockImplementation((date) =>
+      date === "2026-03-10"
+        ? new Promise((resolve) => {
+            answerOld = resolve;
+          })
+        : Promise.resolve({ success: true, data: [makeGroup({ group_id: "new" })] }),
+    );
+    const { result, rerender } = renderHook(
+      ({ transferDate }) =>
+        useSelectFundGroupsPanel({
+          transferDate,
+          selectedGroupIds: [],
+          onSelectionChange: ON_CHANGE,
+        }),
+      { initialProps: { transferDate: "2026-03-10" } },
+    );
+
+    rerender({ transferDate: "2026-04-10" });
+    await waitFor(() => expect(result.current.filteredCandidates).toHaveLength(1));
+    await act(async () => answerOld({ success: true, data: [makeGroup({ group_id: "old" })] }));
+
+    expect(result.current.filteredCandidates.map((c) => c.group_id)).toEqual(["new"]);
+    expect(result.current.loading).toBe(false);
+  });
+
   it("test_459_without_a_date_the_7_day_list_waits_for_it", async () => {
     const { result } = renderHook(() =>
       useSelectFundGroupsPanel({
