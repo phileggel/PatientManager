@@ -13,7 +13,7 @@
 //   npm run test:e2e          # local (headed window); Windows CI (release gate)
 //   npm run test:e2e:ci       # headless (xvfb virtual display); CI runs `just ci-e2e`
 import os from "os";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawn, spawnSync, type ChildProcess } from "child_process";
 import { fileURLToPath } from "url";
@@ -40,11 +40,49 @@ const BINARY_PATH = resolve(__dirname, "src-tauri", "target", "debug", BINARY_NA
 // log folders apart from the real application's.
 const E2E_DB_PATH = resolve(os.tmpdir(), "patient_manager_e2e.db");
 
-// Failure-screenshot output. The `afterTest` hook below writes a PNG for every
-// failed test so CI runs can be diagnosed without re-running locally. The
-// directory is git-ignored; CI keeps it as an artifact on failure (`just
+// What a failed test or hook leaves, so that a CI run is read without running it again.
+// The directory is git-ignored; CI keeps it as an artifact on failure (`just
 // ci-e2e` copies it to e2e-output/ for the shared E2E job, on Linux and Windows).
-const SCREENSHOT_DIR = resolve(__dirname, "screenshots/e2e-failures");
+const FAILURE_DIR = resolve(__dirname, "screenshots/e2e-failures");
+
+/**
+ * Write what the window shows when a test or a hook fails: the page's state (its
+ * address, whether it finished loading), its source and a screenshot. Each is written on
+ * its own: a window that answers one question may not answer the next (#863).
+ */
+async function captureFailure(suite: string, title: string): Promise<void> {
+  const sanitize = (s: string) => s.replace(/[^a-zA-Z0-9-_]+/g, "_").slice(0, 80);
+  const ts = new Date().toISOString().replace(/[:.]/g, "-");
+  const base = resolve(FAILURE_DIR, `${sanitize(suite)}-${sanitize(title)}-${ts}`);
+  // @ts-expect-error browser is injected by @wdio/globals into the runner scope
+  const page = browser;
+  const captures: [string, () => Promise<unknown>][] = [
+    [
+      "state",
+      async () => {
+        const state = await page.execute(() => ({
+          url: location.href,
+          readyState: document.readyState,
+          rootChildren: document.getElementById("root")?.childElementCount ?? null,
+          tauri: "__TAURI_INTERNALS__" in window,
+        }));
+        const windows = await page.getWindowHandles();
+        writeFileSync(`${base}.json`, JSON.stringify({ ...state, windows }, null, 2));
+      },
+    ],
+    ["page source", async () => writeFileSync(`${base}.html`, await page.getPageSource())],
+    ["screenshot", () => page.saveScreenshot(`${base}.png`)],
+  ];
+  if (!existsSync(FAILURE_DIR)) mkdirSync(FAILURE_DIR, { recursive: true });
+  for (const [what, capture] of captures) {
+    try {
+      await capture();
+    } catch (err) {
+      // oxlint-disable-next-line no-console
+      console.error(`[captureFailure] ${what} not captured:`, err);
+    }
+  }
+}
 
 let tauriDriver: ChildProcess;
 let exit = false;
@@ -75,22 +113,13 @@ export const config: Options.Testrunner = {
   reporters: ["spec"],
   mochaOpts: { timeout: 60000 },
 
-  // Capture a screenshot on every failed test for post-mortem diagnosis.
-  // File: screenshots/e2e-failures/{suite}-{test}-{timestamp}.png
   afterTest: async (test, _context, result) => {
-    if (result.passed) return;
-    try {
-      if (!existsSync(SCREENSHOT_DIR)) mkdirSync(SCREENSHOT_DIR, { recursive: true });
-      const sanitize = (s: string) => s.replace(/[^a-zA-Z0-9-_]+/g, "_").slice(0, 80);
-      const suite = sanitize(test.parent ?? "unknown-suite");
-      const title = sanitize(test.title);
-      const ts = new Date().toISOString().replace(/[:.]/g, "-");
-      // @ts-expect-error browser is injected by @wdio/globals into the runner scope
-      await browser.saveScreenshot(resolve(SCREENSHOT_DIR, `${suite}-${title}-${ts}.png`));
-    } catch (err) {
-      // oxlint-disable-next-line no-console
-      console.error("[afterTest] screenshot capture failed:", err);
-    }
+    if (!result.passed) await captureFailure(test.parent ?? "unknown-suite", test.title);
+  },
+
+  // `afterTest` does not run when a hook fails, and a start that fails is one (#863).
+  afterHook: async (test, _context, result, hookName) => {
+    if (!result.passed) await captureFailure(test.parent ?? "unknown-suite", hookName);
   },
 
   // Build the binary once before any session starts.
@@ -141,8 +170,9 @@ export const config: Options.Testrunner = {
     // Expose the ephemeral DB path to the binary via env var. tauri-driver
     // inherits this process environment and passes it to the launched binary.
     process.env.PATIENT_MANAGER_E2E_DB = E2E_DB_PATH;
-    // Suppress verbose Rust/frontend tracing — only show warnings and errors.
-    process.env.RUST_LOG = "warn";
+    // The steps of the start are logged at `info`: without them, the log of a window that
+    // stays blank is empty (#863).
+    process.env.RUST_LOG = "info";
 
     // tauri-driver is expected at ~/.cargo/bin/tauri-driver (installed via `cargo install tauri-driver`).
     // In CI, ensure Rust toolchain installs to the default cargo home or adjust this path.
