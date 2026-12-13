@@ -46,8 +46,7 @@ export function splitFieldErrorKeys(
  * translation happens at Layer 4 via `presentReconciliationErrorState`.
  */
 export type ReconciliationErrorState =
-  | { kind: "typed"; error: FundPaymentReconciliationError }
-  | { kind: "unexpected" };
+  { kind: "typed"; error: FundPaymentReconciliationError } | { kind: "unexpected" };
 
 /**
  * Layer 3 entry point for the hook's error state. Maps the union to a

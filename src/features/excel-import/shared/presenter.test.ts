@@ -40,14 +40,14 @@ describe("formatExcelImportError", () => {
     });
   });
 
-  it.each([
-    "PatientInvalid",
-    "FundInvalid",
-  ] as const)("keeps the import's failure message for %s", (code) => {
-    expect(formatExcelImportError({ code })).toEqual({
-      key: "excel-import:errors.import_failed",
-    });
-  });
+  it.each(["PatientInvalid", "FundInvalid"] as const)(
+    "keeps the import's failure message for %s",
+    (code) => {
+      expect(formatExcelImportError({ code })).toEqual({
+        key: "excel-import:errors.import_failed",
+      });
+    },
+  );
 
   it("maps ProcedureTypeNotFound to its own key (EXI-151)", () => {
     const err: ExcelImportError = { code: "ProcedureTypeNotFound", procedure_type_id: "type-1" };

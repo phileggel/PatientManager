@@ -16,6 +16,11 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Tauri refuses to build when its npm and Cargo sides differ in minor: /app:dep-audit
+    # moves them together (#474).
+    ignore:
+      - dependency-name: "@tauri-apps/*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       npm-minor-and-patch:
         update-types: ["minor", "patch"]
@@ -30,6 +35,13 @@ updates:
       - dependency-name: "specta"
       - dependency-name: "specta-typescript"
       - dependency-name: "tauri-specta"
+      # Moved with their npm side by /app:dep-audit (#474).
+      - dependency-name: "tauri"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "tauri-build"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "tauri-plugin-*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       cargo-minor-and-patch:
         update-types: ["minor", "patch"]

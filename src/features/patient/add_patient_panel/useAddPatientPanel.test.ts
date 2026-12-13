@@ -18,22 +18,22 @@ describe("useAddPatientPanel", () => {
     vi.clearAllMocks();
   });
 
-  it.each([
-    "NameEmpty",
-    "NonAnonymousRequiresName",
-  ] as const)("shows %s under the name field, without a toast", async (code) => {
-    mockAdd.mockResolvedValue({ success: false, error: { code } });
-    const { result } = renderHook(() => useAddPatientPanel());
+  it.each(["NameEmpty", "NonAnonymousRequiresName"] as const)(
+    "shows %s under the name field, without a toast",
+    async (code) => {
+      mockAdd.mockResolvedValue({ success: false, error: { code } });
+      const { result } = renderHook(() => useAddPatientPanel());
 
-    await act(async () => {
-      await result.current.handleSubmit({
-        preventDefault: vi.fn(),
-      } as unknown as React.FormEvent);
-    });
+      await act(async () => {
+        await result.current.handleSubmit({
+          preventDefault: vi.fn(),
+        } as unknown as React.FormEvent);
+      });
 
-    expect(result.current.errors.name).toBeTruthy();
-    expect(mockToast).not.toHaveBeenCalled();
-  });
+      expect(result.current.errors.name).toBeTruthy();
+      expect(mockToast).not.toHaveBeenCalled();
+    },
+  );
 
   it("sends what was typed as it is: reading it is the backend's", async () => {
     mockAdd.mockResolvedValue({ success: true, data: makePatient() });

@@ -126,9 +126,9 @@ export function ParsingReportModal({
                   </tr>
                 </thead>
                 <tbody>
-                  {skippedRows.map((skipped, idx) => (
+                  {skippedRows.map((skipped) => (
                     <tr
-                      key={`${skipped.sheet}-${skipped.row_number}-${idx}`}
+                      key={`${skipped.sheet}-${skipped.row_number}`}
                       className="hover:bg-m3-surface-variant/20 transition-colors"
                     >
                       <td className="px-4 py-3 text-left font-medium text-m3-on-surface">
