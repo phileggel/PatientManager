@@ -324,7 +324,8 @@ impl Procedure {
     /// R7 — Settled by the fund's wire that settles its group: `Reconciled` →
     /// `FundPaid`, `PartiallyReconciled` → `PartiallyFundPaid`, the wire's method and
     /// date set, the paid amount kept. An `Overpaid` procedure is left as it is
-    /// (owner, #602); any other status is refused (BSM-037A).
+    /// (owner, #602), a linked refund's takes the fields and keeps its status
+    /// (REF-258); any other status is refused (BSM-037A).
     pub fn settle_by_fund_group(mut self, wire_date: NaiveDate) -> Result<Self, ProcedureError> {
         if self.payment_status == ProcedureStatus::Overpaid {
             return Ok(self);
@@ -332,6 +333,7 @@ impl Procedure {
         self.payment_status = match self.payment_status {
             ProcedureStatus::Reconciled => ProcedureStatus::FundPaid,
             ProcedureStatus::PartiallyReconciled => ProcedureStatus::PartiallyFundPaid,
+            ProcedureStatus::OverpaymentRefund => ProcedureStatus::OverpaymentRefund,
             _ => {
                 return Err(ProcedureError::ProcedureStatusNotReconciled {
                     procedure_id: self.id,
@@ -368,7 +370,8 @@ impl Procedure {
     /// R8 — The wire that settled its group gone: `FundPaid` → `Reconciled`,
     /// `PartiallyFundPaid` → `PartiallyReconciled`, the wire's method and date
     /// cleared, its fund reconciliation date and paid amount kept. An `Overpaid`
-    /// procedure is left as it is (owner, #602).
+    /// procedure is left as it is (owner, #602), a linked refund's loses the fields
+    /// and keeps its status (REF-258).
     pub fn revert_fund_payment(mut self) -> Self {
         self.payment_status = match self.payment_status {
             ProcedureStatus::Overpaid => return self,

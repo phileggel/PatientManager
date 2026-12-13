@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OverpaymentError } from "@/bindings";
-import { formatOverpaymentError, refundFieldErrorKeys } from "./presenter";
+import { formatOverpaymentError, gapText, refundFieldErrorKeys, statusNameKey } from "./presenter";
 
 /**
  * Layer 3 (F27 typed-error pipeline): pure code → i18n key mapping for the
@@ -51,6 +51,12 @@ describe("formatOverpaymentError", () => {
     });
   });
 
+  it("maps LineNotLinkable to its own text (REF-254)", () => {
+    expect(formatOverpaymentError({ code: "LineNotLinkable" })).toEqual({
+      key: "overpayment:errors.line_not_linkable",
+    });
+  });
+
   // --- ProcedureError (BC) variants reachable via the composite ---
 
   it("maps ProcedureNotFound (mid-flight source disappears) to source_procedure_not_found, no params", () => {
@@ -87,5 +93,25 @@ describe("refundFieldErrorKeys (REF-045)", () => {
 
   it("names no field for another refusal", () => {
     expect(refundFieldErrorKeys({ code: "SourceNotRefundable" })).toBeNull();
+  });
+});
+
+describe("statusNameKey", () => {
+  it.each([
+    ["FUND_PAID", "procedure:status.paid"],
+    ["IMPORT_FUND_PAID", "procedure:status.import_fund_paid"],
+    ["RECONCILED", "procedure:status.reconciled"],
+  ] as const)("names %s by %s", (status, key) => {
+    expect(statusNameKey(status)).toBe(key);
+  });
+});
+
+describe("gapText (REF-252)", () => {
+  it.each([
+    [0, null],
+    [3200, { key: "overpayment:link.gap_more", amount: 3200 }],
+    [-1800, { key: "overpayment:link.gap_less", amount: 1800 }],
+  ])("a gap of %i", (gap, expected) => {
+    expect(gapText(gap)).toEqual(expected);
   });
 });

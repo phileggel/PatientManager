@@ -21,7 +21,10 @@
   "action": {
     "refund": "Rembourser",
     "cancel_refund": "Annuler le remboursement",
-    "confirm_refund": "Confirmer le remboursement"
+    "confirm_refund": "Confirmer le remboursement",
+    "link": "Lier à un acte",
+    "link_this": "Lier cet acte",
+    "cancel_link": "Annuler le lien"
   },
   "payment_method": {
     "credit_card": "Carte bancaire",
@@ -31,7 +34,9 @@
   "no_account_tooltip": "Un compte bancaire doit être créé avant d'enregistrer un remboursement.",
   "success": {
     "created": "Remboursement enregistré avec succès.",
-    "cancelled": "Remboursement annulé avec succès."
+    "cancelled": "Remboursement annulé avec succès.",
+    "linked": "Ligne liée à l'acte trop payé.",
+    "unlinked": "Lien annulé."
   },
   "error": {
     "create": "Échec de l'enregistrement du remboursement.",
@@ -52,7 +57,24 @@
     "transfer_type_rejected": "Ce moyen de paiement n'est pas accepté pour les remboursements.",
     "bank_account_not_found": "Compte bancaire introuvable.",
     "source_has_no_fund": "L'acte source n'a pas de caisse associée.",
+    "line_not_linkable": "Cette ligne ne peut pas être liée : elle n'est pas négative, n'est dans aucun paiement annoncé, ou est déjà un remboursement.",
     "refund_record_not_found": "Aucun remboursement de trop-perçu trouvé pour cet acte.",
     "database_error": "Une erreur inattendue s'est produite."
+  },
+  "link": {
+    "title": "Lier à l'acte trop payé",
+    "line": "Ligne reprise par la caisse : {{patient}} · {{date}} · {{amount}}",
+    "exact": "Acte trop payé (même patient, même montant)",
+    "nearby": "Actes proches, à vérifier",
+    "received": "{{date}} · reçu {{amount}} · {{status}}",
+    "gap_more": "{{amount}} de plus que la ligne",
+    "gap_less": "{{amount}} de moins que la ligne",
+    "none": "Aucun acte réglé ne correspond à cette ligne.",
+    "load_failed": "Les actes n'ont pas pu être lus. Fermez cette fenêtre et réessayez.",
+    "source": "Acte trop payé",
+    "source_value": "{{patient}} — {{amount}} ({{date}})",
+    "taken_back": "Repris par la caisse",
+    "taken_back_value": "Paiement annoncé du {{date}} — {{amount}}",
+    "cancel_body": "L'acte du {{date}} retrouve son statut « {{status}} ». La ligne de {{amount}} reste dans le paiement annoncé du {{payment_date}}, sans lien : vous pourrez la lier à un autre acte."
   }
 }

@@ -1000,6 +1000,39 @@ async getRefundSource(sourceProcedureId: string) : Promise<Result<RefundSource, 
 }
 },
 /**
+ * REF-251, REF-252 — the procedures a validated negative line may take back.
+ */
+async getRefundSources(refundProcedureId: string) : Promise<Result<RefundSourceList, OverpaymentError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_refund_sources", { refundProcedureId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * REF-253 — link a negative line to the procedure it takes back.
+ */
+async linkRefund(request: LinkRefundRequest) : Promise<Result<null, OverpaymentError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("link_refund", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The linked refund a procedure is the source or the line of, if any (REF-250).
+ */
+async getLinkedRefund(procedureId: string) : Promise<Result<LinkedRefund | null, OverpaymentError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_linked_refund", { procedureId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * REF-200 — Fetch ProcedureRefund by refund_procedure_id.
  * Used by the OverpaymentRefund modal to resolve source_procedure_id before cancel
  * (the modal only holds the refund procedure's own ID).
@@ -1611,7 +1644,7 @@ export type BankStatementReconciliationTask =
  */
 { code: "DatabaseError" }
 /**
- * Request DTO for cancelling an overpayment (REF-210).
+ * Request DTO for cancelling an overpayment (REF-210, REF-256).
  * The frontend always passes the source_procedure_id as identifier.
  */
 export type CancelOverpaymentRequest = { source_procedure_id: string }
@@ -2047,8 +2080,8 @@ export type FundPaymentManualManagementTask =
  */
 { code: "GroupLocked" } | 
 /**
- * REF-257 — the group holds an overpaid procedure: its refund is cancelled
- * first.
+ * REF-257 — the group holds an overpaid procedure or a refund's: that refund
+ * is cancelled first.
  */
 { code: "GroupHoldsRefund" }
 /**
@@ -2194,6 +2227,30 @@ fund_label: string; payment_date: string;
  */
 total_amount: number }
 /**
+ * Request DTO for linking a negative line to the procedure it takes back (REF-250).
+ */
+export type LinkRefundRequest = { source_procedure_id: string; 
+/**
+ * The procedure of the statement's negative line.
+ */
+refund_procedure_id: string }
+/**
+ * A linked refund, as the windows of its source and of its line show it.
+ */
+export type LinkedRefund = { source_procedure_id: string; source_patient_id: string; source_procedure_date: string; source_received_amount: number; 
+/**
+ * REF-259 — the status a cancellation would give the source now.
+ */
+source_status_once_cancelled: ProcedureStatus; 
+/**
+ * What the fund took back: the line's amount, negative.
+ */
+refund_amount: number; 
+/**
+ * The date of the payment that holds the line.
+ */
+payment_date: string }
+/**
  * A normalized PDF procedure line — the ONE domain object for reconciliation.
  * 
  * All dates are NaiveDate (serialized as ISO YYYY-MM-DD via serde/specta).
@@ -2323,6 +2380,11 @@ export type OverpaymentTask =
  * REF-010 — source procedure status is not eligible for a refund.
  */
 { code: "SourceNotRefundable" } | 
+/**
+ * REF-254 — the line's procedure is unknown, not negative, in no fund
+ * payment, or already a refund.
+ */
+{ code: "LineNotLinkable" } | 
 /**
  * REF-045 — every refused field of a refund at once, nothing written.
  */
@@ -2894,6 +2956,22 @@ refund_amount: number;
  * REF-075 — the account of its original bank entry, when there is one.
  */
 bank_account_id: string | null }
+/**
+ * A procedure a negative line may take back, as the user chooses it.
+ */
+export type RefundSourceCandidate = { procedure_id: string; patient_name: string | null; ssn: string | null; procedure_date: string; 
+/**
+ * REF-020, in thousandths of a euro.
+ */
+received_amount: number; payment_status: ProcedureStatus; 
+/**
+ * REF-252 — what it received beyond the line's amount; negative when less.
+ */
+gap: number }
+/**
+ * REF-251, REF-252 — the sources of a negative line, each list in its order.
+ */
+export type RefundSourceList = { exact: RefundSourceCandidate[]; nearby: RefundSourceCandidate[] }
 /**
  * A selected sheet whose month was not imported.
  */

@@ -13,12 +13,15 @@ const TAG = "[useCancelRefundDialog]";
 
 interface UseCancelRefundDialogOptions {
   sourceProcedureId: string;
+  /** A linked refund (REF-256): the link alone is cancelled. */
+  isLink: boolean;
   onSuccess: () => void;
   onClose: () => void;
 }
 
 export function useCancelRefundDialog({
   sourceProcedureId,
+  isLink,
   onSuccess,
   onClose,
 }: UseCancelRefundDialogOptions) {
@@ -31,7 +34,7 @@ export function useCancelRefundDialog({
     try {
       const result = await gateway.cancelOverpayment({ source_procedure_id: sourceProcedureId });
       if (result.success) {
-        toastService.show("success", t("success.cancelled"));
+        toastService.show("success", t(isLink ? "success.unlinked" : "success.cancelled"));
         onSuccess();
         onClose();
       } else {
@@ -45,7 +48,7 @@ export function useCancelRefundDialog({
     } finally {
       setLoading(false);
     }
-  }, [sourceProcedureId, t, tc, onSuccess, onClose]);
+  }, [sourceProcedureId, isLink, t, tc, onSuccess, onClose]);
 
   return { loading, handleConfirm };
 }

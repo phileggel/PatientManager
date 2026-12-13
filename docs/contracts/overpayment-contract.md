@@ -1,7 +1,7 @@
 # Contract — Overpayment
 
 > Domain: overpayment
-> Last updated by: overpayment spec, REF-010, REF-020, REF-259 (#896), 2026-12-13
+> Last updated by: overpayment spec, REF-250 to REF-254, REF-256 (#600), 2026-12-13
 
 ## Commands
 
@@ -34,9 +34,9 @@ Reads a refund as `create_overpayment` would and writes nothing: refuses an unkn
 
 ---
 
-### `cancel_overpayment` — REF-210, REF-259
+### `cancel_overpayment` — REF-210, REF-256, REF-259
 
-One transaction (ADR-003). Reversal cascade in order: revert the source procedure: `ProcedureRefund.previous_payment_status`, then the status and payment fields its wire, deleted, edited or recorded again since, leaves (REF-259), delete `ProcedureRefund` link, delete `BankTransferLink`, delete refund bank transfer, delete refund fund-payment group and its lines, delete refund procedure. Always identified by `source_procedure_id`. If any step fails, all changes roll back.
+One transaction (ADR-003). Reversal cascade in order: revert the source procedure: `ProcedureRefund.previous_payment_status`, then the status and payment fields its wire, deleted, edited or recorded again since, leaves (REF-259), delete `ProcedureRefund` link, delete `BankTransferLink`, delete refund bank transfer, delete refund fund-payment group and its lines, delete refund procedure. For a linked refund (REF-256), it only reverts the source, deletes the `ProcedureRefund` and gives the line back to its fund payment: `Reconciled`, or `FundPaid` when a bank entry settles it. Always identified by `source_procedure_id`. If any step fails, all changes roll back.
 
 - **Args:** `CancelOverpaymentRequest`
 - **Returns:** `()`
@@ -50,6 +50,36 @@ What the refund form shows of its source, read when it opens: the amount a refun
 
 - **Args:** `source_procedure_id: String`
 - **Returns:** `RefundSource`
+- **Errors:** `SourceProcedureNotFound`, `DatabaseError`
+
+---
+
+### `get_refund_sources` — REF-251, REF-252
+
+The procedures a validated negative line may take back, named by the line's procedure: the exact ones, the most recent first, then the nearby ones, the line's patient's first, then the closest date. Each comes with its gap. Empty lists when nothing matches.
+
+- **Args:** `refund_procedure_id: String`
+- **Returns:** `RefundSourceList`
+- **Errors:** `LineNotLinkable` (REF-254), `DatabaseError`
+
+---
+
+### `link_refund` — REF-250, REF-253, REF-254
+
+One transaction (ADR-003). Records the `ProcedureRefund` with the line's fund payment and no bank entry, the source becomes `Overpaid`, the line's procedure `OverpaymentRefund` with the source's procedure type. No amount, date, patient or fund payment changes.
+
+- **Args:** `LinkRefundRequest`
+- **Returns:** `()`
+- **Errors:** `SourceProcedureNotFound`, `SourceNotRefundable` (REF-010), `LineNotLinkable` (REF-254), `DatabaseError`
+
+---
+
+### `get_linked_refund` — REF-250, REF-256
+
+The linked refund a procedure is the source or the line of, with what its cancellation would give back; `null` when it has none, or a refund that is not a linked one.
+
+- **Args:** `procedure_id: String`
+- **Returns:** `LinkedRefund` (optional)
 - **Errors:** `SourceProcedureNotFound`, `DatabaseError`
 
 ---
@@ -75,6 +105,8 @@ Returns the `ProcedureRefundInfo` for a given refund procedure ID. Used by the `
 ---
 
 ## Shared Types
+
+`ProcedureStatus` is the one of `procedure-orchestration-contract.md`.
 
 ```rust
 // REF-050 — request to create a full overpayment refund
@@ -103,6 +135,39 @@ struct CancelOverpaymentRequest {
     source_procedure_id: String,
 }
 
+// REF-253 — request to link a negative line to the procedure it takes back
+struct LinkRefundRequest {
+    source_procedure_id: String,
+    refund_procedure_id: String, // the procedure of the negative line
+}
+
+// REF-251, REF-252 — the sources of a negative line, each list in its order
+struct RefundSourceList {
+    exact: Vec<RefundSourceCandidate>,
+    nearby: Vec<RefundSourceCandidate>,
+}
+
+struct RefundSourceCandidate {
+    procedure_id: String,
+    patient_name: Option<String>,
+    ssn: Option<String>,
+    procedure_date: String,          // ISO date YYYY-MM-DD
+    received_amount: i64,            // REF-020, in thousandths of a euro
+    payment_status: ProcedureStatus,
+    gap: i64,                        // received beyond the line's amount; negative when less
+}
+
+// REF-250 — a linked refund, as the windows of its two procedures show it
+struct LinkedRefund {
+    source_procedure_id: String,
+    source_patient_id: String,
+    source_procedure_date: String,                 // ISO date YYYY-MM-DD
+    source_received_amount: i64,
+    source_status_once_cancelled: ProcedureStatus, // REF-259, read now
+    refund_amount: i64,                            // the line's amount, negative
+    payment_date: String,                          // of the fund payment that holds the line
+}
+
 // REF-020, REF-075 — the source of a refund, as its form shows it
 struct RefundSource {
     refund_amount: i64,              // received by the source, in thousandths of a euro
@@ -122,16 +187,17 @@ struct ProcedureRefundInfo {
 
 ## Events
 
-Each is published once the command's transaction is committed; none after a refusal, a failure or a `check_overpayment`.
+Each is published once the command's transaction is committed; none after a refusal, a failure or a read. The cancellation of a linked refund publishes `ProcedureUpdated` only: its fund payment does not change (REF-256).
 
-| Event                     | Trigger                                    |
-| ------------------------- | ------------------------------------------ |
-| `ProcedureUpdated`        | `create_overpayment`, `cancel_overpayment` |
-| `FundPaymentGroupUpdated` | `create_overpayment`, `cancel_overpayment` |
-| `BankEntryUpdated`        | `create_overpayment`, `cancel_overpayment` |
+| Event                     | Trigger                                                   |
+| ------------------------- | --------------------------------------------------------- |
+| `ProcedureUpdated`        | `create_overpayment`, `cancel_overpayment`, `link_refund` |
+| `FundPaymentGroupUpdated` | `create_overpayment`, `cancel_overpayment`                |
+| `BankEntryUpdated`        | `create_overpayment`, `cancel_overpayment`                |
 
 ## Changelog
 
+- 2026-12-13 — #600, REF-250 to REF-254, REF-256: added `get_refund_sources`, `link_refund` and `get_linked_refund`; `cancel_overpayment` cancels a linked refund too.
 - 2026-12-13 — #896: a refund takes back what was received (REF-020); `ImportFundPaid` is eligible (REF-010); a cancellation follows the wire (REF-259); `get_refund_source` replaces `get_source_bank_account` and adds the amount.
 - 2026-12-13 — #390, REF-050, REF-210: each cascade is one transaction; `cancel_overpayment` lists `DatabaseError`; a source with no fund is refused before any write (REF-011); the fund payment and bank entry events are listed, none after a refusal or a failure.
 - 2026-12-06 — #353, REF-045, REF-046: `create_overpayment` gives every form refusal at once (`OverpaymentInvalid { reasons }`), replacing `InvalidRefundDate`, `ReasonTooLong`, `TransferTypeRejected` and `BankAccountRequired`; `DatabaseError` and REF-011 listed. Added `check_overpayment`.

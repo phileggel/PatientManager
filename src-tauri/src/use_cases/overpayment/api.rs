@@ -5,7 +5,8 @@ use tauri::State;
 use crate::shared::logger::BACKEND;
 
 use super::domain::{
-    CancelOverpaymentRequest, CreateOverpaymentRequest, ProcedureRefundInfo, RefundSource,
+    CancelOverpaymentRequest, CreateOverpaymentRequest, LinkRefundRequest, LinkedRefund,
+    ProcedureRefundInfo, RefundSource, RefundSourceList,
 };
 use super::error::OverpaymentError;
 use super::orchestrator::OverpaymentOrchestrator;
@@ -108,4 +109,50 @@ pub async fn get_procedure_refund_by_source(
     orchestrator
         .get_procedure_refund_by_source(&source_procedure_id)
         .await
+}
+
+/// REF-251, REF-252 — the procedures a validated negative line may take back.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_refund_sources(
+    refund_procedure_id: String,
+    orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
+) -> Result<RefundSourceList, OverpaymentError> {
+    tracing::info!(
+        target: BACKEND,
+        refund_procedure_id = %refund_procedure_id,
+        "Processing get_refund_sources command"
+    );
+    orchestrator.get_refund_sources(&refund_procedure_id).await
+}
+
+/// REF-253 — link a negative line to the procedure it takes back.
+#[tauri::command]
+#[specta::specta]
+pub async fn link_refund(
+    request: LinkRefundRequest,
+    orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
+) -> Result<(), OverpaymentError> {
+    tracing::info!(
+        target: BACKEND,
+        source_procedure_id = %request.source_procedure_id,
+        refund_procedure_id = %request.refund_procedure_id,
+        "Processing link_refund command"
+    );
+    orchestrator.link_refund(request).await
+}
+
+/// The linked refund a procedure is the source or the line of, if any (REF-250).
+#[tauri::command]
+#[specta::specta]
+pub async fn get_linked_refund(
+    procedure_id: String,
+    orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
+) -> Result<Option<LinkedRefund>, OverpaymentError> {
+    tracing::info!(
+        target: BACKEND,
+        procedure_id = %procedure_id,
+        "Processing get_linked_refund command"
+    );
+    orchestrator.get_linked_refund(&procedure_id).await
 }

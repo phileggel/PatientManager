@@ -616,15 +616,17 @@ async fn test_584_validate_for_a_deleted_account_saves_nothing() {
 
 /// BAS-071, REF-259 (#896) — A statement that brings the wire of a refunded
 /// procedure's payment again leaves that procedure `Overpaid`, what it received
-/// kept; the rest of the payment is paid.
+/// kept, and a linked refund's keeps its status too (REF-258, #600); the rest of
+/// the payment is paid.
 #[tokio::test]
-async fn bas_071_an_overpaid_procedure_stays_overpaid() -> anyhow::Result<()> {
+async fn bas_071_an_overpaid_procedure_and_a_linked_refund_keep_their_status() -> anyhow::Result<()>
+{
     let pool = setup_pool().await;
     let ctx = build_ctx(&pool);
     insert_bank_account(&pool, "acc-1").await;
     insert_fund(&pool, "fund-1", "93", "CPAM 93").await;
     insert_label_mapping(&pool, "map-1", "acc-1", "CPAM93", Some("fund-1")).await;
-    insert_fund_payment_group(&pool, "group-1", "fund-1", "2026-01-15", 80_000, "ACTIVE").await;
+    insert_fund_payment_group(&pool, "group-1", "fund-1", "2026-01-15", 60_000, "ACTIVE").await;
     sqlx::query("INSERT INTO patient (id, name) VALUES ('patient-1', 'Petit Emma')")
         .execute(&pool)
         .await?;
@@ -633,16 +635,18 @@ async fn bas_071_an_overpaid_procedure_stays_overpaid() -> anyhow::Result<()> {
     )
     .execute(&pool)
     .await?;
-    for (id, status, received) in [
-        ("overpaid", "OVERPAID", 30_000),
-        ("reconciled", "RECONCILED", 50_000),
+    for (id, status, billed, received) in [
+        ("overpaid", "OVERPAID", 50_000, 30_000),
+        ("reconciled", "RECONCILED", 50_000, 50_000),
+        ("taken-back", "OVERPAYMENT_REFUND", -20_000, -20_000),
     ] {
         sqlx::query(
             r#"INSERT INTO "procedure" (id, patient_id, fund_id, procedure_type_id,
                procedure_date, billed_amount, payment_method, payment_status, paid_amount)
-               VALUES (?, 'patient-1', 'fund-1', 'type-1', '2026-01-10', 50000, 'NONE', ?, ?)"#,
+               VALUES (?, 'patient-1', 'fund-1', 'type-1', '2026-01-10', ?, 'NONE', ?, ?)"#,
         )
         .bind(id)
+        .bind(billed)
         .bind(status)
         .bind(received)
         .execute(&pool)
@@ -660,7 +664,7 @@ async fn bas_071_an_overpaid_procedure_stays_overpaid() -> anyhow::Result<()> {
         .orchestrator
         .validate_reconciliation(
             "acc-1",
-            &parse_result_with_one_line("CPAM93", "2026-01-15", 80_000),
+            &parse_result_with_one_line("CPAM93", "2026-01-15", 60_000),
             &[],
         )
         .await?;
@@ -675,7 +679,18 @@ async fn bas_071_an_overpaid_procedure_stays_overpaid() -> anyhow::Result<()> {
         [
             ("overpaid".to_string(), "OVERPAID".to_string(), 30_000),
             ("reconciled".to_string(), "FUND_PAYED".to_string(), 50_000),
+            (
+                "taken-back".to_string(),
+                "OVERPAYMENT_REFUND".to_string(),
+                -20_000
+            ),
         ]
     );
+    let taken_back_on: Option<String> = sqlx::query_scalar(
+        r#"SELECT confirmed_payment_date FROM "procedure" WHERE id = 'taken-back'"#,
+    )
+    .fetch_one(&pool)
+    .await?;
+    assert_eq!(taken_back_on.as_deref(), Some("2026-01-15"));
     Ok(())
 }

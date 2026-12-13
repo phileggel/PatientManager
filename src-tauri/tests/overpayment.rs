@@ -18,9 +18,9 @@ use patient_manager_app::{
         },
         patient::{PatientService, SqlitePatientRepository},
         procedure::{
-            PaymentMethod, Procedure, ProcedureRefundRepository, ProcedureService, ProcedureStatus,
-            ProcedureTypeService, SqliteProcedureRefundRepository, SqliteProcedureRepository,
-            SqliteProcedureTypeRepository,
+            PaymentMethod, Procedure, ProcedureRefund, ProcedureRefundRepository, ProcedureService,
+            ProcedureStatus, ProcedureTypeService, SqliteProcedureRefundRepository,
+            SqliteProcedureRepository, SqliteProcedureTypeRepository,
         },
     },
     shared::event_bus::{BankEntryUpdated, EventBus, FundPaymentGroupUpdated, ProcedureUpdated},
@@ -196,6 +196,12 @@ async fn build_ctx_paid_as(status: &str) -> Ctx {
     }
 }
 
+/// The bank entry of a refund that is not a linked one (REF-110).
+fn entry_of(record: &ProcedureRefund) -> &str {
+    let entry = record.refund_bank_transfer_id.as_deref();
+    entry.expect("a bank entry")
+}
+
 fn refund_date() -> NaiveDate {
     NaiveDate::from_ymd_opt(2026, 2, 1).unwrap()
 }
@@ -271,7 +277,7 @@ async fn ref_090_to_160_creation_writes_each_step() -> anyhow::Result<()> {
     // REF-110 — the outgoing transfer.
     let transfer = ctx
         .bank_entry_service
-        .read_transfer(&record.refund_bank_transfer_id)
+        .read_transfer(entry_of(&record))
         .await?
         .expect("REF-110: the refund transfer");
     assert_eq!(transfer.amount, -BILLED);
@@ -320,12 +326,12 @@ async fn ref_210_cancellation_removes_each_step() -> anyhow::Result<()> {
         .is_none());
     assert!(ctx
         .link_repo
-        .get_fund_group_ids(&record.refund_bank_transfer_id)
+        .get_fund_group_ids(entry_of(&record))
         .await?
         .is_empty());
     assert!(ctx
         .bank_entry_service
-        .read_transfer(&record.refund_bank_transfer_id)
+        .read_transfer(entry_of(&record))
         .await?
         .is_none());
     assert!(ctx
@@ -427,7 +433,7 @@ async fn ref_090_110_each_transfer_type_maps_to_its_method() -> anyhow::Result<(
         assert_eq!(refund.payment_method, method, "{picked}");
         let transfer = ctx
             .bank_entry_service
-            .read_transfer(&record.refund_bank_transfer_id)
+            .read_transfer(entry_of(&record))
             .await?
             .expect("the refund transfer");
         assert_eq!(transfer.transfer_type, transfer_type, "{picked}");
@@ -630,7 +636,7 @@ async fn ref_045_a_date_is_recorded_as_read() -> anyhow::Result<()> {
     assert_eq!(record.refund_date, refund_date());
     let transfer = ctx
         .bank_entry_service
-        .read_transfer(&record.refund_bank_transfer_id)
+        .read_transfer(entry_of(&record))
         .await?
         .expect("the refund transfer");
     assert_eq!(transfer.transfer_date, refund_date());
@@ -1045,7 +1051,7 @@ async fn ref_s7_a_refund_takes_back_the_amount_received() -> anyhow::Result<()> 
         .expect("the refund's payment");
     let entry = ctx
         .bank_entry_service
-        .read_transfer(&record.refund_bank_transfer_id)
+        .read_transfer(entry_of(&record))
         .await?
         .expect("the refund's bank entry");
     assert_eq!(

@@ -8,18 +8,16 @@
  *                 Shows "Refund" button for ImportFundPaid status (REF-010).
  * mode="view":    procedure_type_id editable only (R26), all other fields read-only,
  *                 patient displayed as "NOM (INS)" (R28), calls updateProcedure.
- *                 Shows "Refund" button for FundPaid/PartiallyFundPaid status (REF-010).
- * mode="overpaid": procedure_type_id editable only; shows "Cancel Refund" button (REF-190).
- * mode="refund":  all fields read-only; shows "Cancel Refund" button only (REF-200).
+ *                 Shows "Refund" button for FundPaid/PartiallyFundPaid status (REF-010),
+ *                 "Link to a procedure" for a negative line of a payment (REF-250).
+ * mode="overpaid": procedure_type_id editable only; shows "Cancel Refund" button (REF-190),
+ *                 "Cancel the link" when the refund is a linked one (REF-256).
+ * mode="refund":  all fields read-only; shows the same cancel button only (REF-200).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { Procedure } from "@/bindings";
-import { CancelRefundDialog } from "@/features/overpayment/cancel_refund_dialog/CancelRefundDialog";
-import * as overpaymentGateway from "@/features/overpayment/gateway";
-import { RecordOverpaymentModal } from "@/features/overpayment/record_overpayment_modal/RecordOverpaymentModal";
-import { formatOverpaymentError } from "@/features/overpayment/shared/presenter";
 import { logger } from "@/infra/logger";
 import {
   AmountField,
@@ -30,12 +28,14 @@ import {
   SelectField,
   TextField,
 } from "@/ui/components";
-import { toastService } from "@/ui/components/snackbar";
 import { useFormatters } from "@/ui/format/formatters";
-import { formatPatientLabel, isPaidByFundStatus } from "../../model";
+import { formatPatientLabel } from "../../model";
+import { LinkedRefundField } from "../../overpayment/procedure_refund/LinkedRefundField";
+import { ProcedureRefundButtons } from "../../overpayment/procedure_refund/ProcedureRefundButtons";
+import { ProcedureRefundWindows } from "../../overpayment/procedure_refund/ProcedureRefundWindows";
+import { useProcedureRefund } from "../../overpayment/procedure_refund/useProcedureRefund";
 import { CreatePatientForm } from "../form/CreatePatientForm";
 import { ProcedureFormModalHeader } from "./ProcedureFormModalHeader";
-import { RefundButton } from "./RefundButton";
 import { useProcedureFormModal } from "./useProcedureFormModal";
 
 interface ProcedureFormModalProps {
@@ -58,22 +58,19 @@ export function ProcedureFormModal({
   const { t: tov } = useTranslation("overpayment");
   const { formatCurrency, formatDate } = useFormatters();
 
-  const [showRefundModal, setShowRefundModal] = useState(false);
-  const [showCancelRefundDialog, setShowCancelRefundDialog] = useState(false);
-  const [cancelSourceProcedureId, setCancelSourceProcedureId] = useState<string | null>(null);
+  const refund = useProcedureRefund({
+    mode,
+    procedure,
+    isOpen,
+    onDone: () => {
+      onSuccess?.();
+      onClose();
+    },
+  });
 
   useEffect(() => {
     logger.info("[ProcedureFormModal] Mounted");
   }, []);
-
-  // Reset sub-modal state when the main modal closes
-  useEffect(() => {
-    if (!isOpen) {
-      setShowRefundModal(false);
-      setShowCancelRefundDialog(false);
-      setCancelSourceProcedureId(null);
-    }
-  }, [isOpen]);
 
   const {
     patientItems,
@@ -120,55 +117,6 @@ export function ProcedureFormModal({
   // Overpaid mode: procedure_type_id is editable (REF-190), same as view mode
   // Refund mode: all read-only (REF-200)
   const isProcedureTypeEditable = mode !== "refund";
-
-  // "Refund" button (REF-010): an imported procedure stays editable, the others are viewed
-  const canShowRefundButton =
-    (mode === "view" || mode === "edit") &&
-    procedure != null &&
-    isPaidByFundStatus(procedure.payment_status);
-
-  const handleRefundClick = () => setShowRefundModal(true);
-
-  const handleCancelRefundClick = async () => {
-    if (isOverpaidMode && procedure) {
-      // Source procedure is Overpaid — cancel directly
-      setCancelSourceProcedureId(procedure.id);
-      setShowCancelRefundDialog(true);
-    } else if (isRefundMode && procedure) {
-      // Refund procedure — resolve source_procedure_id via refund_procedure_id (REF-200)
-      try {
-        const result = await overpaymentGateway.getProcedureRefundByRefundProcedure(procedure.id);
-        if (result.success && result.data) {
-          setCancelSourceProcedureId(result.data.source_procedure_id);
-          setShowCancelRefundDialog(true);
-        } else if (!result.success) {
-          logger.error(
-            "[ProcedureFormModal] Could not resolve source procedure for refund cancel",
-            { error: result.error },
-          );
-          const { key, params } = formatOverpaymentError(result.error);
-          toastService.show("error", tov(key, params));
-        } else {
-          toastService.show("error", tc("error.unknown"));
-        }
-      } catch (err) {
-        logger.error("[ProcedureFormModal] Exception resolving source procedure", { err });
-        toastService.show("error", err instanceof Error ? err.message : tc("error.unknown"));
-      }
-    }
-  };
-
-  const handleRefundSuccess = () => {
-    setShowRefundModal(false);
-    onSuccess?.();
-    onClose();
-  };
-
-  const handleCancelRefundSuccess = () => {
-    setShowCancelRefundDialog(false);
-    onSuccess?.();
-    onClose();
-  };
 
   const procedureTypeOptions = [
     { value: "", label: t("form.no_selection") },
@@ -325,12 +273,16 @@ export function ProcedureFormModal({
               disabled={loading}
             />
           )}
+
+          {refund.linkedRefund && (
+            <LinkedRefundField linkedRefund={refund.linkedRefund} isSource={isOverpaidMode} />
+          )}
         </form>
 
         {/* Footer
             Layout by mode:
             - create/edit: [Cancel secondary] [Add/Update primary]
-            - view:        [Close secondary]  [Refund primary?]  [Save primary] (PRO-190)
+            - view:        [Close secondary]  [Refund or Link primary?]  [Save primary] (PRO-190)
             - overpaid:    [Close secondary]  [Cancel Refund danger]  [Save primary]
             - refund:      [Close secondary]  [Cancel Refund danger]
             Destructive actions are placed after the neutral close/cancel (M3 convention). */}
@@ -347,22 +299,7 @@ export function ProcedureFormModal({
             {isReadOnlyMode ? tc("action.close") : tc("action.cancel")}
           </Button>
 
-          {/* Refund button — a procedure a fund has paid (REF-010, REF-070) */}
-          {canShowRefundButton && <RefundButton disabled={loading} onClick={handleRefundClick} />}
-
-          {/* Cancel Refund — after Close in overpaid/refund modes (REF-190, REF-200) */}
-          {(isOverpaidMode || isRefundMode) && (
-            <Button
-              id="procedure-form-modal-cancel-refund"
-              type="button"
-              onClick={handleCancelRefundClick}
-              variant="danger"
-              disabled={loading}
-              className="flex-1"
-            >
-              {tov("action.cancel_refund")}
-            </Button>
-          )}
+          <ProcedureRefundButtons refund={refund} disabled={loading} />
 
           {/* Save — create and edit modes */}
           {!isRefundMode &&
@@ -420,25 +357,8 @@ export function ProcedureFormModal({
         />
       )}
 
-      {/* Record Overpayment modal — eligible procedure (REF-010) */}
-      {showRefundModal && procedure && (
-        <RecordOverpaymentModal
-          isOpen={showRefundModal}
-          sourceProcedure={procedure}
-          patientLabel={selectedPatient ? formatPatientLabel(selectedPatient) : "—"}
-          onClose={() => setShowRefundModal(false)}
-          onSuccess={handleRefundSuccess}
-        />
-      )}
-
-      {/* Cancel Refund dialog — overpaid or refund mode (REF-210) */}
-      {showCancelRefundDialog && cancelSourceProcedureId && (
-        <CancelRefundDialog
-          isOpen={showCancelRefundDialog}
-          sourceProcedureId={cancelSourceProcedureId}
-          onClose={() => setShowCancelRefundDialog(false)}
-          onSuccess={handleCancelRefundSuccess}
-        />
+      {procedure && (
+        <ProcedureRefundWindows refund={refund} procedure={procedure} patient={selectedPatient} />
       )}
     </>
   );

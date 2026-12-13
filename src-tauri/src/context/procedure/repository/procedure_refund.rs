@@ -3,8 +3,10 @@ use chrono::NaiveDate;
 use sqlx::SqlitePool;
 
 use crate::context::procedure::domain::{
-    ProcedureRefund, ProcedureRefundRepository, ProcedureStatus,
+    PaidProcedure, ProcedureRefund, ProcedureRefundRepository, ProcedureStatus,
 };
+
+use super::procedure::ProcedureRow;
 
 pub struct SqliteProcedureRefundRepository {
     pool: SqlitePool,
@@ -158,6 +160,68 @@ impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
             ))
         })
         .transpose()
+    }
+
+    async fn find_paid_by_fund(
+        &self,
+        patient_id: Option<String>,
+        first: NaiveDate,
+        last: NaiveDate,
+    ) -> anyhow::Result<Vec<PaidProcedure>> {
+        // The statuses come from the domain (B45): a JSON array, so the query stays checked at compile time.
+        let paid = serde_json::to_string(
+            &ProcedureStatus::paid_by_fund()
+                .map(ProcedureStatus::as_db_str)
+                .collect::<Vec<_>>(),
+        )
+        .context("Failed to list the statuses paid by a fund")?;
+        let rows = sqlx::query!(
+            r#"
+            SELECT p.id, p.patient_id, p.fund_id, p.procedure_type_id,
+                   p.procedure_date AS "procedure_date: NaiveDate", p.billed_amount,
+                   p.payment_method,
+                   p.fund_reconciliation_date AS "fund_reconciliation_date: NaiveDate",
+                   p.confirmed_payment_date AS "confirmed_payment_date: NaiveDate",
+                   p.paid_amount, p.payment_status,
+                   p.written_off_on AS "written_off_on: NaiveDate",
+                   pat.name AS patient_name, pat.ssn AS patient_ssn
+            FROM "procedure" p
+            JOIN patient pat ON p.patient_id = pat.id
+            WHERE p.payment_status IN (SELECT value FROM json_each($1))
+              AND (p.patient_id = $2 OR p.procedure_date BETWEEN $3 AND $4)
+            ORDER BY p.procedure_date DESC, p.id
+            "#,
+            paid,
+            patient_id,
+            first,
+            last,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .context("Failed to find the procedures paid by a fund")?;
+
+        Ok(rows
+            .into_iter()
+            .map(|row| PaidProcedure {
+                procedure: ProcedureRow {
+                    id: row.id,
+                    patient_id: row.patient_id,
+                    fund_id: row.fund_id,
+                    procedure_type_id: row.procedure_type_id,
+                    procedure_date: row.procedure_date,
+                    billed_amount: row.billed_amount,
+                    payment_method: row.payment_method,
+                    fund_reconciliation_date: row.fund_reconciliation_date,
+                    confirmed_payment_date: row.confirmed_payment_date,
+                    paid_amount: row.paid_amount,
+                    payment_status: Some(row.payment_status),
+                    written_off_on: row.written_off_on,
+                }
+                .into(),
+                patient_name: row.patient_name,
+                patient_ssn: row.patient_ssn,
+            })
+            .collect())
     }
 }
 

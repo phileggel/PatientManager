@@ -106,6 +106,13 @@ impl ProcedureStatus {
         Self::ALL.into_iter().filter(|status| status.is_blocking())
     }
 
+    /// The statuses `is_paid_by_fund` accepts, for a query that must name them.
+    pub fn paid_by_fund() -> impl Iterator<Item = ProcedureStatus> {
+        Self::ALL
+            .into_iter()
+            .filter(|status| status.is_paid_by_fund())
+    }
+
     /// True for a status that an automatic fund match may still pick up (FPA-010):
     /// the non-final ones. No wildcard arm, so a new status must be decided here.
     pub fn is_fund_match_candidate(self) -> bool {
@@ -159,9 +166,13 @@ impl ProcedureStatus {
         )
     }
 
-    /// REF-257 — its refund is cancelled before its group changes.
+    /// REF-257 — overpaid, or a refund: that refund is cancelled before its group
+    /// changes.
     pub fn holds_its_group(self) -> bool {
-        matches!(self, ProcedureStatus::Overpaid)
+        matches!(
+            self,
+            ProcedureStatus::Overpaid | ProcedureStatus::OverpaymentRefund
+        )
     }
 
     /// True for statuses that block deletion and restrict editing

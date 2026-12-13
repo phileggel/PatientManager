@@ -4,9 +4,12 @@ import {
   cancelOverpayment,
   checkOverpayment,
   createOverpayment,
+  getLinkedRefund,
   getProcedureRefundByRefundProcedure,
   getProcedureRefundBySource,
   getRefundSource,
+  getRefundSources,
+  linkRefund,
 } from "./gateway";
 
 /**
@@ -26,6 +29,9 @@ vi.mock("@/bindings", async () => {
       getProcedureRefundBySource: vi.fn(),
       getProcedureRefundByRefundProcedure: vi.fn(),
       getRefundSource: vi.fn(),
+      getRefundSources: vi.fn(),
+      linkRefund: vi.fn(),
+      getLinkedRefund: vi.fn(),
     },
   };
 });
@@ -206,5 +212,32 @@ describe("getRefundSource", () => {
     const error: OverpaymentError = { code: "DatabaseError" };
     vi.mocked(commands.getRefundSource).mockResolvedValueOnce({ status: "error", error });
     expect(await getRefundSource("source-proc-1")).toEqual({ success: false, error });
+  });
+});
+
+describe("the linked refund's calls (REF-250)", () => {
+  const error: OverpaymentError = { code: "LineNotLinkable" };
+  const request = { source_procedure_id: "source-1", refund_procedure_id: "line-1" };
+  const sources = { exact: [], nearby: [] };
+
+  it("return the backend's data", async () => {
+    vi.mocked(commands.getRefundSources).mockResolvedValueOnce({ status: "ok", data: sources });
+    vi.mocked(commands.linkRefund).mockResolvedValueOnce({ status: "ok", data: null });
+    vi.mocked(commands.getLinkedRefund).mockResolvedValueOnce({ status: "ok", data: null });
+
+    expect(await getRefundSources("line-1")).toEqual({ success: true, data: sources });
+    expect(await linkRefund(request)).toEqual({ success: true, data: null });
+    expect(await getLinkedRefund("line-1")).toEqual({ success: true, data: null });
+    expect(commands.linkRefund).toHaveBeenCalledWith(request);
+  });
+
+  it("surface the typed error verbatim", async () => {
+    vi.mocked(commands.getRefundSources).mockResolvedValueOnce({ status: "error", error });
+    vi.mocked(commands.linkRefund).mockResolvedValueOnce({ status: "error", error });
+    vi.mocked(commands.getLinkedRefund).mockResolvedValueOnce({ status: "error", error });
+
+    expect(await getRefundSources("line-1")).toEqual({ success: false, error });
+    expect(await linkRefund(request)).toEqual({ success: false, error });
+    expect(await getLinkedRefund("line-1")).toEqual({ success: false, error });
   });
 });

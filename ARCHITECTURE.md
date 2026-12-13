@@ -87,7 +87,7 @@ Use cases may import from contexts; never from another use case. No domain event
 - **`fund_payment_report_pdf`** — Post-reconciliation summary PDF; FE pre-resolves all strings (ADR-006). (spec: `docs/spec/core/fund-payment-report.md`)
 - **`bank_statement_reconciliation`** — BankTransfer ← bank PDF ↔ FundPaymentGroup. (spec: `docs/spec/core/bank-statement-auto-match.md`)
 - **`bank_manual_match`** — BankTransfer ↔ FundPaymentGroup (Fund flow) / Procedure (Direct flow). (spec: `docs/spec/core/bank-statement-manual-match.md`)
-- **`overpayment`** — Refund cascade across Procedure + Fund + Bank. (spec: `docs/spec/core/overpayment.md`)
+- **`overpayment`** — Refund cascade across Procedure + Fund + Bank, and the link of a negative line to the procedure it takes back. (spec: `docs/spec/core/overpayment.md`)
 - **`patient_duplicates`** — Same-name patients listed as pairs; a merge moves the procedures and deletes the other patient in one unit of work (ADR-003); a dismissal is kept by the patient context. (spec: `docs/spec/core/patient-duplicates.md`)
 - **`db_backup`** — SQLite `VACUUM INTO` + gzip; pending-import for Windows file-locking. (spec: `docs/spec/core/db-backup.md`)
 - **`diagnostic_report`** — a text report on the installation (version, migrations, database checks, row counts, last log lines) with no patient data, and what failed at start-up with its failure report; the log is emptied when the version changes. (spec: `docs/spec/core/diagnostic-report.md`)

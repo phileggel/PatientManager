@@ -1,4 +1,11 @@
-import type { AwaitedFrom, Fund, Patient, ProcedureStatus, ProcedureType } from "@/bindings";
+import type {
+  AwaitedFrom,
+  Fund,
+  Patient,
+  Procedure,
+  ProcedureStatus,
+  ProcedureType,
+} from "@/bindings";
 
 export interface ProcedureRow {
   // Ui metadata
@@ -108,9 +115,21 @@ const PAID_BY_FUND_STATUSES = new Set<ProcedureStatus>([
   "IMPORT_FUND_PAID",
 ]);
 
-/** Returns true if a fund paid the procedure: its refund is offered (REF-010), the backend judges it. */
-export function isPaidByFundStatus(status: ProcedureStatus): boolean {
-  return PAID_BY_FUND_STATUSES.has(status);
+/** True if a fund paid the procedure: its refund is offered (REF-010), the backend judges it. */
+export function isRefundOffered(procedure: Procedure): boolean {
+  return procedure.billed_amount >= 0 && PAID_BY_FUND_STATUSES.has(procedure.payment_status);
+}
+
+const IN_A_FUND_PAYMENT_STATUSES = new Set<ProcedureStatus>([
+  "RECONCILED",
+  "PARTIALLY_RECONCILED",
+  "FUND_PAID",
+  "PARTIALLY_FUND_PAID",
+]);
+
+/** True for a negative line of a fund payment: its link is offered (REF-250), the backend judges it. */
+export function isLinkOffered(procedure: Procedure): boolean {
+  return procedure.billed_amount < 0 && IN_A_FUND_PAYMENT_STATUSES.has(procedure.payment_status);
 }
 
 /** Returns true if the procedure is a source that has been overpaid (REF-160). */

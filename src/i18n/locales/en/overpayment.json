@@ -21,7 +21,10 @@
   "action": {
     "refund": "Refund",
     "cancel_refund": "Cancel Refund",
-    "confirm_refund": "Confirm Refund"
+    "confirm_refund": "Confirm Refund",
+    "link": "Link to a procedure",
+    "link_this": "Link this procedure",
+    "cancel_link": "Cancel the link"
   },
   "payment_method": {
     "credit_card": "Credit Card",
@@ -31,7 +34,9 @@
   "no_account_tooltip": "A bank account must be created before recording a refund.",
   "success": {
     "created": "Refund recorded successfully.",
-    "cancelled": "Refund cancelled successfully."
+    "cancelled": "Refund cancelled successfully.",
+    "linked": "Line linked to the overpaid procedure.",
+    "unlinked": "Link cancelled."
   },
   "error": {
     "create": "Failed to record the refund.",
@@ -52,7 +57,24 @@
     "transfer_type_rejected": "This payment method is not accepted for refunds.",
     "bank_account_not_found": "Bank account not found.",
     "source_has_no_fund": "The source procedure has no associated fund.",
+    "line_not_linkable": "This line cannot be linked: it is not negative, is in no fund payment, or is already a refund.",
     "refund_record_not_found": "No overpayment record found for this procedure.",
     "database_error": "An unexpected error occurred."
+  },
+  "link": {
+    "title": "Link to the overpaid procedure",
+    "line": "Line taken back by the fund: {{patient}} · {{date}} · {{amount}}",
+    "exact": "Overpaid procedure (same patient, same amount)",
+    "nearby": "Nearby procedures, to check",
+    "received": "{{date}} · received {{amount}} · {{status}}",
+    "gap_more": "{{amount}} more than the line",
+    "gap_less": "{{amount}} less than the line",
+    "none": "No paid procedure matches this line.",
+    "load_failed": "The procedures could not be read. Close this window and try again.",
+    "source": "Overpaid procedure",
+    "source_value": "{{patient}} — {{amount}} ({{date}})",
+    "taken_back": "Taken back by the fund",
+    "taken_back_value": "Fund payment of {{date}} — {{amount}}",
+    "cancel_body": "The procedure of {{date}} gets its status “{{status}}” back. The line of {{amount}} stays in the fund payment of {{payment_date}}, with no link: you can link it to another procedure."
   }
 }

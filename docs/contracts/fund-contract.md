@@ -2,7 +2,7 @@
 
 > Domain: fund
 > Backend module: context/fund; `delete_fund` in use_cases/procedure_orchestration; the group commands in use_cases/fund_payment_manual_management
-> Last updated by: `fund-payment-manual-match` spec, FPM-200, FPM-300A, FPM-300B (#352), and `overpayment` spec, REF-257 (#896), 2026-12-13
+> Last updated by: `fund-payment-manual-match` spec, FPM-200, FPM-300A, FPM-300B (#352), and `overpayment` spec, REF-257 (#896, #600), 2026-12-13
 
 ## Commands
 
@@ -72,7 +72,7 @@ Creates a fund-payment group with the given procedures. Refuses a missing fund, 
 
 ### `update_fund_payment_group_with_procedures` — FPM-300A, FPM-300B, R4, R6, R7, R8, R9, REF-257
 
-Updates the payment date and/or procedure composition of an existing group. Removed procedures revert to `Created` (FPM R7); added procedures move to `Reconciled` (FPM R8). Total recomputed (FPM R4). The date is read and stored as `create_fund_payment_group` says. Refuses a missing or invalid payment date and an empty selection, all at once (FPM-300A), an unknown group, a group `BankPaid` (FPM R9) and a group that holds an `Overpaid` procedure (REF-257); the field refusals and these three come in either order (#352), `PaymentGroupNotFound` before `GroupLocked` and `GroupHoldsRefund`, whose order is not fixed; the code judges the form first today. A date (in its stored form) and procedures (as a set, order aside) equal to the stored group's are answered `Unchanged`, decided after `PaymentGroupNotFound`, `GroupLocked` and `GroupHoldsRefund`, before any write: nothing written, no event published (FPM-300B). An unknown procedure is not judged yet (#548): it answers `DatabaseError`, a blank procedure id `LineProcedureIdEmpty`, the procedures possibly written already.
+Updates the payment date and/or procedure composition of an existing group. Removed procedures revert to `Created` (FPM R7); added procedures move to `Reconciled` (FPM R8). Total recomputed (FPM R4). The date is read and stored as `create_fund_payment_group` says. Refuses a missing or invalid payment date and an empty selection, all at once (FPM-300A), an unknown group, a group `BankPaid` (FPM R9) and a group that holds an `Overpaid` procedure or a refund's (REF-257); the field refusals and these three come in either order (#352), `PaymentGroupNotFound` before `GroupLocked` and `GroupHoldsRefund`, whose order is not fixed; the code judges the form first today. A date (in its stored form) and procedures (as a set, order aside) equal to the stored group's are answered `Unchanged`, decided after `PaymentGroupNotFound`, `GroupLocked` and `GroupHoldsRefund`, before any write: nothing written, no event published (FPM-300B). An unknown procedure is not judged yet (#548): it answers `DatabaseError`, a blank procedure id `LineProcedureIdEmpty`, the procedures possibly written already.
 
 - **Args:** `group_id: String, payment_date: String, procedure_ids: Vec<String>`
 - **Returns:** `FundPaymentGroupEdit`
@@ -82,7 +82,7 @@ Updates the payment date and/or procedure composition of an existing group. Remo
 
 ### `delete_fund_payment_group` — FPM R9, R11, REF-240, REF-257
 
-Really deletes the group and its lines, and resets all linked procedures to `Created`, clearing their `fund_reconciliation_date` and `paid_amount`. Blocked if the group is `BankPaid` (FPM R9) or holds an `Overpaid` procedure (REF-257); the order of these two refusals is not fixed. Also rejects deletion of a group whose `origin` is `Refund` (REF-240), whoever calls the use case.
+Really deletes the group and its lines, and resets all linked procedures to `Created`, clearing their `fund_reconciliation_date` and `paid_amount`. Blocked if the group is `BankPaid` (FPM R9) or holds an `Overpaid` procedure or a refund's (REF-257); the order of these two refusals is not fixed. Also rejects deletion of a group whose `origin` is `Refund` (REF-240), whoever calls the use case.
 
 - **Args:** `group_id: String`
 - **Returns:** `()`
@@ -157,6 +157,7 @@ enum FundPaymentGroupStatus {
 
 ## Changelog
 
+- 2026-12-13 — #600: `GroupHoldsRefund` also for a group that holds a linked refund's procedure (REF-257).
 - 2026-12-13 — #896: `GroupHoldsRefund` on `update_fund_payment_group_with_procedures` and `delete_fund_payment_group` (REF-257).
 - 2026-12-06 — Modified by `fund-payment-manual-match` spec (FPM-200, FPM-300A, FPM-300B, #352): `create_fund_payment_group` and `update_fund_payment_group_with_procedures` refuse every invalid field at once (`FundPaymentGroupInvalid { reasons }`); the edit returns `FundPaymentGroupEdit`, `Unchanged` for an edit that changes nothing. Errors listed as the code sends them: `FundNotFound`, `ProcedureNotFound`, `ProcedureNotInCreatedStatus`, `NoProceduresSelected` and `InvalidDateFormat` were never sent and are gone; `PaymentGroupNotFound { fund_payment_group_id }`, `DatabaseError` and, on the update, `LineProcedureIdEmpty` (#548) are listed; `BankPayed` corrected to `BankPaid`, as the wire sends `BANK_PAID`.
 - 2026-11-07 — Modified by `fund-payment-manual-match` spec (FPM-400, #586): `delete_fund_payment_group` really deletes the group; no signature change.

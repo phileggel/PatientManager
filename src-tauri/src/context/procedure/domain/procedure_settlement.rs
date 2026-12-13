@@ -6,7 +6,8 @@ use super::procedure_status::{PaymentMethod, ProcedureStatus};
 impl Procedure {
     /// BAS-071 — Settled by a bank statement's line that settles its group: paid by
     /// bank transfer on the line's date, for its billed amount, or for what was
-    /// reconciled when that was a part. An `Overpaid` procedure is left as it is.
+    /// reconciled when that was a part. An `Overpaid` procedure is left as it is, a
+    /// linked refund's keeps its status (REF-258).
     ///
     /// BAS-115 — A procedure of a group born from the line went through no earlier
     /// fund reconciliation: it is dated the same day. The others keep their date.
@@ -17,6 +18,7 @@ impl Procedure {
                 self.payment_status = ProcedureStatus::PartiallyFundPaid;
                 self.paid_amount
             }
+            ProcedureStatus::OverpaymentRefund => Some(self.billed_amount),
             _ => {
                 self.payment_status = ProcedureStatus::FundPaid;
                 Some(self.billed_amount)
