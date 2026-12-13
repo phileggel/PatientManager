@@ -196,7 +196,7 @@ mod tests {
         async fn find_written_off(&self) -> anyhow::Result<Vec<Procedure>> {
             unimplemented!()
         }
-        async fn has_blocking_procedures_in_month(&self, _: &str) -> anyhow::Result<bool> {
+        async fn find_blocking_in_months(&self, _: &[String]) -> anyhow::Result<Vec<Procedure>> {
             unimplemented!()
         }
         async fn find_unreconciled_by_date_range(

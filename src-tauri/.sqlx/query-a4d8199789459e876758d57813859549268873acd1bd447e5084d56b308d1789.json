@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT fund_payment_group_id, bank_transfer_id\n            FROM bank_transfer_fund_group_link\n            WHERE fund_payment_group_id IN (SELECT value FROM json_each($1))\n            ",
+  "describe": {
+    "columns": [
+      {
+        "name": "fund_payment_group_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bank_transfer_fund_group_link",
+            "name": "fund_payment_group_id"
+          }
+        }
+      },
+      {
+        "name": "bank_transfer_id",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bank_transfer_fund_group_link",
+            "name": "bank_transfer_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a4d8199789459e876758d57813859549268873acd1bd447e5084d56b308d1789"
+}

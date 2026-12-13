@@ -639,8 +639,8 @@ mod tests {
             .returning(|_, _, _, _| Ok(None));
         mock.expect_update_batch().returning(Ok);
         mock.expect_find_unpaid_by_fund().returning(|_| Ok(vec![]));
-        mock.expect_has_blocking_procedures_in_month()
-            .returning(|_| Ok(false));
+        mock.expect_find_blocking_in_months()
+            .returning(|_| Ok(vec![]));
         mock.expect_find_unreconciled_by_date_range()
             .returning(|_, _| Ok(vec![]));
         mock.expect_find_created_in_date_range()

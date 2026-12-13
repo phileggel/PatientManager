@@ -1,11 +1,17 @@
 use super::*;
 use std::sync::Mutex;
 
-use crate::context::fund::{FundService, MockFundRepository};
+use crate::context::bank::{
+    BankEntryService, MockBankAccountRepository, MockBankEntryLinkRepository,
+    MockBankEntryRepository,
+};
+use crate::context::fund::{
+    FundPaymentService, FundService, MockFundPaymentRepository, MockFundRepository,
+};
 use crate::context::patient::{MockPatientRepository, PatientService};
 use crate::context::procedure::{
     MockProcedureRefundRepository, MockProcedureRepository, MockProcedureTypeRepository,
-    ProcedureService, ProcedureType,
+    PaymentMethod, ProcedureService, ProcedureStatus, ProcedureType,
 };
 use crate::shared::event_bus::EventBus;
 use crate::use_cases::excel_import::excel_codec::{
@@ -172,6 +178,7 @@ fn make_orchestrator(mocks: OrchestratorMocks) -> ExcelImportOrchestrator {
             sqlx::SqlitePool::connect_lazy("sqlite::memory:").expect("lazy pool"),
         )),
     ));
+    let blocked_month_reader = blocked_month_reader(proc_svc.clone(), &bus);
     ExcelImportOrchestrator::new(
         patient_svc,
         fund_svc,
@@ -181,12 +188,69 @@ fn make_orchestrator(mocks: OrchestratorMocks) -> ExcelImportOrchestrator {
             bus.clone(),
         )),
         proc_orch,
+        blocked_month_reader,
         Arc::new(FakeTransactionManager {
             writes: mocks.writes,
             deleted_per_month: mocks.deleted_per_month,
             fails: mocks.writes_fail,
         }),
     )
+}
+
+/// A procedure a fund paid, dated in January 2026: it blocks its month (EXI-160).
+fn paid_in_january() -> Procedure {
+    Procedure::new(
+        "patient-1".to_string(),
+        None,
+        "type-1".to_string(),
+        chrono::NaiveDate::from_ymd_opt(2026, 1, 10).expect("a real date"),
+        76_800,
+        PaymentMethod::None,
+        None,
+        None,
+        Some(76_800),
+        ProcedureStatus::FundPaid,
+    )
+    .expect("a valid procedure")
+}
+
+/// Reads the blocking procedures from the mock; nothing is recorded around them.
+fn blocked_month_reader(
+    procedures: Arc<ProcedureService>,
+    bus: &Arc<EventBus>,
+) -> BlockedMonthReader {
+    let mut patients = MockPatientRepository::new();
+    patients.expect_read_all_patients().returning(|| Ok(vec![]));
+    let mut funds = MockFundRepository::new();
+    funds.expect_read_all_funds().returning(|| Ok(vec![]));
+    let mut payments = MockFundPaymentRepository::new();
+    payments.expect_read_all_groups().returning(|| Ok(vec![]));
+    let mut entries = MockBankEntryRepository::new();
+    entries.expect_read_all_transfers().returning(|| Ok(vec![]));
+    let mut links = MockBankEntryLinkRepository::new();
+    links
+        .expect_find_entries_of_fund_groups()
+        .returning(|_| Ok(vec![]));
+    links
+        .expect_find_entries_of_procedures()
+        .returning(|_| Ok(vec![]));
+    let mut refunds = MockProcedureRefundRepository::new();
+    refunds
+        .expect_find_by_procedures()
+        .returning(|_| Ok(vec![]));
+    BlockedMonthReader {
+        procedures,
+        patients: Arc::new(PatientService::new(Arc::new(patients), bus.clone())),
+        funds: Arc::new(FundService::new(Arc::new(funds), bus.clone())),
+        payments: Arc::new(FundPaymentService::new(Arc::new(payments), bus.clone())),
+        bank_entries: Arc::new(BankEntryService::new(
+            Arc::new(entries),
+            Arc::new(MockBankAccountRepository::new()),
+            bus.clone(),
+        )),
+        bank_links: Arc::new(links),
+        refunds: Arc::new(refunds),
+    }
 }
 
 fn refused(sheet: &str, reason: RefusedSheetReason) -> Vec<RefusedSheet> {
@@ -402,8 +466,11 @@ async fn execute_import_reuses_existing_fund() {
 async fn execute_import_skips_blocked_month() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(true));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![paid_in_january()]));
+    proc_repo
+        .expect_read_procedures_by_ids()
+        .returning(|_| Ok(vec![]));
 
     // A well-formed procedure anchors workbook_year so block-check runs.
     // The row is refused with its blocked sheet: only refused_sheets is asserted here.
@@ -444,8 +511,11 @@ async fn execute_import_skips_blocked_month() {
 async fn debt_031_a_blocked_month_is_neither_deleted_nor_recreated() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(true));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![paid_in_january()]));
+    proc_repo
+        .expect_read_procedures_by_ids()
+        .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_find_patient_by_ssn().returning(|_| {
@@ -516,8 +586,8 @@ async fn debt_031_a_blocked_month_is_neither_deleted_nor_recreated() {
 async fn execute_import_skips_procedure_for_unresolved_patient() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.procedures = vec![ExcelProcedure {
@@ -596,8 +666,8 @@ async fn execute_import_skips_procedure_for_unmapped_type() {
 
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
@@ -651,8 +721,8 @@ async fn execute_import_skips_procedure_for_unmapped_type() {
 async fn exi_270_row_excluded_when_sheet_not_selected() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     // Row is from "Fév" but only "Jan" is selected — must be skipped.
@@ -695,8 +765,8 @@ async fn exi_270_row_excluded_when_sheet_not_selected() {
 async fn exi_270_row_included_when_sheet_selected_continues_to_gates() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     // Row is from "Jan" and "Jan" is selected — must pass the sheet filter.
@@ -748,8 +818,8 @@ async fn exi_270_row_included_when_sheet_selected_continues_to_gates() {
 async fn exi_280_malformed_procedure_date_skips_row_with_raw_text_in_reason() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_find_patient_by_ssn().returning(|_| {
@@ -820,8 +890,8 @@ async fn exi_280_malformed_procedure_date_skips_row_with_raw_text_in_reason() {
 async fn exi_280_malformed_confirmed_payment_date_skips_row_with_raw_text_in_reason() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_find_patient_by_ssn().returning(|_| {
@@ -892,8 +962,8 @@ async fn exi_280_malformed_confirmed_payment_date_skips_row_with_raw_text_in_rea
 async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_find_patient_by_ssn().returning(|_| {
@@ -976,8 +1046,8 @@ async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
 async fn exi_281_procedure_date_in_wrong_month_skips_row_with_parsed_date_in_reason() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_find_patient_by_ssn().returning(|_| {
@@ -1048,8 +1118,8 @@ async fn exi_281_procedure_date_in_wrong_month_skips_row_with_parsed_date_in_rea
 async fn exi_281_procedure_date_in_correct_month_is_accepted() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_find_patient_by_ssn().returning(|_| {
@@ -1132,8 +1202,8 @@ async fn exi_281_procedure_date_in_correct_month_is_accepted() {
 async fn test_621_exi_180_the_writes_follow_the_execution_order() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
     let mut patient_repo = MockPatientRepository::new();
     patient_repo
         .expect_find_patient_by_name()
@@ -1213,8 +1283,8 @@ async fn test_621_exi_180_the_writes_follow_the_execution_order() {
 async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_find_patient_by_ssn().returning(|_| {
@@ -1298,8 +1368,8 @@ async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
 async fn exi_281_unknown_sheet_name_soft_skips_row_without_panic() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_find_patient_by_ssn().returning(|_| {
@@ -1387,8 +1457,8 @@ async fn exi_290_skipped_procedures_empty_when_all_rows_pass() {
 async fn exi_290_skipped_procedures_count_covers_all_gate_failures() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
-        .returning(|_| Ok(false));
+        .expect_find_blocking_in_months()
+        .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_find_patient_by_ssn().returning(|_| {
@@ -1468,7 +1538,7 @@ async fn exi_290_skipped_procedures_count_covers_all_gate_failures() {
 
 /// When every row's `procedure_date` is malformed the orchestrator cannot
 /// derive a workbook year. Block + delete steps must be entirely skipped
-/// (no call to `has_blocking_procedures_in_month`, no month cleared),
+/// (no call to `find_blocking_in_months`, no month cleared),
 /// the import must return successfully with `procedures_created = 0` and
 /// the sheet refused for no accepted row (EXI-171), and every row must appear in `skipped_procedures`.
 #[tokio::test]
@@ -1487,10 +1557,10 @@ async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_repo
         )))
     });
 
-    // Strict mock: has_blocking_procedures_in_month must NEVER be called
+    // Strict mock: find_blocking_in_months must NEVER be called
     // when workbook_year cannot be derived.
     let mut proc_repo = MockProcedureRepository::new();
-    proc_repo.expect_has_blocking_procedures_in_month().times(0);
+    proc_repo.expect_find_blocking_in_months().times(0);
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
@@ -1563,7 +1633,7 @@ async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_repo
 async fn empty_workbook_no_procedures_skips_block_delete_returns_zeros() {
     // Strict mock: block/delete must never be called on an empty procedures list.
     let mut proc_repo = MockProcedureRepository::new();
-    proc_repo.expect_has_blocking_procedures_in_month().times(0);
+    proc_repo.expect_find_blocking_in_months().times(0);
 
     let writes: Arc<Mutex<Writes>> = Arc::default();
     let orchestrator = make_orchestrator(OrchestratorMocks {
@@ -1777,7 +1847,7 @@ fn parse_result_with_january_anchor() -> ParseExcelResponse {
 async fn execute_import_has_blocking_db_error_returns_import_failed() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
-        .expect_has_blocking_procedures_in_month()
+        .expect_find_blocking_in_months()
         .returning(|_| Err(anyhow::anyhow!("db down")));
 
     let orchestrator = make_orchestrator(OrchestratorMocks {
@@ -1819,4 +1889,35 @@ async fn execute_import_write_error_returns_import_failed() {
         .await
         .unwrap_err();
     assert_eq!(err, ExcelImportError::ImportFailed);
+}
+
+/// EXI-211 — A monthly sheet the parse skipped whole is refused as one with no accepted
+/// row, in month order; a sheet that is no monthly one is not.
+#[tokio::test]
+async fn exi_211_a_sheet_skipped_whole_at_the_parse_is_refused() {
+    let skipped = |sheet: &str, row_number: u32| SkippedRow {
+        sheet: sheet.to_string(),
+        row_number,
+        reason: SkipReason::MissingDate,
+    };
+    let mut parse_result = empty_parse_result();
+    parse_result.parsing_issues.skipped_rows = vec![
+        skipped("Patiente", 3),
+        skipped("Fév", 4),
+        skipped("Fév", 5),
+        skipped("Jan", 4),
+    ];
+
+    let result = make_orchestrator(OrchestratorMocks::default())
+        .execute_import(parse_result, HashMap::new(), vec![])
+        .await
+        .unwrap();
+
+    assert_eq!(result.months_imported, 0);
+    let expected: Vec<RefusedSheet> = ["Jan", "Fév"]
+        .into_iter()
+        .flat_map(|sheet| refused(sheet, RefusedSheetReason::NoAcceptedRow))
+        .collect();
+    assert_eq!(result.refused_sheets, expected);
+    assert!(result.blocked_months.is_empty());
 }

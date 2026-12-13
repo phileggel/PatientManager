@@ -4,8 +4,13 @@ use std::sync::Arc;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 
+use crate::context::bank::{
+    BankEntryService, SqliteBankAccountRepository, SqliteBankEntryLinkRepository,
+    SqliteBankEntryRepository,
+};
 use crate::context::fund::{
-    FundPaymentRepository, FundService, SqliteFundPaymentRepository, SqliteFundRepository,
+    FundPaymentRepository, FundPaymentService, FundService, SqliteFundPaymentRepository,
+    SqliteFundRepository,
 };
 use crate::context::patient::{PatientService, SqlitePatientRepository};
 use crate::context::procedure::{
@@ -14,6 +19,7 @@ use crate::context::procedure::{
 };
 use crate::shared::event_bus::{EventBus, FundUpdated, PatientUpdated, ProcedureUpdated};
 use crate::shared::uow::SqlxTransactionManager;
+use crate::use_cases::excel_import::blocked_months::BlockedMonthReader;
 use crate::use_cases::excel_import::dto::{
     ImportExecutionResult, ParseExcelResponse, RefusedSheet, RefusedSheetReason,
 };
@@ -67,9 +73,12 @@ fn orchestrator_on(pool: &SqlitePool, bus: Arc<EventBus>) -> ExcelImportOrchestr
         Arc::new(SqliteProcedureRepository::new(pool.clone())),
         bus.clone(),
     ));
+    let procedures = procedure_service.clone();
+    let patients = Arc::new(PatientService::new(patient_repo.clone(), bus.clone()));
+    let funds = Arc::new(FundService::new(fund_repo.clone(), bus.clone()));
     ExcelImportOrchestrator::new(
-        Arc::new(PatientService::new(patient_repo.clone(), bus.clone())),
-        Arc::new(FundService::new(fund_repo.clone(), bus.clone())),
+        patients.clone(),
+        funds.clone(),
         procedure_service.clone(),
         Arc::new(ProcedureTypeService::new(
             Arc::new(SqliteProcedureTypeRepository::new(pool.clone())),
@@ -84,6 +93,22 @@ fn orchestrator_on(pool: &SqlitePool, bus: Arc<EventBus>) -> ExcelImportOrchestr
             Arc::new(PatientService::new(patient_repo.clone(), bus.clone())),
             Arc::new(SqlxTransactionManager::new(pool.clone())),
         )),
+        BlockedMonthReader {
+            procedures,
+            patients,
+            funds,
+            payments: Arc::new(FundPaymentService::new(
+                Arc::new(SqliteFundPaymentRepository::new(pool.clone())),
+                bus.clone(),
+            )),
+            bank_entries: Arc::new(BankEntryService::new(
+                Arc::new(SqliteBankEntryRepository::new(pool.clone())),
+                Arc::new(SqliteBankAccountRepository::new(pool.clone())),
+                bus,
+            )),
+            bank_links: Arc::new(SqliteBankEntryLinkRepository::new(pool.clone())),
+            refunds: Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
+        },
         Arc::new(SqlxTransactionManager::new(pool.clone())),
     )
 }
@@ -965,5 +990,67 @@ async fn pro_s4_an_import_lists_the_rest_of_a_part_cheque() {
     assert_eq!(
         unpaid_in_january(&pool).await,
         [(ProcedureStatus::ImportDirectlyPaid, 30_000)]
+    );
+}
+
+/// EXI-211 — A sheet skipped whole is refused for no accepted row though its month is
+/// blocked; a sheet with a row kept beside a skipped one is imported.
+#[tokio::test]
+async fn exi_211_a_skipped_sheet_of_a_blocked_month_has_no_accepted_row() {
+    for sheets in [vec!["Jan"], vec!["Jan", "Fév"]] {
+        let pool = seeded_pool().await;
+        let mut parsed = workbook(vec![row("Jan", "2026-01-15")]);
+        parsed.parsing_issues.skipped_rows = ["Jan", "Fév"]
+            .map(|sheet| SkippedRow {
+                sheet: sheet.to_string(),
+                row_number: 9,
+                reason: SkipReason::MissingDate,
+            })
+            .to_vec();
+
+        let result = orchestrator(&pool)
+            .execute_import(
+                parsed,
+                mapping("type-1"),
+                sheets.iter().map(|sheet| sheet.to_string()).collect(),
+            )
+            .await
+            .expect("the import succeeds");
+
+        assert_eq!(result.months_imported, 1);
+        assert_eq!(
+            result.refused_sheets,
+            refused("Fév", RefusedSheetReason::NoAcceptedRow)
+        );
+    }
+}
+
+/// EXI-220 — Two blocked months: in month order, each with its own procedures.
+#[tokio::test]
+async fn exi_220_the_blocked_months_come_in_month_order() {
+    let pool = seeded_pool().await;
+    sqlx::query(r#"UPDATE "procedure" SET written_off_on = '2026-12-01' WHERE id = 'jan-old'"#)
+        .execute(&pool)
+        .await
+        .expect("write off");
+    let both = vec![row("Fév", "2026-02-15"), row("Jan", "2026-01-15")];
+
+    let result = import(&pool, both, &["Fév", "Jan"]).await;
+
+    let blocked: Vec<(&str, &str, Vec<&str>)> = result
+        .blocked_months
+        .iter()
+        .map(|blocked| {
+            let ids = blocked.procedures.iter();
+            let ids = ids.map(|p| p.procedure_id.as_str()).collect();
+            (blocked.sheet.as_str(), blocked.month.as_str(), ids)
+        })
+        .collect();
+    assert_eq!(
+        blocked,
+        vec![
+            ("Jan", "2026-01", vec!["jan-old"]),
+            ("Fév", "2026-02", vec!["feb-old"]),
+        ]
     );
 }

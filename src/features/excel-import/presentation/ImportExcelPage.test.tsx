@@ -76,6 +76,7 @@ const importExecutionResult = {
   procedures_deleted: 0,
   months_imported: 1,
   refused_sheets: [],
+  blocked_months: [],
 };
 
 const defaultProps = { filePath: "/tmp/data.xlsx", onClose: vi.fn() };
@@ -161,6 +162,39 @@ describe("ImportExcelPage", () => {
     render(<ImportExcelPage {...defaultProps} />);
     await waitFor(() => expect(mockExecuteExcelImport).toHaveBeenCalledOnce());
     expect(mockExecuteExcelImport).toHaveBeenCalledWith(parsedDataNoProcedures, {}, []);
+  });
+
+  it("says no month was imported for a file whose sheets were skipped whole (EXI-211)", async () => {
+    mockParseExcelFile.mockResolvedValue({ success: true, data: parsedDataNoProcedures });
+    mockExecuteExcelImport.mockResolvedValue({
+      success: true,
+      data: {
+        ...importExecutionResult,
+        months_imported: 0,
+        refused_sheets: [{ sheet: "Jan", reason: "NoAcceptedRow" }],
+      },
+    });
+
+    render(<ImportExcelPage {...defaultProps} />);
+
+    expect(await screen.findByText("No month imported")).toBeInTheDocument();
+    expect(screen.getByText("January refused: no row accepted")).toBeInTheDocument();
+  });
+
+  it("shows the import's blocked months in its report (EXI-220)", async () => {
+    mockParseExcelFile.mockResolvedValue({ success: true, data: parsedDataNoProcedures });
+    mockExecuteExcelImport.mockResolvedValue({
+      success: true,
+      data: {
+        ...importExecutionResult,
+        blocked_months: [{ sheet: "Fév", month: "2026-02", procedures: [] }],
+      },
+    });
+
+    render(<ImportExcelPage {...defaultProps} />);
+    await userEvent.click(await screen.findByRole("button", { name: "View import report" }));
+
+    expect(screen.getByText("February 2026 blocked by 0 procedures")).toBeInTheDocument();
   });
 
   it("does not call executeExcelImport before mapping is confirmed", async () => {

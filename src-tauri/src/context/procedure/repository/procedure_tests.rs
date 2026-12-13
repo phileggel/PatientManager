@@ -213,17 +213,17 @@ async fn update_procedure_persists_changes() {
 }
 
 #[tokio::test]
-async fn has_blocking_procedures_in_month_returns_false_when_none() {
+async fn find_blocking_in_months_finds_none_in_an_empty_month() {
     let repo = setup().await;
     let result = repo
-        .has_blocking_procedures_in_month("2026-01")
+        .find_blocking_in_months(&["2026-01".to_string()])
         .await
         .unwrap();
-    assert!(!result);
+    assert!(result.is_empty());
 }
 
 #[tokio::test]
-async fn has_blocking_procedures_in_month_returns_true_when_reconciled() {
+async fn find_blocking_in_months_finds_a_reconciled_procedure_of_its_month_only() {
     let repo = setup().await;
     let created = repo
         .create_procedure(
@@ -256,10 +256,16 @@ async fn has_blocking_procedures_in_month_returns_true_when_reconciled() {
     );
     repo.update_procedure(updated).await.unwrap();
     let result = repo
-        .has_blocking_procedures_in_month("2026-01")
+        .find_blocking_in_months(&["2026-01".to_string()])
         .await
         .unwrap();
-    assert!(result);
+    assert_eq!(result.len(), 1);
+    assert_eq!(result[0].id, created.id);
+    let other = repo
+        .find_blocking_in_months(&["2026-02".to_string()])
+        .await
+        .unwrap();
+    assert!(other.is_empty());
 }
 
 /// EXI-160: a month is blocked by every status `is_blocking` accepts, and by no other.
@@ -283,10 +289,10 @@ async fn debt_031_a_month_is_blocked_by_every_blocking_status_and_no_other() {
         .unwrap();
 
         let blocked = repo
-            .has_blocking_procedures_in_month("2026-01")
+            .find_blocking_in_months(&["2026-01".to_string()])
             .await
             .unwrap();
-        assert_eq!(blocked, status.is_blocking(), "{status:?}");
+        assert_eq!(!blocked.is_empty(), status.is_blocking(), "{status:?}");
     }
 }
 
@@ -323,10 +329,10 @@ async fn test_621_exi_161_a_bank_entry_or_a_refund_record_blocks_the_month() {
             sqlx::query(link).execute(&repo.pool).await.unwrap();
 
             let blocked = repo
-                .has_blocking_procedures_in_month("2026-01")
+                .find_blocking_in_months(&["2026-01".to_string()])
                 .await
                 .unwrap();
-            assert!(blocked, "{link}");
+            assert_eq!(blocked.len(), 1, "{link}");
         }
 }
 

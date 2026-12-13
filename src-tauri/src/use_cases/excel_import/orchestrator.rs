@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -8,8 +8,9 @@ use crate::context::procedure::{
     Procedure, ProcedureError, ProcedureService, ProcedureTypeService,
 };
 use crate::shared::logger::BACKEND;
+use crate::use_cases::excel_import::blocked_months::BlockedMonthReader;
 use crate::use_cases::excel_import::dto::{
-    ImportExecutionResult, ParseExcelResponse, RefusedSheet, RefusedSheetReason,
+    BlockedMonth, ImportExecutionResult, ParseExcelResponse, RefusedSheet, RefusedSheetReason,
 };
 use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::excel_codec::{sheet_nominal_month, ExcelFund, ExcelPatient};
@@ -53,9 +54,33 @@ fn month_key(sheet: &str, year: Option<i32>) -> Option<String> {
     Some(format!("{:04}-{:02}", year?, sheet_nominal_month(sheet)?))
 }
 
-/// A sheet with an accepted row has its month replaced; any other is refused (EXI-172).
+/// The blocked sheets, each with its month.
+fn month_of_each_sheet(blocked_months: &[BlockedMonth]) -> HashMap<String, String> {
+    blocked_months
+        .iter()
+        .map(|blocked| (blocked.sheet.clone(), blocked.month.clone()))
+        .collect()
+}
+
+/// EXI-211 — the monthly sheets with no row kept by the parse and at least one it
+/// reports as skipped.
+fn sheets_skipped_whole(parsed: &ParseExcelResponse) -> HashSet<String> {
+    parsed
+        .parsing_issues
+        .skipped_rows
+        .iter()
+        .map(|row| &row.sheet)
+        .filter(|sheet| sheet_nominal_month(sheet).is_some())
+        .filter(|sheet| !parsed.procedures.iter().any(|p| p.sheet_month == **sheet))
+        .cloned()
+        .collect()
+}
+
+/// A sheet with an accepted row has its month replaced; any other is refused
+/// (EXI-172), as is one the parse skipped whole (EXI-211).
 fn sort_sheets(
     selected_sheets: &[String],
+    skipped_whole: HashSet<String>,
     accepted_sheets: &HashSet<String>,
     blocked_sheets: &HashMap<String, String>,
     year: Option<i32>,
@@ -65,6 +90,9 @@ fn sort_sheets(
         refused: Vec::new(),
     };
     for sheet in selected_sheets {
+        if skipped_whole.contains(sheet) {
+            continue;
+        }
         let month = month_key(sheet, year).filter(|_| accepted_sheets.contains(sheet));
         if let Some(month) = month {
             sorted.months_to_clear.push(month);
@@ -80,6 +108,15 @@ fn sort_sheets(
         });
     }
     sorted
+        .refused
+        .extend(skipped_whole.into_iter().map(|sheet| RefusedSheet {
+            sheet,
+            reason: RefusedSheetReason::NoAcceptedRow,
+        }));
+    sorted
+        .refused
+        .sort_by_key(|refused| sheet_nominal_month(&refused.sheet));
+    sorted
 }
 
 /// Orchestrates the full Excel import workflow on the backend.
@@ -93,6 +130,7 @@ pub struct ExcelImportOrchestrator {
     procedure_service: Arc<ProcedureService>,
     procedure_type_service: Arc<ProcedureTypeService>,
     procedure_orchestration: Arc<ProcedureOrchestrationService>,
+    blocked_month_reader: BlockedMonthReader,
     transaction_manager: Arc<dyn ExcelImportTransactionManager>,
 }
 
@@ -103,6 +141,7 @@ impl ExcelImportOrchestrator {
         procedure_service: Arc<ProcedureService>,
         procedure_type_service: Arc<ProcedureTypeService>,
         procedure_orchestration: Arc<ProcedureOrchestrationService>,
+        blocked_month_reader: BlockedMonthReader,
         transaction_manager: Arc<dyn ExcelImportTransactionManager>,
     ) -> Self {
         Self {
@@ -111,6 +150,7 @@ impl ExcelImportOrchestrator {
             procedure_service,
             procedure_type_service,
             procedure_orchestration,
+            blocked_month_reader,
             transaction_manager,
         }
     }
@@ -155,7 +195,8 @@ impl ExcelImportOrchestrator {
 
         // ── The selected sheets' months, then the rows ───────────────────────
         let year = workbook_year(&parsed_data.procedures);
-        let blocked_sheets = self.blocked_sheets(&selected_sheets, year).await?;
+        let blocked_months = self.blocked_months(&selected_sheets, year).await?;
+        let blocked_sheets = month_of_each_sheet(&blocked_months);
         let rows = RowGates {
             selected_sheets: &selected_sheets,
             blocked_sheets: &blocked_sheets,
@@ -171,6 +212,7 @@ impl ExcelImportOrchestrator {
             refused: refused_sheets,
         } = sort_sheets(
             &selected_sheets,
+            sheets_skipped_whole(&parsed_data),
             &rows.accepted_sheets,
             &blocked_sheets,
             year,
@@ -231,6 +273,7 @@ impl ExcelImportOrchestrator {
             procedures_deleted,
             months_imported,
             refused_sheets,
+            blocked_months,
             skipped_procedures: rows.skipped,
         })
     }
@@ -363,32 +406,37 @@ impl ExcelImportOrchestrator {
         Ok(ResolvedFunds { ids, new, reused })
     }
 
-    /// The selected sheets whose month is blocked (EXI-160 to EXI-162), each with it.
-    /// None without a workbook year (EXI-171).
-    async fn blocked_sheets(
+    /// The selected sheets whose month is blocked (EXI-160 to EXI-162), in month order,
+    /// each with what blocks it. None without a workbook year (EXI-171).
+    async fn blocked_months(
         &self,
         selected_sheets: &[String],
         year: Option<i32>,
-    ) -> Result<HashMap<String, String>, ExcelImportError> {
-        let mut blocked = HashMap::new();
-        for sheet in selected_sheets {
-            let Some(month) = month_key(sheet, year) else {
-                continue;
-            };
-            let is_blocked = self
-                .procedure_service
-                .has_blocking_procedures_in_month(&month)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, err = ?e, month = %month, "Failed to check blocking procedures for month");
-                    ExcelImportError::ImportFailed
-                })?;
-            if is_blocked {
-                tracing::warn!(target: BACKEND, month = %month, sheet = %sheet, "Month blocked");
-                blocked.insert(sheet.clone(), month);
-            }
-        }
-        Ok(blocked)
+    ) -> Result<Vec<BlockedMonth>, ExcelImportError> {
+        let months: BTreeMap<String, &String> = selected_sheets
+            .iter()
+            .filter_map(|sheet| Some((month_key(sheet, year)?, sheet)))
+            .collect();
+        let keys: Vec<String> = months.keys().cloned().collect();
+        let mut blocking = self.blocked_month_reader.read(&keys).await?;
+        Ok(months
+            .into_iter()
+            .filter_map(|(month, sheet)| {
+                let procedures = blocking.remove(&month)?;
+                tracing::warn!(
+                    target: BACKEND,
+                    month = %month,
+                    sheet = %sheet,
+                    blocking = procedures.len(),
+                    "Month blocked"
+                );
+                Some(BlockedMonth {
+                    sheet: sheet.clone(),
+                    month,
+                    procedures,
+                })
+            })
+            .collect())
     }
 
     /// Writes all of it, or nothing (EXI-175); returns how many procedures it deleted.

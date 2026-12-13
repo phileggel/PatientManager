@@ -40,7 +40,6 @@ const defaultProps = {
   isOpen: true,
   onClose: () => {},
   parsingIssues: emptyParsingIssues,
-  skippedRowsCount: 0,
 };
 
 beforeEach(async () => {
@@ -100,7 +99,6 @@ describe("ParsingReportModal — unified skipped-rows table", () => {
       <ParsingReportModal
         {...defaultProps}
         parsingIssues={parsingSkips}
-        skippedRowsCount={parsingSkips.skipped_rows.length}
         executeSkippedRows={executeSkips}
       />,
     );
@@ -127,14 +125,7 @@ describe("ParsingReportModal — missing sheets", () => {
       skipped_rows: [],
       missing_sheets: ["Juin", "Juil", "Août"],
     };
-    render(
-      <ParsingReportModal
-        {...defaultProps}
-        parsingIssues={issues}
-        skippedRowsCount={0}
-        executeSkippedRows={[]}
-      />,
-    );
+    render(<ParsingReportModal {...defaultProps} parsingIssues={issues} executeSkippedRows={[]} />);
     // Each entry rendered ONCE via t("sheet_selection.sheets.${sheet}") — no canonical+full pair
     expect(screen.getByText("June")).toBeInTheDocument();
     expect(screen.getByText("July")).toBeInTheDocument();
@@ -142,5 +133,41 @@ describe("ParsingReportModal — missing sheets", () => {
     // The canonical short forms must not appear as separate adjacent labels
     expect(screen.queryByText("Juin")).not.toBeInTheDocument();
     expect(screen.queryByText("Juil")).not.toBeInTheDocument();
+  });
+});
+
+describe("ParsingReportModal — blocked months (EXI-220)", () => {
+  it("exi-s5 counts the blocked months and shows each, before the skipped rows", () => {
+    const month = (sheet: string, iso: string) => ({ sheet, month: iso, procedures: [] });
+    render(
+      <ParsingReportModal
+        {...defaultProps}
+        executeSkippedRows={executeSkips}
+        blockedMonths={[month("Jan", "2026-01"), month("Fév", "2026-02")]}
+      />,
+    );
+
+    expect(screen.getByText("Blocked months:").parentElement).toHaveTextContent(
+      "Blocked months: 2",
+    );
+    const titles = screen.getAllByRole("heading", { level: 3 }).map((title) => title.textContent);
+    expect(titles).toEqual([
+      "Import report",
+      "Summary",
+      "January 2026 blocked by 0 procedures",
+      "February 2026 blocked by 0 procedures",
+      "Skipped Rows (2)",
+    ]);
+  });
+
+  it("reports an issue when a blocked month is the only one", () => {
+    render(
+      <ParsingReportModal
+        {...defaultProps}
+        blockedMonths={[{ sheet: "Jan", month: "2026-01", procedures: [] }]}
+      />,
+    );
+
+    expect(screen.queryByText(/No parsing issues detected/)).not.toBeInTheDocument();
   });
 });

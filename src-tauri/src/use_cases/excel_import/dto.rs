@@ -1,8 +1,11 @@
 //! Types the core and the command adapters both use: they live in the core (B47).
 
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use crate::context::bank::BankEntryType;
+use crate::context::procedure::ProcedureStatus;
 use crate::use_cases::excel_import::excel_codec::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, SkippedRow,
 };
@@ -48,6 +51,67 @@ pub struct RefusedSheet {
     pub reason: RefusedSheetReason,
 }
 
+/// What holds a blocking procedure, so what the user undoes (EXI-164).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind")]
+pub enum ProcedureHold {
+    /// EXI-166 — the refund of another procedure of its fund payment group.
+    OtherRefund {
+        #[specta(type = String)]
+        date: NaiveDate,
+        amount: i64,
+        patient_name: Option<String>,
+    },
+    /// Its own refund.
+    Refund {
+        #[specta(type = String)]
+        date: NaiveDate,
+        amount: i64,
+    },
+    WriteOff {
+        #[specta(type = String)]
+        date: NaiveDate,
+    },
+    /// The bank entry that pays it, or settles its fund payment group.
+    BankEntry {
+        #[specta(type = String)]
+        date: NaiveDate,
+        amount: i64,
+        entry_type: BankEntryType,
+    },
+    FundPayment {
+        #[specta(type = String)]
+        date: NaiveDate,
+        amount: i64,
+        fund_name: Option<String>,
+        /// EXI-167 — its procedures dated outside the blocked month.
+        other_month_procedures: u32,
+    },
+}
+
+/// EXI-163 — a recorded procedure that blocks its month.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct BlockingProcedure {
+    pub procedure_id: String,
+    #[specta(type = String)]
+    pub procedure_date: NaiveDate,
+    pub patient_name: Option<String>,
+    pub billed_amount: i64,
+    pub payment_status: ProcedureStatus,
+    /// In the order to undo them; empty when its status alone blocks.
+    pub holds: Vec<ProcedureHold>,
+}
+
+/// A month the import left as it was, with what blocks it (EXI-220).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct BlockedMonth {
+    /// Canonical sheet name, as in `ExcelProcedure.sheet_month`.
+    pub sheet: String,
+    /// YYYY-MM.
+    pub month: String,
+    pub procedures: Vec<BlockingProcedure>,
+}
+
 /// Result of a completed Excel import execution
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ImportExecutionResult {
@@ -63,8 +127,11 @@ pub struct ImportExecutionResult {
     pub procedures_deleted: u32,
     /// EXI-210 — the selected sheets whose month was imported.
     pub months_imported: u32,
-    /// EXI-210 — every other selected sheet, with why its month was left as it was.
+    /// EXI-210 — every other selected sheet, and those the parse skipped whole
+    /// (EXI-211), in month order, with why the month was left as it was.
     pub refused_sheets: Vec<RefusedSheet>,
+    /// EXI-220 — the blocked months among them, in month order.
+    pub blocked_months: Vec<BlockedMonth>,
     /// EXI-290 — every skipped row of a selected sheet (the EXI-220 `SkippedRow`
     /// shape): source sheet name, 1-based row number and a typed reason.
     pub skipped_procedures: Vec<SkippedRow>,

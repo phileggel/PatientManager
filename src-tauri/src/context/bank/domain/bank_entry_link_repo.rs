@@ -26,6 +26,19 @@ pub trait BankEntryLinkRepository: Send + Sync {
         fund_payment_group_id: &str,
     ) -> anyhow::Result<Option<String>>;
 
+    /// EXI-164 — each of these groups a bank entry settles, with that entry: (group, entry).
+    async fn find_entries_of_fund_groups(
+        &self,
+        group_ids: &[String],
+    ) -> anyhow::Result<Vec<(String, String)>>;
+
+    /// EXI-164 — each of these procedures a bank entry pays, with that entry:
+    /// (procedure, entry).
+    async fn find_entries_of_procedures(
+        &self,
+        procedure_ids: &[String],
+    ) -> anyhow::Result<Vec<(String, String)>>;
+
     /// Link a bank transfer to one or more procedures
     async fn link_procedures(
         &self,

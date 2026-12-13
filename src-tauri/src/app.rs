@@ -34,7 +34,9 @@ use crate::use_cases::diagnostic_report::{
     reset_log_on_version_change, DiagnosticReportOrchestrator, StartupFailure,
     StartupFailureReport, START_LINE,
 };
-use crate::use_cases::excel_import::{ExcelImportOrchestrator, SqliteExcelAmountMappingRepository};
+use crate::use_cases::excel_import::{
+    BlockedMonthReader, ExcelImportOrchestrator, SqliteExcelAmountMappingRepository,
+};
 use crate::use_cases::fund_payment_manual_management::FundPaymentManualManagementOrchestrator;
 use crate::use_cases::fund_payment_reconciliation::{
     FundPaymentReconciliationOrchestrator, ReconciliationService,
@@ -276,6 +278,15 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
         context_procedure_service.clone(),
         procedure_type_service.clone(),
         procedure_orchestration_service.clone(),
+        BlockedMonthReader {
+            procedures: context_procedure_service.clone(),
+            patients: patient_service.clone(),
+            funds: fund_service.clone(),
+            payments: fund_payment_service.clone(),
+            bank_entries: bank_transfer_service.clone(),
+            bank_links: transfer_link_repo.clone(),
+            refunds: procedure_refund_repository.clone(),
+        },
         Arc::new(SqlxTransactionManager::new(db.get_pool().clone())),
     ));
     tracing::info!(target: BACKEND, "Excel import orchestrator created");

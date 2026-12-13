@@ -759,19 +759,19 @@ impl ProcedureRepository for SqliteProcedureRepository {
         Ok(rows.into_iter().map(UnreconciledProcedure::from).collect())
     }
 
-    async fn has_blocking_procedures_in_month(&self, month: &str) -> anyhow::Result<bool> {
-        let pattern = format!("{month}-%");
+    async fn find_blocking_in_months(&self, months: &[String]) -> anyhow::Result<Vec<Procedure>> {
+        let months = serde_json::to_string(months).context("Failed to list the months")?;
         // The statuses come from the domain (B45): a JSON array, so the query stays checked at compile time.
-        let blocking = serde_json::to_string(
-            &ProcedureStatus::blocking()
-                .map(ProcedureStatus::as_db_str)
-                .collect::<Vec<_>>(),
-        )
-        .context("Failed to list the blocking statuses")?;
-        let count = sqlx::query_scalar!(
+        let blocking: Vec<_> = ProcedureStatus::blocking()
+            .map(ProcedureStatus::as_db_str)
+            .collect();
+        let blocking = serde_json::to_string(&blocking).context("Failed to list the statuses")?;
+        let rows = sqlx::query_as!(
+            ProcedureRow,
             r#"
-            SELECT COUNT(*) FROM procedure
-            WHERE procedure_date LIKE ?
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
+            FROM "procedure"
+            WHERE substr(procedure_date, 1, 7) IN (SELECT value FROM json_each(?))
               AND (
                   payment_status IN (SELECT value FROM json_each(?)) OR written_off_on IS NOT NULL
                   OR id IN (SELECT procedure_id FROM fund_payment_line)
@@ -780,14 +780,14 @@ impl ProcedureRepository for SqliteProcedureRepository {
                   OR id IN (SELECT refund_procedure_id FROM procedure_refund)
               )
             "#,
-            pattern,
+            months,
             blocking
         )
-        .fetch_one(&self.pool)
+        .fetch_all(&self.pool)
         .await
-        .context("Failed to check blocking procedures in month")?;
+        .context("Failed to find the blocking procedures of the months")?;
 
-        Ok(count > 0)
+        Ok(rows.into_iter().map(Procedure::from).collect())
     }
 
     async fn find_created_in_date_range(
