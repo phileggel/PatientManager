@@ -1,7 +1,7 @@
 # ADR 003 — Unit of Work for cross-aggregate atomicity
 
 **Date**: 2026-04-28
-**Status**: Accepted
+**Status**: Accepted — supersedes ADR-002
 
 ## Context
 

@@ -3,18 +3,20 @@ use std::sync::Arc;
 use chrono::Local;
 
 use crate::context::bank::{
-    BankAccountService, BankEntry, BankEntryLinkRepository, BankEntryService, BankEntryType,
-    BankError,
+    BankAccount, BankAccountService, BankEntry, BankEntryLinkRepository, BankEntryService,
+    BankEntryType, BankError,
 };
 use crate::context::fund::{FundPaymentGroup, FundPaymentService};
 use crate::context::procedure::{
     PaymentMethod, Procedure, ProcedureRefund, ProcedureRefundRepository, ProcedureService,
-    ProcedureStatus,
 };
 use crate::shared::logger::BACKEND;
 
 use super::domain::{CreateOverpaymentRequest, ProcedureRefundInfo, ReadRefund};
 use super::error::{OverpaymentError, OverpaymentTask};
+use super::uow::{
+    record_refund, remove_refund, OverpaymentTransactionManager, RefundCreation, RefundRemoval,
+};
 
 /// Orchestrator for the overpayment refund feature (REF).
 /// Cross-context: coordinates Procedure, Fund, and Bank bounded contexts.
@@ -25,6 +27,7 @@ pub struct OverpaymentOrchestrator {
     bank_account_service: Arc<BankAccountService>,
     transfer_link_repo: Arc<dyn BankEntryLinkRepository>,
     procedure_refund_repo: Arc<dyn ProcedureRefundRepository>,
+    transactions: Arc<dyn OverpaymentTransactionManager>,
 }
 
 impl OverpaymentOrchestrator {
@@ -35,6 +38,7 @@ impl OverpaymentOrchestrator {
         bank_account_service: Arc<BankAccountService>,
         transfer_link_repo: Arc<dyn BankEntryLinkRepository>,
         procedure_refund_repo: Arc<dyn ProcedureRefundRepository>,
+        transactions: Arc<dyn OverpaymentTransactionManager>,
     ) -> Self {
         Self {
             procedure_service,
@@ -43,6 +47,7 @@ impl OverpaymentOrchestrator {
             bank_account_service,
             transfer_link_repo,
             procedure_refund_repo,
+            transactions,
         }
     }
 
@@ -64,18 +69,8 @@ impl OverpaymentOrchestrator {
         Ok(())
     }
 
-    /// Create an overpayment refund record (REF-050 to REF-160).
-    ///
-    /// Executes the full creation cascade. Each step is sequential;
-    /// on any failure the caller is responsible for returning the error.
-    /// Partial state can occur if the process fails mid-way — this is an accepted
-    /// trade-off consistent with the rest of the codebase which does not use
-    /// a distributed transaction manager. Each record ID is persisted into
-    /// `ProcedureRefund` only after all records are created (REF-130).
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one cascade, read in the order of its rules; #390 rewrites it as one transaction"
-    )]
+    /// Record a refund: its procedure, fund payment, bank entry, link and refund
+    /// record, and the source `Overpaid`, all or nothing (REF-050 to REF-160).
     pub async fn create_overpayment(
         &self,
         req: CreateOverpaymentRequest,
@@ -87,7 +82,8 @@ impl OverpaymentOrchestrator {
             "Creating overpayment refund"
         );
 
-        // Step 1 — Load source procedure, verify eligibility (REF-010)
+        // The source, then the form, then the account: every refusal comes before
+        // any write.
         let source = self
             .procedure_service
             .read_procedure(&req.source_procedure_id)
@@ -95,177 +91,64 @@ impl OverpaymentOrchestrator {
             .ok_or_else(|| OverpaymentTask::SourceProcedureNotFound {
                 id: req.source_procedure_id.clone(),
             })?;
-
-        if !matches!(
-            source.payment_status,
-            ProcedureStatus::FundPaid | ProcedureStatus::PartiallyFundPaid
-        ) {
+        if !source.payment_status.is_refundable() {
             return Err(OverpaymentTask::SourceNotRefundable.into());
         }
-
-        // Step 2 — Full refund only: amount must equal source amount (REF-020)
-        let source_amount = source.billed_amount;
-
-        // Steps 3 to 6 — REF-045: the date (REF-030), the transfer type (REF-060),
-        // the account's presence (REF-070) and the reason (REF-040), every refusal
-        // at once, before anything is written.
-        let ReadRefund {
-            refund_date,
-            transfer_type,
-        } = req.read(source.confirmed_payment_date, Local::now().date_naive())?;
-        // The date as read, never the raw text (a blank around it, a one-digit month).
-        let read_date = refund_date.format("%Y-%m-%d").to_string();
-        let bank_account = self
-            .bank_account_service
-            .read_account(&req.bank_account_id)
-            .await
-            .map_err(|e| match e {
-                BankError::BankAccountNotFound { .. } => OverpaymentTask::BankAccountNotFound {
-                    id: req.bank_account_id.clone(),
-                },
-                _ => {
-                    tracing::error!(target: BACKEND, err = ?e, "REF-070: bank account service failed");
-                    OverpaymentTask::DatabaseError
-                }
-            })?;
-
-        let previous_payment_status = source.payment_status;
-
-        // Step 7 — Create refund Procedure (REF-090 + REF-100).
-        // OverpaymentRefund status is assigned directly (bypasses lifecycle transitions).
-        // Negative billed_amount is allowed. payment_method maps from transfer_type so it
-        // appears in the procedure-list column. confirmed_payment_date = refund_date
-        // (refund is executed at that date). fund_reconciliation_date = refund_date because
-        // the refund procedure immediately enters a refund FundPaymentGroup (FPM-320 / PRO-250).
-        let refund_payment_method = match transfer_type {
-            BankEntryType::PatientCheck => PaymentMethod::Check,
-            BankEntryType::PatientCreditCard => PaymentMethod::BankCard,
-            BankEntryType::FundOutgoingWire => PaymentMethod::BankTransfer,
-            _ => PaymentMethod::None,
-        };
-        let refund_procedure = self
-            .procedure_service
-            .create_procedure(
-                source.patient_id.clone(),
-                source.fund_id.clone(),
-                source.procedure_type_id.clone(),
-                refund_date,
-                -source_amount,
-                refund_payment_method,
-                Some(refund_date),
-                Some(refund_date),
-                Some(-source_amount),
-                ProcedureStatus::OverpaymentRefund,
-            )
-            .await?;
-
-        // Step 8 — Create refund FundPaymentGroup (REF-100)
         let fund_id = source
             .fund_id
             .clone()
             .ok_or_else(|| OverpaymentTask::SourceHasNoFund {
                 id: source.id.clone(),
             })?;
+        let read = req.read(source.confirmed_payment_date, Local::now().date_naive())?;
+        let bank_account = self.refund_account(&req.bank_account_id).await?;
 
-        let refund_group = FundPaymentGroup::refund(
-            fund_id,
-            refund_date,
-            source_amount,
-            refund_procedure.id.clone(),
-        )
-        .map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "Failed to build the refund fund payment group");
-            OverpaymentTask::DatabaseError
-        })?;
-
-        let refund_group = self
-            .fund_payment_service
-            .persist_refund_group(refund_group)
+        let creation = build_refund(source, fund_id, read, bank_account, req.reason)?;
+        let refund_procedure_id = creation.refund_procedure.id.clone();
+        record_refund(self.transactions.as_ref(), creation)
             .await
             .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "create_overpayment: persist_refund_group failed");
+                tracing::error!(target: BACKEND, err = ?e, "create_overpayment: nothing written");
                 OverpaymentTask::DatabaseError
             })?;
-
-        // Step 9 — Create refund BankEntry (REF-110)
-        // Uses BankEntry::restore() via persist_refund_transfer to bypass positive-amount check.
-        let transfer_id = uuid::Uuid::new_v4().to_string();
-        let refund_transfer = BankEntry::restore(
-            transfer_id,
-            read_date.clone(),
-            -source_amount,
-            transfer_type,
-            bank_account,
-        );
-
-        let refund_transfer = self
-            .bank_transfer_service
-            .persist_refund_transfer(refund_transfer, true)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e,"Failed to persist refund bank transfer");
-                OverpaymentTask::DatabaseError
-            })?;
-
-        // Step 10 — Create BankTransferLink (REF-120)
-        self.transfer_link_repo
-            .link_fund_groups(&refund_transfer.id, std::slice::from_ref(&refund_group.id))
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e,"Failed to link refund bank transfer to fund group");
-                OverpaymentTask::DatabaseError
-            })?;
-
-        // Step 11 — Create ProcedureRefund record (REF-130)
-        let procedure_refund = ProcedureRefund::new(
-            source.id.clone(),
-            refund_procedure.id.clone(),
-            refund_group.id.clone(),
-            refund_transfer.id.clone(),
-            read_date,
-            req.reason.clone(),
-            previous_payment_status,
-        )?;
-
-        self.procedure_refund_repo
-            .create_procedure_refund(&procedure_refund)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e,"Failed to persist procedure refund record");
-                OverpaymentTask::DatabaseError
-            })?;
-
-        // Step 12 — Update source procedure status to Overpaid (REF-160)
-        let updated_source = Procedure::restore(
-            source.id.clone(),
-            source.patient_id,
-            source.fund_id,
-            source.procedure_type_id,
-            source.procedure_date,
-            source.billed_amount,
-            source.payment_method,
-            source.fund_reconciliation_date,
-            source.confirmed_payment_date,
-            source.paid_amount,
-            ProcedureStatus::Overpaid,
-        );
-
-        self.procedure_service
-            .update_procedure(updated_source)
-            .await?;
+        self.notify_refund_changed();
 
         tracing::info!(
             target: BACKEND,
             source_procedure_id = %req.source_procedure_id,
-            refund_procedure_id = %refund_procedure.id,
+            refund_procedure_id = %refund_procedure_id,
             "Overpayment refund created successfully"
         );
-
         Ok(())
     }
 
-    /// Cancel an overpayment refund, reversing the full creation cascade (REF-210).
-    /// Always receives `source_procedure_id` as identifier.
+    /// REF-070 — the account the refund leaves from, one of the user's.
+    async fn refund_account(&self, account_id: &str) -> Result<BankAccount, OverpaymentError> {
+        self.bank_account_service
+            .read_account(account_id)
+            .await
+            .map_err(|e| match e {
+                BankError::BankAccountNotFound { .. } => OverpaymentTask::BankAccountNotFound {
+                    id: account_id.to_string(),
+                }
+                .into(),
+                _ => {
+                    tracing::error!(target: BACKEND, err = ?e, "REF-070: bank account service failed");
+                    OverpaymentTask::DatabaseError.into()
+                }
+            })
+    }
+
+    /// The owning services tell their listeners, once the writes are committed
+    /// (ADR-003).
+    fn notify_refund_changed(&self) {
+        self.procedure_service.notify_procedures_updated();
+        self.fund_payment_service.notify_group_updated();
+        self.bank_transfer_service.notify_transfers_updated();
+    }
+
+    /// Cancel an overpayment refund, reversing the full creation cascade, all or
+    /// nothing (REF-210). Always receives `source_procedure_id` as identifier.
     pub async fn cancel_overpayment(
         &self,
         source_procedure_id: &str,
@@ -276,8 +159,7 @@ impl OverpaymentOrchestrator {
             "Cancelling overpayment refund"
         );
 
-        // Look up the ProcedureRefund record
-        let refund_record = self
+        let refund = self
             .procedure_refund_repo
             .find_by_source_procedure_id(source_procedure_id)
             .await
@@ -286,92 +168,28 @@ impl OverpaymentOrchestrator {
                 OverpaymentTask::DatabaseError
             })?
             .ok_or(OverpaymentTask::RefundRecordNotFound)?;
-
-        // 1. Revert source procedure status to previous_payment_status
         let source = self
             .procedure_service
             .read_procedure(source_procedure_id)
             .await?
             .ok_or_else(|| OverpaymentTask::SourceProcedureNotFound {
                 id: source_procedure_id.to_string(),
-            })?;
+            })?
+            .undo_overpaid(&refund);
 
-        let reverted_source = Procedure::restore(
-            source.id.clone(),
-            source.patient_id,
-            source.fund_id,
-            source.procedure_type_id,
-            source.procedure_date,
-            source.billed_amount,
-            source.payment_method,
-            source.fund_reconciliation_date,
-            source.confirmed_payment_date,
-            source.paid_amount,
-            refund_record.previous_payment_status,
-        );
-        self.procedure_service
-            .update_procedure(reverted_source)
-            .await?;
-
-        // 2. Delete ProcedureRefund link
-        self.procedure_refund_repo
-            .delete_procedure_refund(&refund_record.id)
+        remove_refund(self.transactions.as_ref(), RefundRemoval { source, refund })
             .await
             .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e,"Failed to delete procedure refund record");
+                tracing::error!(target: BACKEND, err = ?e, "cancel_overpayment: nothing written");
                 OverpaymentTask::DatabaseError
             })?;
-
-        // 3. Delete BankTransferLink
-        self.transfer_link_repo
-            .unlink_all_fund_groups(&refund_record.refund_bank_transfer_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e,"Failed to unlink bank transfer fund groups");
-                OverpaymentTask::DatabaseError
-            })?;
-
-        // 4. Delete refund BankEntry
-        self.bank_transfer_service
-            .delete_transfer(&refund_record.refund_bank_transfer_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e,"Failed to delete refund bank transfer");
-                OverpaymentTask::DatabaseError
-            })?;
-
-        // 5. Delete refund FundPaymentGroup (and its lines)
-        self.fund_payment_service
-            .delete_lines_by_group(&refund_record.refund_fund_payment_group_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e,"Failed to delete refund fund payment lines");
-                OverpaymentTask::DatabaseError
-            })?;
-        self.fund_payment_service
-            .delete_group(refund_record.refund_fund_payment_group_id.clone())
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e,"Failed to delete refund fund payment group");
-                OverpaymentTask::DatabaseError
-            })?;
-
-        // 6. Delete refund Procedure; steps 2 and 5 removed what referred to it
-        if !self
-            .procedure_service
-            .delete_procedure(&refund_record.refund_procedure_id)
-            .await?
-        {
-            tracing::error!(target: BACKEND, procedure_id = %refund_record.refund_procedure_id, "Refund procedure not deleted after its records were removed");
-            return Err(OverpaymentTask::DatabaseError.into());
-        }
+        self.notify_refund_changed();
 
         tracing::info!(
             target: BACKEND,
             source_procedure_id = %source_procedure_id,
             "Overpayment refund cancelled successfully"
         );
-
         Ok(())
     }
 
@@ -478,6 +296,60 @@ impl OverpaymentOrchestrator {
             previous_payment_status: r.previous_payment_status,
         }))
     }
+}
+
+/// Everything recording a refund writes, built before any write.
+fn build_refund(
+    source: Procedure,
+    fund_id: String,
+    read: ReadRefund,
+    bank_account: BankAccount,
+    reason: Option<String>,
+) -> Result<RefundCreation, OverpaymentError> {
+    let ReadRefund {
+        refund_date,
+        transfer_type,
+    } = read;
+    // REF-090 — the refund procedure shows the method the refund was paid by.
+    let payment_method = match transfer_type {
+        BankEntryType::PatientCheck => PaymentMethod::Check,
+        BankEntryType::PatientCreditCard => PaymentMethod::BankCard,
+        BankEntryType::FundOutgoingWire => PaymentMethod::BankTransfer,
+        _ => PaymentMethod::None,
+    };
+    let refund_procedure = source.refund(refund_date, payment_method)?;
+    let group = FundPaymentGroup::refund(
+        fund_id,
+        refund_date,
+        source.billed_amount,
+        refund_procedure.id.clone(),
+    )
+    .map_err(|e| {
+        tracing::error!(target: BACKEND, err = ?e, "Failed to build the refund fund payment group");
+        OverpaymentTask::DatabaseError
+    })?;
+    let entry = BankEntry::refund(
+        refund_date,
+        source.billed_amount,
+        transfer_type,
+        bank_account,
+    );
+    let refund = ProcedureRefund::new(
+        source.id.clone(),
+        refund_procedure.id.clone(),
+        group.id.clone(),
+        entry.id.clone(),
+        refund_date.format("%Y-%m-%d").to_string(),
+        reason,
+        source.payment_status,
+    )?;
+    Ok(RefundCreation {
+        refund_procedure,
+        group,
+        entry,
+        refund,
+        source: source.become_overpaid(),
+    })
 }
 
 #[cfg(test)]

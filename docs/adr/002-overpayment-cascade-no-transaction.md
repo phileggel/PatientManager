@@ -1,7 +1,7 @@
 # ADR 002 — Accept Partial-State Risk in the Overpayment Cascade (No DB Transaction)
 
 **Date**: 2026-04-15
-**Status**: Accepted
+**Status**: Superseded by ADR-003
 
 ## Context
 

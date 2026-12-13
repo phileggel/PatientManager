@@ -319,6 +319,7 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
         bank_account_service.clone(),
         transfer_link_repo.clone(),
         procedure_refund_repository.clone(),
+        Arc::new(SqlxTransactionManager::new(db.get_pool().clone())),
     ));
     tracing::info!(target: BACKEND, "Overpayment orchestrator created");
 

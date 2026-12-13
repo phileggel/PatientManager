@@ -4,7 +4,8 @@ use specta::Type;
 use uuid::Uuid;
 
 use super::super::error::ProcedureError;
-use super::procedure_status::ProcedureStatus;
+use super::procedure::Procedure;
+use super::procedure_status::{PaymentMethod, ProcedureStatus};
 
 /// Maximum length for the optional reason field (REF-040).
 const MAX_REASON_LEN: usize = 255;
@@ -98,12 +99,51 @@ impl ProcedureRefund {
     }
 }
 
+/// What an overpayment makes of a procedure.
+impl Procedure {
+    /// REF-090 — the refund procedure of this source: its patient, fund and type,
+    /// its billed amount taken back (REF-020) and paid on the refund date.
+    pub fn refund(
+        &self,
+        refund_date: NaiveDate,
+        payment_method: PaymentMethod,
+    ) -> Result<Self, ProcedureError> {
+        Self::new(
+            self.patient_id.clone(),
+            self.fund_id.clone(),
+            self.procedure_type_id.clone(),
+            refund_date,
+            -self.billed_amount,
+            payment_method,
+            Some(refund_date),
+            Some(refund_date),
+            Some(-self.billed_amount),
+            ProcedureStatus::OverpaymentRefund,
+        )
+    }
+
+    /// REF-160 — the source once its refund is recorded.
+    pub fn become_overpaid(mut self) -> Self {
+        self.payment_status = ProcedureStatus::Overpaid;
+        self
+    }
+
+    /// REF-210 — the source once its refund is cancelled: the status it had.
+    pub fn undo_overpaid(mut self, refund: &ProcedureRefund) -> Self {
+        self.payment_status = refund.previous_payment_status;
+        self
+    }
+
+    /// REF-170 — a refund procedure takes its source's type.
+    pub fn take_type_of(mut self, source: &Procedure) -> Self {
+        self.procedure_type_id = source.procedure_type_id.clone();
+        self
+    }
+}
+
 #[cfg_attr(test, mockall::automock)]
 #[async_trait::async_trait]
 pub trait ProcedureRefundRepository: Send + Sync {
-    /// Persist a new ProcedureRefund record (REF-130).
-    async fn create_procedure_refund(&self, refund: &ProcedureRefund) -> anyhow::Result<()>;
-
     /// Find a ProcedureRefund by source procedure ID (REF-210, REF-200).
     async fn find_by_source_procedure_id(
         &self,
@@ -115,9 +155,6 @@ pub trait ProcedureRefundRepository: Send + Sync {
         &self,
         refund_procedure_id: &str,
     ) -> anyhow::Result<Option<ProcedureRefund>>;
-
-    /// Delete a ProcedureRefund record by its ID (REF-210).
-    async fn delete_procedure_refund(&self, id: &str) -> anyhow::Result<()>;
 }
 
 #[cfg(test)]
@@ -187,5 +224,69 @@ mod tests {
             ProcedureStatus::FundPaid,
         );
         assert!(result.is_ok());
+    }
+
+    fn source() -> Procedure {
+        Procedure::restore(
+            "source".to_string(),
+            "patient".to_string(),
+            Some("fund".to_string()),
+            "type".to_string(),
+            NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+            56_000,
+            PaymentMethod::BankTransfer,
+            None,
+            None,
+            Some(56_000),
+            ProcedureStatus::PartiallyFundPaid,
+        )
+    }
+
+    #[test]
+    fn ref_090_the_refund_procedure_takes_the_billed_amount_back() {
+        let date = NaiveDate::from_ymd_opt(2026, 2, 1).unwrap();
+
+        let refund = source().refund(date, PaymentMethod::Check).unwrap();
+
+        assert_ne!(refund.id, "source");
+        assert_eq!(refund.billed_amount, -56_000);
+        assert_eq!(refund.paid_amount, Some(-56_000));
+        assert_eq!(refund.procedure_date, date);
+        assert_eq!(refund.confirmed_payment_date, Some(date));
+        assert_eq!(refund.payment_status, ProcedureStatus::OverpaymentRefund);
+    }
+
+    #[test]
+    fn ref_160_210_a_cancelled_refund_gives_the_source_its_status_back() {
+        let refund = ProcedureRefund::new(
+            "source".to_string(),
+            "refund".to_string(),
+            "group".to_string(),
+            "entry".to_string(),
+            "2026-02-01".to_string(),
+            None,
+            ProcedureStatus::PartiallyFundPaid,
+        )
+        .unwrap();
+
+        let overpaid = source().become_overpaid();
+        assert_eq!(overpaid.payment_status, ProcedureStatus::Overpaid);
+
+        let reverted = overpaid.undo_overpaid(&refund);
+        assert_eq!(reverted, source());
+    }
+
+    #[test]
+    fn ref_170_a_refund_procedure_takes_only_the_type_of_its_source() {
+        let mut retyped = source();
+        retyped.procedure_type_id = "other-type".to_string();
+        let date = NaiveDate::from_ymd_opt(2026, 2, 1).unwrap();
+        let refund = source().refund(date, PaymentMethod::Check).unwrap();
+
+        let followed = refund.clone().take_type_of(&retyped);
+
+        assert_eq!(followed.procedure_type_id, "other-type");
+        assert_eq!(followed.billed_amount, refund.billed_amount);
+        assert_eq!(followed.payment_status, refund.payment_status);
     }
 }

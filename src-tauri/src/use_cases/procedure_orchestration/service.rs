@@ -309,63 +309,57 @@ impl ProcedureOrchestrationService {
 
     /// Update a procedure (delegates to context service).
     ///
-    /// REF-170: If the updated procedure has `Overpaid` status, propagates any
-    /// `procedure_type_id` change to the linked `OverpaymentRefund` procedure atomically.
+    /// REF-170: an `Overpaid` procedure and its refund procedure, which takes its
+    /// type, are written in one transaction.
     pub async fn update_procedure(
         &self,
         procedure: Procedure,
     ) -> Result<Procedure, ProcedureOrchestrationError> {
-        let updated = self
-            .context_procedure_service
-            .update_procedure(procedure.clone())
+        let Some(refund) = self.refund_to_retype(&procedure).await? else {
+            return Ok(self
+                .context_procedure_service
+                .update_procedure(procedure)
+                .await?);
+        };
+        tracing::info!(
+            target: BACKEND,
+            source_procedure_id = %procedure.id,
+            refund_procedure_id = %refund.id,
+            new_procedure_type_id = %procedure.procedure_type_id,
+            "REF-170: the refund procedure takes its source's type"
+        );
+        let refund = refund.take_type_of(&procedure);
+        self.context_procedure_service
+            .update_procedures_batch(vec![procedure.clone(), refund], false)
             .await?;
+        Ok(procedure)
+    }
 
-        // REF-170: propagate procedure_type_id to the linked refund procedure
-        if updated.payment_status == ProcedureStatus::Overpaid {
-            if let Some(refund_record) = self
-                .procedure_refund_repository
-                .find_by_source_procedure_id(&updated.id)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, err = ?e, "update_procedure: find refund record failed");
-                    ProcedureOrchestrationTask::DatabaseError
-                })?
-            {
-                if let Some(refund_proc) = self
-                    .context_procedure_service
-                    .read_procedure(&refund_record.refund_procedure_id)
-                    .await?
-                {
-                    if refund_proc.procedure_type_id != updated.procedure_type_id {
-                        let updated_refund = Procedure::restore(
-                            refund_proc.id,
-                            refund_proc.patient_id,
-                            refund_proc.fund_id,
-                            updated.procedure_type_id.clone(),
-                            refund_proc.procedure_date,
-                            refund_proc.billed_amount,
-                            refund_proc.payment_method,
-                            refund_proc.fund_reconciliation_date,
-                            refund_proc.confirmed_payment_date,
-                            refund_proc.paid_amount,
-                            refund_proc.payment_status,
-                        );
-                        self.context_procedure_service
-                            .update_procedure(updated_refund)
-                            .await?;
-                        tracing::info!(
-                            target: BACKEND,
-                            source_procedure_id = %updated.id,
-                            refund_procedure_id = %refund_record.refund_procedure_id,
-                            new_procedure_type_id = %updated.procedure_type_id,
-                            "REF-170: propagated procedure_type_id to refund procedure"
-                        );
-                    }
-                }
-            }
+    /// REF-170 — the refund procedure of an `Overpaid` source whose type is no
+    /// longer its own, if any.
+    async fn refund_to_retype(
+        &self,
+        source: &Procedure,
+    ) -> Result<Option<Procedure>, ProcedureOrchestrationError> {
+        if source.payment_status != ProcedureStatus::Overpaid {
+            return Ok(None);
         }
-
-        Ok(updated)
+        let record = self
+            .procedure_refund_repository
+            .find_by_source_procedure_id(&source.id)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, err = ?e, "update_procedure: find refund record failed");
+                ProcedureOrchestrationTask::DatabaseError
+            })?;
+        let Some(record) = record else {
+            return Ok(None);
+        };
+        let refund = self
+            .context_procedure_service
+            .read_procedure(&record.refund_procedure_id)
+            .await?;
+        Ok(refund.filter(|r| r.procedure_type_id != source.procedure_type_id))
     }
 
     /// Delete a healthcare procedure with patient tracking cleanup
@@ -761,12 +755,10 @@ mod tests {
     /// a code path that doesn't depend on the refund repo's state.
     fn refund_repo_noop() -> MockProcedureRefundRepository {
         let mut mock = MockProcedureRefundRepository::new();
-        mock.expect_create_procedure_refund().returning(|_| Ok(()));
         mock.expect_find_by_source_procedure_id()
             .returning(|_| Ok(None));
         mock.expect_find_by_refund_procedure_id()
             .returning(|_| Ok(None));
-        mock.expect_delete_procedure_refund().returning(|_| Ok(()));
         mock
     }
 
@@ -2178,12 +2170,10 @@ mod tests {
     /// `update_procedure` overpaid handling.
     fn refund_repo_returning(record: ProcedureRefund) -> MockProcedureRefundRepository {
         let mut mock = MockProcedureRefundRepository::new();
-        mock.expect_create_procedure_refund().returning(|_| Ok(()));
         mock.expect_find_by_source_procedure_id()
             .returning(move |_| Ok(Some(record.clone())));
         mock.expect_find_by_refund_procedure_id()
             .returning(|_| Ok(None));
-        mock.expect_delete_procedure_refund().returning(|_| Ok(()));
         mock
     }
 
@@ -2216,41 +2206,6 @@ mod tests {
             "patient-id-1".to_string(),
             None,
             source_proc.procedure_type_id.clone(),
-            chrono::NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
-            -50000,
-            PaymentMethod::None,
-            None,
-            None,
-            None,
-            ProcedureStatus::OverpaymentRefund,
-        )
-        .unwrap();
-        let refund_record = make_refund_record(&source_proc.id, "refund-proc-1");
-        let event_bus = Arc::new(EventBus::new());
-        let context_service = Arc::new(ContextProcedureService::new(
-            Arc::new(mock_proc_repo_with_procedure(refund_proc)),
-            event_bus,
-        ));
-        let orchestrator = with_repository_tracking(
-            context_service,
-            make_patient_repo(None),
-            Arc::new(mock_type_repo_stub()),
-            Arc::new(mock_fund_repo_stub()),
-            Arc::new(refund_repo_returning(refund_record)),
-            silent_patient_service(),
-        );
-        let result = orchestrator.update_procedure(source_proc).await;
-        assert!(result.is_ok());
-    }
-
-    #[tokio::test]
-    async fn update_procedure_overpaid_refund_proc_different_type_propagates() {
-        let source_proc = make_procedure_with_status(ProcedureStatus::Overpaid);
-        let refund_proc = Procedure::with_id(
-            "refund-proc-1".to_string(),
-            "patient-id-1".to_string(),
-            None,
-            "type-DIFFERENT".to_string(),
             chrono::NaiveDate::from_ymd_opt(2024, 6, 15).unwrap(),
             -50000,
             PaymentMethod::None,

@@ -10,6 +10,7 @@ use patient_manager_app::{
         bank::{
             BankAccountService, BankEntryLinkRepository, BankEntryService, BankEntryType,
             SqliteBankAccountRepository, SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
+            CHECK_ACCOUNT_ID,
         },
         fund::{
             FundPaymentGroupStatus, FundPaymentService, FundService, GroupOrigin,
@@ -22,7 +23,7 @@ use patient_manager_app::{
             SqliteProcedureTypeRepository,
         },
     },
-    shared::event_bus::EventBus,
+    shared::event_bus::{BankEntryUpdated, EventBus, FundPaymentGroupUpdated, ProcedureUpdated},
     shared::uow::SqlxTransactionManager,
     use_cases::overpayment::{
         error::{OverpaymentInvalidReason, OverpaymentTask},
@@ -48,6 +49,7 @@ struct Ctx {
     fund_id: String,
     proc_type_id: String,
     account_id: String,
+    bus: Arc<EventBus>,
     pool: SqlitePool,
 }
 
@@ -102,6 +104,7 @@ async fn build_ctx_paid_as(status: &str) -> Ctx {
         bank_account_service.clone(),
         link_repo.clone(),
         refund_repo.clone(),
+        Arc::new(SqlxTransactionManager::new(pool.clone())),
     );
     let procedure_orchestration = ProcedureOrchestrationService::new(
         procedure_service.clone(),
@@ -166,6 +169,7 @@ async fn build_ctx_paid_as(status: &str) -> Ctx {
         fund_id: fund.id,
         proc_type_id: procedure_type.id,
         account_id: account.id,
+        bus,
         pool,
     }
 }
@@ -359,6 +363,12 @@ async fn ref_170_a_new_source_type_reaches_the_refund_procedure() -> anyhow::Res
         .await?
         .expect("the refund procedure");
     assert_eq!(refund.procedure_type_id, new_type.id);
+    let source = ctx
+        .procedure_service
+        .read_procedure(&ctx.source_id)
+        .await?
+        .expect("the source procedure");
+    assert_eq!(source.procedure_type_id, new_type.id);
     Ok(())
 }
 
@@ -635,4 +645,270 @@ async fn ref_046a_046b_a_check_writes_nothing() -> anyhow::Result<()> {
         ))
     ));
     assert_nothing_written(&ctx).await
+}
+
+// ---------------------------------------------------------------------------
+// REF-050, REF-210, REF-170 (#390) — one transaction: a failure writes nothing
+// ---------------------------------------------------------------------------
+
+/// Every row a refund touches, as text: equal before and after when nothing
+/// was written.
+async fn stored(ctx: &Ctx) -> anyhow::Result<Vec<String>> {
+    Ok(sqlx::query_scalar(
+        "SELECT 'procedure ' || id || ' ' || payment_status || ' ' || procedure_type_id FROM \"procedure\"
+         UNION ALL SELECT 'group ' || id || ' ' || status FROM fund_payment_group
+         UNION ALL SELECT 'line ' || id FROM fund_payment_line
+         UNION ALL SELECT 'entry ' || id FROM bank_transfer
+         UNION ALL SELECT 'link ' || id FROM bank_transfer_fund_group_link
+         UNION ALL SELECT 'refund ' || id FROM procedure_refund
+         ORDER BY 1",
+    )
+    .fetch_all(&ctx.pool)
+    .await?)
+}
+
+/// Make every `operation` on `table` fail from now on.
+async fn break_step(ctx: &Ctx, operation: &str, table: &str) -> anyhow::Result<()> {
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        r#"CREATE TRIGGER broken BEFORE {operation} ON "{table}"
+           BEGIN SELECT RAISE(ABORT, 'broken step'); END"#
+    )))
+    .execute(&ctx.pool)
+    .await?;
+    Ok(())
+}
+
+/// The three updates a refund publishes, received or not since the last call.
+struct Events {
+    procedures: tokio::sync::broadcast::Receiver<ProcedureUpdated>,
+    groups: tokio::sync::broadcast::Receiver<FundPaymentGroupUpdated>,
+    entries: tokio::sync::broadcast::Receiver<BankEntryUpdated>,
+}
+
+impl Events {
+    fn of(ctx: &Ctx) -> anyhow::Result<Self> {
+        Ok(Self {
+            procedures: ctx.bus.subscribe::<ProcedureUpdated>()?,
+            groups: ctx.bus.subscribe::<FundPaymentGroupUpdated>()?,
+            entries: ctx.bus.subscribe::<BankEntryUpdated>()?,
+        })
+    }
+
+    fn received(&mut self) -> [bool; 3] {
+        [
+            self.procedures.try_recv().is_ok(),
+            self.groups.try_recv().is_ok(),
+            self.entries.try_recv().is_ok(),
+        ]
+    }
+}
+
+/// REF-050 — Whichever step of the creation fails, nothing is written and
+/// nothing is published.
+#[tokio::test]
+async fn ref_050_a_creation_that_fails_at_any_step_writes_nothing() -> anyhow::Result<()> {
+    for (operation, table) in [
+        ("INSERT", "procedure"),
+        ("INSERT", "fund_payment_group"),
+        ("INSERT", "fund_payment_line"),
+        ("INSERT", "bank_transfer"),
+        ("INSERT", "bank_transfer_fund_group_link"),
+        ("INSERT", "procedure_refund"),
+        ("UPDATE", "procedure"),
+    ] {
+        let ctx = build_ctx().await;
+        let before = stored(&ctx).await?;
+        break_step(&ctx, operation, table).await?;
+        let mut events = Events::of(&ctx)?;
+
+        let result = ctx
+            .orchestrator
+            .create_overpayment(request(&ctx, "2026-02-01", "Check", &ctx.account_id))
+            .await;
+
+        assert!(
+            matches!(
+                result,
+                Err(OverpaymentError::Task(OverpaymentTask::DatabaseError))
+            ),
+            "{operation} {table}: {result:?}"
+        );
+        assert_eq!(stored(&ctx).await?, before, "{operation} {table}");
+        assert_eq!(events.received(), [false; 3], "{operation} {table}");
+    }
+    Ok(())
+}
+
+/// REF-210 — Whichever step of the cancellation fails, the refund stays whole
+/// and nothing is published.
+#[tokio::test]
+async fn ref_210_a_cancellation_that_fails_at_any_step_changes_nothing() -> anyhow::Result<()> {
+    for (operation, table) in [
+        ("UPDATE", "procedure"),
+        ("DELETE", "procedure_refund"),
+        ("DELETE", "bank_transfer_fund_group_link"),
+        ("DELETE", "bank_transfer"),
+        ("DELETE", "fund_payment_line"),
+        ("DELETE", "fund_payment_group"),
+        ("DELETE", "procedure"),
+    ] {
+        let ctx = build_ctx().await;
+        create(&ctx).await;
+        let before = stored(&ctx).await?;
+        break_step(&ctx, operation, table).await?;
+        let mut events = Events::of(&ctx)?;
+
+        let result = ctx.orchestrator.cancel_overpayment(&ctx.source_id).await;
+
+        assert!(
+            matches!(
+                result,
+                Err(OverpaymentError::Task(OverpaymentTask::DatabaseError))
+            ),
+            "{operation} {table}: {result:?}"
+        );
+        assert_eq!(stored(&ctx).await?, before, "{operation} {table}");
+        assert_eq!(events.received(), [false; 3], "{operation} {table}");
+    }
+    Ok(())
+}
+
+/// REF-210 (#588) — A refund procedure something still refers to is not
+/// deleted: the whole cancellation is refused.
+#[tokio::test]
+async fn ref_210_a_refund_procedure_still_referred_to_refuses_the_cancellation(
+) -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    create(&ctx).await;
+    let record = ctx
+        .refund_repo
+        .find_by_source_procedure_id(&ctx.source_id)
+        .await?
+        .expect("a refund record");
+    sqlx::query(
+        "INSERT INTO bank_transfer (id, transfer_date, amount, transfer_type, bank_account_id)
+         SELECT 'other-entry', transfer_date, amount, transfer_type, bank_account_id FROM bank_transfer",
+    )
+    .execute(&ctx.pool)
+    .await?;
+    sqlx::query(
+        "INSERT INTO bank_transfer_procedure_link (id, bank_transfer_id, procedure_id)
+         VALUES ('other-link', 'other-entry', ?)",
+    )
+    .bind(&record.refund_procedure_id)
+    .execute(&ctx.pool)
+    .await?;
+    let before = stored(&ctx).await?;
+
+    let result = ctx.orchestrator.cancel_overpayment(&ctx.source_id).await;
+
+    assert!(
+        matches!(
+            result,
+            Err(OverpaymentError::Task(OverpaymentTask::DatabaseError))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(stored(&ctx).await?, before);
+    Ok(())
+}
+
+/// REF-050, REF-210 — A refund recorded, then cancelled, tells the procedures,
+/// the fund payments and the bank entries each time.
+#[tokio::test]
+async fn ref_050_210_a_refund_and_its_cancellation_publish_every_update() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let mut events = Events::of(&ctx)?;
+
+    create(&ctx).await;
+    assert_eq!(events.received(), [true; 3], "recorded");
+
+    let mut events = Events::of(&ctx)?;
+    ctx.orchestrator.cancel_overpayment(&ctx.source_id).await?;
+    assert_eq!(events.received(), [true; 3], "cancelled");
+    Ok(())
+}
+
+/// REF-011 — A source with no fund is refused before anything is written.
+#[tokio::test]
+async fn ref_011_a_source_with_no_fund_writes_nothing() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    sqlx::query(r#"UPDATE "procedure" SET fund_id = NULL WHERE id = ?"#)
+        .bind(&ctx.source_id)
+        .execute(&ctx.pool)
+        .await?;
+    let before = stored(&ctx).await?;
+
+    let result = ctx
+        .orchestrator
+        .create_overpayment(request(&ctx, "2026-02-01", "Check", &ctx.account_id))
+        .await;
+
+    assert!(
+        matches!(
+            result,
+            Err(OverpaymentError::Task(
+                OverpaymentTask::SourceHasNoFund { .. }
+            ))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(stored(&ctx).await?, before);
+    Ok(())
+}
+
+/// REF-070 — A refund never leaves from a technical account.
+#[tokio::test]
+async fn ref_070_a_technical_account_is_refused_as_unknown() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let before = stored(&ctx).await?;
+
+    let result = ctx
+        .orchestrator
+        .create_overpayment(request(&ctx, "2026-02-01", "Check", CHECK_ACCOUNT_ID))
+        .await;
+
+    assert!(
+        matches!(
+            result,
+            Err(OverpaymentError::Task(
+                OverpaymentTask::BankAccountNotFound { .. }
+            ))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(stored(&ctx).await?, before);
+    Ok(())
+}
+
+/// REF-170 — When the refund procedure cannot take the new type, the source
+/// keeps its own too.
+#[tokio::test]
+async fn ref_170_a_type_that_does_not_reach_the_refund_changes_nothing() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    create(&ctx).await;
+    let new_type = ctx
+        .procedure_type_service
+        .add_procedure_type("Bilan".to_string(), BILLED, None)
+        .await?;
+    let mut source = ctx
+        .procedure_service
+        .read_procedure(&ctx.source_id)
+        .await?
+        .expect("the source procedure");
+    source.procedure_type_id = new_type.id;
+    let before = stored(&ctx).await?;
+    sqlx::query(
+        r#"CREATE TRIGGER broken BEFORE UPDATE ON "procedure"
+           WHEN OLD.payment_status = 'OVERPAYMENT_REFUND'
+           BEGIN SELECT RAISE(ABORT, 'broken step'); END"#,
+    )
+    .execute(&ctx.pool)
+    .await?;
+
+    let result = ctx.procedure_orchestration.update_procedure(source).await;
+
+    assert!(result.is_err(), "{result:?}");
+    assert_eq!(stored(&ctx).await?, before);
+    Ok(())
 }

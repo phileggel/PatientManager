@@ -1,13 +1,13 @@
 # Contract — Overpayment
 
 > Domain: overpayment
-> Last updated by: overpayment spec, REF-045, REF-046 (#353), 2026-12-06
+> Last updated by: overpayment spec, REF-011, REF-050, REF-210 (#390), 2026-12-13
 
 ## Commands
 
 ### `create_overpayment` — REF-050 to REF-160
 
-Atomic transaction (not yet: ADR-002 until #390). Creates the full refund chain in sequence:
+One transaction (ADR-003). Creates the full refund chain in sequence:
 
 1. Refund `Procedure` with negative amount and `OverpaymentRefund` status (REF-090)
 2. Refund `FundPaymentGroup` — `BankPaid`, locked (REF-100)
@@ -16,7 +16,7 @@ Atomic transaction (not yet: ADR-002 until #390). Creates the full refund chain 
 5. `ProcedureRefund` link (REF-130)
 6. Source procedure status → `Overpaid` (REF-160)
 
-Refuses an unknown or ineligible source (REF-010); the refund date (REF-030), payment method (REF-060), bank account presence (REF-070) and reason (REF-040), every reason at once and before anything is written (REF-045); an unknown or technical account (REF-070). The order between these three is not fixed (#353); the code judges the source, then the form, then the account today. A date with a one-digit month or day is read as `YYYY-MM-DD`. If a later step fails, all changes roll back. REF-020 (full-amount constraint) is structurally enforced: `CreateOverpaymentRequest` carries no client-submitted amount — the refund always equals `source.billed_amount`, making partial refunds impossible by construction.
+Refuses an unknown or ineligible source (REF-010) or one with no fund (REF-011); the refund date (REF-030), payment method (REF-060), bank account presence (REF-070) and reason (REF-040), every reason at once and before anything is written (REF-045); an unknown or technical account (REF-070). The order between these three is not fixed (#353); the code judges the source, then the form, then the account today. A date with a one-digit month or day is read as `YYYY-MM-DD`. If a later step fails, all changes roll back. REF-020 (full-amount constraint) is structurally enforced: `CreateOverpaymentRequest` carries no client-submitted amount — the refund always equals `source.billed_amount`, making partial refunds impossible by construction.
 
 - **Args:** `CreateOverpaymentRequest`
 - **Returns:** `()`
@@ -36,11 +36,11 @@ Reads a refund as `create_overpayment` would and writes nothing: refuses an unkn
 
 ### `cancel_overpayment` — REF-210
 
-Atomic transaction (not yet: ADR-002 until #390). Reversal cascade in order: revert source procedure status (from `ProcedureRefund.previous_payment_status`), delete `ProcedureRefund` link, delete `BankTransferLink`, delete refund bank transfer, delete refund fund-payment group and its lines, delete refund procedure. Always identified by `source_procedure_id`. If any step fails, all changes roll back.
+One transaction (ADR-003). Reversal cascade in order: revert source procedure status (from `ProcedureRefund.previous_payment_status`), delete `ProcedureRefund` link, delete `BankTransferLink`, delete refund bank transfer, delete refund fund-payment group and its lines, delete refund procedure. Always identified by `source_procedure_id`. If any step fails, all changes roll back.
 
 - **Args:** `CancelOverpaymentRequest`
 - **Returns:** `()`
-- **Errors:** `RefundRecordNotFound`, `SourceProcedureNotFound`
+- **Errors:** `RefundRecordNotFound`, `SourceProcedureNotFound`, `DatabaseError`
 
 ---
 
@@ -60,7 +60,7 @@ Returns the `ProcedureRefundInfo` for a given source procedure ID. No rule backs
 
 - **Args:** `source_procedure_id: String`
 - **Returns:** `ProcedureRefundInfo` (optional — `null` if not found)
-- **Errors:** —
+- **Errors:** `DatabaseError`
 
 ---
 
@@ -70,7 +70,7 @@ Returns the `ProcedureRefundInfo` for a given refund procedure ID. Used by the `
 
 - **Args:** `refund_procedure_id: String`
 - **Returns:** `ProcedureRefundInfo` (optional — `null` if not found)
-- **Errors:** —
+- **Errors:** `DatabaseError`
 
 ---
 
@@ -116,13 +116,17 @@ struct ProcedureRefundInfo {
 
 ## Events
 
-| Event              | Trigger                                                                                                                                                       |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ProcedureUpdated` | After `create_overpayment` — source procedure moves to `Overpaid`; refund procedure created (REF-160, REF-090); none after a refusal or a `check_overpayment` |
-| `ProcedureUpdated` | After `cancel_overpayment` — source procedure reverts; refund procedure deleted (REF-210)                                                                     |
+Each is published once the command's transaction is committed; none after a refusal, a failure or a `check_overpayment`.
+
+| Event                     | Trigger                                    |
+| ------------------------- | ------------------------------------------ |
+| `ProcedureUpdated`        | `create_overpayment`, `cancel_overpayment` |
+| `FundPaymentGroupUpdated` | `create_overpayment`, `cancel_overpayment` |
+| `BankEntryUpdated`        | `create_overpayment`, `cancel_overpayment` |
 
 ## Changelog
 
+- 2026-12-13 — #390, REF-050, REF-210: each cascade is one transaction; `cancel_overpayment` lists `DatabaseError`; a source with no fund is refused before any write (REF-011); the fund payment and bank entry events are listed, none after a refusal or a failure.
 - 2026-12-06 — #353, REF-045, REF-046: `create_overpayment` gives every form refusal at once (`OverpaymentInvalid { reasons }`), replacing `InvalidRefundDate`, `ReasonTooLong`, `TransferTypeRejected` and `BankAccountRequired`; `DatabaseError` and REF-011 listed. Added `check_overpayment`.
 - 2026-11-21 — #644: the refund group's status is spelled `BankPaid`, as the glossary.
 - 2026-11-14 — #646: REF-200 is the edit rule of a refund procedure (REF-190 vacant); `get_procedure_refund_by_refund_procedure` cites REF-210, `get_source_bank_account` REF-075; `get_procedure_refund_by_source` has no rule and no caller, its removal owed. No signature, type or error change.

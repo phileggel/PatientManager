@@ -140,6 +140,14 @@ impl ProcedureStatus {
         )
     }
 
+    /// REF-010 — paid by the fund, in full or in part: a refund can be recorded.
+    pub fn is_refundable(self) -> bool {
+        matches!(
+            self,
+            ProcedureStatus::FundPaid | ProcedureStatus::PartiallyFundPaid
+        )
+    }
+
     /// True for statuses that block deletion and restrict editing
     /// (R5, R26, REF-220, REF-230).
     ///

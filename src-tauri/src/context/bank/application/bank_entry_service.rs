@@ -147,40 +147,6 @@ impl BankEntryService {
         let _ = self.event_bus.publish::<BankEntryUpdated>(BankEntryUpdated);
     }
 
-    /// Persist a BankEntry pre-built via `BankEntry::restore` (no factory pass).
-    /// Used for overpayment refund transfers which carry a negative amount (REF-110).
-    /// Validates that the bank account exists before persisting.
-    pub async fn persist_refund_transfer(
-        &self,
-        transfer: crate::context::bank::domain::BankEntry,
-        is_silent: bool,
-    ) -> Result<crate::context::bank::domain::BankEntry, BankError> {
-        let account_id = transfer.bank_account.id.clone();
-        self.account_repository
-            .read_account(&account_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "persist_refund_transfer: read_account failed");
-                BankError::DatabaseError
-            })?
-            // BAC-055A — a refund leaves from one of the user's accounts.
-            .filter(|account| transfer.is_on_its_own_account(account))
-            .ok_or(BankError::BankAccountNotFound {
-                bank_account_id: account_id,
-            })?;
-
-        let persisted = self.repository.persist_transfer(transfer).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "persist_refund_transfer: repository failed");
-            BankError::DatabaseError
-        })?;
-
-        if !is_silent {
-            let _ = self.event_bus.publish::<BankEntryUpdated>(BankEntryUpdated);
-        }
-
-        Ok(persisted)
-    }
-
     /// Delete a transfer
     pub async fn delete_transfer(&self, id: &str) -> Result<(), BankError> {
         // Verify transfer exists
@@ -516,20 +482,8 @@ mod tests {
                 .expect("a valid entry"),
             )
             .await;
-        let refund = service
-            .persist_refund_transfer(
-                BankEntry::restore(
-                    "refund-1".to_string(),
-                    "2026-03-01".to_string(),
-                    -1_000,
-                    BankEntryType::PatientCheck,
-                    technical_account(),
-                ),
-                true,
-            )
-            .await;
 
-        for result in [created, edited, refund] {
+        for result in [created, edited] {
             assert!(matches!(result, Err(BankError::BankAccountNotFound { .. })));
         }
     }
@@ -624,47 +578,6 @@ mod tests {
         .unwrap();
 
         let result = service.update_transfer(transfer).await;
-
-        assert!(matches!(result, Err(BankError::BankAccountNotFound { .. })));
-    }
-
-    #[tokio::test]
-    async fn test_persist_refund_transfer_success() {
-        let repo = Arc::new(MockBankEntryRepository { should_fail: false });
-        let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
-        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
-
-        let account = BankAccount::restore("acc-123".to_string(), "Main Account".to_string(), None);
-        let transfer = BankEntry::restore(
-            "refund-1".to_string(),
-            "2026-03-01".to_string(),
-            -50000,
-            BankEntryType::FundOutgoingWire,
-            account,
-        );
-
-        let result = service.persist_refund_transfer(transfer, false).await;
-
-        assert!(result.is_ok());
-        assert_eq!(result.unwrap().amount, -50000);
-    }
-
-    #[tokio::test]
-    async fn test_persist_refund_transfer_account_not_found() {
-        let repo = Arc::new(MockBankEntryRepository { should_fail: false });
-        let account_repo = Arc::new(MockBankAccountRepositoryReturnsNone);
-        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
-
-        let account = BankAccount::restore("missing-acc".to_string(), "Ghost".to_string(), None);
-        let transfer = BankEntry::restore(
-            "refund-1".to_string(),
-            "2026-03-01".to_string(),
-            -50000,
-            BankEntryType::FundOutgoingWire,
-            account,
-        );
-
-        let result = service.persist_refund_transfer(transfer, false).await;
 
         assert!(matches!(result, Err(BankError::BankAccountNotFound { .. })));
     }
@@ -840,46 +753,6 @@ mod tests {
         .unwrap();
 
         let result = service.update_transfer(transfer).await;
-
-        assert!(matches!(result, Err(BankError::DatabaseError)));
-    }
-
-    #[tokio::test]
-    async fn test_persist_refund_transfer_read_account_repository_error_translates() {
-        let repo = Arc::new(MockBankEntryRepository { should_fail: false });
-        let account_repo = Arc::new(MockBankAccountRepository { should_fail: true });
-        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
-
-        let account = BankAccount::restore("acc-123".to_string(), "Main".to_string(), None);
-        let transfer = BankEntry::restore(
-            "refund-1".to_string(),
-            "2026-03-01".to_string(),
-            -50000,
-            BankEntryType::FundOutgoingWire,
-            account,
-        );
-
-        let result = service.persist_refund_transfer(transfer, false).await;
-
-        assert!(matches!(result, Err(BankError::DatabaseError)));
-    }
-
-    #[tokio::test]
-    async fn test_persist_refund_transfer_persist_repository_error_translates() {
-        let repo = Arc::new(MockBankEntryRepository { should_fail: true });
-        let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
-        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
-
-        let account = BankAccount::restore("acc-123".to_string(), "Main".to_string(), None);
-        let transfer = BankEntry::restore(
-            "refund-1".to_string(),
-            "2026-03-01".to_string(),
-            -50000,
-            BankEntryType::FundOutgoingWire,
-            account,
-        );
-
-        let result = service.persist_refund_transfer(transfer, false).await;
 
         assert!(matches!(result, Err(BankError::DatabaseError)));
     }

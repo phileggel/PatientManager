@@ -14,11 +14,12 @@ impl SqliteProcedureRefundRepository {
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
-}
 
-#[async_trait::async_trait]
-impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
-    async fn create_procedure_refund(&self, refund: &ProcedureRefund) -> anyhow::Result<()> {
+    /// The row writer, on the caller's connection: a unit of work calls it (ADR-003).
+    pub(crate) async fn insert_in(
+        conn: &mut sqlx::SqliteConnection,
+        refund: &ProcedureRefund,
+    ) -> anyhow::Result<()> {
         let refund_date_str = refund.refund_date.format("%Y-%m-%d").to_string();
         let status_str = refund.previous_payment_status.as_db_str();
 
@@ -44,13 +45,29 @@ impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
             refund.reason,
             status_str,
         )
-        .execute(&self.pool)
+        .execute(conn)
         .await
         .context("Failed to insert procedure_refund")?;
 
         Ok(())
     }
 
+    /// The row writer, on the caller's connection: a unit of work calls it (ADR-003).
+    pub(crate) async fn delete_in(
+        conn: &mut sqlx::SqliteConnection,
+        id: &str,
+    ) -> anyhow::Result<()> {
+        sqlx::query!(r#"DELETE FROM procedure_refund WHERE id = ?"#, id,)
+            .execute(conn)
+            .await
+            .context("Failed to delete procedure_refund")?;
+
+        Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
     async fn find_by_source_procedure_id(
         &self,
         source_id: &str,
@@ -142,15 +159,6 @@ impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
         })
         .transpose()
     }
-
-    async fn delete_procedure_refund(&self, id: &str) -> anyhow::Result<()> {
-        sqlx::query!(r#"DELETE FROM procedure_refund WHERE id = ?"#, id,)
-            .execute(&self.pool)
-            .await
-            .context("Failed to delete procedure_refund")?;
-
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -173,6 +181,13 @@ mod tests {
         SqliteProcedureRefundRepository { pool }
     }
 
+    async fn insert(repo: &SqliteProcedureRefundRepository, refund: &ProcedureRefund) {
+        let mut conn = repo.pool.acquire().await.unwrap();
+        SqliteProcedureRefundRepository::insert_in(&mut conn, refund)
+            .await
+            .unwrap();
+    }
+
     fn make_refund(source_id: &str, refund_id: &str) -> ProcedureRefund {
         ProcedureRefund::new(
             source_id.to_string(),
@@ -190,7 +205,7 @@ mod tests {
     async fn create_and_find_by_source_procedure_id() {
         let repo = setup().await;
         let refund = make_refund("src-1", "ref-1");
-        repo.create_procedure_refund(&refund).await.unwrap();
+        insert(&repo, &refund).await;
 
         let found = repo.find_by_source_procedure_id("src-1").await.unwrap();
         assert!(found.is_some());
@@ -214,7 +229,7 @@ mod tests {
     async fn create_and_find_by_refund_procedure_id() {
         let repo = setup().await;
         let refund = make_refund("src-2", "ref-2");
-        repo.create_procedure_refund(&refund).await.unwrap();
+        insert(&repo, &refund).await;
 
         let found = repo.find_by_refund_procedure_id("ref-2").await.unwrap();
         assert!(found.is_some());
@@ -225,8 +240,12 @@ mod tests {
     async fn delete_procedure_refund_removes_record() {
         let repo = setup().await;
         let refund = make_refund("src-3", "ref-3");
-        repo.create_procedure_refund(&refund).await.unwrap();
-        repo.delete_procedure_refund(&refund.id).await.unwrap();
+        insert(&repo, &refund).await;
+        let mut conn = repo.pool.acquire().await.unwrap();
+        SqliteProcedureRefundRepository::delete_in(&mut conn, &refund.id)
+            .await
+            .unwrap();
+        drop(conn);
 
         let found = repo.find_by_source_procedure_id("src-3").await.unwrap();
         assert!(found.is_none());
@@ -245,7 +264,7 @@ mod tests {
             ProcedureStatus::Overpaid,
         )
         .unwrap();
-        repo.create_procedure_refund(&refund).await.unwrap();
+        insert(&repo, &refund).await;
         let found = repo
             .find_by_source_procedure_id("src-5")
             .await
