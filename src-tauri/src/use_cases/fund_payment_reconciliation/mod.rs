@@ -29,7 +29,11 @@ mod dto;
 pub mod error;
 /// What a log may say of a fund label read from a statement (B44).
 mod fund_label;
+/// Linking a procedure to a line, or a negative line to its source (FPA-240 to FPA-243).
+mod link_corrections;
 pub mod orchestrator;
+/// What a negative line may take back (FPA-160, FPA-244).
+mod refund_sources;
 pub mod service;
 /// Splitting one PDF line into several procedures (FPA-255 to FPA-258).
 mod split;

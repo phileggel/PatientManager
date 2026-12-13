@@ -104,15 +104,28 @@ impl Patient {
         self.ssn = Some(ssn);
     }
 
+    /// A blank SSN counts as none.
+    fn has_ssn(&self) -> bool {
+        self.ssn
+            .as_deref()
+            .is_some_and(|ssn| !ssn.trim().is_empty())
+    }
+
+    /// FPA-242 — this patient takes the SSN of a linked negative line only when
+    /// they have none. True when they took it.
+    pub fn take_missing_ssn(&mut self, ssn: &str) -> bool {
+        if self.has_ssn() {
+            return false;
+        }
+        self.ssn = Some(ssn.to_string());
+        true
+    }
+
     /// PDU-022, PDU-023 — what this patient becomes when `other` is merged into
     /// it: it takes the other's INS when it has none, and the other's
     /// latest-procedure defaults when those are more recent.
     pub fn absorb(mut self, other: &Patient) -> Self {
-        let has_ssn = self
-            .ssn
-            .as_deref()
-            .is_some_and(|ssn| !ssn.trim().is_empty());
-        if !has_ssn {
+        if !self.has_ssn() {
             self.ssn = other.ssn.clone();
         }
         if other.latest_date > self.latest_date {

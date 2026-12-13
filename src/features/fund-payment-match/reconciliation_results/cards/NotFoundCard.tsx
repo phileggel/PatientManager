@@ -5,6 +5,7 @@
  * - Create a new procedure (default)
  * - Split the line into several procedures (FPA-251, FPA-252)
  * - Link to a nearby existing procedure (if nearby_candidates available and not yet linked)
+ * - For a negative line, link to the procedure it takes back (FPA-241)
  *
  * Sources: acceptedKeys, autoCorrections (parent correction state), onAcceptCorrection callback.
  */
@@ -12,22 +13,34 @@
 import { Link, Plus, Split } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AutoCorrection, NormalizedPdfLine, NotFoundCandidate } from "@/bindings";
+import type {
+  AutoCorrection,
+  LineRefundSources,
+  NormalizedPdfLine,
+  NotFoundCandidate,
+} from "@/bindings";
 import { Button } from "@/ui/components/button";
 import { useFormatters } from "@/ui/format/formatters";
+import { chosenRefundSource } from "../../shared/refundSourcePresenter";
 import {
   buildLinkProcedureCorrection,
   buildLinkProcedureKey,
   buildNotFoundCorrection,
   buildNotFoundKey,
+  buildRefundLinkCorrection,
+  buildRefundLinkKey,
   buildSplitCorrection,
 } from "../../shared/utils";
-import { IssueChip, PdfSummary, ResolvedBadge } from "./CardParts";
+import { CardDivider, IssueChip, PdfSummary, ResolvedBadge } from "./CardParts";
+import { ChosenRefundSource } from "./ChosenRefundSource";
+import { RefundSourceChoices } from "./RefundSourceChoices";
 import { SplitEditor } from "./SplitEditor";
 
 interface NotFoundCardProps {
   line: NormalizedPdfLine;
   nearbyCandidates: NotFoundCandidate[];
+  /** What a negative line may take back, without the sources of other lines (REF-251). */
+  refundSources: LineRefundSources;
   acceptedKeys: Set<string>;
   autoCorrections: Map<string, AutoCorrection>;
   onAcceptCorrection: (key: string, correction: AutoCorrection) => void;
@@ -38,6 +51,7 @@ interface NotFoundCardProps {
 export function NotFoundCard({
   line,
   nearbyCandidates,
+  refundSources,
   acceptedKeys,
   autoCorrections,
   onAcceptCorrection,
@@ -52,7 +66,10 @@ export function NotFoundCard({
   const linkedCandidate = nearbyCandidates.find((c) =>
     acceptedKeys.has(buildLinkProcedureKey(line.line_index, c.procedure_id)),
   );
-  const isResolved = isCreateAccepted || linkedCandidate !== undefined;
+  const isNegative = line.amount < 0;
+  const linkedSource = chosenRefundSource(line, refundSources, autoCorrections);
+  const isResolved =
+    isCreateAccepted || linkedCandidate !== undefined || linkedSource !== undefined;
   // A card resolved another way (Enter, the global auto-correction) closes its editor.
   useEffect(() => {
     if (isResolved) setSplitting(false);
@@ -71,13 +88,17 @@ export function NotFoundCard({
   return (
     <div className="m3-card-elevated space-y-4">
       <div className="flex items-start justify-between gap-3">
-        <IssueChip label={t("results.issue_type.not_found")} />
+        <IssueChip
+          label={t(isNegative ? "results.issue_type.taken_back" : "results.issue_type.not_found")}
+        />
         {isResolved && (
           <ResolvedBadge label={isCreateAccepted ? createLabel : t("results.action.linked")} />
         )}
       </div>
 
       <PdfSummary line={line} />
+
+      {linkedSource && <ChosenRefundSource source={linkedSource} />}
 
       {!isResolved && splitting && (
         <SplitEditor
@@ -92,6 +113,18 @@ export function NotFoundCard({
 
       {!isResolved && !splitting && (
         <div className="space-y-2 pt-1">
+          {isNegative && (
+            <RefundSourceChoices
+              lineIndex={line.line_index}
+              sources={refundSources}
+              onLink={(source) =>
+                onAcceptCorrection(
+                  buildRefundLinkKey(line),
+                  buildRefundLinkCorrection(line, source),
+                )
+              }
+            />
+          )}
           <div className="flex items-center justify-end gap-3 bg-m3-surface-container-low rounded-lg px-3 py-2.5">
             <Button
               id={`fund-payment-match-split-${line.line_index}-open`}
@@ -104,22 +137,18 @@ export function NotFoundCard({
             </Button>
             <Button
               id={`fund-payment-match-not-found-${line.line_index}-create`}
-              variant="primary"
+              variant={refundSources.exact.length > 0 ? "outline" : "primary"}
               size="sm"
               icon={<Plus size={13} />}
               onClick={() => onAcceptCorrection(createKey, buildNotFoundCorrection(line))}
             >
-              {t("results.action.create")}
+              {t(isNegative ? "results.action.create_unlinked" : "results.action.create")}
             </Button>
           </div>
 
           {nearbyCandidates.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-xs text-m3-on-surface-variant">
-                <div className="flex-1 border-t border-m3-outline/20" />
-                <span>{t("results.nearby.title")}</span>
-                <div className="flex-1 border-t border-m3-outline/20" />
-              </div>
+              <CardDivider>{t("results.nearby.title")}</CardDivider>
               {nearbyCandidates.map((candidate) => {
                 const linkKey = buildLinkProcedureKey(line.line_index, candidate.procedure_id);
                 return (

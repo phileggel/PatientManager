@@ -251,6 +251,7 @@ mod tests {
             matches: vec![ReconciliationMatch::NotFoundIssue {
                 pdf_line,
                 nearby_candidates: vec![],
+                refund_sources: Default::default(),
             }],
         };
         let candidates = PdfCandidateMapper::map(&result, &groups).unwrap();

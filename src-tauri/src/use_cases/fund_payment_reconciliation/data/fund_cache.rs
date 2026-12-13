@@ -3,6 +3,7 @@ use crate::context::fund::{Fund, FundRepository};
 use crate::context::procedure::Procedure;
 use crate::shared::logger::BACKEND;
 use crate::use_cases::fund_payment_reconciliation::dto::{AnomalyType, NormalizedPdfLine};
+use crate::use_cases::fund_payment_reconciliation::fund_label::fund_identifier_of;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -32,6 +33,15 @@ impl FundCache {
         );
 
         Ok(Self { cache })
+    }
+
+    /// The fund a statement's label names, when it is known.
+    pub(crate) fn fund_id_of(&self, label: &str) -> Option<String> {
+        let identifier = fund_identifier_of(label);
+        self.cache
+            .values()
+            .find(|fund| fund.fund_identifier == identifier)
+            .map(|fund| fund.id.clone())
     }
 
     /// Check fund anomaly using pre-loaded cache instead of DB lookup

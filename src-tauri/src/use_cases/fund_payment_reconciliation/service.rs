@@ -1,5 +1,6 @@
 use crate::context::fund::{FundPaymentGroup, FundRepository};
-use crate::context::procedure::ProcedureRepository;
+use crate::context::patient::PatientRepository;
+use crate::context::procedure::{ProcedureRefundRepository, ProcedureRepository};
 use crate::shared::logger::BACKEND;
 use chrono::NaiveDate;
 /// Main reconciliation service - orchestration layer
@@ -8,8 +9,8 @@ use std::sync::Arc;
 
 use super::data::{FundCache, ProcedurePoolBuilder};
 use super::dto::{
-    DbMatch, LeftOutPdfGroup, NormalizedPdfLine, PdfParseResult, PdfProcedureGroup,
-    ReconcileAndCandidatesResponse, ReconciliationMatch, ReconciliationResult,
+    DbMatch, LeftOutPdfGroup, LineRefundSources, NormalizedPdfLine, PdfParseResult,
+    PdfProcedureGroup, ReconcileAndCandidatesResponse, ReconciliationMatch, ReconciliationResult,
 };
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::loggable_fund_identifier;
@@ -19,7 +20,9 @@ use super::reconciliation::ReconciliationPass;
 /// Translate an infra/repository failure held directly by the reconciliation
 /// service into the use-case catch-all. The underlying error is logged here;
 /// the wire surface carries only `{ code: "DatabaseError" }`.
-fn db_error(context: &str) -> impl FnOnce(anyhow::Error) -> FundPaymentReconciliationError + '_ {
+pub(super) fn db_error(
+    context: &str,
+) -> impl FnOnce(anyhow::Error) -> FundPaymentReconciliationError + '_ {
     move |e| {
         tracing::error!(target: BACKEND, error = %e, context, "Reconciliation infra failure");
         FundPaymentReconciliationTask::DatabaseError.into()
@@ -29,16 +32,22 @@ fn db_error(context: &str) -> impl FnOnce(anyhow::Error) -> FundPaymentReconcili
 pub struct ReconciliationService {
     procedure_repository: Arc<dyn ProcedureRepository>,
     fund_repository: Arc<dyn FundRepository>,
+    pub(super) patient_repository: Arc<dyn PatientRepository>,
+    pub(super) refund_repository: Arc<dyn ProcedureRefundRepository>,
 }
 
 impl ReconciliationService {
     pub fn new(
         procedure_repository: Arc<dyn ProcedureRepository>,
         fund_repository: Arc<dyn FundRepository>,
+        patient_repository: Arc<dyn PatientRepository>,
+        refund_repository: Arc<dyn ProcedureRefundRepository>,
     ) -> Self {
         Self {
             procedure_repository,
             fund_repository,
+            patient_repository,
+            refund_repository,
         }
     }
 
@@ -98,8 +107,14 @@ impl ReconciliationService {
             .await
             .map_err(db_error("fund_cache"))?;
 
+        // FPA-040 — a negative line is matched to no procedure: the passes never see it.
+        let matchable: Vec<&NormalizedPdfLine> = all_lines
+            .iter()
+            .copied()
+            .filter(|line| line.amount >= 0)
+            .collect();
         let pool = ProcedurePoolBuilder::new(self.procedure_repository.clone())
-            .build(all_lines.as_slice())
+            .build(&matchable)
             .await
             .map_err(db_error("procedure_pool"))?;
 
@@ -107,16 +122,13 @@ impl ReconciliationService {
         tracing::info!(target: BACKEND, pool_ssn_groups = pool.len(), total_procedures = pool_size, "Procedure pool loaded");
 
         // Owned lines for the pass (clone is cheap — NormalizedPdfLine contains only primitives + Strings)
-        let owned_lines: Vec<NormalizedPdfLine> = groups
-            .iter()
-            .flat_map(|g| g.lines.iter().cloned())
-            .collect();
+        let matchable: Vec<NormalizedPdfLine> = matchable.into_iter().cloned().collect();
 
         // Run 8 reconciliation passes
         let mut pass = ReconciliationPass::new(pool);
         for pass_num in 1..=8u8 {
             tracing::debug!(target: BACKEND, pass = pass_num, "Running reconciliation pass");
-            pass.run(pass_num, &owned_lines, &fund_cache)
+            pass.run(pass_num, &matchable, &fund_cache)
                 .await
                 .map_err(db_error("reconciliation_pass"))?;
         }
@@ -134,7 +146,7 @@ impl ReconciliationService {
             .flat_map(|matches| matches.iter().map(|m| m.procedure_id.clone()))
             .collect();
 
-        for normalized_line in owned_lines {
+        for normalized_line in all_lines.into_iter().cloned() {
             let line_index = normalized_line.line_index;
 
             if let Some(candidate_ids) = pass_result.too_many_issues.get(&line_index) {
@@ -155,13 +167,21 @@ impl ReconciliationService {
                         fund_identifier = loggable_fund_identifier(&normalized_line.fund_name),
                         "Procedure not found in database"
                     );
-                    let nearby_candidates = self
-                        .nearby_candidates(&normalized_line, &already_matched_ids)
-                        .await;
+                    // FPA-160 — a negative line is offered what it may take back instead.
+                    let (nearby_candidates, refund_sources) = if normalized_line.amount < 0 {
+                        let sources = self.refund_sources(&normalized_line, &fund_cache).await?;
+                        (Vec::new(), sources)
+                    } else {
+                        let nearby = self
+                            .nearby_candidates(&normalized_line, &already_matched_ids)
+                            .await;
+                        (nearby, LineRefundSources::default())
+                    };
 
                     matches.push(ReconciliationMatch::NotFoundIssue {
                         pdf_line: normalized_line,
                         nearby_candidates,
+                        refund_sources,
                     });
                 }
                 Some(db_matches_vec) => {

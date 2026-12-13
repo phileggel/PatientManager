@@ -1149,6 +1149,11 @@ export type AutoCorrection =
  */
 { LinkProcedure: { procedure_id: string; pdf_ssn: string; pdf_fund_label: string; payment_date: string } } | 
 /**
+ * Create the procedure of a negative line and make it the linked refund of
+ * the procedure it takes back (FPA-241)
+ */
+{ LinkRefund: { line: NormalizedPdfLine; source_procedure_id: string } } | 
+/**
  * Dispute the fund payment amount: keep billed_amount unchanged,
  * set paid_amount to the PDF amount (what the fund claims to have paid).
  * Sets payment_status to PartiallyReconciled.
@@ -2158,6 +2163,25 @@ export type FundPaymentReconciliationTask =
  */
 { code: "DisputedAmountOutOfRange"; procedure_id: string } | 
 /**
+ * One procedure is linked to several negative lines (FPA-243): the money it
+ * received is taken back once.
+ */
+{ code: "RefundSourceLinkedTwice"; procedure_id: string } | 
+/**
+ * The procedure linked to a negative line is unknown or cannot be refunded
+ * any more (REF-254).
+ */
+{ code: "RefundSourceNotEligible"; procedure_id: string } | 
+/**
+ * A linked line is not negative: it takes nothing back (REF-254).
+ */
+{ code: "LinkedLineNotNegative" } | 
+/**
+ * A linked line joins no group of this validation, its payment being
+ * already imported (REF-254).
+ */
+{ code: "LinkedLineInNoGroup" } | 
+/**
  * Failure from a repository the reconciliation service holds directly.
  * Logged at the call site via `tracing::error!`; the wire surface carries
  * no detail.
@@ -2226,6 +2250,28 @@ fund_label: string; payment_date: string;
  * Total stated in the PDF (thousandths of a euro), zero or negative
  */
 total_amount: number }
+/**
+ * A procedure a negative line may take back (REF-251, REF-252), as its card
+ * offers it.
+ */
+export type LineRefundSource = { procedure_id: string; patient_name: string | null; ssn: string | null; procedure_date: string; 
+/**
+ * REF-020, in thousandths of a euro.
+ */
+received_amount: number; payment_status: ProcedureStatus; 
+/**
+ * REF-252 — what it received beyond the line's amount; negative when less.
+ */
+gap: number; 
+/**
+ * FPA-244 — its patient holds an SSN other than the line's.
+ */
+has_other_ssn: boolean }
+/**
+ * The sources of a negative line, each list in its order; both empty for any
+ * other line.
+ */
+export type LineRefundSources = { exact: LineRefundSource[]; nearby: LineRefundSource[] }
 /**
  * Request DTO for linking a negative line to the procedure it takes back (REF-250).
  */
@@ -2933,9 +2979,10 @@ export type ReconciliationMatch =
  */
 { type: "TooManyMatchIssue"; data: { pdf_line: NormalizedPdfLine; candidate_ids: string[] } } | 
 /**
- * PDF line not found in database; nearby_candidates are unreconciled procedures within ±1 day
+ * PDF line not found in database; nearby_candidates are unreconciled procedures within ±1 day,
+ * none for a negative line, which is offered its refund_sources instead (FPA-160)
  */
-{ type: "NotFoundIssue"; data: { pdf_line: NormalizedPdfLine; nearby_candidates: NotFoundCandidate[] } }
+{ type: "NotFoundIssue"; data: { pdf_line: NormalizedPdfLine; nearby_candidates: NotFoundCandidate[]; refund_sources: LineRefundSources } }
 /**
  * Complete reconciliation result structured as unified matches
  */

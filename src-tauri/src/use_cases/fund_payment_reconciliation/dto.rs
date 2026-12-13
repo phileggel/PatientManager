@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::split::SplitPart;
+use crate::context::procedure::ProcedureStatus;
 
 // `NormalizedPdfLine`, `PdfProcedureGroup`, and `PdfParseResult` are the
 // fund-PDF codec contract — moved to `fund_pdf_codec.rs` per IFC-060. This
@@ -44,6 +45,32 @@ pub struct NotFoundCandidate {
     #[specta(type = String)]
     pub procedure_date: NaiveDate,
     pub amount: i64,
+}
+
+/// A procedure a negative line may take back (REF-251, REF-252), as its card
+/// offers it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct LineRefundSource {
+    pub procedure_id: String,
+    pub patient_name: Option<String>,
+    pub ssn: Option<String>,
+    #[specta(type = String)]
+    pub procedure_date: NaiveDate,
+    /// REF-020, in thousandths of a euro.
+    pub received_amount: i64,
+    pub payment_status: ProcedureStatus,
+    /// REF-252 — what it received beyond the line's amount; negative when less.
+    pub gap: i64,
+    /// FPA-244 — its patient holds an SSN other than the line's.
+    pub has_other_ssn: bool,
+}
+
+/// The sources of a negative line, each list in its order; both empty for any
+/// other line.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, Type)]
+pub struct LineRefundSources {
+    pub exact: Vec<LineRefundSource>,
+    pub nearby: Vec<LineRefundSource>,
 }
 
 /// An unreconciled procedure for the post-reconciliation report
@@ -86,10 +113,12 @@ pub enum ReconciliationMatch {
         pdf_line: NormalizedPdfLine,
         candidate_ids: Vec<String>,
     },
-    /// PDF line not found in database; nearby_candidates are unreconciled procedures within ±1 day
+    /// PDF line not found in database; nearby_candidates are unreconciled procedures within ±1 day,
+    /// none for a negative line, which is offered its refund_sources instead (FPA-160)
     NotFoundIssue {
         pdf_line: NormalizedPdfLine,
         nearby_candidates: Vec<NotFoundCandidate>,
+        refund_sources: LineRefundSources,
     },
 }
 
@@ -226,6 +255,12 @@ pub enum AutoCorrection {
         pdf_fund_label: String,
         #[specta(type = String)]
         payment_date: NaiveDate,
+    },
+    /// Create the procedure of a negative line and make it the linked refund of
+    /// the procedure it takes back (FPA-241)
+    LinkRefund {
+        line: NormalizedPdfLine,
+        source_procedure_id: String,
     },
     /// Dispute the fund payment amount: keep billed_amount unchanged,
     /// set paid_amount to the PDF amount (what the fund claims to have paid).

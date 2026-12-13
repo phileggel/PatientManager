@@ -307,6 +307,7 @@ mod tests {
         let not_found = ReconciliationMatch::NotFoundIssue {
             pdf_line: pdf_line("missing"),
             nearby_candidates: vec![],
+            refund_sources: Default::default(),
         };
 
         assert!(!perfect_single.is_issue());
@@ -332,6 +333,7 @@ mod tests {
                 ReconciliationMatch::NotFoundIssue {
                     pdf_line: pdf_line("missing"),
                     nearby_candidates: vec![],
+                    refund_sources: Default::default(),
                 },
             ],
         };
@@ -355,11 +357,14 @@ mod tests {
     #[tokio::test]
     async fn get_unreconciled_in_range_invalid_date_returns_typed_error() {
         use crate::context::fund::MockFundRepository;
-        use crate::context::procedure::MockProcedureRepository;
+        use crate::context::patient::MockPatientRepository;
+        use crate::context::procedure::{MockProcedureRefundRepository, MockProcedureRepository};
 
         let service = Arc::new(ReconciliationService::new(
             Arc::new(MockProcedureRepository::new()),
             Arc::new(MockFundRepository::new()),
+            Arc::new(MockPatientRepository::new()),
+            Arc::new(MockProcedureRefundRepository::new()),
         ));
 
         let result = get_unreconciled_procedures_in_range_fn(

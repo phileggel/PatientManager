@@ -136,7 +136,8 @@
       "not_found": "Missing procedure",
       "single_match": "Match anomaly",
       "group_match": "Distribution to confirm",
-      "too_many": "Manual intervention required"
+      "too_many": "Manual intervention required",
+      "taken_back": "Amount taken back by the fund"
     },
     "badge": {
       "amount_mismatch": "Amount mismatch",
@@ -171,7 +172,8 @@
       "undo": "Modify",
       "undo_aria": "Modify this correction and choose again",
       "corrected": "Corrected",
-      "disputed": "Disputed"
+      "disputed": "Disputed",
+      "create_unlinked": "Create with no link"
     },
     "nearby": {
       "title": "Nearby procedures (different SSN)"
@@ -189,6 +191,12 @@
     },
     "resolved": {
       "label": "Resolved"
+    },
+    "taken_back": {
+      "none": "No paid procedure matches. You can link this line later, from the Procedures page.",
+      "other_ssn": "The statement's SSN differs from the one on the patient's record",
+      "chosen": "{{date}} · received {{amount}}",
+      "outcome": "When you validate, it becomes “Overpaid” and this line becomes its refund."
     }
   },
   "errors": {
@@ -203,7 +211,9 @@
     "pdf_has_no_text": "This PDF contains no readable text: it was probably scanned or \"printed to PDF\". Download the original statement from the fund's website.",
     "database_error": "A database error occurred. Please try again.",
     "unexpected": "An unexpected error occurred during reconciliation.",
-    "split_invalid": "This split does not add up to the line, or one of its parts is not valid."
+    "split_invalid": "This split does not add up to the line, or one of its parts is not valid.",
+    "refund_source_not_eligible": "The procedure chosen for an amount taken back can no longer be linked: it was refunded or is no longer paid. Change this choice, then validate again.",
+    "linked_line_in_no_group": "An amount taken back that you linked belongs to a payment already imported. Change this choice, then link it from the Procedures page."
   },
   "split": {
     "action": "Split into several procedures",

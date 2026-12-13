@@ -136,7 +136,8 @@
       "not_found": "Acte manquant",
       "single_match": "Anomalie de correspondance",
       "group_match": "Distribution à confirmer",
-      "too_many": "Intervention manuelle requise"
+      "too_many": "Intervention manuelle requise",
+      "taken_back": "Somme reprise par la caisse"
     },
     "badge": {
       "amount_mismatch": "Montant différent",
@@ -171,7 +172,8 @@
       "undo": "Modifier",
       "undo_aria": "Modifier cette correction et choisir de nouveau",
       "corrected": "Corrigé",
-      "disputed": "Contesté"
+      "disputed": "Contesté",
+      "create_unlinked": "Créer sans lien"
     },
     "nearby": {
       "title": "Actes proches (INS différent)"
@@ -189,6 +191,12 @@
     },
     "resolved": {
       "label": "Résolu"
+    },
+    "taken_back": {
+      "none": "Aucun acte réglé ne correspond. Vous pourrez lier cette ligne plus tard, depuis la page Actes.",
+      "other_ssn": "L'INS du relevé est différent de celui de la fiche",
+      "chosen": "{{date}} · reçu {{amount}}",
+      "outcome": "À la validation, il passe en « Trop-perçu » et cette ligne devient son remboursement."
     }
   },
   "errors": {
@@ -203,7 +211,9 @@
     "pdf_has_no_text": "Ce PDF ne contient aucun texte lisible : il a probablement été scanné ou « imprimé en PDF ». Téléchargez le relevé d'origine depuis le site de la caisse.",
     "database_error": "Une erreur de base de données s'est produite. Veuillez réessayer.",
     "unexpected": "Une erreur inattendue s'est produite lors du rapprochement.",
-    "split_invalid": "Cette répartition ne correspond pas à la ligne, ou l'un de ses actes n'est pas valide."
+    "split_invalid": "Cette répartition ne correspond pas à la ligne, ou l'un de ses actes n'est pas valide.",
+    "refund_source_not_eligible": "L'acte choisi pour une somme reprise ne peut plus être lié : il a été remboursé ou n'est plus réglé. Modifiez ce choix, puis validez à nouveau.",
+    "linked_line_in_no_group": "Une somme reprise que vous avez liée fait partie d'un paiement déjà importé. Modifiez ce choix, puis liez-la depuis la page Actes."
   },
   "split": {
     "action": "Répartir en plusieurs actes",

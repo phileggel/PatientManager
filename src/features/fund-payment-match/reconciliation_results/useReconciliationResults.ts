@@ -11,6 +11,7 @@ import {
   buildDisputeKey,
   buildLinkProcedureKey,
   buildNotFoundKey,
+  buildRefundLinkKey,
   sortIssuesByPriority,
 } from "../shared/utils";
 
@@ -53,6 +54,7 @@ export function useReconciliationResults(
       if (match.type === "NotFoundIssue") {
         return (
           acceptedKeys.has(buildNotFoundKey(match.data.pdf_line)) ||
+          acceptedKeys.has(buildRefundLinkKey(match.data.pdf_line)) ||
           match.data.nearby_candidates.some((c) =>
             acceptedKeys.has(buildLinkProcedureKey(match.data.pdf_line.line_index, c.procedure_id)),
           )

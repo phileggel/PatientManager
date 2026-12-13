@@ -198,6 +198,8 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     let reconciliation_service = Arc::new(ReconciliationService::new(
         procedure_repository.clone(),
         fund_repository.clone(),
+        patient_repository.clone(),
+        procedure_refund_repository.clone(),
     ));
     tracing::info!(target: BACKEND, "Reconciliation service created");
 

@@ -6,6 +6,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReconciliationMatch, ReconciliationResult } from "@/bindings";
+import { NO_SOURCES, takenBackIssue } from "../shared/__fixtures__/refundSources";
 import { useReconciliationResults } from "./useReconciliationResults";
 
 const makePdfLine = (index: number) => ({
@@ -35,7 +36,7 @@ const makeResult = (types: string[]): ReconciliationResult => ({
     if (type === "NotFoundIssue")
       return {
         type,
-        data: { pdf_line: makePdfLine(i), nearby_candidates: [] },
+        data: { pdf_line: makePdfLine(i), nearby_candidates: [], refund_sources: NO_SOURCES },
       } as ReconciliationMatch;
     if (type === "GroupMatchIssue")
       return {
@@ -320,6 +321,7 @@ describe("useReconciliationResults — two NotFound lines sharing candidates (#6
         data: {
           pdf_line: { ...makePdfLine(0), amount: 23000 },
           nearby_candidates: sharedCandidates,
+          refund_sources: NO_SOURCES,
         },
       } as ReconciliationMatch,
       {
@@ -327,6 +329,7 @@ describe("useReconciliationResults — two NotFound lines sharing candidates (#6
         data: {
           pdf_line: { ...makePdfLine(1), amount: 3500 },
           nearby_candidates: sharedCandidates,
+          refund_sources: NO_SOURCES,
         },
       } as ReconciliationMatch,
     ],
@@ -422,5 +425,20 @@ describe("useReconciliationResults — a group with procedures paid less (#422)"
       ]),
     );
     expect(resolvedCount(typed, new Set(["AmountMismatch-pa"]))).toBe(0);
+  });
+});
+
+describe("useReconciliationResults — a negative line (FPA-241)", () => {
+  it("is resolved once linked", () => {
+    const issue = takenBackIssue(1);
+    const { result, rerender } = renderHook(
+      ({ accepted }) => useReconciliationResults({ matches: [issue] }, accepted, new Map()),
+      { initialProps: { accepted: new Set<string>() } },
+    );
+    expect(result.current.resolvedCount).toBe(0);
+
+    rerender({ accepted: new Set(["LinkRefund-1"]) });
+
+    expect(result.current.resolvedCount).toBe(1);
   });
 });

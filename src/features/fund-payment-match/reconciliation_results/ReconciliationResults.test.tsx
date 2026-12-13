@@ -7,6 +7,7 @@ import type {
   ReconciliationMatch,
   ReconciliationResult,
 } from "@/bindings";
+import { NO_SOURCES, takenBackIssue } from "../shared/__fixtures__/refundSources";
 import { countTotalAnomalies } from "../shared/utils";
 import { ReconciliationResultsView } from "./ReconciliationResults";
 
@@ -51,7 +52,7 @@ describe("ReconciliationResults interactions", () => {
       matches: [
         {
           type: "NotFoundIssue",
-          data: { pdf_line: mockPdfLine, nearby_candidates: [] },
+          data: { pdf_line: mockPdfLine, nearby_candidates: [], refund_sources: NO_SOURCES },
         } as ReconciliationMatch,
       ],
     };
@@ -85,7 +86,7 @@ describe("ReconciliationResults interactions", () => {
       matches: [
         {
           type: "NotFoundIssue",
-          data: { pdf_line: mockPdfLine, nearby_candidates: [] },
+          data: { pdf_line: mockPdfLine, nearby_candidates: [], refund_sources: NO_SOURCES },
         } as ReconciliationMatch,
       ],
     };
@@ -189,6 +190,7 @@ describe("ReconciliationResults interactions", () => {
           type: "NotFoundIssue",
           data: {
             pdf_line: mockPdfLine,
+            refund_sources: NO_SOURCES,
             nearby_candidates: [
               {
                 procedure_id: "proc-nearby",
@@ -236,6 +238,7 @@ describe("ReconciliationResults interactions", () => {
           type: "NotFoundIssue",
           data: {
             pdf_line: mockPdfLine,
+            refund_sources: NO_SOURCES,
             nearby_candidates: [
               {
                 procedure_id: "proc-nearby",
@@ -279,6 +282,7 @@ describe("ReconciliationResults interactions", () => {
           type: "NotFoundIssue",
           data: {
             pdf_line: mockPdfLine, // line_index 1
+            refund_sources: NO_SOURCES,
             nearby_candidates: [
               {
                 procedure_id: "proc-nearby",
@@ -455,7 +459,7 @@ describe("countTotalAnomalies", () => {
         } as ReconciliationMatch,
         {
           type: "NotFoundIssue",
-          data: { pdf_line: pdfLine, nearby_candidates: [] },
+          data: { pdf_line: pdfLine, nearby_candidates: [], refund_sources: NO_SOURCES },
         } as ReconciliationMatch,
         {
           type: "TooManyMatchIssue",
@@ -519,7 +523,11 @@ describe("ReconciliationResults — Enter on each card kind (FPA-440)", () => {
   const notFound = (line_index: number) =>
     ({
       type: "NotFoundIssue",
-      data: { pdf_line: { ...mockPdfLine, line_index }, nearby_candidates: [] },
+      data: {
+        pdf_line: { ...mockPdfLine, line_index },
+        nearby_candidates: [],
+        refund_sources: NO_SOURCES,
+      },
     }) as ReconciliationMatch;
   const renderWith = (matches: ReconciliationMatch[], props: Partial<typeof defaultProps> = {}) => {
     const onAcceptCorrection = vi.fn();
@@ -536,6 +544,23 @@ describe("ReconciliationResults — Enter on each card kind (FPA-440)", () => {
 
   it("stages a CreateProcedure on a not-found card", () => {
     const onAcceptCorrection = renderWith([notFound(1)]);
+
+    pressEnter();
+
+    expect(onAcceptCorrection).toHaveBeenCalledWith("CreateProcedure-1", expect.anything());
+  });
+
+  it("FPA-S7: leaves the choice on a negative line with a source to offer", () => {
+    const onAcceptCorrection = renderWith([takenBackIssue(1)]);
+
+    pressEnter();
+
+    expect(onAcceptCorrection).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Link this procedure" })).toBeInTheDocument();
+  });
+
+  it("creates with no link on a negative line with no source to offer", () => {
+    const onAcceptCorrection = renderWith([takenBackIssue(1, NO_SOURCES)]);
 
     pressEnter();
 

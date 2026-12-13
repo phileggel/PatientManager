@@ -130,6 +130,7 @@ impl RefundSourceCandidate {
     /// `line_amount` is the line's own, negative.
     pub fn of(paid: PaidProcedure, line_amount: i64) -> Self {
         let received_amount = paid.procedure.received_amount();
+        let gap = paid.gap_with(line_amount);
         Self {
             procedure_id: paid.procedure.id,
             patient_name: paid.patient_name,
@@ -137,7 +138,7 @@ impl RefundSourceCandidate {
             procedure_date: paid.procedure.procedure_date,
             received_amount,
             payment_status: paid.procedure.payment_status,
-            gap: received_amount + line_amount,
+            gap,
         }
     }
 }
