@@ -1,4 +1,4 @@
-import { Building2 } from "lucide-react";
+import { BuildingComplex } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -32,7 +32,7 @@ export function AddFundPanel() {
         form="add-fund-form"
         variant="primary"
         loading={loading}
-        icon={<Building2 size={18} />}
+        icon={<BuildingComplex size={18} />}
       >
         {loading ? t("action.adding") : t("action.add")}
       </Button>

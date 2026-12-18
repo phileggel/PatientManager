@@ -1,4 +1,4 @@
-import { Edit2, Trash2 } from "lucide-react";
+import { Pen, Trash } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankEntry } from "@/bindings";
@@ -128,7 +128,7 @@ export function BankTransferList({
                         size="sm"
                         shape="round"
                         aria-label={t(`transfer.${kind}.edit_aria_label`, labelParams)}
-                        icon={<Edit2 size={16} />}
+                        icon={<Pen size={16} />}
                         onClick={() => onEdit(transfer)}
                       />
                       <IconButton
@@ -137,7 +137,7 @@ export function BankTransferList({
                         size="sm"
                         shape="round"
                         aria-label={t(`transfer.${kind}.delete_aria_label`, labelParams)}
-                        icon={<Trash2 size={16} />}
+                        icon={<Trash size={16} />}
                         onClick={() => onDelete(transfer)}
                       />
                     </div>

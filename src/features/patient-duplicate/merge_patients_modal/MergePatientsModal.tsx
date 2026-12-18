@@ -1,4 +1,4 @@
-import { AlertTriangle, Check } from "lucide-react";
+import { Check, TriangleExclamationPoint } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DuplicatePair, PatientSummary } from "@/bindings";
@@ -145,7 +145,7 @@ export function MergePatientsModal({ pair, onMerge, onClose }: MergePatientsModa
             id="patient-duplicate-merge-ssn-warning"
             className="flex items-start gap-3 rounded-xl bg-m3-warning-container p-3 text-sm text-m3-on-warning-container"
           >
-            <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <TriangleExclamationPoint size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>
               {t("duplicates.merge_dialog.different_ssn", { record: other === "first" ? 1 : 2 })}
             </span>

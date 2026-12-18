@@ -2,7 +2,7 @@
 // `import.meta.env.DEV` gate in App.tsx. F24 (a11y i18n) does not apply:
 // the page never renders for end users, locale is build-pinned, and adding
 // i18n machinery to inert dev fixtures yields no user-visible benefit.
-import { ArrowRight, Edit2, Mail, Plus, Share2, Star, Trash2 } from "lucide-react";
+import { ArrowRight, Mail, Pen, Plus, Share2, Star, Trash } from "lucide-react";
 import { Button, IconButton } from "@/ui/components";
 
 // ─── Section wrapper ──────────────────────────────────────────────────────────
@@ -87,7 +87,7 @@ export function DesignSystemPage() {
           </Group>
           <Group label="Danger">
             <Button variant="danger">Delete Account</Button>
-            <Button variant="danger" icon={<Trash2 size={16} />}>
+            <Button variant="danger" icon={<Trash size={16} />}>
               Discard Draft
             </Button>
           </Group>
@@ -144,21 +144,21 @@ export function DesignSystemPage() {
               variant="filled"
               shape="round"
               size="lg"
-              icon={<Edit2 size={20} />}
+              icon={<Pen size={20} />}
               aria-label="Edit"
             />
             <IconButton
               variant="filled"
               shape="round"
               size="md"
-              icon={<Edit2 size={18} />}
+              icon={<Pen size={18} />}
               aria-label="Edit"
             />
             <IconButton
               variant="filled"
               shape="round"
               size="sm"
-              icon={<Edit2 size={14} />}
+              icon={<Pen size={14} />}
               aria-label="Edit"
             />
           </Group>
@@ -167,21 +167,21 @@ export function DesignSystemPage() {
               variant="outlined"
               shape="square"
               size="lg"
-              icon={<Trash2 size={20} />}
+              icon={<Trash size={20} />}
               aria-label="Delete"
             />
             <IconButton
               variant="outlined"
               shape="square"
               size="md"
-              icon={<Trash2 size={18} />}
+              icon={<Trash size={18} />}
               aria-label="Delete"
             />
             <IconButton
               variant="outlined"
               shape="square"
               size="sm"
-              icon={<Trash2 size={14} />}
+              icon={<Trash size={14} />}
               aria-label="Delete"
             />
           </Group>
@@ -236,21 +236,21 @@ export function DesignSystemPage() {
               variant="danger"
               shape="round"
               size="lg"
-              icon={<Trash2 size={20} />}
+              icon={<Trash size={20} />}
               aria-label="Delete"
             />
             <IconButton
               variant="danger"
               shape="round"
               size="md"
-              icon={<Trash2 size={18} />}
+              icon={<Trash size={18} />}
               aria-label="Delete"
             />
             <IconButton
               variant="danger"
               shape="round"
               size="sm"
-              icon={<Trash2 size={14} />}
+              icon={<Trash size={14} />}
               aria-label="Delete"
             />
           </Group>

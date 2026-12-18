@@ -6,7 +6,7 @@
  * Logic: useReconciliationModal (PDF extraction, reconciliation, corrections, validate).
  */
 
-import { CheckCircle2, FileText, Loader2, X } from "lucide-react";
+import { CircleCheck, FileText, LoaderCircle, X } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCacheStore } from "@/infra/cache/store";
@@ -152,7 +152,7 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
           <div className="min-h-0 flex-auto overflow-y-auto px-6 py-5">
             {isLoading ? (
               <div className="flex flex-col items-center justify-center gap-3 py-20 text-m3-on-surface-variant">
-                <Loader2 size={32} className="animate-spin text-m3-primary" />
+                <LoaderCircle size={32} className="animate-spin text-m3-primary" />
                 <p className="text-sm">{t("modal.loading.content")}</p>
               </div>
             ) : error ? (
@@ -166,7 +166,7 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
                 id="reconciliation-modal-already-imported"
                 className="flex flex-col items-center justify-center gap-3 py-20 text-m3-on-surface-variant"
               >
-                <CheckCircle2 size={40} className="text-m3-primary" />
+                <CircleCheck size={40} className="text-m3-primary" />
                 <h3 className="text-base font-semibold text-m3-on-surface">
                   {t("modal.already_imported.title")}
                 </h3>

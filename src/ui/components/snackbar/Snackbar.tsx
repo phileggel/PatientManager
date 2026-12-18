@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle, Info, X } from "lucide-react";
+import { CircleCheckBig, CircleExclamationPoint, Info, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { SnackbarType } from "./useSnackbar";
 
@@ -33,10 +33,10 @@ const colorMap: Record<SnackbarType, { bgVar: string; textVar: string }> = {
 };
 
 const iconMap: Record<SnackbarType, React.ReactNode> = {
-  success: <CheckCircle size={20} />,
-  error: <AlertCircle size={20} />,
+  success: <CircleCheckBig size={20} />,
+  error: <CircleExclamationPoint size={20} />,
   info: <Info size={20} />,
-  warning: <AlertCircle size={20} />,
+  warning: <CircleExclamationPoint size={20} />,
 };
 
 export function Snackbar({ id, type, message, onDismiss }: SnackbarProps) {
