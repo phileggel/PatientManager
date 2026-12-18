@@ -98,8 +98,9 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
         )),
         manual: FundPaymentManualManagementOrchestrator::new(
             procedures.clone(),
+            funds.clone(),
             payments.clone(),
-            bus,
+            Arc::new(SqlxTransactionManager::new(pool.clone())),
         ),
         payments,
         procedures,

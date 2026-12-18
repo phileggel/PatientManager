@@ -302,10 +302,34 @@ fn form_reasons(result: Result<NaiveDate, FundError>) -> Vec<FundPaymentGroupInv
     }
 }
 
+/// FPM-200, FPM-120 — an unknown fund is refused as missing, and a refused
+/// procedure comes last, in the same answer.
+#[test]
+fn fpm_120_read_form_adds_what_the_stored_data_refuses() {
+    let read = FormReadings {
+        fund_unknown: true,
+        procedures_refused: true,
+    };
+
+    assert_eq!(
+        form_reasons(FundPaymentGroup::read_form(Some("gone"), "", 1, read)),
+        vec![
+            FundPaymentGroupInvalidReason::FundMissing,
+            FundPaymentGroupInvalidReason::DateMissing,
+            FundPaymentGroupInvalidReason::ProcedureRefused,
+        ]
+    );
+}
+
 #[test]
 fn fpm_200_read_form_gives_every_refused_field_at_once() {
     assert_eq!(
-        form_reasons(FundPaymentGroup::read_form(Some(" "), "", 0)),
+        form_reasons(FundPaymentGroup::read_form(
+            Some(" "),
+            "",
+            0,
+            FormReadings::default()
+        )),
         vec![
             FundPaymentGroupInvalidReason::FundMissing,
             FundPaymentGroupInvalidReason::DateMissing,
@@ -324,7 +348,12 @@ fn fpm_200_read_form_refuses_a_date_that_does_not_exist_or_is_misshapen() {
         "15/01/2026",
     ] {
         assert_eq!(
-            form_reasons(FundPaymentGroup::read_form(Some("fund-1"), date, 1)),
+            form_reasons(FundPaymentGroup::read_form(
+                Some("fund-1"),
+                date,
+                1,
+                FormReadings::default()
+            )),
             vec![FundPaymentGroupInvalidReason::DateInvalid],
             "{date}"
         );
@@ -335,7 +364,7 @@ fn fpm_200_read_form_refuses_a_date_that_does_not_exist_or_is_misshapen() {
 fn fpm_200_read_form_accepts_a_one_digit_month_and_day() {
     let expected = NaiveDate::from_ymd_opt(2026, 3, 5).expect("a real date");
     assert!(matches!(
-        FundPaymentGroup::read_form(Some("fund-1"), " 2026-3-5 ", 1),
+        FundPaymentGroup::read_form(Some("fund-1"), " 2026-3-5 ", 1, FormReadings::default()),
         Ok(date) if date == expected
     ));
 }
@@ -343,10 +372,15 @@ fn fpm_200_read_form_accepts_a_one_digit_month_and_day() {
 #[test]
 fn fpm_300a_read_form_does_not_judge_an_edit_s_fund() {
     assert_eq!(
-        form_reasons(FundPaymentGroup::read_form(None, "2026-01-15", 0)),
+        form_reasons(FundPaymentGroup::read_form(
+            None,
+            "2026-01-15",
+            0,
+            FormReadings::default()
+        )),
         vec![FundPaymentGroupInvalidReason::NothingSelected]
     );
-    assert!(FundPaymentGroup::read_form(None, "2026-01-15", 2).is_ok());
+    assert!(FundPaymentGroup::read_form(None, "2026-01-15", 2, FormReadings::default()).is_ok());
 }
 
 #[test]

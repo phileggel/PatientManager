@@ -42,6 +42,18 @@ describe("paymentFieldErrorKeys (FPM-200, FPM-300A)", () => {
     });
   });
 
+  it("FPM-120: a procedure the group cannot hold shows under the procedures", () => {
+    expect(
+      paymentFieldErrorKeys({
+        code: "FundPaymentGroupInvalid",
+        reasons: ["DateMissing", "ProcedureRefused"],
+      }),
+    ).toEqual({
+      paymentDate: "fund-payment:form.payment_date_required",
+      procedures: "fund-payment:form.procedure_refused",
+    });
+  });
+
   it("names no field for another refusal", () => {
     expect(paymentFieldErrorKeys({ code: "GroupLocked" })).toBeNull();
   });

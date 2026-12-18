@@ -158,14 +158,6 @@ impl ProcedureStatus {
         )
     }
 
-    /// FPM-330 — a wire of the application pays it: its group is locked.
-    pub fn locks_its_group(self) -> bool {
-        matches!(
-            self,
-            ProcedureStatus::FundPaid | ProcedureStatus::PartiallyFundPaid
-        )
-    }
-
     /// REF-257 — overpaid, or a refund: that refund is cancelled before its group
     /// changes.
     pub fn holds_its_group(self) -> bool {

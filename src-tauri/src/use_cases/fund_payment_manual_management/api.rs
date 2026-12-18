@@ -104,19 +104,16 @@ pub async fn update_fund_payment_group_with_procedures(
 #[specta::specta]
 pub async fn get_fund_payment_group_edit_data(
     group_id: String,
-    fund_id: String,
     orchestrator: State<'_, Arc<FundPaymentManualManagementOrchestrator>>,
 ) -> Result<FundPaymentGroupEditData, FundPaymentManualManagementError> {
     tracing::info!(
         target: BACKEND,
         group_id = %group_id,
-        fund_id = %fund_id,
         "Processing get fund payment group edit data request"
     );
 
-    let (current_procedures, available_procedures) = orchestrator
-        .get_group_edit_data(&group_id, &fund_id)
-        .await?;
+    let (current_procedures, available_procedures) =
+        orchestrator.get_group_edit_data(&group_id).await?;
 
     tracing::info!(
         target: BACKEND,

@@ -69,11 +69,11 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
 
   // Load edit data (classified server-side) when payment changes
   useEffect(() => {
-    if (!paymentId || !paymentFundId) return;
+    if (!paymentId) return;
     const load = async () => {
       setLoading(true);
       try {
-        const result = await getFundPaymentGroupEditData(paymentId, paymentFundId);
+        const result = await getFundPaymentGroupEditData(paymentId);
         if (result.success) {
           setPaymentDate(paymentInitialDate);
           setErrors({});
@@ -92,7 +92,7 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
     };
 
     load();
-  }, [paymentId, paymentFundId, paymentInitialDate, t]);
+  }, [paymentId, paymentInitialDate, t]);
 
   const toggleId = useCallback((id: string) => {
     setErrors((prev) => ({ ...prev, procedures: undefined }));

@@ -72,6 +72,12 @@ describe("useEditFundPaymentModal", () => {
     useCacheStore.setState({ patients: mockPatients, funds: [] });
   });
 
+  it("loads nothing without a payment", () => {
+    renderHook(() => useEditFundPaymentModal(null, vi.fn()));
+
+    expect(gateway.getFundPaymentGroupEditData).not.toHaveBeenCalled();
+  });
+
   it("initializes with payment date from group", () => {
     vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValue({
       success: true,
@@ -99,7 +105,7 @@ describe("useEditFundPaymentModal", () => {
 
     expect(result.current.listedProcedures).toHaveLength(1);
     expect(result.current.proceduresForModal).toHaveLength(1);
-    expect(gateway.getFundPaymentGroupEditData).toHaveBeenCalledWith("group-1", "fund-1");
+    expect(gateway.getFundPaymentGroupEditData).toHaveBeenCalledWith("group-1");
   });
 
   it("pre-selects all current procedures on load", async () => {

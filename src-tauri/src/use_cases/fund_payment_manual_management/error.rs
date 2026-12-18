@@ -13,9 +13,9 @@ use crate::context::procedure::ProcedureError;
 #[derive(Debug, Clone, Error, Serialize, Type)]
 #[serde(tag = "code")]
 pub enum FundPaymentManualManagementTask {
-    /// The group contains bank-reconciled procedures (`FundPaid` /
-    /// `PartiallyFundPaid`); it cannot be modified or deleted (R9).
-    #[error("The fund payment group contains bank-reconciled procedures")]
+    /// The group is bank-paid: it cannot be modified or deleted (FPM-330,
+    /// FPM-340).
+    #[error("The fund payment group is bank-reconciled")]
     GroupLocked,
 
     /// REF-257 — the group holds an overpaid procedure or a refund's: that refund

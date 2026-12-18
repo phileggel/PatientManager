@@ -21,7 +21,8 @@
     "fund_required": "La caisse est obligatoire",
     "payment_date_required": "La date de paiement est obligatoire",
     "payment_date_invalid": "Cette date n'existe pas.",
-    "procedures_required": "Veuillez sélectionner au moins un acte"
+    "procedures_required": "Veuillez sélectionner au moins un acte",
+    "procedure_refused": "Un acte choisi ne peut pas rejoindre ce paiement."
   },
   "list": {
     "title": "Paiements de caisse annoncés ({{count}})",

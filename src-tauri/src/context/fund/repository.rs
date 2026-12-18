@@ -338,14 +338,37 @@ impl SqliteFundPaymentRepository {
         .await
         .context("Failed to insert fund payment group")?;
 
-        for line in &group.lines {
+        Self::insert_lines_in(conn, &group.lines).await
+    }
+
+    /// A group's date and total, and its lines replaced by the group's, on a
+    /// connection the caller owns (ADR-003).
+    pub(crate) async fn update_group_in(
+        conn: &mut sqlx::SqliteConnection,
+        group: &FundPaymentGroup,
+    ) -> anyhow::Result<()> {
+        let payment_date = group.payment_date.format("%Y-%m-%d").to_string();
+        let written = sqlx::query!(
+            "UPDATE fund_payment_group SET payment_date = $1, total_amount = $2 WHERE id = $3",
+            payment_date,
+            group.total_amount,
+            group.id,
+        )
+        .execute(&mut *conn)
+        .await
+        .context("Failed to update fund payment group")?;
+        crate::shared::uow::ensure_row_reached(&written, "fund payment group", &group.id)?;
+        Self::delete_lines_in(conn, &group.id).await?;
+        Self::insert_lines_in(conn, &group.lines).await
+    }
+
+    async fn insert_lines_in(
+        conn: &mut sqlx::SqliteConnection,
+        lines: &[FundPaymentLine],
+    ) -> anyhow::Result<()> {
+        for line in lines {
             sqlx::query!(
-                r#"
-                    INSERT INTO fund_payment_line (
-                        id, fund_payment_group_id, procedure_id
-                    )
-                    VALUES ($1, $2, $3)
-                    "#,
+                "INSERT INTO fund_payment_line (id, fund_payment_group_id, procedure_id) VALUES ($1, $2, $3)",
                 line.id,
                 line.fund_payment_group_id,
                 line.procedure_id,
@@ -354,7 +377,6 @@ impl SqliteFundPaymentRepository {
             .await
             .context("Failed to insert fund payment line")?;
         }
-
         Ok(())
     }
 
@@ -445,50 +467,12 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
             "Creating fund payment group with lines (atomic)"
         );
 
-        // Start transaction for atomic group + lines persistence
         let mut tx = self
             .pool
             .begin()
             .await
             .context("Failed to begin transaction")?;
-
-        // Insert group
-        let origin_str = group_origin_to_str(group.origin);
-        sqlx::query!(
-            r#"
-            INSERT INTO fund_payment_group (
-                id, fund_id, payment_date, total_amount, status, origin
-            )
-            VALUES ($1, $2, $3, $4, 'ACTIVE', $5)
-            "#,
-            group.id,
-            group.fund_id,
-            group.payment_date,
-            group.total_amount,
-            origin_str,
-        )
-        .execute(&mut *tx)
-        .await
-        .context("Failed to insert fund payment group")?;
-
-        // Insert lines
-        for line in &group.lines {
-            sqlx::query!(
-                r#"
-                INSERT INTO fund_payment_line (
-                    id, fund_payment_group_id, procedure_id
-                )
-                VALUES ($1, $2, $3)
-                "#,
-                line.id,
-                line.fund_payment_group_id,
-                line.procedure_id,
-            )
-            .execute(&mut *tx)
-            .await
-            .context("Failed to insert fund payment line")?;
-        }
-
+        Self::insert_group_in(&mut tx, &group).await?;
         tx.commit().await.context("Failed to commit transaction")?;
 
         tracing::trace!(
@@ -499,38 +483,6 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
         );
 
         Ok(group)
-    }
-
-    async fn create_lines(
-        &self,
-        lines: Vec<FundPaymentLine>,
-    ) -> anyhow::Result<Vec<FundPaymentLine>> {
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .context("Failed to begin transaction")?;
-
-        for line in &lines {
-            sqlx::query!(
-                r#"
-                INSERT INTO fund_payment_line (
-                    id, fund_payment_group_id, procedure_id
-                )
-                VALUES ($1, $2, $3)
-                "#,
-                line.id,
-                line.fund_payment_group_id,
-                line.procedure_id,
-            )
-            .execute(&mut *tx)
-            .await
-            .context("Failed to insert fund payment line")?;
-        }
-
-        tx.commit().await.context("Failed to commit transaction")?;
-
-        Ok(lines)
     }
 
     async fn read_group(&self, id: &str) -> anyhow::Result<Option<FundPaymentGroup>> {
@@ -625,29 +577,6 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
         Ok(groups)
     }
 
-    async fn update_group(&self, group: FundPaymentGroup) -> anyhow::Result<FundPaymentGroup> {
-        tracing::trace!(target: BACKEND, group_id = %group.id, "Updating fund payment group in database");
-
-        let payment_date_str = group.payment_date.format("%Y-%m-%d").to_string();
-
-        sqlx::query!(
-            r#"
-            UPDATE fund_payment_group
-            SET payment_date = $1, total_amount = $2
-            WHERE id = $3
-            "#,
-            payment_date_str,
-            group.total_amount,
-            group.id,
-        )
-        .execute(&self.pool)
-        .await
-        .with_context(|| "Failed to update fund payment group")?;
-
-        tracing::trace!(target: BACKEND, group_id = %group.id, "Fund payment group updated successfully");
-        Ok(group)
-    }
-
     async fn update_group_status(
         &self,
         group_id: &str,
@@ -655,14 +584,6 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
     ) -> anyhow::Result<()> {
         let mut conn = self.pool.acquire().await?;
         Self::update_group_status_in(&mut conn, group_id, status).await
-    }
-
-    async fn delete_lines_by_group(&self, group_id: &str) -> anyhow::Result<()> {
-        Self::delete_lines_in(&mut *self.pool.acquire().await?, group_id).await
-    }
-
-    async fn delete_group(&self, group_id: &str) -> anyhow::Result<()> {
-        Self::delete_group_in(&mut *self.pool.acquire().await?, group_id).await
     }
 
     async fn exists_group(

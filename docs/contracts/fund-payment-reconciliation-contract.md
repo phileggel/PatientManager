@@ -66,13 +66,13 @@ Returns procedures with no fund payment in the given date range, none written of
 
 ---
 
-### `get_fund_payment_group_edit_data` — FPM R1, R6, R9
+### `get_fund_payment_group_edit_data` — FPM R1, R2, R6
 
-Returns both the procedures currently in the group (`Reconciliated` / `PartiallyReconciled`, removable) and the available procedures for the fund (`Created`, addable). Used to populate the two-section picker in the edit modal. Returns a locked-group error if the group has a `BankPayed` status (FPM R9).
+Returns both the procedures currently in the group (`Reconciliated` / `PartiallyReconciled`, removable) and the available procedures of the group's own fund (`Created`, addable, FPM-110). Used to populate the two-section picker in the edit modal.
 
-- **Args:** `group_id: String, fund_id: String`
+- **Args:** `group_id: String`
 - **Returns:** `FundPaymentGroupEditData`
-- **Errors:** `GroupNotFound`, `GroupLocked`
+- **Errors:** `PaymentGroupNotFound { fund_payment_group_id }`, `DatabaseError`
 
 ---
 
@@ -346,3 +346,4 @@ struct FundPaymentGroupEditData {
 - 2026-12-13 — #871: removed `reconcile_pdf_procedures`, `create_fund_payment_from_candidates` (with its error `NoValidCandidates`) and `generate_fund_reconciliation_report_pdf`, which nothing called; `export_and_open_fund_reconciliation_report_pdf` renders the report. Removed the types `FundPaymentCandidateValidation` and `FundPaymentValidationStatus`, which no command used; `parse_pdf_text` lists no error, as it answers none.
 - 2026-12-13 — #378: `create_fund_payment_with_auto_corrections` answers `ProcedureNotFound` for a candidate's or a `LinkProcedure`'s procedure that was deleted, which it answered as `DatabaseError`; no signature change.
 - 2026-12-18 — #925: records what #908 changed in the errors of `create_fund_payment_with_auto_corrections`: `ProcedureAlreadyLinked` and `FundResolutionFailed` removed, `NoValidCandidatesAfterCorrections` listed (it was already returned); no signature change.
+- 2026-12-19 — #548: `get_fund_payment_group_edit_data` takes no `fund_id`: it offers the group's own fund's procedures (FPM-110); its errors listed as sent: `PaymentGroupNotFound`, `DatabaseError` (it never sent `GroupNotFound` or `GroupLocked`).

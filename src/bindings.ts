@@ -434,9 +434,9 @@ async updateFundPaymentGroupWithProcedures(groupId: string, paymentDate: string,
  * - `current_procedures`: in the group (Reconciled / PartiallyReconciled)
  * - `available_procedures`: Created procedures for the same fund, not in the group
  */
-async getFundPaymentGroupEditData(groupId: string, fundId: string) : Promise<Result<FundPaymentGroupEditData, FundPaymentManualManagementError>> {
+async getFundPaymentGroupEditData(groupId: string) : Promise<Result<FundPaymentGroupEditData, FundPaymentManualManagementError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_fund_payment_group_edit_data", { groupId, fundId }) };
+    return { status: "ok", data: await TAURI_INVOKE("get_fund_payment_group_edit_data", { groupId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1951,7 +1951,8 @@ available_procedures: Procedure[] }
  */
 export type FundPaymentGroupInvalidReason = 
 /**
- * No fund, or a blank one (a creation only: an edit keeps its fund).
+ * No fund, a blank one or an unknown one (a creation only: an edit keeps
+ * its fund).
  */
 "FundMissing" | 
 /**
@@ -1965,7 +1966,12 @@ export type FundPaymentGroupInvalidReason =
 /**
  * No procedure selected.
  */
-"NothingSelected"
+"NothingSelected" | 
+/**
+ * A procedure the group cannot hold: unknown, not `Created`, of another fund
+ * or of none, or given twice (FPM-120).
+ */
+"ProcedureRefused"
 /**
  * Status of a fund payment group in the bank reconciliation lifecycle
  */
@@ -2006,8 +2012,8 @@ export type FundPaymentManualManagementError = FundError | ProcedureError | Fund
  */
 export type FundPaymentManualManagementTask = 
 /**
- * The group contains bank-reconciled procedures (`FundPaid` /
- * `PartiallyFundPaid`); it cannot be modified or deleted (R9).
+ * The group is bank-paid: it cannot be modified or deleted (FPM-330,
+ * FPM-340).
  */
 { code: "GroupLocked" } | 
 /**

@@ -178,10 +178,6 @@ fn make_payment_repo_ok() -> MockFundPaymentRepository {
             crate::context::fund::GroupOrigin::Payment,
         )))
     });
-    mock.expect_update_group().returning(Ok);
-    mock.expect_delete_lines_by_group().returning(|_| Ok(()));
-    mock.expect_create_lines().returning(Ok);
-    mock.expect_delete_group().returning(|_| Ok(()));
     mock.expect_exists_group().returning(|_, _, _| Ok(false));
     mock.expect_update_group_status().returning(|_, _| Ok(()));
     mock
@@ -213,13 +209,6 @@ async fn fund_payment_service_create_group_success() {
 }
 
 #[tokio::test]
-async fn fund_payment_service_delete_group_success() {
-    let service =
-        FundPaymentService::new(Arc::new(make_payment_repo_ok()), Arc::new(EventBus::new()));
-    assert!(service.delete_group("group-1".to_string()).await.is_ok());
-}
-
-#[tokio::test]
 async fn fund_payment_service_exists_group_returns_false() {
     let service =
         FundPaymentService::new(Arc::new(make_payment_repo_ok()), Arc::new(EventBus::new()));
@@ -228,32 +217,6 @@ async fn fund_payment_service_exists_group_returns_false() {
         .await
         .unwrap();
     assert!(!result);
-}
-
-#[tokio::test]
-async fn fund_payment_service_update_group_not_found_returns_error() {
-    let mut mock = MockFundPaymentRepository::new();
-    mock.expect_read_group().returning(|_| Ok(None));
-    let service = FundPaymentService::new(Arc::new(mock), Arc::new(EventBus::new()));
-    let result = service
-        .update_group("g1".to_string(), "2026-01-15".to_string(), vec![], 10000)
-        .await;
-    assert!(result.is_err());
-}
-
-#[tokio::test]
-async fn fund_payment_service_update_group_success() {
-    let service =
-        FundPaymentService::new(Arc::new(make_payment_repo_ok()), Arc::new(EventBus::new()));
-    let result = service
-        .update_group(
-            "group-1".to_string(),
-            "2026-01-20".to_string(),
-            vec!["p1".to_string()],
-            20000,
-        )
-        .await;
-    assert!(result.is_ok());
 }
 
 // --- FundService: uncovered paths ---
@@ -341,13 +304,6 @@ async fn create_fund_refuses_empty_fields_with_their_reasons() {
         result,
         Err(FundError::FundInvalid { reasons }) if reasons.len() == 1
     ));
-}
-
-#[tokio::test]
-async fn fund_payment_service_delete_lines_by_group_delegates() {
-    let service =
-        FundPaymentService::new(Arc::new(make_payment_repo_ok()), Arc::new(EventBus::new()));
-    assert!(service.delete_lines_by_group("group-1").await.is_ok());
 }
 
 #[tokio::test]

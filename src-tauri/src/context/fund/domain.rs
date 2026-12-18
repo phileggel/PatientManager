@@ -150,6 +150,16 @@ where
     serializer.serialize_str(&date.format("%Y-%m-%d").to_string())
 }
 
+/// What a fund payment form's reading learns from the stored data (FPM-120,
+/// FPM-200).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FormReadings {
+    /// The fund sent is not stored.
+    pub fund_unknown: bool,
+    /// A procedure the group cannot hold (FPM-120).
+    pub procedures_refused: bool,
+}
+
 impl FundPaymentGroup {
     /// Creates a new FundPaymentGroup with validation and generates ID; it
     /// builds one line per procedure itself (DEBT-057). New groups start as
@@ -264,15 +274,17 @@ impl FundPaymentGroup {
     }
 
     /// What a fund payment form sent, as the domain reads it (FPM-200,
-    /// FPM-300A): the payment date parsed, or every refused field at once.
-    /// The fund is judged only when the form sends one (`Some`): a creation.
+    /// FPM-300A, FPM-120): the payment date parsed, or every refused field at
+    /// once. The fund is judged only when the form sends one (`Some`): a
+    /// creation. `read` is what only the stored funds and procedures tell.
     pub fn read_form(
         fund_id: Option<&str>,
         payment_date: &str,
         selected_count: usize,
+        read: FormReadings,
     ) -> Result<NaiveDate, FundError> {
         let mut reasons = Vec::new();
-        if fund_id.is_some_and(|id| id.trim().is_empty()) {
+        if fund_id.is_some_and(|id| id.trim().is_empty()) || read.fund_unknown {
             reasons.push(FundPaymentGroupInvalidReason::FundMissing);
         }
         let date = payment_date.trim();
@@ -285,6 +297,9 @@ impl FundPaymentGroup {
         }
         if selected_count == 0 {
             reasons.push(FundPaymentGroupInvalidReason::NothingSelected);
+        }
+        if read.procedures_refused {
+            reasons.push(FundPaymentGroupInvalidReason::ProcedureRefused);
         }
         match parsed {
             Some(date) if reasons.is_empty() => Ok(date),
@@ -419,11 +434,6 @@ pub trait FundPaymentRepository: Send + Sync {
         total_amount: i64,
         procedure_ids: Vec<String>,
     ) -> anyhow::Result<FundPaymentGroup>;
-
-    async fn create_lines(
-        &self,
-        lines: Vec<FundPaymentLine>,
-    ) -> anyhow::Result<Vec<FundPaymentLine>>;
     async fn read_group(&self, id: &str) -> anyhow::Result<Option<FundPaymentGroup>>;
     /// The group holding this procedure's line, if any (REF-070).
     async fn find_group_id_by_procedure(
@@ -431,14 +441,11 @@ pub trait FundPaymentRepository: Send + Sync {
         procedure_id: &str,
     ) -> anyhow::Result<Option<String>>;
     async fn read_all_groups(&self) -> anyhow::Result<Vec<FundPaymentGroup>>;
-    async fn update_group(&self, group: FundPaymentGroup) -> anyhow::Result<FundPaymentGroup>;
     async fn update_group_status(
         &self,
         group_id: &str,
         status: FundPaymentGroupStatus,
     ) -> anyhow::Result<()>;
-    async fn delete_lines_by_group(&self, group_id: &str) -> anyhow::Result<()>;
-    async fn delete_group(&self, group_id: &str) -> anyhow::Result<()>;
     /// Check if a group with matching (fund_id, payment_date, total_amount) already exists
     async fn exists_group(
         &self,
