@@ -172,9 +172,6 @@ describe("buildCorrectionGroups — CreateProcedure variant (FPR-042)", () => {
     expect(row).toMatch(
       /^NOUVEAU Patient \| 9999999999999 \| 10\/04\/2025 \| CPAM 931 \| 25,00\s€$/,
     );
-    expect(row).toContain("CPAM 931");
-    expect(row).toContain("10");
-    expect(row).toContain("2025");
   });
 });
 

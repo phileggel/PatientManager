@@ -87,8 +87,13 @@ fn render_with_unreconciled_rows_includes_total_line() {
         },
         ..valid_request()
     };
-    let bytes = render(&req).expect("render with rows must succeed");
-    assert!(bytes.len() > 1024);
+    let text = emitted_text(&req);
+    for needle in ["Patient 0", "Patient 2", "Total", "37,02 €"] {
+        assert!(
+            text.iter().any(|s| s.contains(needle)),
+            "'{needle}' not drawn: {text:?}"
+        );
+    }
 }
 
 // ── FPR-022: multi-page document ─────────────────────────────────────────
@@ -147,8 +152,18 @@ fn render_with_correction_groups_succeeds() {
         ],
         ..valid_request()
     };
-    let bytes = render(&req).expect("render with correction groups must succeed");
-    assert!(bytes.len() > 1024);
+    let text = emitted_text(&req);
+    for needle in [
+        "Montants contestés",
+        "Bob Martin | 02/04/2026 | 90,00 € → 80,00 €",
+        "Corrections de montant",
+        "Claire Petit | 03/04/2026 | 50,00 € → 48,00 €",
+    ] {
+        assert!(
+            text.iter().any(|s| s == needle),
+            "'{needle}' not drawn: {text:?}"
+        );
+    }
 }
 
 // ── FPR-040: empty groups omit the section entirely ──────────────────────
@@ -478,10 +493,13 @@ fn test_595_section_3_follows_the_corrections_when_there_are_some() {
     };
     let pages = build_pages_for_test(&req).expect("build must succeed");
     let text: Vec<String> = collect_text_ops(&pages).into_iter().flatten().collect();
-    let at = |needle: &str| text.iter().position(|s| s == needle);
+    let at = |needle: &str| {
+        text.iter()
+            .position(|s| s == needle)
+            .unwrap_or_else(|| panic!("'{needle}' not drawn: {text:?}"))
+    };
 
     assert!(at("CORRROWMARK") < at("LEFTOUTHEADMARK"), "{text:?}");
-    assert!(at("LEFTOUTHEADMARK").is_some());
 }
 
 #[test]
