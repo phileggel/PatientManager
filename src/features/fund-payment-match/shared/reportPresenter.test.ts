@@ -1,8 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AutoCorrection, ReconciliationMatch } from "@/bindings";
+
+vi.mock("@/infra/logger", () => ({
+  logger: { info: vi.fn(), error: vi.fn(), debug: vi.fn(), warn: vi.fn() },
+}));
+
+import { logger } from "@/infra/logger";
 import { NO_SOURCES, takenBackIssue, takenBackLine } from "./__fixtures__/refundSources";
+import { mockUnreconciledProcedures } from "./__fixtures__/reportFixtures";
 import type { CorrectionGroupsInput } from "./reportPresenter";
-import { buildCorrectionGroups } from "./reportPresenter";
+import { buildCorrectionGroups, buildUnreconciledSection } from "./reportPresenter";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -93,9 +104,45 @@ describe("buildCorrectionGroups — DisputeAmount variant (FPR-042)", () => {
     const row = groups[0]!.rows[0]!;
     // Row must contain patient name, procedure date, and both amounts
     expect(row).toContain("DUPONT Jean");
-    // Date formatted via Intl.DateTimeFormat — assert day + year tokens
-    expect(row).toContain("15");
-    expect(row).toContain("2025");
+    expect(row).toContain("15/04/2025");
+    // Billed, then paid (FPR-042)
+    expect(row).toMatch(/50,00\s€ → 45,00\s€/);
+  });
+
+  it("a correction whose procedure is in no match is logged, its row drawn blank", () => {
+    const corrections = new Map<string, AutoCorrection>([
+      ["DisputeAmount-gone", { DisputeAmount: { procedure_id: "gone", paid_amount: 45000 } }],
+    ]);
+
+    buildCorrectionGroups(makeInput(corrections, []));
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining("no match"),
+      expect.objectContaining({ procedure_id: "gone" }),
+    );
+  });
+
+  it("a linked procedure whose line is not in the matches is logged, its patient left blank", () => {
+    const corrections = new Map<string, AutoCorrection>([
+      [
+        "LinkProcedure-gone",
+        {
+          LinkProcedure: {
+            procedure_id: "gone",
+            pdf_ssn: "5555555555555",
+            pdf_fund_label: "CPAM 931",
+            payment_date: "2025-05-02",
+          },
+        },
+      ],
+    ]);
+
+    buildCorrectionGroups(makeInput(corrections, []));
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining("no line"),
+      expect.objectContaining({ procedure_id: "gone" }),
+    );
   });
 });
 
@@ -122,8 +169,9 @@ describe("buildCorrectionGroups — CreateProcedure variant (FPR-042)", () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]?.rows).toHaveLength(1);
     const row = groups[0]!.rows[0]!;
-    expect(row).toContain("NOUVEAU Patient");
-    expect(row).toContain("9999999999999");
+    expect(row).toMatch(
+      /^NOUVEAU Patient \| 9999999999999 \| 10\/04\/2025 \| CPAM 931 \| 25,00\s€$/,
+    );
     expect(row).toContain("CPAM 931");
     expect(row).toContain("10");
     expect(row).toContain("2025");
@@ -221,9 +269,7 @@ describe("buildCorrectionGroups — AmountMismatch variant (FPR-042)", () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]?.rows).toHaveLength(1);
     const row = groups[0]!.rows[0]!;
-    expect(row).toContain("PATIENT B");
-    expect(row).toContain("02");
-    expect(row).toContain("2025");
+    expect(row).toMatch(/^PATIENT B \| 02\/04\/2025 \| 40,00\s€ → 30,00\s€$/);
   });
 });
 
@@ -277,11 +323,7 @@ describe("buildCorrectionGroups — DateMismatch variant (FPR-042)", () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]?.rows).toHaveLength(1);
     const row = groups[0]!.rows[0]!;
-    expect(row).toContain("PATIENT D");
-    // Both original (3 Apr) and corrected (4 Apr) dates should appear
-    expect(row).toContain("03");
-    expect(row).toContain("04");
-    expect(row).toContain("2025");
+    expect(row).toBe("PATIENT D | 03/04/2025 → 04/04/2025");
   });
 });
 
@@ -414,5 +456,44 @@ describe("buildCorrectionGroups — within-group date sort ascending (FPR-041)",
     // Earliest date must come first
     expect(rows[0]).toContain("PATIENT EARLY");
     expect(rows[1]).toContain("PATIENT LATE");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Section 1 — unreconciled procedures (FPR-031, FPR-032, FPR-033)
+// ---------------------------------------------------------------------------
+
+describe("buildUnreconciledSection", () => {
+  const t = (key: string) => key;
+
+  it("formats each row's cells in the locale (FPR-031)", () => {
+    const section = buildUnreconciledSection(mockUnreconciledProcedures.slice(0, 1), "fr", t);
+
+    expect(section.type).toBe("Rows");
+    if (section.type !== "Rows") throw new Error("expected rows");
+    expect(section.data.rows).toEqual([
+      {
+        date: "05/04/2026",
+        patient: "DUPONT Jean",
+        ssn: "1234567890123",
+        amount: expect.stringMatching(/^85,00\s€$/),
+      },
+    ]);
+  });
+
+  it("sums the billed amounts into the total (FPR-033)", () => {
+    const section = buildUnreconciledSection(mockUnreconciledProcedures, "fr", t);
+
+    if (section.type !== "Rows") throw new Error("expected rows");
+    expect(section.data.total_label).toBe("print.section1.total");
+    // 85,00 + 60,00 + 110,00
+    expect(section.data.total_value).toMatch(/^255,00\s€$/);
+  });
+
+  it("sends the heading and the reassurance message when nothing is left (FPR-032)", () => {
+    expect(buildUnreconciledSection([], "fr", t)).toEqual({
+      type: "Empty",
+      data: { heading: "print.section1.heading", empty_message: "print.section1.empty" },
+    });
   });
 });
