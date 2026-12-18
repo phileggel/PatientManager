@@ -21,7 +21,8 @@
     "fund_required": "Fund is required",
     "payment_date_required": "Payment date is required",
     "payment_date_invalid": "This date does not exist.",
-    "procedures_required": "Please select at least one procedure"
+    "procedures_required": "Please select at least one procedure",
+    "procedure_refused": "A chosen procedure cannot join this payment."
   },
   "list": {
     "title": "Announced Fund Payments ({{count}})",

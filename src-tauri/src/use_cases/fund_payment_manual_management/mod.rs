@@ -13,7 +13,13 @@
 #[cfg(feature = "app")]
 pub mod api;
 pub mod error;
+mod holding;
 pub mod orchestrator;
+mod sqlx_uow;
+mod uow;
 
 pub use error::{FundPaymentManualManagementError, FundPaymentManualManagementTask};
 pub use orchestrator::{FundPaymentGroupEdit, FundPaymentManualManagementOrchestrator};
+pub use uow::{
+    ManualFundPaymentOperation, ManualFundPaymentTransactionManager, ManualFundPaymentUnitOfWork,
+};

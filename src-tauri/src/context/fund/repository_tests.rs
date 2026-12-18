@@ -190,12 +190,18 @@ async fn read_all_groups_returns_all_active() {
     assert_eq!(payment_repo.read_all_groups().await.unwrap().len(), 2);
 }
 
+/// #548 — an edit writes the date and total and replaces the lines.
 #[tokio::test]
-async fn update_group_persists_changes() {
+async fn update_group_in_writes_the_date_the_total_and_the_lines() {
     let (fund_repo, payment_repo) = setup_payment_repos().await;
     let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
     let group = payment_repo
-        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .create_group(
+            fund.id.clone(),
+            "2026-01-15".to_string(),
+            10000,
+            vec!["p1".to_string()],
+        )
         .await
         .unwrap();
 
@@ -204,13 +210,35 @@ async fn update_group_persists_changes() {
         fund.id.clone(),
         "2026-01-20".to_string(),
         20000,
-        vec![],
+        vec!["p2".to_string(), "p3".to_string()],
     )
     .unwrap();
-    payment_repo.update_group(updated).await.unwrap();
+    let mut conn = payment_repo.pool.acquire().await.unwrap();
+    SqliteFundPaymentRepository::update_group_in(&mut conn, &updated)
+        .await
+        .unwrap();
+    drop(conn);
 
     let read = payment_repo.read_group(&group.id).await.unwrap().unwrap();
     assert_eq!(read.total_amount, 20000);
+    assert_eq!(read.payment_date.to_string(), "2026-01-20");
+    let mut lines: Vec<String> = read.lines.into_iter().map(|l| l.procedure_id).collect();
+    lines.sort();
+    assert_eq!(lines, ["p2", "p3"]);
+}
+
+/// #548 — an edit of a group that is gone is refused, not ignored.
+#[tokio::test]
+async fn update_group_in_refuses_a_group_that_is_gone() {
+    let (_, payment_repo) = setup_payment_repos().await;
+    let gone = FundPaymentGroup::new("f".to_string(), "2026-01-20".to_string(), 1, vec![]).unwrap();
+    let mut conn = payment_repo.pool.acquire().await.unwrap();
+
+    assert!(
+        SqliteFundPaymentRepository::update_group_in(&mut conn, &gone)
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -241,7 +269,11 @@ async fn test_586_delete_group_really_deletes_it() {
         .await
         .unwrap();
 
-    payment_repo.delete_group(&group.id).await.unwrap();
+    let mut conn = payment_repo.pool.acquire().await.unwrap();
+    SqliteFundPaymentRepository::delete_group_in(&mut conn, &group.id)
+        .await
+        .unwrap();
+    drop(conn);
     assert!(payment_repo.read_group(&group.id).await.unwrap().is_none());
     assert!(payment_repo.read_all_groups().await.unwrap().is_empty());
     let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fund_payment_group WHERE id = ?")
@@ -350,35 +382,17 @@ async fn ref_070_a_procedure_finds_its_group_until_its_line_is_gone() {
     let other = payment_repo.find_group_id_by_procedure("proc-2").await;
     assert_eq!(other.unwrap(), None);
 
-    payment_repo.delete_lines_by_group(&group.id).await.unwrap();
+    let mut conn = payment_repo.pool.acquire().await.unwrap();
+    SqliteFundPaymentRepository::delete_lines_in(&mut conn, &group.id)
+        .await
+        .unwrap();
+    drop(conn);
     let gone = payment_repo.find_group_id_by_procedure("proc-1").await;
     assert_eq!(gone.unwrap(), None);
 }
 
 #[tokio::test]
-async fn create_lines_inserts_and_returns() {
-    let (fund_repo, payment_repo) = setup_payment_repos().await;
-    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
-    let group = payment_repo
-        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
-        .await
-        .unwrap();
-
-    let new_lines = vec![FundPaymentLine::new(group.id.clone(), "proc-99".to_string()).unwrap()];
-    let created = payment_repo.create_lines(new_lines).await.unwrap();
-    assert_eq!(created.len(), 1);
-
-    let lines = payment_repo
-        .read_group(&group.id)
-        .await
-        .unwrap()
-        .unwrap()
-        .lines;
-    assert_eq!(lines.len(), 1);
-}
-
-#[tokio::test]
-async fn delete_lines_by_group_removes_all_lines() {
+async fn delete_lines_in_removes_all_lines() {
     let (fund_repo, payment_repo) = setup_payment_repos().await;
     let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
     let group = payment_repo
@@ -391,7 +405,11 @@ async fn delete_lines_by_group_removes_all_lines() {
         .await
         .unwrap();
 
-    payment_repo.delete_lines_by_group(&group.id).await.unwrap();
+    let mut conn = payment_repo.pool.acquire().await.unwrap();
+    SqliteFundPaymentRepository::delete_lines_in(&mut conn, &group.id)
+        .await
+        .unwrap();
+    drop(conn);
 
     let lines = payment_repo
         .read_group(&group.id)

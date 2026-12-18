@@ -87,7 +87,8 @@ pub enum FundInvalidReason {
 /// FPM-300A); at most one of `DateMissing` / `DateInvalid`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
 pub enum FundPaymentGroupInvalidReason {
-    /// No fund, or a blank one (a creation only: an edit keeps its fund).
+    /// No fund, a blank one or an unknown one (a creation only: an edit keeps
+    /// its fund).
     FundMissing,
     /// No payment date, or a blank one.
     DateMissing,
@@ -95,6 +96,9 @@ pub enum FundPaymentGroupInvalidReason {
     DateInvalid,
     /// No procedure selected.
     NothingSelected,
+    /// A procedure the group cannot hold: unknown, not `Created`, of another fund
+    /// or of none, or given twice (FPM-120).
+    ProcedureRefused,
 }
 
 #[cfg(test)]

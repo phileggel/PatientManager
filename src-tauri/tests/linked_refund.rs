@@ -70,10 +70,10 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
 
     let bus = Arc::new(EventBus::new());
     let transactions = Arc::new(SqlxTransactionManager::new(pool.clone()));
-    let funds = FundService::new(
+    let funds = Arc::new(FundService::new(
         Arc::new(SqliteFundRepository::new(pool.clone())),
         bus.clone(),
-    );
+    ));
     let fund_payments = Arc::new(FundPaymentService::new(
         Arc::new(SqliteFundPaymentRepository::new(pool.clone())),
         bus.clone(),
@@ -128,8 +128,9 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
         ),
         payments: FundPaymentManualManagementOrchestrator::new(
             procedures.clone(),
+            funds.clone(),
             fund_payments.clone(),
-            bus.clone(),
+            transactions.clone(),
         ),
         wires: BankManualMatchOrchestrator::new(
             entries,

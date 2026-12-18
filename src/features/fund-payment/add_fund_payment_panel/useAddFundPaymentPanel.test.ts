@@ -193,22 +193,28 @@ describe("useAddFundPaymentPanel", () => {
     expect(result.current.isModalOpen).toBe(false);
   });
 
-  it("empties the chosen procedures when the fund changes (#867)", async () => {
+  it("FPM-S1: a change of fund, even back to none, empties the chosen procedures", async () => {
     mockCreate.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
     const { result } = renderHook(() => useAddFundPaymentPanel());
     act(() => {
       result.current.setSelectedFundId("f1");
       result.current.setPaymentDate("2026-01-15");
     });
-    act(() =>
-      result.current.handleConfirmSelection([makeProcedure({ id: "p-of-f1", fund_id: "f1" })]),
-    );
+    const chooseTwo = () =>
+      result.current.handleConfirmSelection([
+        makeProcedure({ id: "a-of-f1", fund_id: "f1" }),
+        makeProcedure({ id: "b-of-f1", fund_id: "f1" }),
+      ]);
+    act(chooseTwo);
 
-    act(() => result.current.setSelectedFundId(""));
     act(() => result.current.setSelectedFundId("f1"));
-    expect(result.current.selectedProcedureIds).toEqual(["p-of-f1"]);
+    expect(result.current.hasSelection).toBe(true);
 
     act(() => result.current.setSelectedFundId(""));
+    expect(result.current.hasSelection).toBe(false);
+
+    act(() => result.current.setSelectedFundId("f1"));
+    act(chooseTwo);
     act(() => result.current.setSelectedFundId("f2"));
     expect(result.current.hasSelection).toBe(false);
     await act(async () => {

@@ -119,10 +119,9 @@ export async function updatePaymentGroupWithProcedures(
 
 export async function getFundPaymentGroupEditData(
   groupId: string,
-  fundId: string,
 ): Promise<ServiceResult<FundPaymentGroupEditData, FundPaymentManualManagementError>> {
-  logger.debug("Fetching fund payment group edit data", { groupId, fundId });
-  const result = await commands.getFundPaymentGroupEditData(groupId, fundId);
+  logger.debug("Fetching fund payment group edit data", { groupId });
+  const result = await commands.getFundPaymentGroupEditData(groupId);
 
   if (result.status === "ok") {
     logger.info("Fund payment group edit data fetched", {

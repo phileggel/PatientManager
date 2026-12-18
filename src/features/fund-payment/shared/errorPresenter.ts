@@ -81,6 +81,7 @@ const FIELD_KEYS: Record<FundPaymentGroupInvalidReason, [PaymentField, string]> 
   DateMissing: ["paymentDate", "fund-payment:form.payment_date_required"],
   DateInvalid: ["paymentDate", "fund-payment:form.payment_date_invalid"],
   NothingSelected: ["procedures", "fund-payment:form.procedures_required"],
+  ProcedureRefused: ["procedures", "fund-payment:form.procedure_refused"],
 };
 
 /**

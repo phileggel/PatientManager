@@ -267,8 +267,9 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     let fund_payment_manual_management_orchestrator =
         Arc::new(FundPaymentManualManagementOrchestrator::new(
             context_procedure_service.clone(),
+            fund_service.clone(),
             fund_payment_service.clone(),
-            event_bus.clone(),
+            Arc::new(SqlxTransactionManager::new(db.get_pool().clone())),
         ));
     tracing::info!(target: BACKEND, "Fund payment manual-management orchestrator created");
 

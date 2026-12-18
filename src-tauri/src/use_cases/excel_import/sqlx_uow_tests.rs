@@ -9,8 +9,7 @@ use crate::context::bank::{
     SqliteBankEntryRepository,
 };
 use crate::context::fund::{
-    FundPaymentRepository, FundPaymentService, FundService, SqliteFundPaymentRepository,
-    SqliteFundRepository,
+    FundPaymentService, FundService, SqliteFundPaymentRepository, SqliteFundRepository,
 };
 use crate::context::patient::{PatientService, SqlitePatientRepository};
 use crate::context::procedure::{
@@ -380,13 +379,11 @@ async fn deleted_fund_payment_on(pool: &SqlitePool, procedure_id: &str) {
             .execute(pool)
             .await
             .expect("seed the line");
-    let payments = SqliteFundPaymentRepository::new(pool.clone());
-    payments
-        .delete_lines_by_group("deleted-group")
+    let mut conn = pool.acquire().await.expect("a connection");
+    SqliteFundPaymentRepository::delete_lines_in(&mut conn, "deleted-group")
         .await
         .expect("delete the lines");
-    payments
-        .delete_group("deleted-group")
+    SqliteFundPaymentRepository::delete_group_in(&mut conn, "deleted-group")
         .await
         .expect("delete the group");
 }

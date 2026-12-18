@@ -28,10 +28,13 @@ use patient_manager_app::{
             SqliteProcedureRepository, SqliteProcedureTypeRepository,
         },
     },
-    shared::event_bus::{EventBus, FundPaymentGroupUpdated, ProcedureUpdated},
+    shared::{
+        event_bus::{EventBus, FundPaymentGroupUpdated, ProcedureUpdated},
+        uow::SqlxTransactionManager,
+    },
     use_cases::fund_payment_manual_management::{
         FundPaymentGroupEdit, FundPaymentManualManagementError,
-        FundPaymentManualManagementOrchestrator,
+        FundPaymentManualManagementOrchestrator, FundPaymentManualManagementTask,
     },
 };
 use sqlx::sqlite::SqlitePoolOptions;
@@ -47,6 +50,7 @@ struct Ctx {
     fund_payment_service: Arc<FundPaymentService>,
     patient_id: String,
     fund_id: String,
+    other_fund_id: String,
     proc_type_id: String,
     pool: SqlitePool,
     bus: Arc<EventBus>,
@@ -82,8 +86,9 @@ async fn build_ctx() -> Ctx {
 
     let orchestrator = Arc::new(FundPaymentManualManagementOrchestrator::new(
         procedure_service.clone(),
+        fund_service.clone(),
         fund_payment_service.clone(),
-        bus.clone(),
+        Arc::new(SqlxTransactionManager::new(pool.clone())),
     ));
 
     let patient = patient_service
@@ -97,6 +102,10 @@ async fn build_ctx() -> Ctx {
         .create_fund("93".to_string(), "CPAM n° 93".to_string())
         .await
         .expect("seed fund");
+    let other_fund = fund_service
+        .create_fund("75".to_string(), "CPAM n° 75".to_string())
+        .await
+        .expect("seed other fund");
     let pt = procedure_type_service
         .add_procedure_type("Consultation".to_string(), 100_000, None)
         .await
@@ -108,6 +117,7 @@ async fn build_ctx() -> Ctx {
         fund_payment_service,
         patient_id: patient.id,
         fund_id: fund.id,
+        other_fund_id: other_fund.id,
         proc_type_id: pt.id,
         pool,
         bus,
@@ -115,10 +125,20 @@ async fn build_ctx() -> Ctx {
 }
 
 async fn create_procedure(ctx: &Ctx, amount: i64, status: ProcedureStatus) -> String {
+    procedure_of(ctx, Some(ctx.fund_id.clone()), amount, status).await
+}
+
+/// A procedure of this fund, or of none, on 2026-01-15.
+async fn procedure_of(
+    ctx: &Ctx,
+    fund_id: Option<String>,
+    amount: i64,
+    status: ProcedureStatus,
+) -> String {
     ctx.procedure_service
         .create_procedure(
             ctx.patient_id.clone(),
-            Some(ctx.fund_id.clone()),
+            fund_id,
             ctx.proc_type_id.clone(),
             chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
             amount,
@@ -138,11 +158,20 @@ async fn create_procedure(ctx: &Ctx, amount: i64, status: ProcedureStatus) -> St
 /// production driver is the bank-match feature, which is out of scope for
 /// these tests.
 async fn mark_procedure_fund_payed(pool: &SqlitePool, proc_id: &str) {
-    sqlx::query(r#"UPDATE "procedure" SET payment_status = 'FUND_PAYED' WHERE id = ?"#)
+    set_status(pool, proc_id, "FUND_PAYED").await;
+    sqlx::query("UPDATE fund_payment_group SET status = 'BANK_PAYED'")
+        .execute(pool)
+        .await
+        .expect("mark BANK_PAYED");
+}
+
+async fn set_status(pool: &SqlitePool, proc_id: &str, status: &str) {
+    sqlx::query(r#"UPDATE "procedure" SET payment_status = ? WHERE id = ?"#)
+        .bind(status)
         .bind(proc_id)
         .execute(pool)
         .await
-        .expect("mark FUND_PAYED");
+        .expect("set status");
 }
 
 // ---------------------------------------------------------------------------
@@ -231,10 +260,10 @@ async fn fpm_200b_an_empty_creation_is_refused_for_every_field_at_once() -> anyh
     Ok(())
 }
 
-/// FPM-200a, FPM-200c — A fund set back to none, or a date cleared, is refused
-/// alone under its field; the rest of the form is kept, nothing is created.
+/// FPM-200 — A fund set back to none, or a date cleared, is refused alone under
+/// its field; nothing is created.
 #[tokio::test]
-async fn fpm_200a_200c_a_missing_fund_or_date_is_refused_alone() -> anyhow::Result<()> {
+async fn fpm_200_a_missing_fund_or_date_is_refused_alone() -> anyhow::Result<()> {
     let ctx = build_ctx().await;
     let proc_id = create_procedure(&ctx, 60_000, ProcedureStatus::Created).await;
 
@@ -752,10 +781,7 @@ async fn manual_edit_data_returns_current_and_available_for_fund() -> anyhow::Re
         )
         .await?;
 
-    let (current, available) = ctx
-        .orchestrator
-        .get_group_edit_data(&group.id, &ctx.fund_id)
-        .await?;
+    let (current, available) = ctx.orchestrator.get_group_edit_data(&group.id).await?;
 
     assert_eq!(current.len(), 1);
     assert_eq!(current[0].id, proc_in_group);
@@ -804,5 +830,327 @@ async fn ref_240_manual_delete_of_a_refund_group_is_refused() -> anyhow::Result<
         .read_group(&group.id)
         .await?
         .is_some());
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// FPM-120, FPM-121, FPM-122 — what a group may hold (#548)
+// ---------------------------------------------------------------------------
+
+fn procedure_refused() -> Vec<FundPaymentGroupInvalidReason> {
+    vec![FundPaymentGroupInvalidReason::ProcedureRefused]
+}
+
+async fn status_of(ctx: &Ctx, id: &str) -> anyhow::Result<ProcedureStatus> {
+    let read = ctx
+        .procedure_service
+        .read_procedures_by_ids(vec![id.to_string()])
+        .await?;
+    Ok(read[0].payment_status)
+}
+
+/// FPM-120 — A creation is refused for an unknown procedure, one not `Created`,
+/// one of another fund or of none, and one given twice; nothing is written.
+#[tokio::test]
+async fn fpm_120_a_creation_refuses_a_procedure_it_cannot_hold() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let good = create_procedure(&ctx, 60_000, ProcedureStatus::Created).await;
+    let reconciled = create_procedure(&ctx, 60_000, ProcedureStatus::Reconciled).await;
+    let other_fund = procedure_of(
+        &ctx,
+        Some(ctx.other_fund_id.clone()),
+        60_000,
+        ProcedureStatus::Created,
+    )
+    .await;
+    let no_fund = procedure_of(&ctx, None, 60_000, ProcedureStatus::Created).await;
+
+    for (case, extra) in [
+        ("unknown", "gone".to_string()),
+        ("not Created", reconciled),
+        ("another fund's", other_fund),
+        ("no fund's", no_fund),
+        ("given twice", good.clone()),
+    ] {
+        let answer = ctx
+            .orchestrator
+            .create_group(
+                ctx.fund_id.clone(),
+                "2026-01-20".to_string(),
+                vec![good.clone(), extra],
+            )
+            .await;
+        assert_eq!(refused(answer), procedure_refused(), "{case}");
+    }
+    assert!(ctx.fund_payment_service.read_all_groups().await?.is_empty());
+    assert_eq!(status_of(&ctx, &good).await?, ProcedureStatus::Created);
+    Ok(())
+}
+
+/// FPM-120 — The procedures' refusal comes in the same answer as the form's.
+#[tokio::test]
+async fn fpm_120_the_procedures_are_refused_with_the_date() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+
+    let answer = ctx
+        .orchestrator
+        .create_group(ctx.fund_id.clone(), String::new(), vec!["gone".to_string()])
+        .await;
+
+    assert_eq!(
+        refused(answer),
+        vec![
+            FundPaymentGroupInvalidReason::DateMissing,
+            FundPaymentGroupInvalidReason::ProcedureRefused,
+        ]
+    );
+    Ok(())
+}
+
+/// FPM-120 — An edit is refused for a procedure it adds that the group cannot
+/// hold, and for a kept one given twice; the group and its procedures stay.
+#[tokio::test]
+async fn fpm_120_an_edit_refuses_a_procedure_it_cannot_hold() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, proc_a, proc_b) = seeded_group(&ctx).await?;
+    let reconciled = create_procedure(&ctx, 60_000, ProcedureStatus::Reconciled).await;
+    let other_fund = procedure_of(
+        &ctx,
+        Some(ctx.other_fund_id.clone()),
+        60_000,
+        ProcedureStatus::Created,
+    )
+    .await;
+
+    let no_fund = procedure_of(&ctx, None, 60_000, ProcedureStatus::Created).await;
+
+    for (case, extra) in [
+        ("unknown", "gone".to_string()),
+        ("not Created", reconciled),
+        ("another fund's", other_fund),
+        ("of no fund", no_fund),
+        ("kept twice", proc_a.clone()),
+    ] {
+        let answer = ctx
+            .orchestrator
+            .update_group(
+                group.id.clone(),
+                "2026-01-20".to_string(),
+                vec![proc_a.clone(), proc_b.clone(), extra],
+            )
+            .await;
+        assert_eq!(refused(answer), procedure_refused(), "{case}");
+    }
+    let stored = ctx
+        .fund_payment_service
+        .read_group(&group.id)
+        .await?
+        .expect("kept");
+    assert_eq!(stored.payment_date, group.payment_date);
+    assert_eq!(stored.lines.len(), 2);
+    Ok(())
+}
+
+/// FPM-121, FPM-200 — An unknown fund is refused as missing, and the
+/// procedures' fund is not judged against it; an unknown procedure still is.
+#[tokio::test]
+async fn fpm_121_with_no_fund_to_compare_the_procedures_fund_is_not_judged() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let good = create_procedure(&ctx, 60_000, ProcedureStatus::Created).await;
+
+    let unknown_fund = ctx
+        .orchestrator
+        .create_group(
+            "no-such-fund".to_string(),
+            "2026-01-20".to_string(),
+            vec![good],
+        )
+        .await;
+    let and_unknown_procedure = ctx
+        .orchestrator
+        .create_group(
+            String::new(),
+            "2026-01-20".to_string(),
+            vec!["gone".to_string()],
+        )
+        .await;
+
+    assert_eq!(
+        refused(unknown_fund),
+        vec![FundPaymentGroupInvalidReason::FundMissing]
+    );
+    assert_eq!(
+        refused(and_unknown_procedure),
+        vec![
+            FundPaymentGroupInvalidReason::FundMissing,
+            FundPaymentGroupInvalidReason::ProcedureRefused,
+        ]
+    );
+    Ok(())
+}
+
+/// FPM-122 — A procedure dated after the group's payment date is not refused.
+#[tokio::test]
+async fn fpm_122_a_procedure_after_the_payment_date_is_accepted() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let proc_id = create_procedure(&ctx, 60_000, ProcedureStatus::Created).await;
+
+    let group = ctx
+        .orchestrator
+        .create_group(
+            ctx.fund_id.clone(),
+            "2026-01-10".to_string(),
+            vec![proc_id.clone()],
+        )
+        .await?;
+    assert_eq!(group.lines.len(), 1);
+
+    let added = create_procedure(&ctx, 30_000, ProcedureStatus::Created).await;
+    let edit = ctx
+        .orchestrator
+        .update_group(group.id, "2026-01-10".to_string(), vec![proc_id, added])
+        .await?;
+    assert!(matches!(edit, FundPaymentGroupEdit::Updated { ref group } if group.lines.len() == 2));
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// FPM-330, FPM-340 — the lock follows the group's status (#548, #620)
+// ---------------------------------------------------------------------------
+
+/// FPM-330 — A bank-paid group whose procedures are all overpaid is locked:
+/// neither edited nor deleted.
+#[tokio::test]
+async fn fpm_330_a_bank_paid_group_of_overpaid_procedures_is_locked() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, proc_a, proc_b) = seeded_group(&ctx).await?;
+    mark_procedure_fund_payed(&ctx.pool, &proc_a).await;
+    set_status(&ctx.pool, &proc_a, "OVERPAID").await;
+    set_status(&ctx.pool, &proc_b, "OVERPAID").await;
+
+    let edit = ctx
+        .orchestrator
+        .update_group(group.id.clone(), "2026-01-20".to_string(), vec![proc_a])
+        .await;
+    let delete = ctx.orchestrator.delete_group_with_cleanup(&group.id).await;
+
+    for answer in [edit.map(|_| ()), delete] {
+        assert!(
+            matches!(
+                answer,
+                Err(FundPaymentManualManagementError::Task(
+                    FundPaymentManualManagementTask::GroupLocked
+                ))
+            ),
+            "got: {answer:?}"
+        );
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// ADR-003 — each write is one unit of work (#548)
+// ---------------------------------------------------------------------------
+
+/// A trigger that makes the last write of a step fail.
+async fn fail_on(pool: &SqlitePool, when: &str) {
+    let sql = format!(
+        "CREATE TRIGGER fail_here {when} BEGIN SELECT RAISE(ABORT, 'refused by the test'); END"
+    );
+    sqlx::query(sqlx::AssertSqlSafe(sql))
+        .execute(pool)
+        .await
+        .expect("trigger");
+}
+
+/// ADR-003 — A creation whose group cannot be written leaves its procedures
+/// `Created`.
+#[tokio::test]
+async fn adr_003_a_creation_that_fails_writes_nothing() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let proc_id = create_procedure(&ctx, 60_000, ProcedureStatus::Created).await;
+    fail_on(&ctx.pool, "AFTER UPDATE ON \"procedure\"").await;
+
+    let answer = ctx
+        .orchestrator
+        .create_group(
+            ctx.fund_id.clone(),
+            "2026-01-20".to_string(),
+            vec![proc_id.clone()],
+        )
+        .await;
+
+    assert!(answer.is_err());
+    assert!(ctx.fund_payment_service.read_all_groups().await?.is_empty());
+    assert_eq!(status_of(&ctx, &proc_id).await?, ProcedureStatus::Created);
+    Ok(())
+}
+
+/// ADR-003 — An edit whose new lines cannot be written leaves the removed
+/// procedure in the group, `Reconciled`.
+#[tokio::test]
+async fn adr_003_an_edit_that_fails_writes_nothing() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, proc_a, proc_b) = seeded_group(&ctx).await?;
+    fail_on(&ctx.pool, "AFTER INSERT ON fund_payment_line").await;
+
+    let answer = ctx
+        .orchestrator
+        .update_group(group.id.clone(), "2026-01-15".to_string(), vec![proc_a])
+        .await;
+
+    assert!(answer.is_err());
+    assert_eq!(status_of(&ctx, &proc_b).await?, ProcedureStatus::Reconciled);
+    let stored = ctx
+        .fund_payment_service
+        .read_group(&group.id)
+        .await?
+        .expect("kept");
+    assert_eq!(stored.lines.len(), 2);
+    Ok(())
+}
+
+/// ADR-003 — A deletion whose group cannot be deleted leaves its procedures
+/// `Reconciled` and its lines in place.
+#[tokio::test]
+async fn adr_003_a_deletion_that_fails_writes_nothing() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, proc_a, _) = seeded_group(&ctx).await?;
+    fail_on(&ctx.pool, "BEFORE DELETE ON fund_payment_group").await;
+
+    let answer = ctx.orchestrator.delete_group_with_cleanup(&group.id).await;
+
+    assert!(answer.is_err());
+    assert_eq!(status_of(&ctx, &proc_a).await?, ProcedureStatus::Reconciled);
+    let stored = ctx
+        .fund_payment_service
+        .read_group(&group.id)
+        .await?
+        .expect("kept");
+    assert_eq!(stored.lines.len(), 2);
+    Ok(())
+}
+
+/// An unknown group is answered `PaymentGroupNotFound` by the edit data, the
+/// edit and the deletion, not a panic or a database error.
+#[tokio::test]
+async fn an_unknown_group_is_not_found() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let not_found = |e: FundPaymentManualManagementError| {
+        matches!(
+            e,
+            FundPaymentManualManagementError::Fund(FundError::PaymentGroupNotFound { .. })
+        )
+    };
+
+    let data = ctx.orchestrator.get_group_edit_data("gone").await;
+    assert!(data.is_err_and(not_found));
+    let edit = ctx
+        .orchestrator
+        .update_group("gone".into(), "2026-01-15".into(), vec!["p".into()])
+        .await;
+    assert!(edit.is_err_and(not_found));
+    let deletion = ctx.orchestrator.delete_group_with_cleanup("gone").await;
+    assert!(deletion.is_err_and(not_found));
     Ok(())
 }

@@ -125,8 +125,9 @@ async fn build_ctx_paid_as(status: &str) -> Ctx {
 
     let payments = FundPaymentManualManagementOrchestrator::new(
         procedure_service.clone(),
+        fund_service.clone(),
         fund_payment_service.clone(),
-        bus.clone(),
+        Arc::new(SqlxTransactionManager::new(pool.clone())),
     );
     let wires = BankManualMatchOrchestrator::new(
         bank_entry_service.clone(),

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE fund_payment_group SET payment_date = $1, total_amount = $2 WHERE id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "f6d1a512b991900c0620f100854d4ad64b31e656279c192e304e015292eb4b32"
+}

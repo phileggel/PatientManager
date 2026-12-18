@@ -542,16 +542,12 @@ mod tests {
         let mut mock = MockFundPaymentRepository::new();
         // create_group deliberately left unconfigured —
         // mockall panics on unexpected call, matching the previous unimplemented!().
-        mock.expect_create_lines().returning(Ok);
         let groups_for_read_one = groups.clone();
         mock.expect_read_group()
             .returning(move |id| Ok(groups_for_read_one.iter().find(|g| g.id == id).cloned()));
         mock.expect_read_all_groups()
             .returning(move || Ok(groups.clone()));
-        mock.expect_update_group().returning(Ok);
         mock.expect_update_group_status().returning(|_, _| Ok(()));
-        mock.expect_delete_lines_by_group().returning(|_| Ok(()));
-        mock.expect_delete_group().returning(|_| Ok(()));
         mock.expect_exists_group().returning(|_, _, _| Ok(false));
         mock
     }

@@ -119,7 +119,7 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
             BlockedMonthReader {
                 procedures: procedures.clone(),
                 patients: patients.clone(),
-                funds,
+                funds: funds.clone(),
                 payments: fund_payments.clone(),
                 bank_entries: entries.clone(),
                 bank_links: links.clone(),
@@ -138,8 +138,9 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
         ),
         payments: FundPaymentManualManagementOrchestrator::new(
             procedures.clone(),
+            funds.clone(),
             fund_payments.clone(),
-            bus,
+            writes.clone(),
         ),
         wires: BankManualMatchOrchestrator::new(
             entries,

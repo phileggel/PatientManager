@@ -221,104 +221,12 @@ impl FundPaymentService {
             })
     }
 
-    /// Update fund payment group
-    pub async fn update_group(
-        &self,
-        group_id: String,
-        payment_date: String,
-        procedure_ids: Vec<String>,
-        total_amount: i64,
-    ) -> Result<FundPaymentGroup, FundError> {
-        tracing::info!(
-            target: BACKEND,
-            group_id = %group_id,
-            payment_date = %payment_date,
-            count = procedure_ids.len(),
-            "Updating fund payment group"
-        );
-
-        // Update payment group
-        let stored = self
-            .repository
-            .read_group(&group_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, error = %e, "Failed to read fund payment group");
-                FundError::DatabaseError
-            })?
-            .ok_or_else(|| FundError::PaymentGroupNotFound {
-                fund_payment_group_id: group_id.clone(),
-            })?;
-
-        // TODO-019 — the edit goes through the aggregate, which builds the new lines.
-        let group = stored.edit(payment_date, procedure_ids, total_amount)?;
-        let new_lines = group.lines.clone();
-
-        let updated_group = self.repository.update_group(group).await.map_err(|e| {
-            tracing::error!(target: BACKEND, error = %e, "Failed to update fund payment group");
-            FundError::DatabaseError
-        })?;
-
-        // Delete old lines
-        self.repository
-            .delete_lines_by_group(&group_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, error = %e, "Failed to delete fund payment lines");
-                FundError::DatabaseError
-            })?;
-
-        if !new_lines.is_empty() {
-            self.repository.create_lines(new_lines).await.map_err(|e| {
-                tracing::error!(target: BACKEND, error = %e, "Failed to create fund payment lines");
-                FundError::DatabaseError
-            })?;
-        }
-
-        let _ = self
-            .event_bus
-            .publish::<crate::shared::event_bus::FundPaymentGroupUpdated>(
-                crate::shared::event_bus::FundPaymentGroupUpdated,
-            );
-
-        Ok(updated_group)
-    }
-
-    /// Delete fund payment lines by group ID
-    pub async fn delete_lines_by_group(&self, group_id: &str) -> Result<(), FundError> {
-        self.repository
-            .delete_lines_by_group(group_id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, error = %e, "Failed to delete fund payment lines");
-                FundError::DatabaseError
-            })
-    }
-
     /// Tell listeners a group changed, after a unit of work that wrote it
     /// committed (ADR-003). The bank flows set a group's status that way.
     pub fn notify_group_updated(&self) {
         let _ = self
             .event_bus
             .publish::<FundPaymentGroupUpdated>(FundPaymentGroupUpdated);
-    }
-
-    /// Delete fund payment group
-    pub async fn delete_group(&self, group_id: String) -> Result<(), FundError> {
-        tracing::info!(target: BACKEND, group_id = %group_id, "Deleting fund payment group");
-
-        self.repository.delete_group(&group_id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, error = %e, "Failed to delete fund payment group");
-            FundError::DatabaseError
-        })?;
-
-        let _ = self
-            .event_bus
-            .publish::<crate::shared::event_bus::FundPaymentGroupUpdated>(
-                crate::shared::event_bus::FundPaymentGroupUpdated,
-            );
-
-        Ok(())
     }
 }
 
