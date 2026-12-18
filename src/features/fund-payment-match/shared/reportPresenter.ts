@@ -7,16 +7,11 @@ import type {
   UnreconciledRow,
   UnreconciledSection,
 } from "@/bindings";
+import { logger } from "@/infra/logger";
 import { formatCurrency, formatShortDate } from "./formatters";
 
-// ────────────────────────────────────────────────────────────────────────────
-// FE-side report presenter (FPR-031 to FPR-042, ADR-006)
-//
-// Builds the `unreconciled` (Section 1) and `correction_groups` (Section 2)
-// fields carried in `ReportGenerationRequest`. The backend renders rows as
-// opaque strings — every per-variant column layout, currency value, and date
-// string is resolved here on the frontend.
-// ────────────────────────────────────────────────────────────────────────────
+// FE-side report presenter (FPR-031 to FPR-042, ADR-006): builds Section 1 and 2 of
+// `ReportGenerationRequest`; every column, currency and date string is resolved here.
 
 /**
  * Build the `fund_id` → display-label lookup used by FundMismatch row
@@ -86,6 +81,8 @@ function findMatchData(
       }
     }
   }
+  // #550 — the row is drawn blank: say so.
+  logger.warn("[report] a correction's procedure has no match", { procedure_id: procedureId });
   return null;
 }
 
@@ -101,6 +98,7 @@ function linkedLinePatient(
       m.data.pdf_line.ssn === ssn &&
       m.data.nearby_candidates.some((c) => c.procedure_id === procedureId),
   );
+  if (!match) logger.warn("[report] a linked procedure has no line", { procedure_id: procedureId });
   return match?.data.pdf_line.patient_name ?? "";
 }
 

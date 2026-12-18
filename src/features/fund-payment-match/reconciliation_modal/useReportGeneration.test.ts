@@ -7,7 +7,7 @@
  * Failures surface as an error toast (FPR-014).
  */
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AutoCorrection, ReconcileAndCandidatesResponse, ReportPdfError } from "@/bindings";
 import type { ServiceResult } from "@/types/api";
 import {
@@ -454,5 +454,74 @@ describe("useReportGeneration", () => {
 
     expect(mockExportAndOpen).not.toHaveBeenCalled();
     expect(mockToastShow).not.toHaveBeenCalled();
+  });
+});
+
+// ── FPR-020, FPR-021: the header and the amounts, by value, in each language ──
+
+describe("useReportGeneration — header and formats by locale (FPR-020, FPR-021)", () => {
+  // Pinned so the generation date is known (TE-7).
+  const NOW = new Date(2026, 4, 3, 9, 30);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(NOW);
+    mockExportAndOpen.mockResolvedValue({ success: true, data: "/tmp/report.pdf" });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    currentLang = "fr";
+  });
+
+  const sentRequest = async () => {
+    const { result } = renderHook(() => useReportGeneration(baseArgs));
+    await act(async () => {
+      await result.current.handleReport();
+    });
+    return mockExportAndOpen.mock.calls[0]![0];
+  };
+
+  it.each([
+    {
+      lang: "fr",
+      period: "01/04/2026 – 30/04/2026",
+      generated: new Intl.DateTimeFormat("fr", { dateStyle: "long", timeStyle: "short" }).format(
+        NOW,
+      ),
+    },
+    {
+      lang: "en",
+      period: "04/01/2026 – 04/30/2026",
+      generated: new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "short" }).format(
+        NOW,
+      ),
+    },
+  ])(
+    "header lines in $lang: period, generation date, file name",
+    async ({ lang, period, generated }) => {
+      currentLang = lang;
+
+      const request = await sentRequest();
+
+      expect(request.header_lines).toEqual([
+        `print.header.period : ${period}`,
+        `print.header.generated : ${generated}`,
+        `print.header.file_name : ${mockSourceFileName}`,
+      ]);
+    },
+  );
+
+  it.each([
+    { lang: "fr", amount: /^85,00\s€$/ },
+    { lang: "en", amount: /^€85\.00$/ },
+  ])("amounts are formatted in $lang", async ({ lang, amount }) => {
+    currentLang = lang;
+
+    const request = await sentRequest();
+
+    if (request.unreconciled.type !== "Rows") throw new Error("expected rows");
+    expect(request.unreconciled.data.rows[0]!.amount).toMatch(amount);
   });
 });
