@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
@@ -103,7 +103,7 @@ export function DbBackupModal({ isOpen, onClose }: DbBackupModalProps) {
           {/* Progress indicator — visible during export, import, and relaunch wait */}
           {isBusy && (
             <div className="flex items-center gap-3 py-1 text-m3-on-surface-variant">
-              <Loader2 size={16} className="animate-spin text-m3-primary shrink-0" />
+              <LoaderCircle size={16} className="animate-spin text-m3-primary shrink-0" />
               <span className="text-sm">{progressMessage}</span>
             </div>
           )}

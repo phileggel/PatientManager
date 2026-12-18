@@ -1,4 +1,4 @@
-import { Edit2, Trash2 } from "lucide-react";
+import { Pen, Trash } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmationDialog, IconButton, SortIcon } from "@/ui/components";
@@ -125,7 +125,7 @@ export function BankStatementLabelList({
                       size="sm"
                       shape="round"
                       aria-label={t("statement_label.edit_aria_label", { label: row.label })}
-                      icon={<Edit2 size={16} />}
+                      icon={<Pen size={16} />}
                       onClick={() => setEditing(row)}
                     />
                     <IconButton
@@ -134,7 +134,7 @@ export function BankStatementLabelList({
                       size="sm"
                       shape="round"
                       aria-label={t("statement_label.delete_aria_label", { label: row.label })}
-                      icon={<Trash2 size={16} />}
+                      icon={<Trash size={16} />}
                       onClick={() => setDeleting(row)}
                     />
                   </div>

@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "tonal" | "warning";
@@ -76,7 +76,10 @@ export function Button({
       {...props}
     >
       {loading ? (
-        <Loader2 size={size === "sm" ? 14 : size === "md" ? 18 : 20} className="animate-spin" />
+        <LoaderCircle
+          size={size === "sm" ? 14 : size === "md" ? 18 : 20}
+          className="animate-spin"
+        />
       ) : icon ? (
         <span className="flex items-center">{icon}</span>
       ) : null}

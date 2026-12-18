@@ -8,7 +8,7 @@
  * - Updates: event-driven from useCacheSync
  */
 
-import { Edit2, Trash2 } from "lucide-react";
+import { Pen, Trash } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProcedureType } from "@/bindings";
@@ -135,7 +135,7 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
                         size="sm"
                         shape="round"
                         aria-label={t("action.edit_aria_label", { name: row.name })}
-                        icon={<Edit2 size={16} />}
+                        icon={<Pen size={16} />}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (procedureTypeObject) setEditData(procedureTypeObject);
@@ -147,7 +147,7 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
                         size="sm"
                         shape="round"
                         aria-label={t("action.delete_aria_label", { name: row.name })}
-                        icon={<Trash2 size={16} />}
+                        icon={<Trash size={16} />}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (row.id && row.name) setDeleteData({ id: row.id, name: row.name });

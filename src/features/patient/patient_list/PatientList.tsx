@@ -8,7 +8,7 @@
  * - Updates: event-driven from useCacheSync
  */
 
-import { Edit2, Trash2 } from "lucide-react";
+import { Pen, Trash } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Patient } from "@/bindings";
@@ -136,7 +136,7 @@ export function PatientList({ searchTerm }: PatientListProps) {
                         size="sm"
                         shape="round"
                         aria-label={t("action.edit_aria_label", { name: patient.name || "" })}
-                        icon={<Edit2 size={16} />}
+                        icon={<Pen size={16} />}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (patientObject) setEditData(patientObject);
@@ -148,7 +148,7 @@ export function PatientList({ searchTerm }: PatientListProps) {
                         size="sm"
                         shape="round"
                         aria-label={t("action.delete_aria_label", { name: patient.name || "" })}
-                        icon={<Trash2 size={16} />}
+                        icon={<Trash size={16} />}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (patient.id && patient.name)

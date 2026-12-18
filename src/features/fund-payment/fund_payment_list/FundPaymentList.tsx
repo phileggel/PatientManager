@@ -7,7 +7,7 @@
  * - Edit: double-click or Edit button opens EditFundPaymentModal
  */
 
-import { Edit, Eye, Lock, Search, Trash2 } from "lucide-react";
+import { Eye, Lock, Search, SquarePen, Trash } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FundPaymentGroup } from "@/bindings";
@@ -230,7 +230,7 @@ export function FundPaymentList() {
                               ? t("action.view_aria_label", { name: group.fundName })
                               : t("action.edit_aria_label", { name: group.fundName })
                           }
-                          icon={group.isLocked ? <Eye size={16} /> : <Edit size={16} />}
+                          icon={group.isLocked ? <Eye size={16} /> : <SquarePen size={16} />}
                           onClick={(e) => {
                             e.stopPropagation();
                             if (groupObject) openModal(groupObject, group.isLocked);
@@ -243,7 +243,7 @@ export function FundPaymentList() {
                           shape="round"
                           aria-label={t("action.delete_aria_label", { name: group.fundName })}
                           disabled={group.isLocked}
-                          icon={<Trash2 size={16} />}
+                          icon={<Trash size={16} />}
                           onClick={(e) => {
                             e.stopPropagation();
                             if (!group.isLocked)

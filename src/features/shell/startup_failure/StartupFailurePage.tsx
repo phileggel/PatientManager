@@ -1,4 +1,4 @@
-import { CircleCheck, TriangleAlert } from "lucide-react";
+import { CircleCheck, TriangleExclamationPoint } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { StartupFailure } from "@/bindings";
@@ -57,7 +57,7 @@ export function StartupFailureView({
       <main className="flex min-h-0 flex-auto items-center justify-center overflow-y-auto p-8">
         <div className="flex w-full max-w-xl flex-col gap-5 rounded-2xl bg-m3-surface-container-low p-8">
           <div className="flex items-start gap-3">
-            <TriangleAlert size={28} className="mt-0.5 shrink-0 text-m3-error" />
+            <TriangleExclamationPoint size={28} className="mt-0.5 shrink-0 text-m3-error" />
             <div>
               <h1 className="text-xl font-semibold text-m3-on-surface">
                 {t(presentStartupFailureTitle(failure))}

@@ -1,4 +1,4 @@
-import { Ban, Edit, Trash2, Undo2 } from "lucide-react";
+import { Ban, SquarePen, Trash, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { IconButton, SortIcon, Tag } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
@@ -185,7 +185,7 @@ export function ProcedureList({
                       size="sm"
                       shape="round"
                       aria-label={t("action.edit_title")}
-                      icon={<Edit size={16} />}
+                      icon={<SquarePen size={16} />}
                       onClick={() => onEdit(row)}
                     />
                     {row.writtenOffOn != null ? (
@@ -216,7 +216,7 @@ export function ProcedureList({
                       size="sm"
                       shape="round"
                       aria-label={t("action.delete_title")}
-                      icon={<Trash2 size={16} />}
+                      icon={<Trash size={16} />}
                       disabled={!row.id || isBlockingStatus(row.status)}
                       onClick={() => row.id && onDelete(row.id)}
                     />

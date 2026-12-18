@@ -8,7 +8,7 @@
  * - Updates: event-driven from useCacheSync
  */
 
-import { Edit2, Trash2 } from "lucide-react";
+import { Pen, Trash } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankAccount } from "@/bindings";
@@ -113,7 +113,7 @@ export function BankAccountList({ searchTerm }: BankAccountListProps) {
                         size="sm"
                         shape="round"
                         aria-label={t("account.list.edit_aria_label", { name: account.name })}
-                        icon={<Edit2 size={16} />}
+                        icon={<Pen size={16} />}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (accountObject) setEditData(accountObject);
@@ -125,7 +125,7 @@ export function BankAccountList({ searchTerm }: BankAccountListProps) {
                         size="sm"
                         shape="round"
                         aria-label={t("account.list.delete_aria_label", { name: account.name })}
-                        icon={<Trash2 size={16} />}
+                        icon={<Trash size={16} />}
                         onClick={(e) => {
                           e.stopPropagation();
                           if (account.id && account.name)
