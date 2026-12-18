@@ -1,0 +1,403 @@
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+
+use super::*;
+
+async fn make_pool() -> sqlx::SqlitePool {
+    let opts = SqliteConnectOptions::new()
+        .in_memory(true)
+        .foreign_keys(false);
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect_with(opts)
+        .await
+        .unwrap();
+    sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+    pool
+}
+
+async fn setup_fund_repo() -> SqliteFundRepository {
+    SqliteFundRepository {
+        pool: make_pool().await,
+    }
+}
+
+async fn setup_payment_repos() -> (SqliteFundRepository, SqliteFundPaymentRepository) {
+    let pool = make_pool().await;
+    (
+        SqliteFundRepository { pool: pool.clone() },
+        SqliteFundPaymentRepository { pool },
+    )
+}
+
+// --- SqliteFundRepository ---
+
+#[tokio::test]
+async fn create_and_read_fund() {
+    let repo = setup_fund_repo().await;
+    let fund = repo.create_fund("75", "CPAM 75").await.unwrap();
+    assert!(!fund.id.is_empty());
+
+    let found = repo.read_fund(&fund.id).await.unwrap().unwrap();
+    assert_eq!(found.fund_identifier, "75");
+    assert_eq!(found.name, "CPAM 75");
+}
+
+#[tokio::test]
+async fn read_fund_returns_none_for_unknown_id() {
+    let repo = setup_fund_repo().await;
+    assert!(repo.read_fund("no-such-id").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn read_all_funds_returns_all_active() {
+    let repo = setup_fund_repo().await;
+    repo.create_fund("75", "CPAM 75").await.unwrap();
+    repo.create_fund("59", "CPAM 59").await.unwrap();
+    let all = repo.read_all_funds().await.unwrap();
+    assert_eq!(all.len(), 2);
+}
+
+#[tokio::test]
+async fn test_debt_008_read_all_funds_sorted_by_name_ignoring_case_and_accents() {
+    let repo = setup_fund_repo().await;
+    for (identifier, name) in [
+        ("1", "mutuelle b"),
+        ("2", "Élan"),
+        ("3", "Zenith"),
+        ("4", "caisse"),
+        ("6", "Mutuelle A"),
+        ("5", "Mutuelle A"),
+    ] {
+        repo.create_fund(identifier, name).await.unwrap();
+    }
+    let order: Vec<(String, String)> = repo
+        .read_all_funds()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|f| (f.name, f.fund_identifier))
+        .collect();
+    let expected = [
+        ("caisse", "4"),
+        ("Élan", "2"),
+        ("Mutuelle A", "5"),
+        ("Mutuelle A", "6"),
+        ("mutuelle b", "1"),
+        ("Zenith", "3"),
+    ];
+    assert_eq!(order, expected.map(|(n, i)| (n.to_string(), i.to_string())));
+}
+
+#[tokio::test]
+async fn create_fund_rejects_duplicate_identifier() {
+    let repo = setup_fund_repo().await;
+    repo.create_fund("75", "CPAM 75").await.unwrap();
+    let err = repo.create_fund("75", "CPAM 75 bis").await.unwrap_err();
+    assert!(err.to_string().contains("already exists"));
+}
+
+#[tokio::test]
+async fn update_fund_persists_name_change() {
+    let repo = setup_fund_repo().await;
+    let fund = repo.create_fund("75", "CPAM 75").await.unwrap();
+    let updated = fund
+        .edit("75".to_string(), "CPAM Paris".to_string())
+        .unwrap();
+    repo.update_fund(updated).await.unwrap();
+
+    let read = repo.read_fund(&fund.id).await.unwrap().unwrap();
+    assert_eq!(read.name, "CPAM Paris");
+}
+
+#[tokio::test]
+async fn find_fund_by_identifier_returns_match() {
+    let repo = setup_fund_repo().await;
+    repo.create_fund("75", "CPAM 75").await.unwrap();
+
+    let found = repo.find_fund_by_identifier("75").await.unwrap().unwrap();
+    assert_eq!(found.name, "CPAM 75");
+}
+
+#[tokio::test]
+async fn find_fund_by_identifier_returns_none_when_absent() {
+    let repo = setup_fund_repo().await;
+    assert!(repo
+        .find_fund_by_identifier("no-such")
+        .await
+        .unwrap()
+        .is_none());
+}
+
+#[tokio::test]
+async fn test_590_delete_fund_really_deletes_and_frees_the_identifier() {
+    let repo = setup_fund_repo().await;
+    let fund = repo.create_fund("75", "CPAM 75").await.unwrap();
+    let mut conn = repo.pool.acquire().await.unwrap();
+    let deleted = SqliteFundRepository::delete_in(&mut conn, &fund.id)
+        .await
+        .unwrap();
+    drop(conn);
+
+    assert!(deleted);
+    assert!(repo.read_fund(&fund.id).await.unwrap().is_none());
+    assert!(repo.read_all_funds().await.unwrap().is_empty());
+    assert!(repo.create_fund("75", "CPAM 75").await.is_ok());
+}
+
+// --- SqliteFundPaymentRepository ---
+
+#[tokio::test]
+async fn create_group_and_read_group() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+
+    let group = payment_repo
+        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .await
+        .unwrap();
+
+    assert!(!group.id.is_empty());
+    let read = payment_repo.read_group(&group.id).await.unwrap().unwrap();
+    assert_eq!(read.fund_id, fund.id);
+    assert_eq!(read.total_amount, 10000);
+    assert_eq!(read.status, FundPaymentGroupStatus::Active);
+}
+
+#[tokio::test]
+async fn read_group_returns_none_for_unknown_id() {
+    let (_, payment_repo) = setup_payment_repos().await;
+    assert!(payment_repo
+        .read_group("no-such-id")
+        .await
+        .unwrap()
+        .is_none());
+}
+
+#[tokio::test]
+async fn read_all_groups_returns_all_active() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+
+    payment_repo
+        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .await
+        .unwrap();
+    payment_repo
+        .create_group(fund.id.clone(), "2026-02-15".to_string(), 20000, vec![])
+        .await
+        .unwrap();
+
+    assert_eq!(payment_repo.read_all_groups().await.unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn update_group_persists_changes() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+    let group = payment_repo
+        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .await
+        .unwrap();
+
+    let updated = FundPaymentGroup::with_id(
+        group.id.clone(),
+        fund.id.clone(),
+        "2026-01-20".to_string(),
+        20000,
+        vec![],
+    )
+    .unwrap();
+    payment_repo.update_group(updated).await.unwrap();
+
+    let read = payment_repo.read_group(&group.id).await.unwrap().unwrap();
+    assert_eq!(read.total_amount, 20000);
+}
+
+#[tokio::test]
+async fn update_group_status_to_bank_paid() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+    let group = payment_repo
+        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .await
+        .unwrap();
+
+    payment_repo
+        .update_group_status(&group.id, FundPaymentGroupStatus::BankPaid)
+        .await
+        .unwrap();
+
+    let read = payment_repo.read_group(&group.id).await.unwrap().unwrap();
+    assert_eq!(read.status, FundPaymentGroupStatus::BankPaid);
+    assert!(read.is_locked);
+}
+
+#[tokio::test]
+async fn test_586_delete_group_really_deletes_it() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+    let group = payment_repo
+        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .await
+        .unwrap();
+
+    payment_repo.delete_group(&group.id).await.unwrap();
+    assert!(payment_repo.read_group(&group.id).await.unwrap().is_none());
+    assert!(payment_repo.read_all_groups().await.unwrap().is_empty());
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fund_payment_group WHERE id = ?")
+        .bind(&group.id)
+        .fetch_one(&payment_repo.pool)
+        .await
+        .unwrap();
+    assert_eq!(rows, 0, "the row is gone, not flagged");
+}
+
+#[tokio::test]
+async fn exists_group_returns_true_when_matching() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+    payment_repo
+        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .await
+        .unwrap();
+
+    assert!(payment_repo
+        .exists_group(&fund.id, "2026-01-15", 10000)
+        .await
+        .unwrap());
+}
+
+#[tokio::test]
+async fn exists_group_returns_false_when_absent() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+
+    assert!(!payment_repo
+        .exists_group(&fund.id, "2026-01-15", 10000)
+        .await
+        .unwrap());
+}
+
+#[tokio::test]
+async fn insert_group_in_stores_bank_paid_status_and_origin() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+
+    let group = FundPaymentGroup::restore(
+        "refund-group-1".to_string(),
+        fund.id.clone(),
+        chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+        -5000,
+        vec![],
+        FundPaymentGroupStatus::BankPaid,
+        GroupOrigin::Refund,
+    );
+
+    let mut conn = payment_repo.pool.acquire().await.unwrap();
+    SqliteFundPaymentRepository::insert_group_in(&mut conn, &group)
+        .await
+        .unwrap();
+    drop(conn);
+    let read = payment_repo.read_group(&group.id).await.unwrap().unwrap();
+    assert_eq!(read.status, FundPaymentGroupStatus::BankPaid);
+    assert!(read.is_locked);
+    assert_eq!(read.origin, GroupOrigin::Refund);
+}
+
+#[tokio::test]
+async fn create_group_with_procedure_lines_reads_back() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+
+    let group = payment_repo
+        .create_group(
+            fund.id.clone(),
+            "2026-01-15".to_string(),
+            10000,
+            vec!["proc-1".to_string(), "proc-2".to_string()],
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(group.lines.len(), 2);
+    let lines = payment_repo
+        .read_group(&group.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .lines;
+    assert_eq!(lines.len(), 2);
+    let read = payment_repo.read_group(&group.id).await.unwrap().unwrap();
+    assert_eq!(read.origin, GroupOrigin::Payment);
+}
+
+#[tokio::test]
+async fn ref_070_a_procedure_finds_its_group_until_its_line_is_gone() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+    let group = payment_repo
+        .create_group(
+            fund.id.clone(),
+            "2026-01-15".to_string(),
+            10000,
+            vec!["proc-1".to_string()],
+        )
+        .await
+        .unwrap();
+
+    let found = payment_repo.find_group_id_by_procedure("proc-1").await;
+    assert_eq!(found.unwrap().as_deref(), Some(group.id.as_str()));
+    let other = payment_repo.find_group_id_by_procedure("proc-2").await;
+    assert_eq!(other.unwrap(), None);
+
+    payment_repo.delete_lines_by_group(&group.id).await.unwrap();
+    let gone = payment_repo.find_group_id_by_procedure("proc-1").await;
+    assert_eq!(gone.unwrap(), None);
+}
+
+#[tokio::test]
+async fn create_lines_inserts_and_returns() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+    let group = payment_repo
+        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .await
+        .unwrap();
+
+    let new_lines = vec![FundPaymentLine::new(group.id.clone(), "proc-99".to_string()).unwrap()];
+    let created = payment_repo.create_lines(new_lines).await.unwrap();
+    assert_eq!(created.len(), 1);
+
+    let lines = payment_repo
+        .read_group(&group.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .lines;
+    assert_eq!(lines.len(), 1);
+}
+
+#[tokio::test]
+async fn delete_lines_by_group_removes_all_lines() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+    let group = payment_repo
+        .create_group(
+            fund.id.clone(),
+            "2026-01-15".to_string(),
+            10000,
+            vec!["proc-a".to_string(), "proc-b".to_string()],
+        )
+        .await
+        .unwrap();
+
+    payment_repo.delete_lines_by_group(&group.id).await.unwrap();
+
+    let lines = payment_repo
+        .read_group(&group.id)
+        .await
+        .unwrap()
+        .unwrap()
+        .lines;
+    assert!(lines.is_empty());
+}
