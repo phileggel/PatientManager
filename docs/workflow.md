@@ -38,7 +38,7 @@ declare an emergency release in chat: the next batch's audit covers it and says 
 
 `just harness` runs it locally, scoped to the touched layers; `--coverage` adds the floors of
 `coverage-gates.json`, before a first push. The script unit tests never run in a hook (hooks export
-`GIT_DIR`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes, on Windows for `main` and a manual run only. The agent files a problem
+`GIT_DIR`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. A pull request builds and runs the E2E on Linux alone; `main` and a manual run add Windows. The agent files a problem
 seen in tauri-ci or daneel as an issue there (owner, #821, #879). Beside the loop's checks:
 
 - **Lint, format, types, build** — `scripts/check.py`, every PR.

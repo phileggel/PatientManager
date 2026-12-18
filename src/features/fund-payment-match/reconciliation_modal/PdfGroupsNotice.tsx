@@ -18,6 +18,15 @@ export function PdfGroupsNotice({ id, title, body, groups }: PdfGroupsNoticeProp
 
   if (groups.length === 0) return null;
 
+  // Two payments may be alike in fund, date and total: the second of them is `-1`.
+  const seen = new Map<string, number>();
+  const rows = groups.map((group) => {
+    const alike = `${group.fund_label}-${group.payment_date}-${group.total_amount}`;
+    const before = seen.get(alike) ?? 0;
+    seen.set(alike, before + 1);
+    return { group, key: `${alike}-${before}` };
+  });
+
   return (
     <output
       id={id}
@@ -25,11 +34,8 @@ export function PdfGroupsNotice({ id, title, body, groups }: PdfGroupsNoticeProp
     >
       <p className="font-medium">{title}</p>
       <ul className="mt-2 space-y-1">
-        {groups.map((group) => (
-          <li
-            key={`${group.fund_label}-${group.payment_date}-${group.total_amount}`}
-            className="tabular-nums"
-          >
+        {rows.map(({ group, key }) => (
+          <li key={key} className="tabular-nums">
             {group.fund_label} · {formatDate(group.payment_date)} ·{" "}
             {formatCurrency(group.total_amount)}
           </li>

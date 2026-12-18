@@ -102,6 +102,9 @@ impl FundPaymentReconciliationOrchestrator {
             .map(|patient| (patient.id.clone(), patient))
             .collect();
 
+        let line_ssns = links.iter().map(|(line, _)| line.ssn.as_str()).collect();
+        plan.read_holders(line_ssns, patient_service).await?;
+
         let mut chosen = HashSet::new();
         let mut result = Vec::new();
         for (line, source_id) in links {
@@ -126,14 +129,7 @@ impl FundPaymentReconciliationOrchestrator {
                         procedure_id: source_id.to_string(),
                     })
                 })?;
-            name_patient_of_line(
-                plan,
-                &line.ssn,
-                &source.patient_id,
-                &patients,
-                patient_service,
-            )
-            .await?;
+            name_patient_of_line(plan, &line.ssn, &source.patient_id, &patients);
             let line_procedure_id = self
                 .plan_procedure(
                     plan,
@@ -187,17 +183,15 @@ impl FundPaymentReconciliationOrchestrator {
 
 /// FPA-242 — when nobody holds a linked line's SSN, its patient is the source's,
 /// who takes the SSN only if they have none. The first line of an SSN decides.
-async fn name_patient_of_line(
+fn name_patient_of_line(
     plan: &mut ValidationPlan,
     ssn: &str,
     source_patient_id: &str,
     patients: &HashMap<String, Patient>,
-    patient_service: &PatientService,
-) -> Result<(), FundPaymentReconciliationError> {
-    if plan.patient_of_ssn.contains_key(ssn)
-        || patient_service.find_patient_by_ssn(ssn).await?.is_some()
-    {
-        return Ok(());
+) {
+    let held = matches!(plan.holder_of_ssn.get(ssn), Some(Some(_)));
+    if plan.patient_of_ssn.contains_key(ssn) || held {
+        return;
     }
     let planned = plan
         .patients_to_update
@@ -213,7 +207,6 @@ async fn name_patient_of_line(
     }
     plan.patient_of_ssn
         .insert(ssn.to_string(), source_patient_id.to_string());
-    Ok(())
 }
 
 impl ValidationPlan {

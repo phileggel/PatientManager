@@ -25,7 +25,7 @@ use patient_manager_app::{
     use_cases::fund_payment_reconciliation::{
         AutoCorrection, FundPaymentCandidateFromPdf, FundPaymentReconciliationError,
         FundPaymentReconciliationOrchestrator, LineRefundSources, NormalizedPdfLine,
-        PdfParseResult, PdfProcedureGroup, ReconciliationMatch, ReconciliationService,
+        PdfParseResult, PdfProcedureGroup, ReconciliationMatch, ReconciliationService, SplitPart,
     },
 };
 use serde_json::json;
@@ -597,6 +597,41 @@ async fn fpa_040_a_negative_line_with_no_source_is_created_with_no_link() -> any
     .await?;
 
     assert_eq!(groups[0].lines.len(), 2);
+    assert_eq!(count(&ctx, "procedure_refund").await?, 0);
+    Ok(())
+}
+
+/// FPA-040, FPA-257 — A negative line split in two is created as two negative
+/// procedures with no link, whose amounts add up to the line's.
+#[tokio::test]
+async fn fpa_040_a_negative_line_split_in_two_gives_two_procedures_with_no_link(
+) -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let line = taken_back(1);
+    let part = |date: &str, amount: i64| SplitPart {
+        procedure_date: date.to_string(),
+        billed_amount: Some(amount),
+    };
+
+    let statement = read_statement(&ctx, vec![line.clone()]).await?;
+    let groups = validate(
+        &ctx,
+        statement,
+        vec![AutoCorrection::SplitIntoProcedures {
+            line,
+            parts: vec![part("2026-09-14", -50_000), part("2026-09-14", -26_800)],
+        }],
+    )
+    .await?;
+
+    let mut negatives: Vec<i64> =
+        sqlx::query_scalar("SELECT billed_amount FROM \"procedure\" WHERE billed_amount < 0")
+            .fetch_all(&ctx.pool)
+            .await?;
+    negatives.sort_unstable();
+    assert_eq!(negatives, [-50_000, -26_800]);
+    // Omar's procedure and the two parts.
+    assert_eq!(groups[0].lines.len(), 3);
     assert_eq!(count(&ctx, "procedure_refund").await?, 0);
     Ok(())
 }

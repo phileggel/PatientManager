@@ -196,6 +196,28 @@ describe("useReportGeneration", () => {
     expect(request.correction_groups).toEqual([]);
   });
 
+  it("FPA-053: a payment already imported is listed nowhere in the report", async () => {
+    mockExportAndOpen.mockResolvedValue({ success: true, data: "/home/phil/Downloads/file.pdf" });
+    const withImported = {
+      ...baseArgs,
+      reconciliationData: {
+        ...mockReconciliationData,
+        already_imported_groups: [
+          { fund_label: "IMPORTEDMARK", payment_date: "2026-03-12", total_amount: 412300 },
+        ],
+      },
+    };
+
+    const { result } = renderHook(() => useReportGeneration(withImported));
+    await act(async () => {
+      await result.current.handleReport();
+    });
+
+    const [request] = mockExportAndOpen.mock.calls[0]!;
+    expect(request.left_out_section).toBeNull();
+    expect(JSON.stringify(request)).not.toContain("IMPORTEDMARK");
+  });
+
   it("ticket #595: the groups left out reach the request as Section 3 (FPR-050, FPR-051)", async () => {
     mockExportAndOpen.mockResolvedValue({ success: true, data: "/home/phil/Downloads/file.pdf" });
     const withLeftOut = {
