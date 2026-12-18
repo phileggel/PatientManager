@@ -58,6 +58,17 @@ impl PatientService {
         })
     }
 
+    /// The patients holding any of these SSNs, in one read (BE-28).
+    pub async fn find_patients_by_ssns(
+        &self,
+        ssns: &[String],
+    ) -> Result<Vec<Patient>, PatientError> {
+        self.repository.find_patients_by_ssns(ssns).await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "find_patients_by_ssns: repository failed");
+            PatientError::DatabaseError
+        })
+    }
+
     /// Get a patient by SSN
     pub async fn find_patient_by_ssn(&self, ssn: &str) -> Result<Option<Patient>, PatientError> {
         self.repository.find_patient_by_ssn(ssn).await.map_err(|e| {

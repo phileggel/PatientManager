@@ -165,6 +165,29 @@ async fn test_find_patient_by_ssn_exists() {
 }
 
 #[tokio::test]
+async fn find_patients_by_ssns_gives_the_holders_in_one_read() -> anyhow::Result<()> {
+    let db = setup_test_repo().await;
+    let mut other = make_patient_with_id("b");
+    other.ssn = Some("2222222222222".to_string());
+    let mut no_ssn = make_patient_with_id("c");
+    no_ssn.ssn = None;
+    db.create_patient(make_patient_with_id("a")).await?;
+    db.create_patient(other).await?;
+    db.create_patient(no_ssn).await?;
+
+    let ssns = ["1234567890123", "2222222222222", "9999999999999"].map(str::to_string);
+    let mut found: Vec<String> = (db.find_patients_by_ssns(&ssns).await?)
+        .into_iter()
+        .map(|patient| patient.id)
+        .collect();
+    found.sort();
+
+    assert_eq!(found, ["a", "b"]);
+    assert!(db.find_patients_by_ssns(&[]).await?.is_empty());
+    Ok(())
+}
+
+#[tokio::test]
 async fn test_find_patient_by_ssn_not_found() {
     let db = setup_test_repo().await;
     let found = db.find_patient_by_ssn("9876543210987").await.unwrap();

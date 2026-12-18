@@ -486,8 +486,8 @@ impl FundPaymentReconciliationOrchestrator {
         auto_corrections: &[AutoCorrection],
         patient_service: &PatientService,
     ) -> Result<Vec<(String, NaiveDate, String)>, FundPaymentReconciliationError> {
-        let total_corrections = auto_corrections.len();
-
+        let ssns = ValidationPlan::line_ssns(auto_corrections);
+        plan.read_holders(ssns, patient_service).await?;
         let update_stats = self.plan_update_corrections(plan, auto_corrections).await?;
         let linked_procedures = self
             .plan_link_corrections(plan, auto_corrections, patient_service)
@@ -501,7 +501,7 @@ impl FundPaymentReconciliationOrchestrator {
 
         tracing::info!(
             target: BACKEND,
-            total_corrections = total_corrections,
+            total_corrections = auto_corrections.len(),
             amount_corrections = update_stats.amount_corrections,
             fund_corrections = update_stats.fund_corrections,
             date_corrections = update_stats.date_corrections,
@@ -698,9 +698,9 @@ impl FundPaymentReconciliationOrchestrator {
         billed_amount: i64,
         patient_service: &PatientService,
     ) -> Result<String, FundPaymentReconciliationError> {
-        let known = patient_service.find_patient_by_ssn(source.ssn).await?;
+        let known = plan.stored_holder(source.ssn, patient_service).await?;
         let patient_id = match (known, plan.patient_of_ssn.get(source.ssn)) {
-            (Some(patient), _) => patient.id,
+            (Some(patient_id), _) => patient_id,
             (None, Some(patient_id)) => patient_id.clone(),
             (None, None) => {
                 tracing::info!(target: BACKEND, "Patient not found by SSN, creating new patient");
@@ -1078,8 +1078,8 @@ mod tests {
         use crate::context::patient::{MockPatientRepository, PatientService};
         let mut patient_repo = MockPatientRepository::new();
         patient_repo
-            .expect_find_patient_by_ssn()
-            .returning(|_| Ok(None));
+            .expect_find_patients_by_ssns()
+            .returning(|_| Ok(vec![]));
         Arc::new(PatientService::new(
             Arc::new(patient_repo),
             Arc::new(EventBus::new()),

@@ -79,10 +79,10 @@ fn link(line_index: u32, source: &str) -> AutoCorrection {
     }
 }
 
-/// BE-28 — however many lines are linked, their sources are read once, and the
-/// patients of these sources once.
+/// BE-28 — however many lines are linked, their sources are read once, the
+/// patients of these sources once, and the holders of the lines' SSNs once.
 #[tokio::test]
-async fn two_linked_lines_read_their_sources_and_patients_once() -> anyhow::Result<()> {
+async fn two_linked_lines_read_their_sources_patients_and_ssns_once() -> anyhow::Result<()> {
     let mut funds = MockFundRepository::new();
     funds
         .expect_find_fund_by_identifier()
@@ -94,10 +94,11 @@ async fn two_linked_lines_read_their_sources_and_patients_once() -> anyhow::Resu
         .returning(|ids| Ok(ids.iter().map(|id| paid_source(id)).collect()));
     let mut patients = MockPatientRepository::new();
     patients
-        .expect_find_patient_by_ssn()
-        .returning(|_| Ok(None));
-    patients
         .expect_read_patients_by_ids()
+        .times(1)
+        .returning(|_| Ok(vec![]));
+    patients
+        .expect_find_patients_by_ssns()
         .times(1)
         .returning(|_| Ok(vec![]));
     let patients = PatientService::new(Arc::new(patients), Arc::new(EventBus::new()));

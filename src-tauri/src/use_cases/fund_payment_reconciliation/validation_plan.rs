@@ -3,8 +3,9 @@
 use std::collections::HashMap;
 
 use super::link_corrections::PlannedRefundLink;
+use super::AutoCorrection;
 use crate::context::fund::Fund;
-use crate::context::patient::Patient;
+use crate::context::patient::{Patient, PatientError, PatientService};
 use crate::context::procedure::{Procedure, ProcedureError, ProcedureRefund};
 use crate::shared::logger::BACKEND;
 
@@ -19,11 +20,70 @@ pub(super) struct ValidationPlan {
     pub(super) procedures_to_update: HashMap<String, Procedure>,
     /// The patient this validation gives an SSN no stored patient holds (FPA-242).
     pub(super) patient_of_ssn: HashMap<String, String>,
+    /// The stored holder of each SSN read in one batch (BE-28), `None` when nobody
+    /// holds it; an SSN not in it was not read.
+    pub(super) holder_of_ssn: HashMap<String, Option<String>>,
     pub(super) refund_links: Vec<PlannedRefundLink>,
     pub(super) refunds: Vec<ProcedureRefund>,
 }
 
 impl ValidationPlan {
+    /// The SSNs of the lines a validation creates or links (FPA-250, FPA-257, FPA-241).
+    pub(super) fn line_ssns(corrections: &[AutoCorrection]) -> Vec<&str> {
+        corrections
+            .iter()
+            .filter_map(|correction| match correction {
+                AutoCorrection::CreateProcedure { ssn, .. } => Some(ssn.as_str()),
+                AutoCorrection::SplitIntoProcedures { line, .. }
+                | AutoCorrection::LinkRefund { line, .. } => Some(line.ssn.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Read in one query the stored holders of the SSNs not read yet (BE-28).
+    pub(super) async fn read_holders(
+        &mut self,
+        ssns: Vec<&str>,
+        patient_service: &PatientService,
+    ) -> Result<(), PatientError> {
+        let mut unread: Vec<String> = (ssns.into_iter())
+            .filter(|ssn| !self.holder_of_ssn.contains_key(*ssn))
+            .map(str::to_string)
+            .collect();
+        unread.sort_unstable();
+        unread.dedup();
+        if unread.is_empty() {
+            return Ok(());
+        }
+        let holders: HashMap<String, String> = (patient_service.find_patients_by_ssns(&unread))
+            .await?
+            .into_iter()
+            .filter_map(|patient| Some((patient.ssn?, patient.id)))
+            .collect();
+        for ssn in unread {
+            let holder = holders.get(&ssn).cloned();
+            self.holder_of_ssn.insert(ssn, holder);
+        }
+        Ok(())
+    }
+
+    /// The stored patient holding an SSN: from the batch read when it was read
+    /// (BE-28), else read now, for a caller that read nothing first.
+    pub(super) async fn stored_holder(
+        &self,
+        ssn: &str,
+        patient_service: &PatientService,
+    ) -> Result<Option<String>, PatientError> {
+        match self.holder_of_ssn.get(ssn) {
+            Some(holder) => Ok(holder.clone()),
+            None => Ok(patient_service
+                .find_patient_by_ssn(ssn)
+                .await?
+                .map(|p| p.id)),
+        }
+    }
+
     /// The procedures of the groups the plan does not hold yet; the others carry their
     /// corrections, or are still to be created.
     pub(super) fn procedures_to_read<'a>(
@@ -60,3 +120,7 @@ impl ValidationPlan {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "validation_plan_tests.rs"]
+mod tests;

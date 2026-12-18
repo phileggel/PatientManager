@@ -45,6 +45,8 @@ pub trait PatientRepository: Send + Sync {
     async fn read_patients_by_ids(&self, ids: &[String]) -> anyhow::Result<Vec<Patient>>;
     async fn update_patient(&self, patient: Patient) -> anyhow::Result<Patient>;
     async fn find_patient_by_ssn(&self, ssn: &str) -> anyhow::Result<Option<Patient>>;
+    /// The patients holding any of these SSNs, in one query (BE-28).
+    async fn find_patients_by_ssns(&self, ssns: &[String]) -> anyhow::Result<Vec<Patient>>;
     /// Look up a patient whose name matches case-insensitively.
     /// When multiple rows match, a row with a non-empty SSN wins over a row
     /// without one; remaining ties resolve via DB iteration order. Used by
@@ -311,6 +313,24 @@ impl PatientRepository for SqlitePatientRepository {
         .await?;
 
         Ok(row.map(Patient::from))
+    }
+
+    async fn find_patients_by_ssns(&self, ssns: &[String]) -> anyhow::Result<Vec<Patient>> {
+        let ssns = serde_json::to_string(ssns).context("Failed to encode the SSNs")?;
+        let rows = sqlx::query_as!(
+            PatientRow,
+            r#"
+            SELECT id, is_anonymous, name, ssn, latest_procedure_type, latest_fund, latest_date AS "latest_date?: NaiveDate", latest_procedure_amount
+            FROM patient
+            WHERE ssn IN (SELECT value FROM json_each($1))
+            "#,
+            ssns,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .context("Failed to read patients by their SSNs")?;
+
+        Ok(rows.into_iter().map(Patient::from).collect())
     }
 
     async fn find_patient_by_name(&self, name: &str) -> anyhow::Result<Option<Patient>> {
