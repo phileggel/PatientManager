@@ -56,11 +56,13 @@ impl ValidationPlan {
         if unread.is_empty() {
             return Ok(());
         }
-        let holders: HashMap<String, String> = (patient_service.find_patients_by_ssns(&unread))
-            .await?
-            .into_iter()
-            .filter_map(|patient| Some((patient.ssn?, patient.id)))
-            .collect();
+        // Two holders of one SSN: the first row read keeps it, as `find_patient_by_ssn` did.
+        let mut holders: HashMap<String, String> = HashMap::new();
+        for patient in patient_service.find_patients_by_ssns(&unread).await? {
+            if let Some(ssn) = patient.ssn {
+                holders.entry(ssn).or_insert(patient.id);
+            }
+        }
         for ssn in unread {
             let holder = holders.get(&ssn).cloned();
             self.holder_of_ssn.insert(ssn, holder);
