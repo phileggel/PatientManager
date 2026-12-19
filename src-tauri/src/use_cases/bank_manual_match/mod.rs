@@ -4,6 +4,7 @@
 /// selection of fund payment groups (FUND) or procedures (direct payments).
 #[cfg(feature = "app")]
 mod api;
+mod candidates;
 mod error;
 mod orchestrator;
 mod sqlx_uow;

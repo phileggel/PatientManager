@@ -11,6 +11,9 @@ vi.mock("../gateway", () => ({
   getProceduresByIds: vi.fn(),
   updateFundTransfer: vi.fn(),
   updateDirectTransfer: vi.fn(),
+  // BSM-072 — the backend's total: 10 000 per id, so a test reads which were sent.
+  getFundGroupsTotal: vi.fn(async (ids: string[]) => ({ success: true, data: ids.length * 10000 })),
+  getProceduresTotal: vi.fn(async (ids: string[]) => ({ success: true, data: ids.length * 10000 })),
 }));
 
 import * as gateway from "../gateway";
@@ -131,6 +134,21 @@ describe("useEditBankTransferModal", () => {
     expect(result.current.selectedGroupIds).toEqual(["group-1"]);
     expect(result.current.currentGroups[0]?.group_id).toBe("group-1");
     expect(gateway.getFundGroupsByIds).toHaveBeenCalledWith(["group-1"]);
+  });
+
+  it("BSM-072: the loaded groups' total is the backend's", async () => {
+    vi.mocked(gateway.getTransferFundGroupIds).mockResolvedValue({
+      success: true,
+      data: ["group-1", "group-2"],
+    });
+    vi.mocked(gateway.getFundGroupsByIds).mockResolvedValue({ success: true, data: [mockGroup] });
+
+    const transfer = makeFundTransfer();
+    const { result } = renderHook(() => useEditBankTransferModal(transfer, vi.fn()));
+
+    await waitFor(() => expect(result.current.totalAmountMillis).toBe(20000));
+    expect(gateway.getFundGroupsTotal).toHaveBeenLastCalledWith(["group-1", "group-2"]);
+    expect(gateway.getProceduresTotal).not.toHaveBeenCalled();
   });
 
   it("does not call getFundGroupsByIds when FUND transfer has no linked groups", async () => {
@@ -360,7 +378,7 @@ describe("useEditBankTransferModal — refusals at the field (BSM-023 to BSM-025
 
     act(() => result.current.setTransferDate("2026-03-10"));
     expect(result.current.fieldErrors).toEqual({});
-    act(() => result.current.handleFundGroupSelectionChange(["group-1"], 5000));
+    act(() => result.current.handleFundGroupSelectionChange(["group-1"]));
     expect(result.current.fieldErrors).toEqual({});
   });
 });
@@ -389,7 +407,7 @@ describe("useEditBankTransferModal — a new save and other refusals (BSM-023, B
 
     await save();
     expect(result.current.fieldErrors).toEqual({});
-    act(() => result.current.handleProcedureSelectionChange(["proc-1"], 5000));
+    act(() => result.current.handleProcedureSelectionChange(["proc-1"]));
     expect(result.current.fieldErrors).toEqual({});
 
     await save();
@@ -414,10 +432,10 @@ describe("useEditBankTransferModal — an edited window (#642)", () => {
     await waitFor(() => expect(result.current.selectedProcedureIds).toEqual(["proc-1"]));
     expect(result.current.isDirty).toBe(false);
 
-    act(() => result.current.handleProcedureSelectionChange(["proc-1", "proc-2"], 180000));
+    act(() => result.current.handleProcedureSelectionChange(["proc-1", "proc-2"]));
     expect(result.current.isDirty).toBe(true);
 
-    act(() => result.current.handleProcedureSelectionChange(["proc-1"], 120000));
+    act(() => result.current.handleProcedureSelectionChange(["proc-1"]));
     expect(result.current.isDirty).toBe(false);
 
     act(() => result.current.setTransferDate("2026-03-13"));

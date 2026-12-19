@@ -152,7 +152,7 @@ describe("useSelectFundGroupsPanel", () => {
     expect(result.current.loadFailed).toBe(true);
   });
 
-  it("toggleGroup adds a group and calls onSelectionChange with ids and total", async () => {
+  it("toggleGroup adds a group and reports the ids, the total being the backend's (BSM-072)", async () => {
     const group = makeGroup({ group_id: "g1", total_amount: 150000 });
     mockGetUnsettled.mockResolvedValue({ success: true, data: [group] });
 
@@ -168,7 +168,7 @@ describe("useSelectFundGroupsPanel", () => {
     await waitFor(() => expect(result.current.filteredCandidates).toHaveLength(1));
     act(() => result.current.toggleGroup(group));
 
-    expect(onSelectionChange).toHaveBeenCalledWith(["g1"], 150000);
+    expect(onSelectionChange).toHaveBeenCalledWith(["g1"]);
   });
 
   it("toggleGroup removes a group already in selectedGroupIds", async () => {
@@ -188,7 +188,7 @@ describe("useSelectFundGroupsPanel", () => {
     await waitFor(() => expect(result.current.filteredCandidates).toHaveLength(1));
     act(() => result.current.toggleGroup(group));
 
-    expect(onSelectionChange).toHaveBeenCalledWith([], 0);
+    expect(onSelectionChange).toHaveBeenCalledWith([]);
   });
 
   it("handleExpand triggers getAllUnsettledFundGroups on next fetch", async () => {
@@ -235,5 +235,28 @@ describe("useSelectFundGroupsPanel", () => {
 
     expect(result.current.filteredCandidates).toHaveLength(1);
     expect(result.current.filteredCandidates[0]?.group_id).toBe("g1");
+  });
+
+  it("BSM-070: both lists keep the backend's order", async () => {
+    const older = makeGroup({ group_id: "g-old", payment_date: "2026-03-04" });
+    const newer = makeGroup({ group_id: "g-new", payment_date: "2026-03-09" });
+    // The backend's answer, deliberately not newest first: the panel must not re-sort it.
+    mockGetUnsettled.mockResolvedValue({ success: true, data: [older, newer] });
+    mockGetAll.mockResolvedValue({ success: true, data: [older, newer] });
+
+    const { result } = renderHook(() =>
+      useSelectFundGroupsPanel({
+        transferDate: "2026-03-10",
+        selectedGroupIds: [],
+        onSelectionChange: ON_CHANGE,
+      }),
+    );
+    await waitFor(() => expect(result.current.filteredCandidates).toHaveLength(2));
+    expect(result.current.filteredCandidates.map((g) => g.group_id)).toEqual(["g-old", "g-new"]);
+
+    act(() => result.current.handleExpand());
+    await waitFor(() => expect(mockGetAll).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.isExpanded).toBe(true));
+    expect(result.current.filteredCandidates.map((g) => g.group_id)).toEqual(["g-old", "g-new"]);
   });
 });

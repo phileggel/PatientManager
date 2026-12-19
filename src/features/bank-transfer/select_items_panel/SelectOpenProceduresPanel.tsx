@@ -7,7 +7,7 @@ interface SelectOpenProceduresPanelProps {
   idPrefix: string;
   fundId: string;
   selectedProcedureIds: string[];
-  onSelectionChange: (procedureIds: string[], totalAmountMillis: number) => void;
+  onSelectionChange: (procedureIds: string[]) => void;
   now?: Date;
 }
 

@@ -13,27 +13,13 @@ use crate::context::fund::{
 };
 use crate::context::procedure::{PaymentMethod, Procedure, ProcedureError, ProcedureService};
 
+use super::candidates::{group_to_candidate, procedure_to_candidate};
 use super::error::{BankManualMatchError, BankManualMatchTask};
 use super::uow::{
     delete_bank_entry, write_bank_entry, BankEntryChange, BankEntryDeletion, BankEntrySelection,
     BankEntryTransactionManager, BankEntryWrites,
 };
 use crate::{shared::domain::iso_date::read_iso_date, BACKEND};
-
-/// Number of days before the transfer/payment date within which to search for eligible items (R6, R14).
-const WINDOW_DAYS: i64 = 7;
-
-/// Sentinel dates for "all dates" range (used by the expanded search, R12/R20).
-/// `from_ymd_opt` returns `Option`; the `expect` calls below are compile-time
-/// invariants (year 1/year 9999 are always valid Gregorian dates).
-#[allow(clippy::expect_used)]
-fn all_dates_min() -> NaiveDate {
-    NaiveDate::from_ymd_opt(1, 1, 1).expect("sentinel date is valid")
-}
-#[allow(clippy::expect_used)]
-fn all_dates_max() -> NaiveDate {
-    NaiveDate::from_ymd_opt(9999, 12, 31).expect("sentinel date is valid")
-}
 
 /// A fund payment group candidate for a FUND transfer (R6)
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -88,7 +74,7 @@ pub enum BankEntryEdit {
 }
 
 /// BSM-028 — a selection is a set: each id once, in the order it first appears.
-fn distinct(ids: Vec<String>) -> Vec<String> {
+pub(super) fn distinct(ids: Vec<String>) -> Vec<String> {
     let mut seen = HashSet::new();
     ids.into_iter()
         .filter(|id| seen.insert(id.clone()))
@@ -102,11 +88,11 @@ fn same_selection(stored: &[String], sent: &[String]) -> bool {
 }
 
 pub struct BankManualMatchOrchestrator {
-    bank_transfer_service: Arc<BankEntryService>,
-    transfer_link_repo: Arc<dyn BankEntryLinkRepository>,
-    fund_payment_service: Arc<FundPaymentService>,
-    procedure_service: Arc<ProcedureService>,
-    bank_entry_writes: Arc<dyn BankEntryTransactionManager>,
+    pub(super) bank_transfer_service: Arc<BankEntryService>,
+    pub(super) transfer_link_repo: Arc<dyn BankEntryLinkRepository>,
+    pub(super) fund_payment_service: Arc<FundPaymentService>,
+    pub(super) procedure_service: Arc<ProcedureService>,
+    pub(super) bank_entry_writes: Arc<dyn BankEntryTransactionManager>,
 }
 
 impl BankManualMatchOrchestrator {
@@ -251,37 +237,6 @@ impl BankManualMatchOrchestrator {
     // ======================================================================
     // FUND transfers
     // ======================================================================
-
-    /// R6 — Return Active fund payment groups whose payment_date is in
-    /// [transfer_date - WINDOW_DAYS, transfer_date].
-    pub async fn get_unsettled_fund_groups(
-        &self,
-        transfer_date: &str,
-    ) -> Result<Vec<FundGroupCandidate>, BankManualMatchError> {
-        let date = parse_date(transfer_date)?;
-        let date_min = date - chrono::Duration::days(WINDOW_DAYS);
-
-        let groups = self.fund_payment_service.read_all_groups().await?;
-        let candidates = groups
-            .into_iter()
-            .filter(|g| !g.is_locked && g.payment_date >= date_min && g.payment_date <= date)
-            .map(group_to_candidate)
-            .collect();
-
-        Ok(candidates)
-    }
-
-    /// R12 — All Active groups, no date constraint (expanded search).
-    pub async fn get_all_unsettled_fund_groups(
-        &self,
-    ) -> Result<Vec<FundGroupCandidate>, BankManualMatchError> {
-        let groups = self.fund_payment_service.read_all_groups().await?;
-        Ok(groups
-            .into_iter()
-            .filter(|g| !g.is_locked)
-            .map(group_to_candidate)
-            .collect())
-    }
 
     /// R7 — Create a FUND bank transfer, link it to the selected groups,
     /// update procedure statuses and group statuses (BankPaid).
@@ -559,44 +514,6 @@ impl BankManualMatchOrchestrator {
     // ======================================================================
     // Direct payments (CHECK / CREDIT_CARD / CASH)
     // ======================================================================
-
-    /// R14 — Return procedures with status CREATED and procedure_date in
-    /// [payment_date - WINDOW_DAYS, payment_date].
-    pub async fn get_eligible_procedures_for_direct_payment(
-        &self,
-        payment_date: &str,
-    ) -> Result<Vec<DirectPaymentProcedureCandidate>, BankManualMatchError> {
-        let date = parse_date(payment_date)?;
-        let date_min = date - chrono::Duration::days(WINDOW_DAYS);
-
-        let procedures = self
-            .procedure_service
-            .find_created_in_date_range(date_min, date)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "get_eligible_procedures_for_direct_payment: find_created_in_date_range failed");
-                ProcedureError::DatabaseError
-            })?;
-
-        Ok(procedures.into_iter().map(procedure_to_candidate).collect())
-    }
-
-    /// R20 — All CREATED procedures, no date constraint (expanded search).
-    /// Returns all procedures with status Created, sorted by procedure_date DESC.
-    pub async fn get_all_eligible_procedures_for_direct_payment(
-        &self,
-    ) -> Result<Vec<DirectPaymentProcedureCandidate>, BankManualMatchError> {
-        let procedures = self
-            .procedure_service
-            .find_created_in_date_range(all_dates_min(), all_dates_max())
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "get_all_eligible_procedures_for_direct_payment: find_created_in_date_range failed");
-                ProcedureError::DatabaseError
-            })?;
-
-        Ok(procedures.into_iter().map(procedure_to_candidate).collect())
-    }
 
     /// R15 — Create a direct payment transfer, link it to selected procedures,
     /// update procedure statuses to DirectlyPaid.
@@ -934,26 +851,8 @@ impl BankManualMatchOrchestrator {
 // Pure conversion helpers (testable)
 // ======================================================================
 
-fn parse_date(s: &str) -> Result<NaiveDate, BankError> {
+pub(super) fn parse_date(s: &str) -> Result<NaiveDate, BankError> {
     read_iso_date(s.trim()).ok_or(BankError::InvalidTransferDateFormat)
-}
-
-fn group_to_candidate(g: FundPaymentGroup) -> FundGroupCandidate {
-    FundGroupCandidate {
-        group_id: g.id,
-        fund_id: g.fund_id,
-        payment_date: g.payment_date.format("%Y-%m-%d").to_string(),
-        total_amount: g.total_amount,
-    }
-}
-
-fn procedure_to_candidate(p: Procedure) -> DirectPaymentProcedureCandidate {
-    DirectPaymentProcedureCandidate {
-        procedure_id: p.id,
-        patient_id: p.patient_id,
-        procedure_date: p.procedure_date.format("%Y-%m-%d").to_string(),
-        billed_amount: p.billed_amount,
-    }
 }
 
 fn transfer_type_to_payment_method(t: BankEntryType) -> PaymentMethod {
@@ -970,19 +869,6 @@ fn transfer_type_to_payment_method(t: BankEntryType) -> PaymentMethod {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_window_days_boundary() {
-        let transfer_date = NaiveDate::from_ymd_opt(2026, 3, 15).unwrap();
-        let date_min = transfer_date - chrono::Duration::days(WINDOW_DAYS);
-        // A group on March 8 is exactly 7 days before March 15 → eligible
-        let group_date_boundary = NaiveDate::from_ymd_opt(2026, 3, 8).unwrap();
-        // A group on March 7 is 8 days before → NOT eligible
-        let group_date_out = NaiveDate::from_ymd_opt(2026, 3, 7).unwrap();
-
-        assert!(group_date_boundary >= date_min);
-        assert!(group_date_out < date_min);
-    }
 
     // ======================================================================
     // Integration tests (in-memory SQLite + real migrations)

@@ -9,6 +9,7 @@ import type {
   FundGroupCandidate,
   FundWireProcedureCandidate,
   FundWireSettlement,
+  Result,
 } from "@/bindings";
 import { commands } from "@/bindings";
 import { logger } from "@/infra/logger";
@@ -19,6 +20,25 @@ import type { ServiceResult } from "@/types/api";
 // infrastructure failure with no domain meaning — surface it as `DatabaseError`,
 // the shared infra catch-all the presenter already maps.
 const INFRA_FAILURE: BankManualMatchError = { code: "DatabaseError" };
+
+/**
+ * A command's Result, unchanged (FE-8); a thrown failure is `INFRA_FAILURE`.
+ * The log names the command under `kind`, a key the logger writes as it is.
+ */
+async function call<T>(
+  name: keyof typeof commands,
+  run: () => Promise<Result<T, BankManualMatchError>>,
+): Promise<ServiceResult<T, BankManualMatchError>> {
+  try {
+    const result = await run();
+    if (result.status === "ok") return { success: true, data: result.data };
+    logger.error("[bank-transfer] command failed", { kind: name, code: result.error.code });
+    return { success: false, error: result.error };
+  } catch (e) {
+    logger.error("[bank-transfer] command threw", { kind: name, error: e });
+    return { success: false, error: INFRA_FAILURE };
+  }
+}
 
 // ── Bank Transfer CRUD ──────────────────────────────────────────────────────
 
@@ -61,15 +81,7 @@ export async function getUnsettledFundGroups(
   transferDate: string,
 ): Promise<ServiceResult<FundGroupCandidate[], BankManualMatchError>> {
   logger.debug("[bank-transfer] getUnsettledFundGroups", { transferDate });
-  try {
-    const result = await commands.getUnsettledFundGroups(transferDate);
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] getUnsettledFundGroups failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] getUnsettledFundGroups exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("getUnsettledFundGroups", () => commands.getUnsettledFundGroups(transferDate));
 }
 
 /** BSM-060 — every fund's wire with the number of groups it settles. */
@@ -77,45 +89,21 @@ export async function getFundWires(): Promise<
   ServiceResult<FundWireSettlement[], BankManualMatchError>
 > {
   logger.debug("[bank-transfer] getFundWires");
-  try {
-    const result = await commands.getFundWires();
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] getFundWires failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] getFundWires exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("getFundWires", () => commands.getFundWires());
 }
 
 export async function getAllUnsettledFundGroups(): Promise<
   ServiceResult<FundGroupCandidate[], BankManualMatchError>
 > {
   logger.debug("[bank-transfer] getAllUnsettledFundGroups");
-  try {
-    const result = await commands.getAllUnsettledFundGroups();
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] getAllUnsettledFundGroups failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] getAllUnsettledFundGroups exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("getAllUnsettledFundGroups", () => commands.getAllUnsettledFundGroups());
 }
 
 export async function getFundGroupsByIds(
   groupIds: string[],
 ): Promise<ServiceResult<FundGroupCandidate[], BankManualMatchError>> {
   logger.debug("[bank-transfer] getFundGroupsByIds", { count: groupIds.length });
-  try {
-    const result = await commands.getFundGroupsByIds(groupIds);
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] getFundGroupsByIds failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] getFundGroupsByIds exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("getFundGroupsByIds", () => commands.getFundGroupsByIds(groupIds));
 }
 
 export async function createFundTransfer(
@@ -124,15 +112,9 @@ export async function createFundTransfer(
   groupIds: string[],
 ): Promise<ServiceResult<BankManualMatchResult, BankManualMatchError>> {
   logger.info("[bank-transfer] createFundTransfer", { transferDate, groupCount: groupIds.length });
-  try {
-    const result = await commands.createFundTransfer(bankAccountId, transferDate, groupIds);
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] createFundTransfer failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] createFundTransfer exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("createFundTransfer", () =>
+    commands.createFundTransfer(bankAccountId, transferDate, groupIds),
+  );
 }
 
 /** BSM-050 — the open procedures of a fund, oldest first. */
@@ -140,15 +122,7 @@ export async function getOpenProceduresOfFund(
   fundId: string,
 ): Promise<ServiceResult<FundWireProcedureCandidate[], BankManualMatchError>> {
   logger.debug("[bank-transfer] getOpenProceduresOfFund");
-  try {
-    const result = await commands.getOpenProceduresOfFund(fundId);
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] getOpenProceduresOfFund failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] getOpenProceduresOfFund exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("getOpenProceduresOfFund", () => commands.getOpenProceduresOfFund(fundId));
 }
 
 /** BSM-051 — a fund's wire recorded on open procedures: their group is created and settled. */
@@ -186,15 +160,9 @@ export async function updateFundTransfer(
   newGroupIds: string[],
 ): Promise<ServiceResult<BankEntryEdit, BankManualMatchError>> {
   logger.info("[bank-transfer] updateFundTransfer", { transferId });
-  try {
-    const result = await commands.updateFundTransfer(transferId, newTransferDate, newGroupIds);
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] updateFundTransfer failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] updateFundTransfer exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("updateFundTransfer", () =>
+    commands.updateFundTransfer(transferId, newTransferDate, newGroupIds),
+  );
 }
 
 async function deleteFundTransfer(
@@ -216,15 +184,7 @@ export async function getTransferFundGroupIds(
   transferId: string,
 ): Promise<ServiceResult<string[], BankManualMatchError>> {
   logger.debug("[bank-transfer] getTransferFundGroupIds", { transferId });
-  try {
-    const result = await commands.getTransferFundGroupIds(transferId);
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] getTransferFundGroupIds failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] getTransferFundGroupIds exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("getTransferFundGroupIds", () => commands.getTransferFundGroupIds(transferId));
 }
 
 // ── Direct Payment Matching ─────────────────────────────────────────────────
@@ -269,15 +229,7 @@ export async function getProceduresByIds(
   procedureIds: string[],
 ): Promise<ServiceResult<DirectPaymentProcedureCandidate[], BankManualMatchError>> {
   logger.debug("[bank-transfer] getProceduresByIds", { count: procedureIds.length });
-  try {
-    const result = await commands.getProceduresByIds(procedureIds);
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] getProceduresByIds failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] getProceduresByIds exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("getProceduresByIds", () => commands.getProceduresByIds(procedureIds));
 }
 
 export async function createDirectTransfer(
@@ -291,20 +243,9 @@ export async function createDirectTransfer(
     type: transferType,
     count: procedureIds.length,
   });
-  try {
-    const result = await commands.createDirectTransfer(
-      bankAccountId,
-      transferDate,
-      transferType,
-      procedureIds,
-    );
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] createDirectTransfer failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] createDirectTransfer exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("createDirectTransfer", () =>
+    commands.createDirectTransfer(bankAccountId, transferDate, transferType, procedureIds),
+  );
 }
 
 export async function updateDirectTransfer(
@@ -313,19 +254,9 @@ export async function updateDirectTransfer(
   newProcedureIds: string[],
 ): Promise<ServiceResult<BankEntryEdit, BankManualMatchError>> {
   logger.info("[bank-transfer] updateDirectTransfer", { transferId });
-  try {
-    const result = await commands.updateDirectTransfer(
-      transferId,
-      newTransferDate,
-      newProcedureIds,
-    );
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] updateDirectTransfer failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] updateDirectTransfer exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("updateDirectTransfer", () =>
+    commands.updateDirectTransfer(transferId, newTransferDate, newProcedureIds),
+  );
 }
 
 async function deleteDirectTransfer(
@@ -347,13 +278,21 @@ export async function getTransferProcedureIds(
   transferId: string,
 ): Promise<ServiceResult<string[], BankManualMatchError>> {
   logger.debug("[bank-transfer] getTransferProcedureIds", { transferId });
-  try {
-    const result = await commands.getTransferProcedureIds(transferId);
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] getTransferProcedureIds failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] getTransferProcedureIds exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
+  return call("getTransferProcedureIds", () => commands.getTransferProcedureIds(transferId));
+}
+
+/** BSM-072, BSM-073 — what a selection of groups would total. */
+export async function getFundGroupsTotal(
+  groupIds: string[],
+): Promise<ServiceResult<number, BankManualMatchError>> {
+  logger.debug("[bank-transfer] getFundGroupsTotal", { count: groupIds.length });
+  return call("getFundGroupsTotal", () => commands.getFundGroupsTotal(groupIds));
+}
+
+/** BSM-072, BSM-073 — what a selection of procedures would total. */
+export async function getProceduresTotal(
+  procedureIds: string[],
+): Promise<ServiceResult<number, BankManualMatchError>> {
+  logger.debug("[bank-transfer] getProceduresTotal", { count: procedureIds.length });
+  return call("getProceduresTotal", () => commands.getProceduresTotal(procedureIds));
 }

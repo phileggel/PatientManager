@@ -56,9 +56,10 @@ interface BankEntryFormModalProps {
   selectedProcedureIds: string[];
   currentGroups?: FundGroupCandidate[];
   currentProcedures?: DirectPaymentProcedureCandidate[];
-  onGroupsChange: (ids: string[], totalMillis: number) => void;
-  onProceduresChange: (ids: string[], totalMillis: number) => void;
-  totalAmountMillis: number;
+  onGroupsChange: (ids: string[]) => void;
+  onProceduresChange: (ids: string[]) => void;
+  /** BSM-072 — the backend's total of the selection; `null` while unknown. */
+  totalAmountMillis: number | null;
   fieldErrors: BankEntryFieldErrorKeys;
   submitting: boolean;
   onSubmit: (e: React.FormEvent) => void;
@@ -91,8 +92,9 @@ export function BankEntryFormModal(props: BankEntryFormModalProps) {
   const selectionCount =
     isFund && !onOpenProcedures ? props.selectedGroupIds.length : props.selectedProcedureIds.length;
   const verb = mode === "add" ? "save" : "update";
+  // The amount is named once the backend has totalled the selection.
   const submitLabel =
-    selectionCount > 0
+    selectionCount > 0 && props.totalAmountMillis !== null
       ? t(`transfer.${kind}.${verb}_amount`, { amount: formatCurrency(props.totalAmountMillis) })
       : t(`transfer.${kind}.${verb}`);
   const formId = `${id}-form`;

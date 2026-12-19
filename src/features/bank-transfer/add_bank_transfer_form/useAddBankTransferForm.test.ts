@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCacheStore } from "@/infra/cache/store";
 import { makeBankAccount } from "@/tests/bank.factory";
@@ -8,6 +8,9 @@ vi.mock("../gateway", () => ({
   createFundTransfer: vi.fn(),
   createDirectTransfer: vi.fn(),
   createFundWireFromProcedures: vi.fn(),
+  // BSM-072 — the backend's total: 10 000 per id, so a test reads which were sent.
+  getFundGroupsTotal: vi.fn(async (ids: string[]) => ({ success: true, data: ids.length * 10000 })),
+  getProceduresTotal: vi.fn(async (ids: string[]) => ({ success: true, data: ids.length * 10000 })),
 }));
 
 import * as gateway from "../gateway";
@@ -39,7 +42,7 @@ describe("useAddBankTransferForm — BSM-026 (a direct payment's account is set 
       act(() => result.current.setBankAccount("acc-1"));
       act(() => result.current.handleTypeChange(type));
       act(() => result.current.setTransferDate("2026-03-10"));
-      act(() => result.current.handleProcedureSelectionChange(["p-1"], 30000));
+      act(() => result.current.handleProcedureSelectionChange(["p-1"]));
       await act(async () => {
         await result.current.handleSubmit({
           preventDefault: vi.fn(),
@@ -62,7 +65,7 @@ describe("useAddBankTransferForm — form fields and validation", () => {
   it("setTransferDate updates date and clears selections", () => {
     const { result } = renderHook(() => useAddBankTransferForm("fund"));
 
-    act(() => result.current.handleFundGroupSelectionChange(["g-1"], 5000));
+    act(() => result.current.handleFundGroupSelectionChange(["g-1"]));
     act(() => result.current.setTransferDate("2025-06-01"));
 
     expect(result.current.transferDate).toBe("2025-06-01");
@@ -70,23 +73,25 @@ describe("useAddBankTransferForm — form fields and validation", () => {
     expect(result.current.totalAmountMillis).toBe(0);
   });
 
-  it("handleFundGroupSelectionChange updates selectedGroupIds and totalAmountMillis", () => {
+  it("BSM-072: the groups' total is the backend's", async () => {
     const { result } = renderHook(() => useAddBankTransferForm("fund"));
 
-    act(() => result.current.handleFundGroupSelectionChange(["g-1", "g-2"], 75000));
+    act(() => result.current.handleFundGroupSelectionChange(["g-1", "g-2"]));
 
     expect(result.current.selectedGroupIds).toEqual(["g-1", "g-2"]);
-    expect(result.current.totalAmountMillis).toBe(75000);
+    await waitFor(() => expect(result.current.totalAmountMillis).toBe(20000));
+    expect(gateway.getFundGroupsTotal).toHaveBeenLastCalledWith(["g-1", "g-2"]);
   });
 
-  it("handleProcedureSelectionChange updates selectedProcedureIds and totalAmountMillis", () => {
+  it("BSM-072: the procedures' total is the backend's", async () => {
     const { result } = renderHook(() => useAddBankTransferForm("direct"));
 
     act(() => result.current.handleTypeChange("PATIENT_CHECK"));
-    act(() => result.current.handleProcedureSelectionChange(["p-1"], 30000));
+    act(() => result.current.handleProcedureSelectionChange(["p-1"]));
 
     expect(result.current.selectedProcedureIds).toEqual(["p-1"]);
-    expect(result.current.totalAmountMillis).toBe(30000);
+    await waitFor(() => expect(result.current.totalAmountMillis).toBe(10000));
+    expect(gateway.getProceduresTotal).toHaveBeenLastCalledWith(["p-1"]);
   });
 
   it("handleSubmit calls createFundTransfer for FUND_WIRE type", async () => {
@@ -98,7 +103,7 @@ describe("useAddBankTransferForm — form fields and validation", () => {
 
     act(() => result.current.setTransferDate("2025-06-01"));
     act(() => result.current.setBankAccount("acc-1"));
-    act(() => result.current.handleFundGroupSelectionChange(["g-1"], 25000));
+    act(() => result.current.handleFundGroupSelectionChange(["g-1"]));
 
     await act(async () => {
       result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as React.FormEvent);
@@ -118,7 +123,7 @@ describe("useAddBankTransferForm — form fields and validation", () => {
     act(() => result.current.handleTypeChange("PATIENT_CHECK"));
     act(() => result.current.setTransferDate("2025-06-01"));
     act(() => result.current.setBankAccount("acc-1"));
-    act(() => result.current.handleProcedureSelectionChange(["p-1"], 15000));
+    act(() => result.current.handleProcedureSelectionChange(["p-1"]));
 
     await act(async () => {
       result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as React.FormEvent);
@@ -141,7 +146,7 @@ describe("useAddBankTransferForm — form fields and validation", () => {
 
     act(() => result.current.setTransferDate("2025-06-01"));
     act(() => result.current.setBankAccount("acc-1"));
-    act(() => result.current.handleFundGroupSelectionChange(["g-1"], 25000));
+    act(() => result.current.handleFundGroupSelectionChange(["g-1"]));
 
     await act(async () => {
       result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as React.FormEvent);
@@ -161,7 +166,7 @@ describe("useAddBankTransferForm — form fields and validation", () => {
 
     act(() => result.current.setTransferDate("2025-06-01"));
     act(() => result.current.setBankAccount("acc-1"));
-    act(() => result.current.handleFundGroupSelectionChange(["g-1"], 25000));
+    act(() => result.current.handleFundGroupSelectionChange(["g-1"]));
 
     await act(async () => {
       result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as React.FormEvent);
@@ -297,7 +302,7 @@ describe("useAddBankTransferForm — the add window of a page (#642)", () => {
     const { result } = renderHook(() => useAddBankTransferForm("direct"));
     expect(result.current.isDirty).toBe(false);
 
-    act(() => result.current.handleProcedureSelectionChange(["p-1"], 60000));
+    act(() => result.current.handleProcedureSelectionChange(["p-1"]));
     expect(result.current.isDirty).toBe(true);
 
     act(() => result.current.resetForm());
@@ -307,14 +312,14 @@ describe("useAddBankTransferForm — the add window of a page (#642)", () => {
     expect(result.current.isDirty).toBe(true);
   });
 
-  it("keeps the ticked procedures when the payment method changes", () => {
+  it("keeps the ticked procedures when the payment method changes", async () => {
     const { result } = renderHook(() => useAddBankTransferForm("direct"));
-    act(() => result.current.handleProcedureSelectionChange(["p-1"], 60000));
+    act(() => result.current.handleProcedureSelectionChange(["p-1"]));
 
     act(() => result.current.handleTypeChange("PATIENT_CREDIT_CARD"));
 
     expect(result.current.selectedProcedureIds).toEqual(["p-1"]);
-    expect(result.current.totalAmountMillis).toBe(60000);
+    await waitFor(() => expect(result.current.totalAmountMillis).toBe(10000));
   });
 
   it("a saved entry empties the form, says so for its page and closes the window", async () => {
@@ -325,7 +330,7 @@ describe("useAddBankTransferForm — the add window of a page (#642)", () => {
     const onSaved = vi.fn();
     const { result } = renderHook(() => useAddBankTransferForm("direct", onSaved));
     act(() => result.current.setTransferDate("2026-03-10"));
-    act(() => result.current.handleProcedureSelectionChange(["p-1"], 60000));
+    act(() => result.current.handleProcedureSelectionChange(["p-1"]));
 
     await act(async () => {
       await result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as React.FormEvent);
@@ -371,7 +376,7 @@ describe("useAddBankTransferForm — #712, a fund wire on open procedures", () =
     act(() => result.current.setTransferDate("2026-03-20"));
     act(() => result.current.handleScopeChange("procedures"));
     act(() => result.current.setFundId("fund-1"));
-    act(() => result.current.handleProcedureSelectionChange(["p-1", "p-2"], 92000));
+    act(() => result.current.handleProcedureSelectionChange(["p-1", "p-2"]));
 
     await act(async () => {
       await result.current.handleSubmit(submit);
@@ -391,7 +396,7 @@ describe("useAddBankTransferForm — #712, a fund wire on open procedures", () =
 
   it("BSM-056: switching side empties the selection, never both", () => {
     const { result } = renderHook(() => useAddBankTransferForm("fund"));
-    act(() => result.current.handleFundGroupSelectionChange(["g-1"], 5000));
+    act(() => result.current.handleFundGroupSelectionChange(["g-1"]));
 
     act(() => result.current.handleScopeChange("procedures"));
 
@@ -399,7 +404,7 @@ describe("useAddBankTransferForm — #712, a fund wire on open procedures", () =
     expect(result.current.totalAmountMillis).toBe(0);
     expect(result.current.isDirty).toBe(true);
 
-    act(() => result.current.handleProcedureSelectionChange(["p-1"], 46000));
+    act(() => result.current.handleProcedureSelectionChange(["p-1"]));
     act(() => result.current.handleScopeChange("groups"));
 
     expect(result.current.selectedProcedureIds).toHaveLength(0);
@@ -410,7 +415,7 @@ describe("useAddBankTransferForm — #712, a fund wire on open procedures", () =
     const { result } = renderHook(() => useAddBankTransferForm("fund"));
     act(() => result.current.handleScopeChange("procedures"));
     act(() => result.current.setFundId("fund-1"));
-    act(() => result.current.handleProcedureSelectionChange(["p-1"], 46000));
+    act(() => result.current.handleProcedureSelectionChange(["p-1"]));
 
     act(() => result.current.setFundId("fund-2"));
 
@@ -418,16 +423,17 @@ describe("useAddBankTransferForm — #712, a fund wire on open procedures", () =
     expect(result.current.totalAmountMillis).toBe(0);
   });
 
-  it("BSM-050: open procedures have no date bound, so a new date keeps them ticked", () => {
+  it("BSM-050: open procedures have no date bound, so a new date keeps them ticked", async () => {
     const { result } = renderHook(() => useAddBankTransferForm("fund"));
     act(() => result.current.handleScopeChange("procedures"));
     act(() => result.current.setFundId("fund-1"));
-    act(() => result.current.handleProcedureSelectionChange(["p-1"], 46000));
+    act(() => result.current.handleProcedureSelectionChange(["p-1"]));
 
     act(() => result.current.setTransferDate("2026-03-21"));
 
     expect(result.current.selectedProcedureIds).toEqual(["p-1"]);
-    expect(result.current.totalAmountMillis).toBe(46000);
+    await waitFor(() => expect(result.current.totalAmountMillis).toBe(10000));
+    expect(gateway.getProceduresTotal).toHaveBeenLastCalledWith(["p-1"]);
   });
 
   it("BSM-053: a refused wire keeps the window and what was ticked", async () => {
@@ -439,7 +445,7 @@ describe("useAddBankTransferForm — #712, a fund wire on open procedures", () =
     const { result } = renderHook(() => useAddBankTransferForm("fund", onSaved));
     act(() => result.current.handleScopeChange("procedures"));
     act(() => result.current.setFundId("fund-1"));
-    act(() => result.current.handleProcedureSelectionChange(["p-1"], 46000));
+    act(() => result.current.handleProcedureSelectionChange(["p-1"]));
 
     await act(async () => {
       await result.current.handleSubmit(submit);

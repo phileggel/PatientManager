@@ -16,6 +16,7 @@ import {
   bankEntryFieldErrorKeys,
   formatBankManualMatchError,
 } from "../shared/errorPresenter";
+import { useSelectionTotal } from "../shared/useSelectionTotal";
 
 /**
  * useEditBankTransferModal — Logic for the EditBankTransferModal component.
@@ -31,7 +32,6 @@ export function useEditBankTransferModal(transfer: BankEntry | null, onClose: ()
   const [transferDate, setTransferDateState] = useState<string>("");
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [selectedProcedureIds, setSelectedProcedureIds] = useState<string[]>([]);
-  const [totalAmountMillis, setTotalAmountMillis] = useState<number>(0);
   const [currentGroups, setCurrentGroups] = useState<FundGroupCandidate[]>([]);
   const [currentProcedures, setCurrentProcedures] = useState<DirectPaymentProcedureCandidate[]>([]);
   // #642 — the selection as loaded, to tell an edited form from an untouched one.
@@ -42,6 +42,11 @@ export function useEditBankTransferModal(transfer: BankEntry | null, onClose: ()
 
   const isFund = transfer?.transfer_type === "FUND_WIRE";
   const kind = isFund ? "fund" : "direct";
+  // BSM-072 — the amount the selection gives, as the backend totals it.
+  const totalAmountMillis = useSelectionTotal(
+    isFund ? "groups" : "procedures",
+    isFund ? selectedGroupIds : selectedProcedureIds,
+  );
 
   // Load linked IDs and current candidates when transfer changes.
   useEffect(() => {
@@ -54,7 +59,6 @@ export function useEditBankTransferModal(transfer: BankEntry | null, onClose: ()
     setCurrentGroups([]);
     setCurrentProcedures([]);
     setInitialIds([]);
-    setTotalAmountMillis(transfer.amount);
 
     // #742 — an answer for an entry no longer edited is dropped (F20).
     let isCurrent = true;
@@ -126,15 +130,8 @@ export function useEditBankTransferModal(transfer: BankEntry | null, onClose: ()
     setFieldErrors((prev) => ({ ...prev, transferDate: undefined }));
   };
 
-  const handleFundGroupSelectionChange = (groupIds: string[], totalMillis: number) => {
-    setSelectedGroupIds(groupIds);
-    setTotalAmountMillis(totalMillis);
-  };
-
-  const handleProcedureSelectionChange = (procedureIds: string[], totalMillis: number) => {
-    setSelectedProcedureIds(procedureIds);
-    setTotalAmountMillis(totalMillis);
-  };
+  const handleFundGroupSelectionChange = setSelectedGroupIds;
+  const handleProcedureSelectionChange = setSelectedProcedureIds;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
