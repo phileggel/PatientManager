@@ -598,3 +598,41 @@ async fn ref_253_256_a_broken_step_leaves_everything_as_it_was() -> anyhow::Resu
     assert_eq!(stored(&ctx).await?, linked);
     Ok(())
 }
+
+/// REF-261 — A written-off source paid in part is linked to a refund line: it
+/// keeps its write-off and its date, and so it does once the link is cancelled,
+/// out of the unpaid list.
+#[tokio::test]
+async fn ref_261_a_linked_refund_and_its_cancellation_keep_the_write_off() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let source = paid(&ctx, day(9, 14), 100_000).await?;
+    sqlx::query(
+        r#"UPDATE "procedure" SET payment_status = 'PARTIALLY_FUND_PAYED', paid_amount = ?
+           WHERE id = ?"#,
+    )
+    .bind(-TAKEN_BACK)
+    .bind(&source)
+    .execute(&ctx.pool)
+    .await?;
+    let written_off_on = day(10, 5);
+    ctx.procedures
+        .write_off_procedure(&source, written_off_on)
+        .await?;
+    let payment = payment_with_a_line_for(&ctx, &ctx.claire).await?;
+
+    link(&ctx, &source, &payment.line).await?;
+    let linked = read(&ctx, &source).await?;
+    assert_eq!(linked.payment_status, ProcedureStatus::Overpaid);
+    assert_eq!(linked.written_off_on(), Some(written_off_on));
+
+    ctx.refunds.cancel_overpayment(&source).await?;
+    let cancelled = read(&ctx, &source).await?;
+    assert_eq!(cancelled.payment_status, ProcedureStatus::PartiallyFundPaid);
+    assert_eq!(cancelled.written_off_on(), Some(written_off_on));
+    let unpaid = ctx
+        .procedures
+        .read_unpaid_procedures("2026-09", "2026-09")
+        .await?;
+    assert!(unpaid.iter().all(|u| u.procedure.id != source));
+    Ok(())
+}

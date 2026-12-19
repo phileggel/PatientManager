@@ -218,9 +218,9 @@ impl SqliteProcedureRepository {
     ) -> anyhow::Result<()> {
         let payment_method_str = procedure.payment_method.as_db_str();
         let payment_status_str = procedure.payment_status.as_db_str();
-        // PRO-343, PRO-342B: an update keeps the stored write-off while the
-        // procedure still awaits payment, and clears it otherwise; it never sets one.
-        let keeps_write_off = procedure.awaits_payment();
+        // PRO-343, PRO-342B, REF-261: an update keeps the stored write-off while it
+        // still holds, and clears it otherwise; it never sets one.
+        let keeps_write_off = procedure.keeps_write_off();
 
         tracing::trace!(
             target: BACKEND,

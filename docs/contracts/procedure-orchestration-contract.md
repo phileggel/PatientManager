@@ -2,7 +2,7 @@
 
 > Domain: procedure-orchestration
 > Backend module: use_cases/procedure_orchestration
-> Last updated by: `procedure-orchestration` spec (#858), 2026-12-12
+> Last updated by: overpayment spec, REF-261 (#927), 2026-12-19
 
 ## Commands
 
@@ -36,9 +36,9 @@ Creates a new procedure. Validates mandatory fields, every missing or malformed 
 
 ---
 
-### `update_procedure` — PRO-125, PRO-190, PRO-250, PRO-251, PRO-252, PRO-255, PRO-256, PRO-342B, PRO-343, REF-170, REF-200
+### `update_procedure` — PRO-125, PRO-190, PRO-250, PRO-251, PRO-252, PRO-255, PRO-256, PRO-342B, PRO-343, REF-170, REF-200, REF-261
 
-Accepts all procedure fields without re-inference (PRO-250); PRO-190's and REF-200's refusals are not raised yet (#379): `ProcedureEditBlocked` names them. Refuses a missing patient, type or date, or a malformed date, all at once (PRO-125). Values all equal to the stored procedure are answered `Unchanged` and nothing is written (PRO-255). Refusals in order (PRO-256): missing fields (PRO-125), an unknown procedure (PRO-252), a changed `patient_id`, `procedure_type_id` or `fund_id` that does not exist; a kept one stays valid (PRO-251). For procedures in `Overpaid` status, propagates any `procedure_type_id` change to the linked refund procedure atomically (REF-170). `written_off_on` is not taken from the edit: the stored write-off is kept while the edited procedure's status is one PRO-330 counts as unpaid and its awaited amount (PRO-331) is above 0, and cleared otherwise (PRO-342B, PRO-343).
+Accepts all procedure fields without re-inference (PRO-250); PRO-190's and REF-200's refusals are not raised yet (#379): `ProcedureEditBlocked` names them. Refuses a missing patient, type or date, or a malformed date, all at once (PRO-125). Values all equal to the stored procedure are answered `Unchanged` and nothing is written (PRO-255). Refusals in order (PRO-256): missing fields (PRO-125), an unknown procedure (PRO-252), a changed `patient_id`, `procedure_type_id` or `fund_id` that does not exist; a kept one stays valid (PRO-251). For procedures in `Overpaid` status, propagates any `procedure_type_id` change to the linked refund procedure atomically (REF-170). `written_off_on` is not taken from the edit: the stored write-off is kept while the edited procedure's status is one PRO-330 counts as unpaid and its awaited amount (PRO-331) is above 0, or while it is `Overpaid` (REF-261), and cleared otherwise (PRO-342B, PRO-343).
 
 - **Args:** `raw: RawProcedure`
 - **Returns:** `ProcedureEdit`
@@ -234,3 +234,4 @@ A creation or deletion that fails raises neither (PRO-260A, PRO-270A).
 - 2026-11-29 — #494: `get_unpaid_procedures`, `UnpaidProcedure`, `AwaitedFrom`, the error `UnpaidPeriodInvalid` (PRO-330 to PRO-333).
 - 2026-12-12 — #597: `write_off_procedure`, `undo_procedure_write_off`, `get_written_off_procedures`, `Procedure.written_off_on`, the errors `ProcedureAlreadyWrittenOff`, `ProcedureAwaitsNothing`, `ProcedureNotWrittenOff` (PRO-340 to PRO-344); `update_procedure` keeps the stored write-off while it holds (PRO-342B, PRO-343); `get_unpaid_procedures` leaves out a written-off procedure (PRO-330).
 - 2026-12-12 — #858: an imported procedure paid in part (`ImportFundPaid`, `ImportDirectlyPaid`) counts as unpaid (PRO-330): `get_unpaid_procedures` returns it, `write_off_procedure` accepts it and `update_procedure` keeps its write-off. `update_procedure` and `get_unpaid_procedures_by_fund` list the errors the code raises. No signature or type change.
+- 2026-12-19 — #927: `update_procedure` keeps the write-off of an `Overpaid` procedure (REF-261); no signature change.

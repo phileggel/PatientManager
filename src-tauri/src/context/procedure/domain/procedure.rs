@@ -257,11 +257,17 @@ impl Procedure {
         Ok(self)
     }
 
-    /// PRO-342B, PRO-343 — an edit of `stored` keeps its write-off while the
-    /// edited procedure still awaits payment, and drops it otherwise; it never
-    /// takes one of its own.
+    /// PRO-342B, PRO-343, REF-261 — a stored write-off still holds on it: it
+    /// still awaits payment, or it is `Overpaid`, a refund keeping the write-off.
+    pub fn keeps_write_off(&self) -> bool {
+        self.awaits_payment() || self.payment_status == ProcedureStatus::Overpaid
+    }
+
+    /// PRO-342B, PRO-343, REF-261 — an edit of `stored` keeps its write-off while
+    /// it still holds (`keeps_write_off`), and drops it otherwise; it never takes
+    /// one of its own.
     pub fn carry_write_off_of(mut self, stored: &Procedure) -> Self {
-        self.written_off_on = stored.written_off_on.filter(|_| self.awaits_payment());
+        self.written_off_on = stored.written_off_on.filter(|_| self.keeps_write_off());
         self
     }
 
