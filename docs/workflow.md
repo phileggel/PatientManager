@@ -2,7 +2,7 @@
 
 The rules of how work moves are the method (`method.md` of the `flow` plugin: ownership,
 issues, the Project, the backlog, budget and stop rules, the batch end, the audit) and the
-loop (`loop.md` of the `app` plugin: one task to `main`, the design and spec gates, reviewers, gold,
+loop (`loop.md` of the `app` plugin: one task to `main`, the gates before the code, reviewers, gold,
 pull request size). `CLAUDE.md` § Commands says where they are. This document holds only
 what is this project's; where it and they disagree on what they state, they are the rule.
 

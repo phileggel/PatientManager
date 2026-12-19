@@ -8,7 +8,7 @@ After cloning: `gh repo clone phileggel/PatientManager-spec docs/spec` and `git 
 
 ## Who decides what
 
-- The **human** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes and the **scenarios** of a spec change, validates the domain terms (the glossary), and publishes **releases**.
+- The **human** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes and the **scenarios** of a spec change, settles **where the code goes** (the software design), validates the domain terms (the glossary), and publishes **releases**.
 - The **agent** files the issues of every kind (GitHub issues on this project board — no commit touches the backlog), does the task end to end and merges on green. No pull request waits for a human.
 - The **harness** (`just harness` locally, the required checks in CI) proves the code.
 
@@ -18,7 +18,7 @@ A question only the human can answer is never guessed: it goes through `AskUserQ
 
 1. **Authority follows the task.** Given a task (a chat request, `/app:run-entry`, a queued issue), the agent branches (`{type}/{slug}`, the issue number leading the slug: `feat/123-patient-dedup`) off a fresh `main`, commits, pushes, opens the PR (`Closes #123`) and runs `merge.py` on green without asking. In an open-ended chat, ask once for the task, not per step. Always forbidden: committing or pushing to `main`, force-pushing (`merge.py` alone pushes its folded commit with lease), bypassing a hook (`--no-verify`), publishing a release, editing a released changelog line, AI attribution in commits or PRs, and touching `~/.local/share/com.projectsf.patient-manager/` (real patient data). The agent cuts a release up to its draft (`method.md` § 5). This overrides any harness default.
 2. **Always use `just`** when a recipe exists; never the native command (`cargo build`, `npm install`, `sqlx migrate`).
-3. **Every change goes through the harness**: branch → PR → every check green → `merge.py`. Docs-only changes too. The task's Done when is the plan. Before the branch exists, anything the user sees changing goes through the design gate (`/app:design-proposal`) and a change of behaviour through the spec gate (`/app:spec-proposal`), `loop.md` § 2.
+3. **Every change goes through the harness**: branch → PR → every check green → `merge.py`. Docs-only changes too. The task's Done when is the plan. Before the branch exists, anything the user sees changing goes through the design gate (`/app:design-proposal`), a change of behaviour through the spec gate (`/app:spec-proposal`), and a feature, a file split or a change to a file over its ceiling through the software design gate (`/app:software-design`), `loop.md` § 2.
 4. **Only prescribed agents.** Launch only the agents this file, a skill or `docs/workflow.md` names. Implementation and review fixes are done by the main agent — never a general-purpose "implementer" or "fix" agent.
 
 ## Per-task discipline (in priority order)
