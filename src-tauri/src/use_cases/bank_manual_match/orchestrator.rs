@@ -18,7 +18,7 @@ use super::uow::{
     delete_bank_entry, write_bank_entry, BankEntryChange, BankEntryDeletion, BankEntrySelection,
     BankEntryTransactionManager, BankEntryWrites,
 };
-use crate::BACKEND;
+use crate::{shared::domain::iso_date::read_iso_date, BACKEND};
 
 /// Number of days before the transfer/payment date within which to search for eligible items (R6, R14).
 const WINDOW_DAYS: i64 = 7;
@@ -935,7 +935,7 @@ impl BankManualMatchOrchestrator {
 // ======================================================================
 
 fn parse_date(s: &str) -> Result<NaiveDate, BankError> {
-    NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| BankError::InvalidTransferDateFormat)
+    read_iso_date(s.trim()).ok_or(BankError::InvalidTransferDateFormat)
 }
 
 fn group_to_candidate(g: FundPaymentGroup) -> FundGroupCandidate {

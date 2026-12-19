@@ -1246,3 +1246,371 @@ async fn test_602_an_overpaid_procedure_is_left_as_it_is_by_an_edit() {
     assert_eq!(status, "OVERPAID");
     assert_eq!(confirmed.as_deref(), Some("2026-03-10"), "left as it is");
 }
+
+// ---- #462: the tests the manual matching still owed ----
+
+/// BSM-031: a fund wire edited with its own groups in another order is
+/// unchanged, and nothing is published.
+#[tokio::test]
+async fn test_462_bsm_031_a_fund_edit_with_the_groups_reordered_is_unchanged() {
+    let (orchestrator, pool, bus) = setup_with_bus().await;
+    seed_account_and_two_groups(&pool).await;
+    let created = orchestrator
+        .create_fund_transfer(
+            "bank-acc".to_string(),
+            "2026-03-10".to_string(),
+            vec!["group-1".to_string(), "group-2".to_string()],
+        )
+        .await
+        .expect("a valid wire");
+    let mut procedures = bus.subscribe::<ProcedureUpdated>().expect("subscribe");
+    let mut groups = bus
+        .subscribe::<FundPaymentGroupUpdated>()
+        .expect("subscribe");
+    let mut entries = bus.subscribe::<BankEntryUpdated>().expect("subscribe");
+
+    let edit = orchestrator
+        .update_fund_transfer(
+            created.transfer_id,
+            "2026-03-10".to_string(),
+            vec!["group-2".to_string(), "group-1".to_string()],
+        )
+        .await
+        .expect("the same wire");
+
+    assert_eq!(edit, BankEntryEdit::Unchanged);
+    assert!(procedures.try_recv().is_err());
+    assert!(groups.try_recv().is_err());
+    assert!(entries.try_recv().is_err());
+}
+
+/// BSM-028: an edit that repeats a group or a procedure counts it once.
+#[tokio::test]
+async fn test_462_bsm_028_an_edit_with_a_repeated_selection_counts_once() {
+    let (orchestrator, pool) = setup().await;
+    seed_account_and_two_groups(&pool).await;
+    let proc_1 = seed_open_procedure(&pool).await;
+    let proc_2 = seed_second_open_procedure(&pool).await;
+    let wire = orchestrator
+        .create_fund_transfer(
+            "bank-acc".to_string(),
+            "2026-03-10".to_string(),
+            vec!["group-1".to_string()],
+        )
+        .await
+        .expect("a wire");
+    let payment = orchestrator
+        .create_direct_transfer(
+            "cash-account-default".to_string(),
+            "2026-03-10".to_string(),
+            BankEntryType::PatientCheck,
+            vec![proc_1],
+        )
+        .await
+        .expect("a payment");
+
+    orchestrator
+        .update_fund_transfer(
+            wire.transfer_id.clone(),
+            "2026-03-10".to_string(),
+            vec!["group-2".to_string(), "group-2".to_string()],
+        )
+        .await
+        .expect("group-2 once");
+    orchestrator
+        .update_direct_transfer(
+            payment.transfer_id.clone(),
+            "2026-03-10".to_string(),
+            vec![proc_2.clone(), proc_2],
+        )
+        .await
+        .expect("proc-2 once");
+
+    let amount = |id: String| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, i64>("SELECT amount FROM bank_transfer WHERE id = ?")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .expect("amount")
+        }
+    };
+    assert_eq!(amount(wire.transfer_id.clone()).await, 30000);
+    assert_eq!(amount(payment.transfer_id.clone()).await, 30000);
+    assert_eq!(
+        orchestrator
+            .get_transfer_fund_group_ids(&wire.transfer_id)
+            .await
+            .expect("groups"),
+        vec!["group-2".to_string()]
+    );
+    assert_eq!(
+        orchestrator
+            .get_transfer_procedure_ids(&payment.transfer_id)
+            .await
+            .expect("procedures"),
+        vec!["proc-2".to_string()]
+    );
+}
+
+/// BSM-021: refused fields are answered before an unknown entry, account, group
+/// or procedure, a wrong type, a refund's entry, or the refund-only type
+/// (REF-080).
+#[tokio::test]
+async fn test_462_bsm_021_refused_fields_come_before_every_other_refusal() {
+    let (orchestrator, pool) = setup().await;
+    seed_account_and_two_groups(&pool).await;
+    let wire = orchestrator
+        .create_fund_transfer(
+            "bank-acc".to_string(),
+            "2026-03-10".to_string(),
+            vec!["group-1".to_string()],
+        )
+        .await
+        .expect("a wire");
+    let (refunds, refund_pool) = setup().await;
+    let refund = seed_refund_transfer(&refund_pool, "FUND").await;
+    let no_date = || vec![BankEntryInvalidReason::DateMissing];
+
+    let unknown_group = orchestrator
+        .create_fund_transfer(
+            "bank-acc".to_string(),
+            String::new(),
+            vec!["no-such-group".to_string()],
+        )
+        .await
+        .expect_err("no date");
+    let unknown_entry = orchestrator
+        .update_direct_transfer(
+            "no-such-entry".to_string(),
+            String::new(),
+            vec!["p".to_string()],
+        )
+        .await
+        .expect_err("no date");
+    let wrong_type = orchestrator
+        .update_direct_transfer(wire.transfer_id, String::new(), vec!["p".to_string()])
+        .await
+        .expect_err("no date");
+    let refund_entry = refunds
+        .update_fund_transfer(refund, String::new(), vec!["group-2".to_string()])
+        .await
+        .expect_err("no date");
+    let refund_only_type = orchestrator
+        .create_direct_transfer(
+            "cash-account-default".to_string(),
+            String::new(),
+            BankEntryType::FundOutgoingWire,
+            vec!["p".to_string()],
+        )
+        .await
+        .expect_err("no date");
+    let unknown_procedure = orchestrator
+        .create_direct_transfer(
+            "cash-account-default".to_string(),
+            String::new(),
+            BankEntryType::PatientCheck,
+            vec!["no-such-procedure".to_string()],
+        )
+        .await
+        .expect_err("no date");
+    let unknown_account = orchestrator
+        .create_fund_transfer(
+            "no-such-account".to_string(),
+            String::new(),
+            vec!["group-2".to_string()],
+        )
+        .await
+        .expect_err("no date");
+
+    assert_eq!(reasons(unknown_group), no_date());
+    assert_eq!(reasons(unknown_entry), no_date());
+    assert_eq!(reasons(wrong_type), no_date());
+    assert_eq!(reasons(refund_entry), no_date());
+    assert_eq!(reasons(refund_only_type), no_date());
+    assert_eq!(reasons(unknown_procedure), no_date());
+    assert_eq!(reasons(unknown_account), no_date());
+}
+
+/// R12: every group not settled at the bank level, whatever its date.
+#[tokio::test]
+async fn test_462_r12_every_unsettled_group_whatever_its_date() {
+    let (orchestrator, pool) = setup().await;
+    seed_account_and_two_groups(&pool).await;
+    sqlx::query(
+        "INSERT INTO fund_payment_group (id, fund_id, payment_date, total_amount, status)
+         VALUES ('group-old', 'fund-640', '2020-01-15', 10000, 'ACTIVE'),
+                ('group-paid', 'fund-640', '2026-03-09', 20000, 'BANK_PAYED')",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed");
+
+    let mut ids: Vec<String> = orchestrator
+        .get_all_unsettled_fund_groups()
+        .await
+        .expect("the groups")
+        .into_iter()
+        .map(|g| g.group_id)
+        .collect();
+    ids.sort();
+
+    assert_eq!(ids, ["group-1", "group-2", "group-old"]);
+}
+
+/// R14: the `Created` procedures dated from 7 days before the payment's date
+/// to that date, both included.
+#[tokio::test]
+async fn test_462_r14_the_created_procedures_of_the_window() {
+    let (orchestrator, pool) = setup().await;
+    seed_open_procedure(&pool).await;
+    sqlx::query(
+        r#"INSERT INTO "procedure" (id, patient_id, procedure_type_id, procedure_date, billed_amount, payment_status)
+           VALUES ('proc-first-day', 'patient-1', 'type-1', '2026-03-03', 10000, 'CREATED'),
+                  ('proc-too-old', 'patient-1', 'type-1', '2026-03-02', 10000, 'CREATED'),
+                  ('proc-after', 'patient-1', 'type-1', '2026-03-11', 10000, 'CREATED'),
+                  ('proc-paid', 'patient-1', 'type-1', '2026-03-09', 10000, 'RECONCILIATED')"#,
+    )
+    .execute(&pool)
+    .await
+    .expect("seed");
+
+    let mut ids: Vec<String> = orchestrator
+        .get_eligible_procedures_for_direct_payment("2026-03-10")
+        .await
+        .expect("the window")
+        .into_iter()
+        .map(|p| p.procedure_id)
+        .collect();
+    ids.sort();
+
+    assert_eq!(ids, ["proc-1", "proc-first-day"]);
+}
+
+/// R20: every `Created` procedure, whatever its date.
+#[tokio::test]
+async fn test_462_r20_every_created_procedure_whatever_its_date() {
+    let (orchestrator, pool) = setup().await;
+    seed_open_procedure(&pool).await;
+    sqlx::query(
+        r#"INSERT INTO "procedure" (id, patient_id, procedure_type_id, procedure_date, billed_amount, payment_status)
+           VALUES ('proc-old', 'patient-1', 'type-1', '2019-05-02', 10000, 'CREATED'),
+                  ('proc-paid', 'patient-1', 'type-1', '2026-03-09', 10000, 'RECONCILIATED')"#,
+    )
+    .execute(&pool)
+    .await
+    .expect("seed");
+
+    let mut ids: Vec<String> = orchestrator
+        .get_all_eligible_procedures_for_direct_payment()
+        .await
+        .expect("the procedures")
+        .into_iter()
+        .map(|p| p.procedure_id)
+        .collect();
+    ids.sort();
+
+    assert_eq!(ids, ["proc-1", "proc-old"]);
+}
+
+/// R6, R14: the windows read a date as a bank entry's form does — trimmed, a
+/// one-digit month or day is a date; a missing date, a year not of four digits
+/// or a day that does not exist is refused.
+#[tokio::test]
+async fn test_462_r6_r14_the_windows_read_a_date_as_the_form_does() {
+    let (orchestrator, pool) = setup().await;
+    seed_account_and_two_groups(&pool).await;
+    seed_open_procedure(&pool).await;
+
+    let groups = orchestrator
+        .get_unsettled_fund_groups("2026-3-10")
+        .await
+        .expect("a one-digit month");
+    let procedures = orchestrator
+        .get_eligible_procedures_for_direct_payment("2026-3-10")
+        .await
+        .expect("a one-digit month");
+    let padded = orchestrator
+        .get_unsettled_fund_groups(" 2026-03-10 ")
+        .await
+        .expect("a padded date, as the form reads it");
+    let missing = orchestrator.get_unsettled_fund_groups("").await;
+    let no_day = orchestrator.get_unsettled_fund_groups("2026-02-30").await;
+    let short_year = orchestrator
+        .get_eligible_procedures_for_direct_payment("26-03-10")
+        .await;
+
+    assert_eq!(groups.len(), 2);
+    assert_eq!(padded.len(), 2);
+    assert_eq!(procedures.len(), 1);
+    for refused in [
+        missing.map(|_| ()),
+        no_day.map(|_| ()),
+        short_year.map(|_| ()),
+    ] {
+        assert!(matches!(
+            refused,
+            Err(BankManualMatchError::Bank(
+                BankError::InvalidTransferDateFormat
+            ))
+        ));
+    }
+}
+
+/// R6: the window ends on the wire's date; a group dated after it is not offered.
+#[tokio::test]
+async fn test_462_r6_a_group_after_the_wire_s_date_is_not_offered() {
+    let (orchestrator, pool) = setup().await;
+    seed_account_and_two_groups(&pool).await;
+    sqlx::query(
+        "INSERT INTO fund_payment_group (id, fund_id, payment_date, total_amount, status)
+         VALUES ('group-last-day', 'fund-640', '2026-03-10', 10000, 'ACTIVE'),
+                ('group-after', 'fund-640', '2026-03-11', 10000, 'ACTIVE')",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed");
+
+    let mut ids: Vec<String> = orchestrator
+        .get_unsettled_fund_groups("2026-03-10")
+        .await
+        .expect("the window")
+        .into_iter()
+        .map(|g| g.group_id)
+        .collect();
+    ids.sort();
+
+    assert_eq!(ids, ["group-1", "group-2", "group-last-day"]);
+}
+
+/// R5: deleting a direct payment really deletes it and its procedure links.
+#[tokio::test]
+async fn test_462_r5_a_deleted_direct_payment_leaves_no_row_or_link() {
+    let (orchestrator, pool) = setup().await;
+    let proc_id = seed_open_procedure(&pool).await;
+    let payment = orchestrator
+        .create_direct_transfer(
+            "cash-account-default".to_string(),
+            "2026-03-10".to_string(),
+            BankEntryType::PatientCheck,
+            vec![proc_id],
+        )
+        .await
+        .expect("a payment");
+
+    orchestrator
+        .delete_direct_transfer(payment.transfer_id.clone())
+        .await
+        .expect("deleted");
+
+    assert_eq!(transfer_count(&pool, &payment.transfer_id).await, 0);
+    let links: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM bank_transfer_procedure_link WHERE bank_transfer_id = ?",
+    )
+    .bind(&payment.transfer_id)
+    .fetch_one(&pool)
+    .await
+    .expect("links");
+    assert_eq!(links, 0);
+}
