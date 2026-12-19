@@ -2,7 +2,7 @@
 
 > Domain: fund
 > Backend module: context/fund; `delete_fund` in use_cases/procedure_orchestration; the group commands in use_cases/fund_payment_manual_management
-> Last updated by: `fund-payment-manual-match` spec, FPM-200, FPM-300A, FPM-300B (#352), and `overpayment` spec, REF-257 (#896, #600), 2026-12-13
+> Last updated by: `procedure-orchestration` spec, PRO-342A, PRO-343, PRO-343B (#857), 2026-12-19
 
 ## Commands
 
@@ -60,9 +60,9 @@ Returns all fund-payment groups with their lines and derived `is_locked` state. 
 
 ---
 
-### `create_fund_payment_group` — FPM-200, FPM-120, FPM-121, FPM-122, R4, R5, R8
+### `create_fund_payment_group` — FPM-200, FPM-120, FPM-121, FPM-122, R4, R5, R8, PRO-342A, PRO-343, PRO-343B
 
-Creates a fund-payment group with the given procedures. Refuses a missing or unknown fund, a missing or invalid payment date, an empty selection and a procedure the group cannot hold (unknown, not `Created`, of another fund or of none, or given twice: FPM-120), all at once, and writes nothing then (FPM-200); with no fund to compare, the procedures' fund is not judged (FPM-121); a procedure's date is not judged (FPM-122); a date with a one-digit month or day is stored as `YYYY-MM-DD`. The group and its procedures are written on one transaction (ADR-003). Computes `total_amount` as the sum of `billed_amount` of selected procedures (FPM R4). Each added procedure moves to `Reconciled`; `fund_reconciliation_date` is set to the group payment date; `paid_amount` is set to the procedure amount (FPM R8).
+Creates a fund-payment group with the given procedures. Refuses a missing or unknown fund, a missing or invalid payment date, an empty selection and a procedure the group cannot hold (unknown, not `Created`, of another fund or of none, or given twice: FPM-120), all at once, and writes nothing then (FPM-200); with no fund to compare, the procedures' fund is not judged (FPM-121); a procedure's date is not judged (FPM-122); a date with a one-digit month or day is stored as `YYYY-MM-DD`. The group and its procedures are written on one transaction (ADR-003). Computes `total_amount` as the sum of `billed_amount` of selected procedures (FPM R4). Each added procedure moves to `Reconciled`; `fund_reconciliation_date` is set to the group payment date; `paid_amount` is set to the procedure amount (FPM R8). A written-off procedure is held as any other (PRO-342A): paid in full it loses its write-off (PRO-343), left awaiting it keeps it (PRO-343B).
 
 - **Args:** `fund_id: String, payment_date: String, procedure_ids: Vec<String>`
 - **Returns:** `FundPaymentGroup`
@@ -167,3 +167,4 @@ enum FundPaymentGroupStatus {
 - 2026-10-18 — Modified by `overpayment` spec (REF-240, ticket #355): `FundPaymentGroup` carries `origin` (`GroupOrigin`); `delete_fund_payment_group` answers `RefundGroupProtected` from the use case, its errors listed as the code sends them
 - 2026-10-14 — Modified by `procedure-orchestration` spec (DEBT-042): delete_fund
 - 2026-11-08 — `delete_fund` (#590, PRO-291): a fund is really deleted; a fund in use is refused with `FundInUse`.
+- 2026-12-19 — #857: `create_fund_payment_group` cites PRO-342A, PRO-343 and PRO-343B, the write-off it clears or keeps; no signature change.

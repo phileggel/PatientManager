@@ -12,23 +12,37 @@ use patient_manager_app::{
             BankEntryService, BankEntryType, SqliteBankAccountRepository,
             SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
         },
-        fund::{FundPaymentService, SqliteFundPaymentRepository},
+        fund::{
+            FundPaymentGroupCandidate, FundPaymentService, FundService,
+            SqliteFundPaymentRepository, SqliteFundRepository,
+        },
+        patient::{PatientService, SqlitePatientRepository},
         procedure::{
             AwaitedFrom, ProcedureError, ProcedureService, ProcedureStatus,
-            SqliteProcedureRepository, UnpaidProcedure,
+            SqliteProcedureRefundRepository, SqliteProcedureRepository,
+            SqliteProcedureTypeRepository, UnpaidProcedure,
         },
     },
     shared::{
         event_bus::{EventBus, ProcedureUpdated},
         uow::SqlxTransactionManager,
     },
-    use_cases::bank_manual_match::BankManualMatchOrchestrator,
+    use_cases::{
+        bank_manual_match::BankManualMatchOrchestrator,
+        fund_payment_manual_management::FundPaymentManualManagementOrchestrator,
+        fund_payment_reconciliation::FundPaymentReconciliationOrchestrator,
+        procedure_orchestration::{ProcedureEdit, ProcedureOrchestrationService},
+    },
 };
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 
 struct Ctx {
     procedures: Arc<ProcedureService>,
+    orchestration: ProcedureOrchestrationService,
+    auto_match: FundPaymentReconciliationOrchestrator,
+    manual_match: FundPaymentManualManagementOrchestrator,
+    patients: Arc<PatientService>,
     bank: BankManualMatchOrchestrator,
     bus: Arc<EventBus>,
     pool: SqlitePool,
@@ -49,6 +63,36 @@ async fn setup() -> Ctx {
         Arc::new(SqliteProcedureRepository::new(pool.clone())),
         bus.clone(),
     ));
+    let writes = Arc::new(SqlxTransactionManager::new(pool.clone()));
+    let fund_repo = Arc::new(SqliteFundRepository::new(pool.clone()));
+    let funds = Arc::new(FundService::new(fund_repo.clone(), bus.clone()));
+    let fund_payments = Arc::new(FundPaymentService::new(
+        Arc::new(SqliteFundPaymentRepository::new(pool.clone())),
+        bus.clone(),
+    ));
+    let patient_repo = Arc::new(SqlitePatientRepository::new(pool.clone()));
+    let patients = Arc::new(PatientService::new(patient_repo.clone(), bus.clone()));
+    let orchestration = ProcedureOrchestrationService::new(
+        procedures.clone(),
+        patient_repo,
+        Arc::new(SqliteProcedureTypeRepository::new(pool.clone())),
+        fund_repo,
+        Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
+        patients.clone(),
+        writes.clone(),
+    );
+    let auto_match = FundPaymentReconciliationOrchestrator::new(
+        funds.clone(),
+        procedures.clone(),
+        fund_payments.clone(),
+        writes.clone(),
+    );
+    let manual_match = FundPaymentManualManagementOrchestrator::new(
+        procedures.clone(),
+        funds,
+        fund_payments,
+        writes,
+    );
     let bank = BankManualMatchOrchestrator::new(
         Arc::new(BankEntryService::new(
             Arc::new(SqliteBankEntryRepository::new(pool.clone())),
@@ -65,6 +109,10 @@ async fn setup() -> Ctx {
     );
     Ctx {
         procedures,
+        orchestration,
+        auto_match,
+        manual_match,
+        patients,
         bank,
         bus,
         pool,
@@ -107,7 +155,7 @@ async fn read(ctx: &Ctx, id: &str) -> patient_manager_app::context::procedure::P
 /// PRO-340, PRO-330: written off, it is signalled and leaves the unpaid list;
 /// PRO-341: undone, it is back in it. Examples PRO-340a, PRO-330a, PRO-341a.
 #[tokio::test]
-async fn pro_340_341_a_write_off_leaves_the_unpaid_list_until_undone() {
+async fn pro_340_341_330a_341a_a_write_off_leaves_the_unpaid_list_until_undone() {
     let ctx = setup().await;
     seed(&ctx.pool, "proc-1", "2026-06-10", "CREATED", None).await;
     let mut events = ctx.bus.subscribe::<ProcedureUpdated>().expect("subscribe");
@@ -188,9 +236,9 @@ async fn pro_340a_341a_refusals_change_nothing() {
 
 /// PRO-342A, PRO-343, PRO-343A: a written-off procedure is paid directly as
 /// any other; the payment clears its write-off, and removing the payment does
-/// not bring it back. Examples PRO-343a, PRO-343Aa.
+/// not bring it back. Example PRO-343Aa (PRO-343a is a statement's: `pro_342a_343a_…`).
 #[tokio::test]
-async fn pro_343_a_payment_clears_the_write_off_for_good() {
+async fn pro_343_343aa_a_direct_payment_clears_the_write_off_for_good() {
     let ctx = setup().await;
     seed(&ctx.pool, "proc-1", "2026-06-10", "CREATED", None).await;
     ctx.procedures
@@ -256,9 +304,10 @@ async fn pro_344_the_written_off_procedures_are_listed_whatever_their_month() {
 }
 
 /// PRO-342A: a written-off procedure is deleted as it would be without its
-/// write-off. Example PRO-342Aa.
+/// write-off, by the context's service. Example PRO-342Aa, through the
+/// orchestration: `pro_342aa_…`.
 #[tokio::test]
-async fn pro_342a_a_written_off_procedure_is_deleted() {
+async fn pro_342a_a_written_off_procedure_is_deleted_by_its_service() {
     let ctx = setup().await;
     seed(&ctx.pool, "proc-1", "2026-06-10", "CREATED", None).await;
     ctx.procedures
@@ -362,4 +411,127 @@ async fn pro_s4_the_rest_of_a_part_cheque_is_awaited_from_the_fund() {
         fund_id: "fund-931".to_string(),
     };
     assert_eq!(unpaid[0].awaited_from, caisse_931);
+}
+
+/// A written-off procedure of 15/06/2026, billed 45,00 €, of fund 640.
+async fn written_off_of_fund(ctx: &Ctx, id: &str) {
+    seed(&ctx.pool, id, "2026-06-15", "CREATED", None).await;
+    sqlx::query("INSERT OR IGNORE INTO fund (id, fund_identifier, name) VALUES ('fund-640', '640', 'CPAM n° 640')")
+        .execute(&ctx.pool)
+        .await
+        .expect("seed the fund");
+    sqlx::query(r#"UPDATE "procedure" SET fund_id = 'fund-640' WHERE id = ?"#)
+        .bind(id)
+        .execute(&ctx.pool)
+        .await
+        .expect("its fund");
+    ctx.procedures
+        .write_off_procedure(id, today())
+        .await
+        .expect("awaits 45,00 €");
+}
+
+/// PRO-342Aa: the orchestration's deletion, the one the window calls, deletes a
+/// written-off procedure as any other.
+#[tokio::test]
+async fn pro_342aa_a_written_off_procedure_is_deleted_through_the_orchestration() {
+    let ctx = setup().await;
+    seed(&ctx.pool, "proc-1", "2026-06-10", "CREATED", None).await;
+    ctx.procedures
+        .write_off_procedure("proc-1", today())
+        .await
+        .expect("awaits 45,00 €");
+
+    ctx.orchestration
+        .delete_procedure("proc-1")
+        .await
+        .expect("deleted as any other");
+
+    let gone = ctx.procedures.read_procedure("proc-1").await.expect("read");
+    assert!(gone.is_none());
+}
+
+/// PRO-342A, PRO-343, example PRO-343a: a statement's validation matches a
+/// written-off procedure as any other, and pays it in full: « Rapproché », its
+/// write-off cleared.
+#[tokio::test]
+async fn pro_342a_343a_a_validated_statement_matches_a_written_off_procedure() {
+    let ctx = setup().await;
+    written_off_of_fund(&ctx, "proc-1").await;
+
+    ctx.auto_match
+        .create_multiple_with_auto_corrections(
+            vec![FundPaymentGroupCandidate {
+                fund_label: "CPAM n° 640".to_string(),
+                payment_date: NaiveDate::from_ymd_opt(2026, 6, 30).unwrap(),
+                total_amount: 45000,
+                procedure_ids: vec!["proc-1".to_string()],
+                matched_amount: 45000,
+                is_fully_covered: true,
+            }],
+            vec![],
+            ctx.patients.clone(),
+        )
+        .await
+        .expect("matched as any other");
+
+    let paid = read(&ctx, "proc-1").await;
+    assert_eq!(paid.payment_status, ProcedureStatus::Reconciled);
+    assert_eq!(paid.written_off_on(), None, "PRO-343");
+}
+
+/// PRO-342A, PRO-343: a fund payment recorded by hand holds a written-off
+/// procedure as any other, and pays it in full: its write-off is cleared.
+#[tokio::test]
+async fn pro_342a_343_a_manual_fund_payment_holds_a_written_off_procedure() {
+    let ctx = setup().await;
+    written_off_of_fund(&ctx, "proc-1").await;
+
+    ctx.manual_match
+        .create_group(
+            "fund-640".to_string(),
+            "2026-06-30".to_string(),
+            vec!["proc-1".to_string()],
+        )
+        .await
+        .expect("held as any other");
+
+    let paid = read(&ctx, "proc-1").await;
+    assert_eq!(paid.payment_status, ProcedureStatus::Reconciled);
+    assert_eq!(paid.written_off_on(), None, "PRO-343");
+}
+
+/// PRO-S3, through the window's edit and storage: an import written off keeps
+/// its write-off when its billed amount rises to 60,00 €, and loses it when it
+/// falls to 30,00 €, what it received.
+#[tokio::test]
+async fn pro_s3_a_written_off_import_is_edited_and_stored() {
+    let ctx = setup().await;
+    seed_import(&ctx.pool, "import", "IMPORT_FUND_PAYED", 30000).await;
+    ctx.procedures
+        .write_off_procedure("import", today())
+        .await
+        .expect("awaits 20,00 €");
+    let billed_at = |procedure: patient_manager_app::context::procedure::Procedure, amount| {
+        let mut procedure = procedure;
+        procedure.billed_amount = amount;
+        procedure
+    };
+
+    let raised = ctx
+        .orchestration
+        .edit_procedure(billed_at(read(&ctx, "import").await, 60000))
+        .await
+        .expect("an edit");
+    let after_raise = read(&ctx, "import").await;
+    ctx.orchestration
+        .edit_procedure(billed_at(after_raise.clone(), 30000))
+        .await
+        .expect("an edit");
+    let after_fall = read(&ctx, "import").await;
+
+    assert!(matches!(raised, ProcedureEdit::Updated { .. }));
+    assert_eq!(after_raise.billed_amount, 60000);
+    assert_eq!(after_raise.written_off_on(), Some(today()), "step 2");
+    assert_eq!(after_fall.written_off_on(), None, "step 3");
 }
