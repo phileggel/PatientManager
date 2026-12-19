@@ -101,7 +101,6 @@ Lifecycle status of a `FundPaymentGroup`.
 - `Active` — created, not yet bank-reconciled; can be edited or deleted.
 - `BankPaid` — matched to a bank transfer; locked, cannot be edited or deleted.
   > Status: confirmed
-  > ⚠️ Code discrepancy: currently spelled `BankPayed` in code — to be corrected to `BankPaid`.
 
 ### FundPaymentStatus _(future)_
 

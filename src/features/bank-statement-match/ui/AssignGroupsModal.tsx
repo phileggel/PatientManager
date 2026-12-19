@@ -1,4 +1,4 @@
-import { Check, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankStatementCorrection, BankStatementLine } from "@/bindings";
@@ -6,6 +6,7 @@ import { useCacheStore } from "@/infra/cache/store";
 import { Button } from "@/ui/components/button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { ModalContainer } from "@/ui/components/modal/ModalContainer";
+import { SegmentedControl } from "@/ui/components/segmented/SegmentedControl";
 import { useFormatters } from "@/ui/format/formatters";
 import { coveredAmount } from "../shared/candidateSelection";
 import { filterProceduresByWindow } from "../shared/procedureWindow";
@@ -166,23 +167,6 @@ export function AssignGroupsModal({
   const fundName = useCacheStore((st) => st.funds).find((f) => f.id === line.fund_id)?.name;
   const buttonWidth = "w-48 shrink-0 whitespace-nowrap";
 
-  const scopeSegment = (id: AssignScope, label: string, first: boolean) => (
-    <button
-      type="button"
-      id={`bank-statement-assign-groups-scope-${id}`}
-      aria-pressed={scope === id}
-      onClick={() => switchScope(id)}
-      className={`flex flex-1 items-center justify-center gap-2 px-4 py-2 text-sm font-medium ${
-        scope === id
-          ? "bg-m3-secondary-container text-m3-on-secondary-container"
-          : "text-m3-on-surface"
-      } ${first ? "border-r border-m3-outline" : ""}`}
-    >
-      {scope === id && <Check size={16} />}
-      {label}
-    </button>
-  );
-
   return (
     <ModalContainer
       id="bank-statement-assign-groups-modal"
@@ -222,11 +206,23 @@ export function AssignGroupsModal({
 
       <div className="flex flex-col gap-4 px-6 py-5">
         {/* Groups or procedures, both of the line's fund (BAS-090A). */}
-        <div className="flex overflow-hidden rounded-full border border-m3-outline">
-          {scopeSegment("fund", t("reconciliation.assign_groups.scope_fund"), canUseProcedures)}
-          {canUseProcedures &&
-            scopeSegment("procedures", t("reconciliation.assign_groups.scope_procedures"), false)}
-        </div>
+        <SegmentedControl
+          id="bank-statement-assign-groups-scope"
+          label={t("reconciliation.assign_groups.scope_label")}
+          options={[
+            { value: "fund", label: t("reconciliation.assign_groups.scope_fund") },
+            ...(canUseProcedures
+              ? [
+                  {
+                    value: "procedures" as const,
+                    label: t("reconciliation.assign_groups.scope_procedures"),
+                  },
+                ]
+              : []),
+          ]}
+          value={scope}
+          onChange={switchScope}
+        />
 
         {/* The candidate list is the dialog's only scrollable region, five rows tall (#692). */}
         <div

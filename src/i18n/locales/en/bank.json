@@ -46,6 +46,7 @@
     },
     "assign_groups": {
       "title": "Match the transfer",
+      "scope_label": "Choose from",
       "scope_fund": "Announced payments",
       "scope_procedures": "Procedures",
       "no_procedures": "No open procedures for this fund.",
@@ -225,6 +226,7 @@
       "bank_account_required": "Bank account is required"
     },
     "scope": {
+      "label": "Choose from",
       "groups": "Announced payments",
       "procedures": "Procedures"
     },

@@ -9,7 +9,19 @@ vi.mock("./useFundPaymentList", () => ({
 }));
 
 vi.mock("../edit_fund_payment_modal/EditFundPaymentModal", () => ({
-  EditFundPaymentModal: () => null,
+  // Names the group it is opened on, and whether it is read-only.
+  EditFundPaymentModal: ({
+    isOpen,
+    payment,
+    isReadOnly,
+  }: {
+    isOpen: boolean;
+    payment: { id: string } | null;
+    isReadOnly: boolean;
+  }) =>
+    isOpen ? (
+      <output>{`editing ${payment?.id} ${isReadOnly ? "read-only" : "editable"}`}</output>
+    ) : null,
 }));
 
 import { makeFundPaymentGroup } from "@/tests/fund-payment.factory";
@@ -180,6 +192,46 @@ describe("FundPaymentList", () => {
         name: /delete payment for CPAM - Test/i,
       });
       expect(deleteButton).not.toBeDisabled();
+    });
+  });
+
+  describe("FPM-530: a double-click on a row", () => {
+    const rows = (locked: boolean) =>
+      vi.mocked(useFundPaymentList).mockReturnValue({
+        fundPaymentRows: [makeRow("g1", locked)],
+        groups: [makeGroup("g1", locked)],
+        loading: false,
+        deleteGroup: vi.fn(),
+      });
+
+    it("opens the edit of its group", async () => {
+      const user = userEvent.setup();
+      rows(false);
+      render(<FundPaymentList />);
+
+      await user.dblClick(screen.getByText("CPAM - Test"));
+
+      expect(screen.getByRole("status").textContent).toBe("editing g1 editable");
+    });
+
+    it("opens a locked group read-only", async () => {
+      const user = userEvent.setup();
+      rows(true);
+      render(<FundPaymentList />);
+
+      await user.dblClick(screen.getByText("CPAM - Test"));
+
+      expect(screen.getByRole("status").textContent).toBe("editing g1 read-only");
+    });
+
+    it("does not open on a single click", async () => {
+      const user = userEvent.setup();
+      rows(false);
+      render(<FundPaymentList />);
+
+      await user.click(screen.getByText("CPAM - Test"));
+
+      expect(screen.queryByRole("status")).toBeNull();
     });
   });
 

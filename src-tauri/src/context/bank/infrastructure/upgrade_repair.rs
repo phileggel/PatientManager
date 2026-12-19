@@ -249,6 +249,28 @@ mod tests {
         seed_entry(&pool, "entry-new", "2026-02-09", 10_000).await;
         seed_link(&pool, "link-1", "entry-new", "group-1").await;
         seed_link(&pool, "link-2", "entry-old", "group-1").await;
+        let procedure_now = "SELECT payment_status, confirmed_payment_date, paid_amount
+                             FROM procedure WHERE id = 'proc-1'";
+        sqlx::query(
+            "INSERT INTO procedure (id, patient_id, fund_id, procedure_type_id, procedure_date,
+                 billed_amount, payment_method, confirmed_payment_date, paid_amount, payment_status)
+             VALUES ('proc-1', 'patient-1', 'fund-1', 'type-1', '2025-12-20',
+                 10000, 'FUND_TRANSFER', '2026-02-03', 10000, 'FUND_PAYED')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO fund_payment_line (id, fund_payment_group_id, procedure_id)
+             VALUES ('line-1', 'group-1', 'proc-1')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let procedure_before: (String, String, i64) = sqlx::query_as(procedure_now)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
         assert!(
             run_the_migration(&pool).await.is_err(),
             "without the repair the upgrade stops"
@@ -274,6 +296,12 @@ mod tests {
             group,
             ("2026-01-01".to_string(), 10_000, "BANK_PAYED".to_string())
         );
+        // BSM-038E — and so are its procedures, their confirmed payment date included.
+        let procedure_after: (String, String, i64) = sqlx::query_as(procedure_now)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(procedure_after, procedure_before);
         run_the_migration(&pool)
             .await
             .expect("the upgrade runs after the repair");

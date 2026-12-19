@@ -46,6 +46,7 @@
     },
     "assign_groups": {
       "title": "Rapprocher le virement",
+      "scope_label": "Choisir parmi",
       "scope_fund": "Paiements annoncés",
       "scope_procedures": "Actes",
       "no_procedures": "Aucun acte ouvert pour cette caisse.",
@@ -225,6 +226,7 @@
       "bank_account_required": "Le compte bancaire est obligatoire"
     },
     "scope": {
+      "label": "Choisir parmi",
       "groups": "Paiements annoncés",
       "procedures": "Actes"
     },

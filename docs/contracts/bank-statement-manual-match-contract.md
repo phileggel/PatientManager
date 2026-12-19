@@ -47,7 +47,7 @@ Creates a `FundWire` bank entry linked to the given group IDs. On success: proce
 
 ---
 
-### `update_fund_transfer` — R9, R10, R11, BSM-028, BSM-029, BSM-030, BSM-031, BSM-034, BSM-035, BSM-037, BSM-037A, BSM-038
+### `update_fund_transfer` — R9, R10, R11, BSM-055, BSM-028, BSM-029, BSM-030, BSM-031, BSM-034, BSM-035, BSM-037, BSM-037A, BSM-038
 
 Updates the date and/or group composition of an existing fund wire. Newly added groups receive the same status effects as creation (R10 → R7); removed groups are rolled back as in deletion (R11 → R8). Amount recomputed from the final group set.
 
@@ -57,7 +57,7 @@ Updates the date and/or group composition of an existing fund wire. Newly added 
 
 ---
 
-### `delete_fund_transfer` — R5, R8, BSM-040
+### `delete_fund_transfer` — R5, R8, BSM-040, BSM-055
 
 Hard-deletes a fund wire and rolls back all linked groups: procedures revert `FundPaid` → `Reconciled` / `PartiallyFundPaid` → `PartiallyReconciled`, a linked refund's stays `OverpaymentRefund` (REF-258); groups return to `Active` and unlock; procedures' `payment_method` and `confirmed_payment_date` are cleared, their `fund_reconciliation_date` and `paid_amount` stay. The deletion, its links and the rollback are one unit of work (BSM-040).
 
@@ -212,7 +212,7 @@ struct DirectPaymentProcedureCandidate {
     procedure_id: String,
     patient_id: String,
     procedure_date: String,  // ISO date YYYY-MM-DD
-    billed_amount: Option<i64>,  // absent if not yet set
+    billed_amount: i64,      // thousandths of a euro
 }
 
 // BSM-050 — an open procedure of a fund, for a wire with no payment statement
@@ -226,7 +226,7 @@ struct FundWireProcedureCandidate {
 // R7, R10, R11, R15, R18, R19, BSM-051 — result of a create/update operation with linked items
 struct BankManualMatchResult {
     transfer_id: String,
-    linked_count: u32,  // number of groups or procedures linked; for BSM-051, the procedures of the created group
+    linked_count: usize,  // number of groups or procedures linked; for BSM-051, the procedures of the created group
 }
 
 // BSM-031 — what an edit did; wire: { outcome: "Updated", result } | { outcome: "Unchanged" }
@@ -272,3 +272,4 @@ An edit answered `Unchanged` (BSM-031), or a creation or edit refused or failed 
 - 2026-10-24 — `create_direct_transfer`: a `PATIENT_CASH` creation stores `cash-account-default`, whatever account it is sent (BSM-026, #455)
 - 2026-11-08 — #518: `create_direct_transfer` puts every direct payment on its type's technical account (BSM-026, BAC-056) and no longer answers `BankAccountNotFound`; `create_fund_transfer` refuses a technical account as unknown (BAC-055A).
 - 2026-11-08 — `BankEntryType`: the refund variant is `FundOutgoingWire`, as the code names it (release sweep).
+- 2026-12-19 — #744: `update_fund_transfer` and `delete_fund_transfer` cite BSM-055 (a wire of BSM-051 is edited and deleted as any); the #712 line above added BSM-051 to BSM-056; `linked_count` is `usize` and `DirectPaymentProcedureCandidate.billed_amount` an `i64`, as the code sends them. No signature change.

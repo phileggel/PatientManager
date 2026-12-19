@@ -409,7 +409,7 @@ impl BankManualMatchOrchestrator {
             procedures.push(procedure.settle_by_fund_wire(wire_date)?);
         }
 
-        let linked_count = procedure_ids.len();
+        let linked_count = procedures.len();
         self.write_entry(BankEntryWrites {
             entry: BankEntryChange::New(transfer),
             selection: BankEntrySelection::FundGroups(vec![group.id.clone()]),
@@ -636,7 +636,7 @@ impl BankManualMatchOrchestrator {
         let procedures = self
             .plan_direct_payment(&[], &procedure_ids, payment_method, confirmed_date)
             .await?;
-        let linked_count = procedure_ids.len();
+        let linked_count = procedures.len();
         self.write_entry(BankEntryWrites {
             new_group: None,
             entry: BankEntryChange::New(transfer),

@@ -1,4 +1,4 @@
-import { Check, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -12,6 +12,7 @@ import {
   DateField,
   IconButton,
   ModalContainer,
+  SegmentedControl,
   SelectField,
 } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
@@ -97,24 +98,6 @@ export function BankEntryFormModal(props: BankEntryFormModalProps) {
   const formId = `${id}-form`;
   const titleId = `${id}-title`;
 
-  // The switch of the import's « Rapprocher » window, for consistency (#712).
-  const scopeSegment = (value: FundWireScope, label: string, first: boolean) => (
-    <button
-      type="button"
-      id={`${id}-scope-${value}`}
-      aria-pressed={props.scope === value}
-      onClick={() => props.onScopeChange?.(value)}
-      className={`flex flex-1 items-center justify-center gap-2 px-4 py-2 text-sm font-medium ${
-        props.scope === value
-          ? "bg-m3-secondary-container text-m3-on-secondary-container"
-          : "text-m3-on-surface"
-      } ${first ? "border-r border-m3-outline" : ""}`}
-    >
-      {props.scope === value && <Check size={16} />}
-      {label}
-    </button>
-  );
-
   return (
     <>
       <ModalContainer
@@ -184,10 +167,16 @@ export function BankEntryFormModal(props: BankEntryFormModalProps) {
           )}
 
           {isFund && props.onScopeChange && (
-            <div className="flex shrink-0 overflow-hidden rounded-full border border-m3-outline">
-              {scopeSegment("groups", t("transfer.scope.groups"), true)}
-              {scopeSegment("procedures", t("transfer.scope.procedures"), false)}
-            </div>
+            <SegmentedControl
+              id={`${id}-scope`}
+              label={t("transfer.scope.label")}
+              options={[
+                { value: "groups", label: t("transfer.scope.groups") },
+                { value: "procedures", label: t("transfer.scope.procedures") },
+              ]}
+              value={props.scope ?? "groups"}
+              onChange={props.onScopeChange}
+            />
           )}
 
           {onOpenProcedures ? (
