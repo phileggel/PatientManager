@@ -124,7 +124,7 @@ jobs:
   # the build on Linux alone; `main` and a manual run, on every platform named below.
   quality:
     if: github.event.action != 'closed'
-    uses: phileggel/tauri-ci/.github/workflows/quality.yml@477c39e87a0bc49eee939a8146d0aab497afcadf  # v0.7.0
+    uses: phileggel/tauri-ci/.github/workflows/quality.yml@d4e24aee4aa2877db7b14c2e4fec1143846d6241  # v0.7.1
     permissions:
       contents: read
     with:
