@@ -1269,3 +1269,66 @@ async fn ref_020_an_unknown_source_is_refused() {
         "{result:?}"
     );
 }
+
+/// REF-S10, REF-S11 — A written-off import is refunded what was received: it
+/// keeps its write-off and its date, and so it does once the refund is cancelled,
+/// out of the unpaid list (REF-261).
+#[tokio::test]
+async fn ref_s10_s11_261_a_refund_and_its_cancellation_keep_the_write_off() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    imported_with(&ctx, Some(30_000)).await?;
+    let written_off_on = NaiveDate::from_ymd_opt(2026, 1, 20).unwrap();
+    ctx.procedure_service
+        .write_off_procedure(&ctx.source_id, written_off_on)
+        .await?;
+
+    create_paid_by(&ctx, "CreditCard").await;
+    let refunded = source_of(&ctx).await?;
+    assert_eq!(refunded.payment_status, ProcedureStatus::Overpaid);
+    assert_eq!(refunded.written_off_on(), Some(written_off_on), "REF-S10");
+    let record = ctx
+        .refund_repo
+        .find_by_source_procedure_id(&ctx.source_id)
+        .await?
+        .expect("a refund record");
+    let refund = ctx
+        .procedure_service
+        .read_procedure(&record.refund_procedure_id)
+        .await?
+        .expect("REF-S10: the refund is a procedure of its own");
+    assert_eq!(refund.billed_amount, -30_000);
+    assert_eq!(refund.written_off_on(), None);
+
+    // REF-261: an edit that leaves it `Overpaid` keeps the write-off too.
+    let redated = Procedure::restore(
+        refunded.id.clone(),
+        refunded.patient_id.clone(),
+        refunded.fund_id.clone(),
+        refunded.procedure_type_id.clone(),
+        refunded.procedure_date - chrono::Duration::days(1),
+        refunded.billed_amount,
+        refunded.payment_method,
+        refunded.fund_reconciliation_date,
+        refunded.confirmed_payment_date,
+        refunded.paid_amount,
+        refunded.payment_status,
+    );
+    ctx.procedure_orchestration
+        .update_procedure(redated)
+        .await?;
+    assert_eq!(
+        source_of(&ctx).await?.written_off_on(),
+        Some(written_off_on)
+    );
+
+    ctx.orchestrator.cancel_overpayment(&ctx.source_id).await?;
+    let cancelled = source_of(&ctx).await?;
+    assert_eq!(cancelled.payment_status, ProcedureStatus::ImportFundPaid);
+    assert_eq!(cancelled.written_off_on(), Some(written_off_on), "REF-S11");
+    let unpaid = ctx
+        .procedure_service
+        .read_unpaid_procedures("2026-01", "2026-01")
+        .await?;
+    assert!(unpaid.iter().all(|u| u.procedure.id != ctx.source_id));
+    Ok(())
+}

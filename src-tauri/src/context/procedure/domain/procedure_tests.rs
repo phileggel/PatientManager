@@ -493,3 +493,20 @@ fn fpa_212_accepts_a_dispute_from_zero_to_below_the_billed_amount() {
         );
     }
 }
+
+#[test]
+fn ref_261_an_overpaid_procedure_keeps_its_write_off() {
+    let stored = with_status(ProcedureStatus::PartiallyFundPaid, Some(30_000))
+        .write_off(written_off_on())
+        .expect("awaits the rest");
+    let mut refunded = stored.clone();
+    refunded.payment_status = ProcedureStatus::Overpaid;
+    let mut settled = stored.clone();
+    settled.payment_status = ProcedureStatus::FundPaid;
+
+    let refunded = refunded.carry_write_off_of(&stored);
+    let settled = settled.carry_write_off_of(&stored);
+
+    assert_eq!(refunded.written_off_on(), Some(written_off_on()), "REF-261");
+    assert_eq!(settled.written_off_on(), None, "PRO-343");
+}

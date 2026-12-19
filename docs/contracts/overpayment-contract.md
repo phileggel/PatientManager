@@ -1,13 +1,13 @@
 # Contract — Overpayment
 
 > Domain: overpayment
-> Last updated by: overpayment spec, REF-250 to REF-254, REF-256 (#600), 2026-12-13
+> Last updated by: overpayment spec, REF-261 (#927), 2026-12-19
 
 ## Commands
 
-### `create_overpayment` — REF-050 to REF-160
+### `create_overpayment` — REF-050 to REF-160, REF-261
 
-One transaction (ADR-003). Creates the full refund chain in sequence:
+One transaction (ADR-003). A written-off source keeps its write-off and its date (REF-261, PRO-343). Creates the full refund chain in sequence:
 
 1. Refund `Procedure` with the received amount, negative (REF-020), and `OverpaymentRefund` status (REF-090)
 2. Refund `FundPaymentGroup` — `BankPaid`, locked (REF-100)
@@ -34,9 +34,9 @@ Reads a refund as `create_overpayment` would and writes nothing: refuses an unkn
 
 ---
 
-### `cancel_overpayment` — REF-210, REF-256, REF-259
+### `cancel_overpayment` — REF-210, REF-256, REF-259, REF-261
 
-One transaction (ADR-003). Reversal cascade in order: revert the source procedure: `ProcedureRefund.previous_payment_status`, then the status and payment fields its wire, deleted, edited or recorded again since, leaves (REF-259), delete `ProcedureRefund` link, delete `BankTransferLink`, delete refund bank transfer, delete refund fund-payment group and its lines, delete refund procedure. For a linked refund (REF-256), it only reverts the source, deletes the `ProcedureRefund` and gives the line back to its fund payment: `Reconciled`, or `FundPaid` when a bank entry settles it. Always identified by `source_procedure_id`. If any step fails, all changes roll back.
+One transaction (ADR-003). Reversal cascade in order: revert the source procedure: `ProcedureRefund.previous_payment_status`, then the status and payment fields its wire, deleted, edited or recorded again since, leaves (REF-259), delete `ProcedureRefund` link, delete `BankTransferLink`, delete refund bank transfer, delete refund fund-payment group and its lines, delete refund procedure. For a linked refund (REF-256), it only reverts the source, deletes the `ProcedureRefund` and gives the line back to its fund payment: `Reconciled`, or `FundPaid` when a bank entry settles it. Always identified by `source_procedure_id`. If any step fails, all changes roll back. A written-off source keeps its write-off and its date (REF-261, PRO-343).
 
 - **Args:** `CancelOverpaymentRequest`
 - **Returns:** `()`
@@ -64,9 +64,9 @@ The procedures a validated negative line may take back, named by the line's proc
 
 ---
 
-### `link_refund` — REF-250, REF-253, REF-254
+### `link_refund` — REF-250, REF-253, REF-254, REF-261
 
-One transaction (ADR-003). Records the `ProcedureRefund` with the line's fund payment and no bank entry, the source becomes `Overpaid`, the line's procedure `OverpaymentRefund` with the source's procedure type. No amount, date, patient or fund payment changes.
+One transaction (ADR-003). Records the `ProcedureRefund` with the line's fund payment and no bank entry, the source becomes `Overpaid`, the line's procedure `OverpaymentRefund` with the source's procedure type. No amount, date, patient or fund payment changes. A written-off source keeps its write-off and its date (REF-261, PRO-343).
 
 - **Args:** `LinkRefundRequest`
 - **Returns:** `()`
@@ -187,6 +187,7 @@ Each is published once the command's transaction is committed; none after a refu
 
 ## Changelog
 
+- 2026-12-19 — #927: `create_overpayment`, `link_refund` and `cancel_overpayment` keep a written-off source's write-off and its date (REF-261); no signature change.
 - 2026-12-13 — #871: removed `get_procedure_refund_by_source`, which no rule backed and nothing called.
 - 2026-12-13 — #600, REF-250 to REF-254, REF-256: added `get_refund_sources`, `link_refund` and `get_linked_refund`; `cancel_overpayment` cancels a linked refund too.
 - 2026-12-13 — #896: a refund takes back what was received (REF-020); `ImportFundPaid` is eligible (REF-010); a cancellation follows the wire (REF-259); `get_refund_source` replaces `get_source_bank_account` and adds the amount.
