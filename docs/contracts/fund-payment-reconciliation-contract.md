@@ -2,7 +2,7 @@
 
 > Domain: fund-payment-reconciliation
 > Backend module: use_cases/fund_payment_reconciliation
-> Last updated by: fund-payment-auto-match spec (FPA-041, FPA-042, FPA-050 to FPA-052, #908), 2026-12-13
+> Last updated by: procedure-orchestration spec (PRO-342A, PRO-343, PRO-343B, #857), 2026-12-19
 
 ## Commands
 
@@ -46,9 +46,9 @@ Checks a split of a `NotFoundIssue` line into procedures before the card accepts
 
 ---
 
-### `create_fund_payment_with_auto_corrections` — FPA-052, R3, R11, R12, R13, R14, R15, R16, R17, R18, R19, R29, FPA-075, FPA-076, FPA-210B, FPA-211, FPA-212, FPA-241, FPA-242, FPA-243, FPA-257, FPA-258
+### `create_fund_payment_with_auto_corrections` — FPA-052, R3, R11, R12, R13, R14, R15, R16, R17, R18, R19, R29, FPA-075, FPA-076, FPA-210B, FPA-211, FPA-212, FPA-241, FPA-242, FPA-243, FPA-257, FPA-258, PRO-342A, PRO-343, PRO-343B
 
-Creates fund-payment groups and applies user-validated auto-corrections atomically. Correction variants: `AmountMismatch` (R11), `DisputeAmount` (R12), `FundMismatch` (R13), `DateMismatch` (R14), `LinkProcedure` (R15), `CreateProcedure` (R16), `SplitIntoProcedures` (FPA-257, checked again by FPA-258), `LinkRefund` (FPA-241: the line's procedure is created and recorded as the source's linked refund, REF-253; its patient follows FPA-242). Unknown funds are resolved and created automatically (R17). Negative-amount procedures via `CreateProcedure` receive `Reconciliated` status directly (R29). Rejects the batch when one of its payments is already imported (FPA-052).
+Creates fund-payment groups and applies user-validated auto-corrections atomically. A written-off procedure is matched as any other (PRO-342A): paid in full it loses its write-off (PRO-343), left unpaid and still awaiting it keeps it (PRO-343B). Correction variants: `AmountMismatch` (R11), `DisputeAmount` (R12), `FundMismatch` (R13), `DateMismatch` (R14), `LinkProcedure` (R15), `CreateProcedure` (R16), `SplitIntoProcedures` (FPA-257, checked again by FPA-258), `LinkRefund` (FPA-241: the line's procedure is created and recorded as the source's linked refund, REF-253; its patient follows FPA-242). Unknown funds are resolved and created automatically (R17). Negative-amount procedures via `CreateProcedure` receive `Reconciliated` status directly (R29). Rejects the batch when one of its payments is already imported (FPA-052).
 
 - **Args:** `candidates: Vec<FundPaymentGroupCandidate>, auto_corrections: Vec<AutoCorrection>`
 - **Returns:** `Vec<FundPaymentGroup>`
@@ -347,3 +347,4 @@ struct FundPaymentGroupEditData {
 - 2026-12-13 — #378: `create_fund_payment_with_auto_corrections` answers `ProcedureNotFound` for a candidate's or a `LinkProcedure`'s procedure that was deleted, which it answered as `DatabaseError`; no signature change.
 - 2026-12-18 — #925: records what #908 changed in the errors of `create_fund_payment_with_auto_corrections`: `ProcedureAlreadyLinked` and `FundResolutionFailed` removed, `NoValidCandidatesAfterCorrections` listed (it was already returned); no signature change.
 - 2026-12-19 — #548: `get_fund_payment_group_edit_data` takes no `fund_id`: it offers the group's own fund's procedures (FPM-110); its errors listed as sent: `PaymentGroupNotFound`, `DatabaseError` (it never sent `GroupNotFound` or `GroupLocked`).
+- 2026-12-19 — #857: `create_fund_payment_with_auto_corrections` cites PRO-342A, PRO-343 and PRO-343B, the write-off it clears or keeps; no signature change.

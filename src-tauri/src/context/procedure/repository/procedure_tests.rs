@@ -814,7 +814,7 @@ async fn pro_340_a_write_off_of_a_procedure_gone_stores_nothing() {
 }
 
 #[tokio::test]
-async fn pro_343_an_update_keeps_the_write_off_while_it_holds_and_clears_it_after() {
+async fn pro_343_343ba_343bb_an_update_keeps_the_write_off_while_it_holds_and_clears_it_after() {
     let repo = setup().await;
     let procedure = written_off(&repo, "2026-06-10").await;
 

@@ -329,7 +329,7 @@ fn pro_341a_an_undo_is_refused_when_not_written_off() {
 }
 
 #[test]
-fn pro_342b_pro_343_an_edit_keeps_the_stored_write_off_while_it_holds() {
+fn pro_342b_343_342ba_343b_an_edit_keeps_the_stored_write_off_while_it_holds() {
     let stored = with_status(ProcedureStatus::Created, None)
         .write_off(written_off_on())
         .expect("awaits its billed amount");
@@ -351,6 +351,10 @@ fn pro_342b_pro_343_an_edit_keeps_the_stored_write_off_while_it_holds() {
     };
 
     let still_unpaid = edited(ProcedureStatus::Created, Some(40_000)).carry_write_off_of(&stored);
+    // PRO-342Ba: only its date edited.
+    let mut redated = stored.clone();
+    redated.procedure_date = stored.procedure_date - chrono::Duration::days(3);
+    let redated = redated.carry_write_off_of(&stored);
     let paid = edited(ProcedureStatus::DirectlyPaid, Some(100_000)).carry_write_off_of(&stored);
     let never = edited(ProcedureStatus::Created, None)
         .carry_write_off_of(&with_status(ProcedureStatus::Created, None));
@@ -361,6 +365,11 @@ fn pro_342b_pro_343_an_edit_keeps_the_stored_write_off_while_it_holds() {
 
     assert_eq!(
         still_unpaid.written_off_on(),
+        Some(written_off_on()),
+        "PRO-342B"
+    );
+    assert_eq!(
+        redated.written_off_on(),
         Some(written_off_on()),
         "PRO-342Ba"
     );
