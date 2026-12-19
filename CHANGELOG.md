@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.37.0] - 2026-12-19
+
+### Added
+
+- bring the open window back instead of opening the app twice
+- name what blocks a month and how to free it in the import report
+- link an amount a fund takes back while reconciling its statement
+- link an amount a fund took back to the procedure it had overpaid
+
+### Fixed
+
+- a refund and its cancellation keep the procedure's write-off
+- one shared, borderless switch in the fund wire and matching windows
+- refuse a procedure a fund payment cannot hold, and save it at once
+- list twice two payments of a statement alike in fund, date, total
+- say when a procedure of the statement was deleted meanwhile
+- refresh a payment's care period when its procedure changes
+- announce loading errors, the dashboard's as a sentence
+- import only the new payments of a partly imported statement
+- a refund takes back what the fund paid, and its payment stays whole
+- the window no longer stays empty for seconds on the first start
+- a bank list that could not be read says so instead of looking empty
+
 ## [0.36.1] - 2026-12-12
 
 ### Fixed
