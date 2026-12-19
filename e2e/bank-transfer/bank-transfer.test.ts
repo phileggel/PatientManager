@@ -169,11 +169,19 @@ describe("fund wires — a wire on a fund's open procedures (#712)", () => {
     await submitBtn.click();
     await waitUntilGone(() => $("#fund-wire-add-modal"), 10000, "the fund wire modal");
 
-    // 4. The wire is listed, and its procedure is settled by the group it created
-    const row = await $("#fund-wire-list").$(`td=${WIRE_DATE_DISPLAY}`);
-    await row.waitForExist({ timeout: 10000 });
-    const open = await tauriInvoke<unknown[]>("get_open_procedures_of_fund", { fundId });
-    assert.ok(open.ok, `get_open_procedures_of_fund failed: ${open.ok ? "" : open.error}`);
-    assert.strictEqual(open.data.length, 0, "the procedure is no longer open");
+    // 4. The wire is listed, its row found by id (EE-1), and it shows the one group it
+    //    created, which settles the procedure
+    const wires = await tauriInvoke<{ wire: { id: string; bank_account: { id: string } } }[]>(
+      "get_fund_wires",
+    );
+    assert.ok(wires.ok, `get_fund_wires failed: ${wires.ok ? "" : wires.error}`);
+    const wire = wires.data.find((w) => w.wire.bank_account.id === accountId)?.wire;
+    assert.ok(wire, "the wire is stored on its account");
+    await $(`#fund-wire-row-${wire.id}`).waitForExist({ timeout: 10000 });
+    const settled = await $(`#fund-wire-settled-${wire.id}`);
+    await browser.waitUntil(async () => (await settled.getText()).startsWith("1 "), {
+      timeout: 5000,
+      timeoutMsg: "the wire does not show its one settled group",
+    });
   });
 });

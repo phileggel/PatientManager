@@ -736,6 +736,20 @@ async fn test_712_bsm_051_a_wire_on_open_procedures_creates_their_settled_group(
         ),
         ("fund-712", "2026-03-20", 108_500, "BANK_PAYED")
     );
+    // BSM-056 — recorded on the group it creates alone, and on no procedure directly.
+    let groups = orchestrator
+        .get_transfer_fund_group_ids(&result.transfer_id)
+        .await
+        .expect("the wire's groups");
+    assert_eq!(groups, vec![group_id.clone()]);
+    let direct_links: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM bank_transfer_procedure_link WHERE bank_transfer_id = ?",
+    )
+    .bind(&result.transfer_id)
+    .fetch_one(&pool)
+    .await
+    .expect("the direct links");
+    assert_eq!(direct_links, 0);
     let lines: Vec<String> = sqlx::query_scalar(
         "SELECT procedure_id FROM fund_payment_line WHERE fund_payment_group_id = ? ORDER BY procedure_id",
     )

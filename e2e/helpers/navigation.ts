@@ -55,8 +55,10 @@ export async function clickWhenSettled(selector: string, timeout = 8000): Promis
         if (!(await element.isExisting())) return false;
         await element.click();
         return true;
-      } catch {
-        return false;
+      } catch (error) {
+        // A node re-rendered or covered mid-click is retried; any other error is thrown.
+        if (/stale element|not interactable|click intercepted/i.test(String(error))) return false;
+        throw error;
       }
     },
     { timeout, timeoutMsg: `${selector} could not be clicked within ${timeout} ms` },
