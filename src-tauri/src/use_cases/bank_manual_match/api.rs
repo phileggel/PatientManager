@@ -216,3 +216,25 @@ pub async fn get_procedures_by_ids(
 ) -> Result<Vec<DirectPaymentProcedureCandidate>, BankManualMatchError> {
     orchestrator.get_procedures_by_ids(procedure_ids).await
 }
+
+/// BSM-072, BSM-073 — the total amount of a selection of groups, before the
+/// wire is recorded.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_fund_groups_total(
+    group_ids: Vec<String>,
+    orchestrator: State<'_, Arc<BankManualMatchOrchestrator>>,
+) -> Result<i64, BankManualMatchError> {
+    orchestrator.get_fund_groups_total(group_ids).await
+}
+
+/// BSM-072, BSM-073 — the billed total of a selection of procedures, before
+/// the entry is recorded.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_procedures_total(
+    procedure_ids: Vec<String>,
+    orchestrator: State<'_, Arc<BankManualMatchOrchestrator>>,
+) -> Result<i64, BankManualMatchError> {
+    orchestrator.get_procedures_total(procedure_ids).await
+}

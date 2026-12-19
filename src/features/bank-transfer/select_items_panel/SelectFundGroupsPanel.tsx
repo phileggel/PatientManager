@@ -8,7 +8,7 @@ import { useSelectFundGroupsPanel } from "./useSelectFundGroupsPanel";
 interface SelectFundGroupsPanelProps {
   transferDate: string;
   selectedGroupIds: string[];
-  onSelectionChange: (groupIds: string[], totalAmountMillis: number) => void;
+  onSelectionChange: (groupIds: string[]) => void;
   /** Currently linked groups (BankPayed) shown pre-selected in edit mode. */
   currentGroups?: FundGroupCandidate[];
 }

@@ -71,7 +71,7 @@ describe("useSelectOpenProceduresPanel (#712, BSM-050)", () => {
     expect(result.current.hasOlder).toBe(false);
   });
 
-  it("reports the ticked procedures with the sum of their billed amounts", async () => {
+  it("reports the ticked procedures; their total is the backend's (BSM-072)", async () => {
     mockGetOpen.mockResolvedValue({
       success: true,
       data: [candidate("p-1", "2026-11-10", 46000), candidate("p-2", "2026-11-12", 62500)],
@@ -88,10 +88,10 @@ describe("useSelectOpenProceduresPanel (#712, BSM-050)", () => {
     await waitFor(() => expect(result.current.hasCandidates).toBe(true));
 
     act(() => result.current.toggleProcedure("p-2"));
-    expect(ON_CHANGE).toHaveBeenLastCalledWith(["p-1", "p-2"], 108500);
+    expect(ON_CHANGE).toHaveBeenLastCalledWith(["p-1", "p-2"]);
 
     act(() => result.current.toggleProcedure("p-1"));
-    expect(ON_CHANGE).toHaveBeenLastCalledWith([], 0);
+    expect(ON_CHANGE).toHaveBeenLastCalledWith([]);
   });
 
   it("reads another fund's procedures when the fund changes, the window closed again", async () => {

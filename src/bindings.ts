@@ -771,6 +771,30 @@ async getProceduresByIds(procedureIds: string[]) : Promise<Result<DirectPaymentP
 }
 },
 /**
+ * BSM-072, BSM-073 — the total amount of a selection of groups, before the
+ * wire is recorded.
+ */
+async getFundGroupsTotal(groupIds: string[]) : Promise<Result<number, BankManualMatchError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_fund_groups_total", { groupIds }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * BSM-072, BSM-073 — the billed total of a selection of procedures, before
+ * the entry is recorded.
+ */
+async getProceduresTotal(procedureIds: string[]) : Promise<Result<number, BankManualMatchError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_procedures_total", { procedureIds }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Exports the active database to the given destination path as a gzip-compressed
  * SQLite file (R7, R8). The path is obtained from a native save-file dialog on
  * the frontend.

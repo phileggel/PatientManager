@@ -20,6 +20,7 @@ use patient_manager_app::{
     },
     use_cases::bank_manual_match::{
         BankEntryEdit, BankManualMatchError, BankManualMatchOrchestrator, BankManualMatchTask,
+        FundGroupCandidate,
     },
 };
 use sqlx::sqlite::SqlitePoolOptions;
@@ -1613,4 +1614,202 @@ async fn test_462_r5_a_deleted_direct_payment_leaves_no_row_or_link() {
     .await
     .expect("links");
     assert_eq!(links, 0);
+}
+
+// ---- #938: the order of what is offered, and a selection's total ----
+
+async fn seed_groups(pool: &sqlx::SqlitePool, rows: &[(&str, &str, &str)]) {
+    for (id, date, status) in rows {
+        sqlx::query(
+            "INSERT INTO fund_payment_group (id, fund_id, payment_date, total_amount, status)
+             VALUES (?, 'fund-640', ?, 10000, ?)",
+        )
+        .bind(id)
+        .bind(date)
+        .bind(status)
+        .execute(pool)
+        .await
+        .expect("seed group");
+    }
+}
+
+async fn seed_procedures(pool: &sqlx::SqlitePool, rows: &[(&str, &str, i64)]) {
+    for (id, date, amount) in rows {
+        sqlx::query(
+            r#"INSERT INTO "procedure" (id, patient_id, procedure_type_id, procedure_date, billed_amount, payment_status)
+               VALUES (?, 'patient-1', 'type-1', ?, ?, 'CREATED')"#,
+        )
+        .bind(id)
+        .bind(date)
+        .bind(amount)
+        .execute(pool)
+        .await
+        .expect("seed procedure");
+    }
+}
+
+/// BSM-070, BSM-S2: four payments of 5, 8 and 3 March and 12 January; a wire
+/// of 9 March first offers 8, 5 then 3 March, and the widened search puts
+/// 12 January last. Same-date ties: `candidates_tests.rs`.
+#[tokio::test]
+async fn test_938_bsm_070_s2_the_newest_fund_payments_first() {
+    let (orchestrator, pool) = setup().await;
+    sqlx::query(
+        "INSERT INTO fund (id, fund_identifier, name) VALUES ('fund-640', '75', 'CPAM n° 75')",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed fund");
+    seed_groups(
+        &pool,
+        &[
+            ("group-5-march", "2026-03-05", "ACTIVE"),
+            ("group-8-march", "2026-03-08", "ACTIVE"),
+            ("group-3-march", "2026-03-03", "ACTIVE"),
+            ("group-12-january", "2026-01-12", "ACTIVE"),
+        ],
+    )
+    .await;
+    let ids = |groups: Vec<FundGroupCandidate>| -> Vec<String> {
+        groups.into_iter().map(|g| g.group_id).collect()
+    };
+
+    let window = orchestrator
+        .get_unsettled_fund_groups("2026-03-09")
+        .await
+        .expect("the window");
+    let widened = orchestrator
+        .get_all_unsettled_fund_groups()
+        .await
+        .expect("every group");
+
+    assert_eq!(
+        ids(window),
+        ["group-8-march", "group-5-march", "group-3-march"]
+    );
+    assert_eq!(
+        ids(widened),
+        [
+            "group-8-march",
+            "group-5-march",
+            "group-3-march",
+            "group-12-january"
+        ]
+    );
+}
+
+/// BSM-071, BSM-S1: the 7-day procedures come newest first, ties by identifier.
+#[tokio::test]
+async fn test_938_bsm_071_s1_the_window_s_procedures_come_newest_first() {
+    let (orchestrator, pool) = setup().await;
+    seed_open_procedure(&pool).await;
+    seed_procedures(
+        &pool,
+        &[
+            ("proc-c", "2026-03-04", 1000),
+            ("proc-b", "2026-03-09", 1000),
+            ("proc-a", "2026-03-09", 1000),
+            ("proc-d", "2026-03-06", 1000),
+        ],
+    )
+    .await;
+
+    let ids: Vec<String> = orchestrator
+        .get_eligible_procedures_for_direct_payment("2026-03-10")
+        .await
+        .expect("the window")
+        .into_iter()
+        .map(|p| p.procedure_id)
+        .collect();
+
+    assert_eq!(ids, ["proc-1", "proc-a", "proc-b", "proc-d", "proc-c"]);
+}
+
+/// BSM-071: the widened search keeps the order.
+#[tokio::test]
+async fn test_938_bsm_071_every_created_procedure_comes_newest_first() {
+    let (orchestrator, pool) = setup().await;
+    seed_open_procedure(&pool).await;
+    seed_procedures(
+        &pool,
+        &[
+            ("proc-old", "2019-05-02", 1000),
+            ("proc-new", "2026-04-01", 1000),
+        ],
+    )
+    .await;
+
+    let ids: Vec<String> = orchestrator
+        .get_all_eligible_procedures_for_direct_payment()
+        .await
+        .expect("the procedures")
+        .into_iter()
+        .map(|p| p.procedure_id)
+        .collect();
+
+    assert_eq!(ids, ["proc-new", "proc-1", "proc-old"]);
+}
+
+/// BSM-072, BSM-073: a selection of groups totals each once, a settled one
+/// included, and one that does not exist adds nothing.
+#[tokio::test]
+async fn test_938_bsm_072_073_a_selection_of_groups_totals_each_once() {
+    let (orchestrator, pool) = setup().await;
+    seed_account_and_two_groups(&pool).await;
+    orchestrator
+        .create_fund_transfer(
+            "bank-acc".to_string(),
+            "2026-03-10".to_string(),
+            vec!["group-1".to_string()],
+        )
+        .await
+        .expect("group-1 settled");
+
+    let total = orchestrator
+        .get_fund_groups_total(vec![
+            "group-1".to_string(),
+            "group-2".to_string(),
+            "group-2".to_string(),
+            "no-such-group".to_string(),
+        ])
+        .await
+        .expect("a total");
+
+    let none = orchestrator
+        .get_fund_groups_total(vec![])
+        .await
+        .expect("none");
+
+    assert_eq!(total, 80000);
+    assert_eq!(none, 0);
+}
+
+/// BSM-072, BSM-073: a selection of procedures totals each once, a paid one
+/// included, and one that does not exist adds nothing.
+#[tokio::test]
+async fn test_938_bsm_072_073_a_selection_of_procedures_totals_each_once() {
+    let (orchestrator, pool) = setup().await;
+    let proc_1 = seed_open_procedure(&pool).await;
+    let proc_2 = seed_second_open_procedure(&pool).await;
+    orchestrator
+        .create_direct_transfer(
+            "cash-account-default".to_string(),
+            "2026-03-10".to_string(),
+            BankEntryType::PatientCheck,
+            vec![proc_1.clone()],
+        )
+        .await
+        .expect("proc-1 paid");
+
+    let total = orchestrator
+        .get_procedures_total(vec![
+            proc_1,
+            proc_2.clone(),
+            proc_2,
+            "no-such-procedure".to_string(),
+        ])
+        .await
+        .expect("a total");
+
+    assert_eq!(total, 80000);
 }

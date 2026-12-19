@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BankEntry, BankEntryType } from "@/bindings";
 
 vi.mock("@/bindings", () => ({
-  commands: { deleteFundTransfer: vi.fn(), deleteDirectTransfer: vi.fn() },
+  commands: {
+    deleteFundTransfer: vi.fn(),
+    deleteDirectTransfer: vi.fn(),
+    getFundGroupsTotal: vi.fn(),
+    getProceduresTotal: vi.fn(),
+  },
 }));
 
 vi.mock("@/infra/logger", () => ({
@@ -10,7 +15,7 @@ vi.mock("@/infra/logger", () => ({
 }));
 
 import { commands } from "@/bindings";
-import { deleteTransferByType } from "./gateway";
+import { deleteTransferByType, getFundGroupsTotal, getProceduresTotal } from "./gateway";
 
 const deleteFund = vi.mocked(commands.deleteFundTransfer);
 const deleteDirect = vi.mocked(commands.deleteDirectTransfer);
@@ -74,6 +79,37 @@ describe("deleteTransferByType (R5)", () => {
       command.mockRejectedValue(new Error("ipc down"));
 
       await expect(deleteTransferByType(entry(type))).resolves.toEqual({
+        success: false,
+        error: { code: "DatabaseError" },
+      });
+    },
+  );
+});
+
+// BSM-072 — a selection's total, through the gateway's shared call.
+describe("the selection's total", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    { read: getFundGroupsTotal, command: vi.mocked(commands.getFundGroupsTotal) },
+    { read: getProceduresTotal, command: vi.mocked(commands.getProceduresTotal) },
+  ])(
+    "answers the backend's total, its refusal, or the infrastructure error",
+    async ({ read, command }) => {
+      command.mockResolvedValueOnce({ status: "ok", data: 80_000 });
+      await expect(read(["a", "b"])).resolves.toEqual({ success: true, data: 80_000 });
+      expect(command).toHaveBeenCalledWith(["a", "b"]);
+
+      command.mockResolvedValueOnce({ status: "error", error: { code: "DatabaseError" } });
+      await expect(read(["a"])).resolves.toEqual({
+        success: false,
+        error: { code: "DatabaseError" },
+      });
+
+      command.mockRejectedValueOnce(new Error("ipc down"));
+      await expect(read(["a"])).resolves.toEqual({
         success: false,
         error: { code: "DatabaseError" },
       });

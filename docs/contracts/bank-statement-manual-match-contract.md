@@ -1,15 +1,15 @@
 # Contract — Bank Statement Manual Match
 
 > Domain: bank-statement-manual-match
-> Last updated by: `bank-statement-manual-match` spec (BSM-060, ticket #733) and `overpayment` spec, REF-258 (#600), 2026-12-13
+> Last updated by: `bank-statement-manual-match` spec (BSM-070 to BSM-073, ticket #938), 2026-12-19
 
 > Wire errors are the composite `BankManualMatchError` (untagged union of `BankError`, `FundError`, `ProcedureError`, and the use-case `BankManualMatchTask`). Each variant serializes as `{ "code": "<Variant>", ... }`; the rows below list the codes reachable per command. `DatabaseError` is the shared infra catch-all and may surface on any command that touches a repository.
 
 ## Commands
 
-### `get_unsettled_fund_groups` — R6
+### `get_unsettled_fund_groups` — R6, BSM-070
 
-Returns fund-payment groups not yet reconciled at the bank level whose payment date falls within 7 days preceding `transfer_date`. Populates the initial group selection UI.
+Returns fund-payment groups not yet reconciled at the bank level whose payment date falls within 7 days preceding `transfer_date`, newest payment date first, then ascending id. Populates the initial group selection UI.
 
 - **Args:** `transfer_date: String`
 - **Returns:** `Vec<FundGroupCandidate>`
@@ -17,9 +17,9 @@ Returns fund-payment groups not yet reconciled at the bank level whose payment d
 
 ---
 
-### `get_all_unsettled_fund_groups` — R12
+### `get_all_unsettled_fund_groups` — R12, BSM-070
 
-Returns all fund-payment groups not yet reconciled at the bank level, no date constraint. Used for the "Broaden search" modal.
+Returns all fund-payment groups not yet reconciled at the bank level, no date constraint, in the same order. Used for the "Broaden search" modal.
 
 - **Args:** —
 - **Returns:** `Vec<FundGroupCandidate>`
@@ -34,6 +34,16 @@ Returns `FundGroupCandidate` details for a given set of IDs. Used in the fund wi
 - **Args:** `group_ids: Vec<String>`
 - **Returns:** `Vec<FundGroupCandidate>`
 - **Errors:** `DatabaseError` (unknown IDs are silently skipped, not an error)
+
+---
+
+### `get_fund_groups_total` — BSM-072, BSM-073
+
+Returns what a selection of groups would total: their total amounts, each id counted once, whatever the group's status. An unknown id adds nothing. Used for the amount of the fund wire window's button.
+
+- **Args:** `group_ids: Vec<String>`
+- **Returns:** `i64` (0 for an empty selection)
+- **Errors:** `DatabaseError`
 
 ---
 
@@ -107,9 +117,9 @@ Records a `FundWire` bank entry on open procedures of one fund: creates the fund
 
 ---
 
-### `get_eligible_procedures_for_direct_payment` — R14
+### `get_eligible_procedures_for_direct_payment` — R14, BSM-071
 
-Returns procedures in `Created` status whose `procedure_date` is within 7 days preceding `payment_date`. Populates the initial procedure selection UI for direct payments.
+Returns procedures in `Created` status whose `procedure_date` is within 7 days preceding `payment_date`, newest procedure date first, then ascending id. Populates the initial procedure selection UI for direct payments.
 
 - **Args:** `payment_date: String`
 - **Returns:** `Vec<DirectPaymentProcedureCandidate>`
@@ -117,9 +127,9 @@ Returns procedures in `Created` status whose `procedure_date` is within 7 days p
 
 ---
 
-### `get_all_eligible_procedures_for_direct_payment` — R20
+### `get_all_eligible_procedures_for_direct_payment` — R20, BSM-071
 
-Returns all procedures in `Created` status with no date constraint. Used for the "Broaden search" modal in the direct payment UI.
+Returns all procedures in `Created` status with no date constraint, in the same order. Used for the "Broaden search" modal in the direct payment UI.
 
 - **Args:** —
 - **Returns:** `Vec<DirectPaymentProcedureCandidate>`
@@ -134,6 +144,16 @@ Returns `DirectPaymentProcedureCandidate` details for a given set of IDs. Used i
 - **Args:** `procedure_ids: Vec<String>`
 - **Returns:** `Vec<DirectPaymentProcedureCandidate>`
 - **Errors:** `DatabaseError` (unknown IDs are silently skipped, not an error)
+
+---
+
+### `get_procedures_total` — BSM-072, BSM-073
+
+Returns what a selection of procedures would total: their billed amounts, each id counted once, whatever the procedure's status. An unknown id adds nothing. Used for the amount of a direct payment's button and of a wire recorded on open procedures.
+
+- **Args:** `procedure_ids: Vec<String>`
+- **Returns:** `i64` (0 for an empty selection)
+- **Errors:** `DatabaseError`
 
 ---
 
@@ -273,3 +293,4 @@ An edit answered `Unchanged` (BSM-031), or a creation or edit refused or failed 
 - 2026-11-08 — #518: `create_direct_transfer` puts every direct payment on its type's technical account (BSM-026, BAC-056) and no longer answers `BankAccountNotFound`; `create_fund_transfer` refuses a technical account as unknown (BAC-055A).
 - 2026-11-08 — `BankEntryType`: the refund variant is `FundOutgoingWire`, as the code names it (release sweep).
 - 2026-12-19 — #744: `update_fund_transfer` and `delete_fund_transfer` cite BSM-055 (a wire of BSM-051 is edited and deleted as any); the #712 line above added BSM-051 to BSM-056; `linked_count` is `usize` and `DirectPaymentProcedureCandidate.billed_amount` an `i64`, as the code sends them. No signature change.
+- 2026-12-19 — #938: added `get_fund_groups_total` and `get_procedures_total` (BSM-072, BSM-073); the four candidate reads answer in BSM-070's and BSM-071's order.

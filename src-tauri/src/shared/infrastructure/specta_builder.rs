@@ -130,6 +130,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             bank_manual_match::get_transfer_procedure_ids,
             bank_manual_match::get_fund_groups_by_ids,
             bank_manual_match::get_procedures_by_ids,
+            bank_manual_match::get_fund_groups_total,
+            bank_manual_match::get_procedures_total,
             db_backup::export_database,
             db_backup::import_database,
             diagnostic_report::generate_diagnostic_report,

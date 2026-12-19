@@ -9,7 +9,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 interface UseSelectOpenProceduresPanelProps {
   fundId: string;
   selectedProcedureIds: string[];
-  onSelectionChange: (procedureIds: string[], totalAmountMillis: number) => void;
+  onSelectionChange: (procedureIds: string[]) => void;
   /** Injected clock for the display window (tests); defaults to the real one. */
   now?: Date;
 }
@@ -68,11 +68,8 @@ export function useSelectOpenProceduresPanel({
     const ids = selectedProcedureIds.includes(procedureId)
       ? selectedProcedureIds.filter((id) => id !== procedureId)
       : [...selectedProcedureIds, procedureId];
-    // The button's amount; the backend computes the wire's own (BSM-051).
-    const total = candidates
-      .filter((c) => ids.includes(c.procedure_id))
-      .reduce((sum, c) => sum + c.billed_amount, 0);
-    onSelectionChange(ids, total);
+    // The button's amount is the backend's (BSM-072, `useSelectionTotal`).
+    onSelectionChange(ids);
   };
 
   // The display window: what to show first, not which procedures are open.

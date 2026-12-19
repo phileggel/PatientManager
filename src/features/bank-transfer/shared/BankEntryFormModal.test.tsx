@@ -65,6 +65,14 @@ describe("BankEntryFormModal (#642)", () => {
     expect(submit).toHaveTextContent(/^Record payment of .*60/);
   });
 
+  it("BSM-072: names no amount while the backend's total is unknown", () => {
+    renderWindow({ selectedProcedureIds: ["p-1"], totalAmountMillis: null });
+
+    const submit = document.getElementById("direct-payment-add-submit");
+    expect(submit).toBeEnabled();
+    expect(submit).toHaveTextContent(/^Record payment$/);
+  });
+
   it("edits with the same window: its title, its button, a fixed method (R4)", () => {
     renderWindow({
       id: "direct-payment-edit",

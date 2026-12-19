@@ -154,7 +154,7 @@ describe("useSelectProceduresPanel", () => {
     expect(result.current.loadFailed).toBe(true);
   });
 
-  it("toggleProcedure adds a procedure and calls onSelectionChange with ids and total", async () => {
+  it("toggleProcedure adds a procedure and reports the ids, the total being the backend's (BSM-072)", async () => {
     const candidate = makeCandidate({ procedure_id: "proc-1", billed_amount: 50000 });
     mockGetEligible.mockResolvedValue({ success: true, data: [candidate] });
 
@@ -170,7 +170,7 @@ describe("useSelectProceduresPanel", () => {
     await waitFor(() => expect(result.current.filteredCandidates).toHaveLength(1));
     act(() => result.current.toggleProcedure(candidate));
 
-    expect(onSelectionChange).toHaveBeenCalledWith(["proc-1"], 50000);
+    expect(onSelectionChange).toHaveBeenCalledWith(["proc-1"]);
   });
 
   it("toggleProcedure removes a procedure already in selectedProcedureIds", async () => {
@@ -190,7 +190,7 @@ describe("useSelectProceduresPanel", () => {
     await waitFor(() => expect(result.current.filteredCandidates).toHaveLength(1));
     act(() => result.current.toggleProcedure(candidate));
 
-    expect(onSelectionChange).toHaveBeenCalledWith([], 0);
+    expect(onSelectionChange).toHaveBeenCalledWith([]);
   });
 
   it("handleExpand triggers getAllEligibleProceduresForDirectPayment on next fetch", async () => {
@@ -250,5 +250,29 @@ describe("useSelectProceduresPanel", () => {
 
     expect(result.current.filteredCandidates).toHaveLength(1);
     expect(result.current.filteredCandidates[0]?.procedure_id).toBe("proc-2");
+  });
+
+  it("BSM-071: the widened list keeps the backend's order", async () => {
+    const older = makeCandidate({ procedure_id: "proc-old", procedure_date: "2026-01-04" });
+    const newer = makeCandidate({ procedure_id: "proc-new", procedure_date: "2026-03-09" });
+    mockGetEligible.mockResolvedValue({ success: true, data: [] });
+    // The backend's answer, deliberately not newest first: the panel must not re-sort it.
+    mockGetAllEligible.mockResolvedValue({ success: true, data: [older, newer] });
+
+    const { result } = renderHook(() =>
+      useSelectProceduresPanel({
+        transferDate: "2026-03-10",
+        selectedProcedureIds: [],
+        onSelectionChange: ON_CHANGE,
+      }),
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.handleExpand());
+    await waitFor(() => expect(result.current.filteredCandidates).toHaveLength(2));
+
+    expect(result.current.filteredCandidates.map((p) => p.procedure_id)).toEqual([
+      "proc-old",
+      "proc-new",
+    ]);
   });
 });

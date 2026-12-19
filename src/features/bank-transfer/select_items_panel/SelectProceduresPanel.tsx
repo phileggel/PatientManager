@@ -8,7 +8,7 @@ import { useSelectProceduresPanel } from "./useSelectProceduresPanel";
 interface SelectProceduresPanelProps {
   transferDate: string;
   selectedProcedureIds: string[];
-  onSelectionChange: (procedureIds: string[], totalAmountMillis: number) => void;
+  onSelectionChange: (procedureIds: string[]) => void;
   /** Currently linked procedures (DirectlyPaid) shown pre-selected in edit mode. */
   currentProcedures?: DirectPaymentProcedureCandidate[];
 }

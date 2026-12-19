@@ -17,6 +17,7 @@ import {
   formatBankManualMatchError,
 } from "../shared/errorPresenter";
 import type { BankEntryKind, FundWireScope } from "../shared/presenter";
+import { useSelectionTotal } from "../shared/useSelectionTotal";
 
 /** #642 — the type a new entry starts with: a fund's wire, or a payment by check. */
 const INITIAL_TYPE: Record<BankEntryKind, BankEntryType> = {
@@ -42,13 +43,17 @@ export function useAddBankTransferForm(kind: BankEntryKind, onSaved?: () => void
   const [fundId, setFundIdState] = useState<string>("");
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [selectedProcedureIds, setSelectedProcedureIds] = useState<string[]>([]);
-  const [totalAmountMillis, setTotalAmountMillis] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   // BSM-023 — the message key under each refused field; the component translates.
   const [fieldErrors, setFieldErrors] = useState<BankEntryFieldErrorKeys>({});
 
   const isFund = transferType === "FUND_WIRE";
   const onOpenProcedures = isFund && scope === "procedures";
+  // BSM-072 — the amount the selection gives, as the backend totals it.
+  const totalAmountMillis = useSelectionTotal(
+    isFund && !onOpenProcedures ? "groups" : "procedures",
+    isFund && !onOpenProcedures ? selectedGroupIds : selectedProcedureIds,
+  );
 
   const fundOptions = funds.map((fund) => ({ value: fund.id, label: fund.name }));
 
@@ -64,7 +69,6 @@ export function useAddBankTransferForm(kind: BankEntryKind, onSaved?: () => void
     if (!onOpenProcedures) {
       setSelectedGroupIds([]);
       setSelectedProcedureIds([]);
-      setTotalAmountMillis(0);
     }
     setFieldErrors((prev) => ({ ...prev, transferDate: undefined }));
   };
@@ -80,14 +84,12 @@ export function useAddBankTransferForm(kind: BankEntryKind, onSaved?: () => void
     setScope(next);
     setSelectedGroupIds([]);
     setSelectedProcedureIds([]);
-    setTotalAmountMillis(0);
   };
 
   // #712 — another fund has other open procedures.
   const setFundId = (value: string) => {
     setFundIdState(value);
     setSelectedProcedureIds([]);
-    setTotalAmountMillis(0);
   };
 
   // #642 — the payment method of a direct payment; its procedures stay ticked, every
@@ -100,15 +102,8 @@ export function useAddBankTransferForm(kind: BankEntryKind, onSaved?: () => void
     setBankAccountState("");
   };
 
-  const handleFundGroupSelectionChange = (groupIds: string[], totalMillis: number) => {
-    setSelectedGroupIds(groupIds);
-    setTotalAmountMillis(totalMillis);
-  };
-
-  const handleProcedureSelectionChange = (procedureIds: string[], totalMillis: number) => {
-    setSelectedProcedureIds(procedureIds);
-    setTotalAmountMillis(totalMillis);
-  };
+  const handleFundGroupSelectionChange = setSelectedGroupIds;
+  const handleProcedureSelectionChange = setSelectedProcedureIds;
 
   const resetForm = () => {
     setTransferDateState("");
@@ -118,7 +113,6 @@ export function useAddBankTransferForm(kind: BankEntryKind, onSaved?: () => void
     setFundIdState("");
     setSelectedGroupIds([]);
     setSelectedProcedureIds([]);
-    setTotalAmountMillis(0);
     setFieldErrors({});
   };
 
