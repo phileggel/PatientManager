@@ -2664,7 +2664,6 @@ dependencies = [
  "bitflags",
  "brotli-decompressor 5.0.3",
  "cbc 0.2.1",
- "chrono",
  "ecb 0.2.1",
  "encoding_rs",
  "flate2",
@@ -2675,6 +2674,33 @@ dependencies = [
  "md-5 0.11.0",
  "nom",
  "rand",
+ "rangemap",
+ "sha2 0.11.3",
+ "stringprep",
+ "thiserror 2.0.21",
+ "weezl 0.2.1",
+]
+
+[[package]]
+name = "lopdf"
+version = "0.48.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e32d92ba4102ffe82657c3a174078dac23c6ba3190357ff0dd4e8c10585a3328"
+dependencies = [
+ "aes 0.9.4",
+ "bitflags",
+ "brotli-decompressor 5.0.3",
+ "cbc 0.2.1",
+ "chrono",
+ "ecb 0.2.1",
+ "encoding_rs",
+ "flate2",
+ "getrandom 0.4.4",
+ "indexmap 2.15.0",
+ "itoa",
+ "log",
+ "md-5 0.11.0",
+ "nom",
  "rangemap",
  "rayon",
  "sha2 0.11.3",
@@ -3348,7 +3374,7 @@ dependencies = [
  "chrono",
  "flate2",
  "gtk",
- "lopdf 0.47.0",
+ "lopdf 0.48.0",
  "mockall",
  "pdf-extract",
  "printpdf",
@@ -3877,9 +3903,9 @@ dependencies = [
 
 [[package]]
 name = "rust_xlsxwriter"
-version = "0.105.0"
+version = "0.106.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2eedbb371a442ed16337a70bcbe143a1a4a2ecea6b0339dd0a62aa763a10604a"
+checksum = "aaa3476bc9f6fa85789163b4f7ee65b25c984aa1d5f5db19a48371c8fa72174f"
 dependencies = [
  "zip",
 ]
