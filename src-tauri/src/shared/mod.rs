@@ -1,6 +1,7 @@
 pub mod domain;
 mod infrastructure;
 
+pub use infrastructure::db_backup;
 pub use infrastructure::db_diagnostics;
 pub use infrastructure::event_bus;
 pub use infrastructure::logger;

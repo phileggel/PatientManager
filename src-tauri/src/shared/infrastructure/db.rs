@@ -16,8 +16,8 @@ const DATABASE_FILENAME: &str = "patient_manager.db";
 /// path. The pending file is staged in `db_path`'s parent (NOT in
 /// `app_data_dir`), so a `PATIENT_MANAGER_E2E_DB` redirect that moves the
 /// database also moves the pending lookup — keeping the import staging path
-/// (`db_backup::orchestrator::do_import`) and the startup lookup in sync.
-fn pending_path_for(db_path: &Path) -> PathBuf {
+/// (`db_backup::stage_import`) and the startup lookup in sync.
+pub(super) fn pending_path_for(db_path: &Path) -> PathBuf {
     db_path
         .parent()
         .unwrap_or_else(|| Path::new("."))
