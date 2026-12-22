@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DuplicatePair, PatientSummary } from "@/bindings";
-import { Button } from "@/ui/components";
+import { Button, ErrorNotice } from "@/ui/components";
 import { MergePatientsModal } from "../merge_patients_modal/MergePatientsModal";
 import { PatientActivity } from "../shared/PatientSummaryText";
 import { filterPairs, pairId } from "../shared/presenter";
@@ -76,7 +76,13 @@ export function PatientDuplicateList({
                 colSpan={4}
                 className="m3-td text-center py-12 text-m3-on-surface-variant"
               >
-                {message}
+                {!loading && loadFailed ? (
+                  <ErrorNotice id="patient-duplicate-error" variant="text">
+                    {message}
+                  </ErrorNotice>
+                ) : (
+                  message
+                )}
               </td>
             </tr>
           ) : (

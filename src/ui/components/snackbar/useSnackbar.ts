@@ -18,6 +18,8 @@ interface UseSnackbarReturn {
 }
 
 const AUTO_DISMISS_TIMEOUT = 5000;
+/** #349 — an error stays longer: it takes a click to report it. */
+const ERROR_DISMISS_TIMEOUT = 10_000;
 
 /**
  * useSnackbar - Subscribes to toastService and manages the snackbar queue.
@@ -49,7 +51,8 @@ export function useSnackbar(): UseSnackbarReturn {
     if (snackbars.length === 0) return;
     const latest = snackbars[snackbars.length - 1];
     if (!latest) return;
-    const timer = setTimeout(() => dismissSnackbar(latest.id), AUTO_DISMISS_TIMEOUT);
+    const timeout = latest.type === "error" ? ERROR_DISMISS_TIMEOUT : AUTO_DISMISS_TIMEOUT;
+    const timer = setTimeout(() => dismissSnackbar(latest.id), timeout);
     return () => clearTimeout(timer);
   }, [snackbars, dismissSnackbar]);
 

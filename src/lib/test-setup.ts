@@ -25,6 +25,7 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@/ui/components/snackbar", () => ({
   toastService: { show: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
   useSnackbar: () => ({ snackbars: [], dismissSnackbar: vi.fn() }),
+  SnackbarLayer: () => null,
 }));
 
 Object.defineProperty(window, "matchMedia", {

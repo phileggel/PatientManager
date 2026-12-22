@@ -1,0 +1,71 @@
+import { act, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reportProblem } from "../error";
+import { NativeDialog } from "../modal/NativeDialog";
+import { SnackbarLayer } from "./SnackbarLayer";
+import { toastService } from "./toastService";
+import { type Snackbar, useSnackbar } from "./useSnackbar";
+
+const FAILED: Snackbar = { id: "1", type: "error", message: "Not saved." };
+const DONE: Snackbar = { id: "2", type: "success", message: "Saved." };
+
+const windowNamed = (id: string) => (
+  <NativeDialog key={id} id={id} onClose={vi.fn()} className="w-64">
+    <p>{id}</p>
+  </NativeDialog>
+);
+
+describe("SnackbarLayer (#349)", () => {
+  it("shows a message in the window on top, and back in the page once none is open", () => {
+    const layer = <SnackbarLayer key="layer" snackbars={[FAILED]} onDismiss={vi.fn()} />;
+    const { rerender } = render(<>{[layer]}</>);
+    const holder = () => screen.getByText("Not saved.").closest("dialog")?.id;
+    expect(holder()).toBeUndefined();
+
+    rerender(<>{[layer, windowNamed("first")]}</>);
+    expect(holder()).toBe("first");
+    rerender(<>{[layer, windowNamed("first"), windowNamed("second")]}</>);
+    expect(holder()).toBe("second");
+    rerender(<>{[layer, windowNamed("first")]}</>);
+    expect(holder()).toBe("first");
+    rerender(<>{[layer]}</>);
+    expect(holder()).toBeUndefined();
+    expect(screen.getByText("Not saved.")).toBeInTheDocument();
+  });
+
+  it("offers the report on an error only, and dismisses the message once it is asked for", async () => {
+    const opened = vi.fn();
+    const unsubscribe = reportProblem.subscribe(opened);
+    const onDismiss = vi.fn();
+    render(<SnackbarLayer snackbars={[FAILED, DONE]} onDismiss={onDismiss} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Report" }));
+
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith("1");
+    unsubscribe();
+  });
+});
+
+describe("useSnackbar (#349)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["error", 10_000],
+    ["success", 5000],
+  ] as const)("keeps a message of type %s for %i ms", (type, stay) => {
+    const { result } = renderHook(() => useSnackbar());
+    act(() => toastService.show(type, "A message"));
+
+    act(() => vi.advanceTimersByTime(stay - 1));
+    expect(result.current.snackbars).toHaveLength(1);
+    act(() => vi.advanceTimersByTime(1));
+    expect(result.current.snackbars).toHaveLength(0);
+  });
+});

@@ -11,11 +11,15 @@ use crate::shared::secure_path;
 use super::startup_failure::{without_home, StartupFailure, StartupStage};
 
 /// How many trailing log lines the report carries (DGR-021).
-const LOG_LINES: usize = 200;
+const LOG_LINES: usize = 2_000;
+/// How many the start-up failure report carries (DGR-043A).
+const START_LOG_LINES: usize = 200;
 /// Unambiguous characters for a support code read aloud or retyped: no 0/O, 1/I.
 const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-/// How a backend line names its target in the log file (`shared::logger::BACKEND`).
+/// How the lines of the backend and of the screens name their target in the log
+/// file (`shared::logger::BACKEND`, `FRONTEND`).
 const BACKEND_LOG_PREFIX: &str = "backend:";
+const FRONTEND_LOG_PREFIX: &str = "frontend:";
 /// Beside the log file: the version that wrote it (DGR-030).
 const LOG_VERSION_MARKER: &str = "app.log.version";
 /// The message of the line that opens a start (`app::initialize_app`, DGR-043).
@@ -129,14 +133,14 @@ fn stage_name(stage: StartupStage) -> String {
 }
 
 /// DGR-043A — the backend's lines from the last one that opens a start-up, at
-/// most the last `LOG_LINES` of them (DGR-021).
+/// most the last `START_LOG_LINES` of them.
 fn start_log_lines(log_file: &Path) -> anyhow::Result<Vec<String>> {
-    let lines = backend_log_lines(log_file)?;
+    let lines = log_lines(log_file, &[BACKEND_LOG_PREFIX])?;
     let start = lines
         .iter()
         .rposition(|line| line.contains(START_LINE))
         .unwrap_or(0)
-        .max(lines.len().saturating_sub(LOG_LINES));
+        .max(lines.len().saturating_sub(START_LOG_LINES));
     Ok(lines.into_iter().skip(start).collect())
 }
 
@@ -176,23 +180,25 @@ fn section(out: &mut String, title: &str, lines: anyhow::Result<Vec<String>>) {
     }
 }
 
-/// DGR-022 — only lines the backend wrote. A line forwarded from the screen
-/// (`frontend` target) or written by a dependency can carry a file name or a
-/// message, so it never reaches the report; backend lines carry no patient data
-/// (B44). The line format is tracing's: `<time> <LEVEL> <target>: <message>`.
-fn is_backend_line(line: &str) -> bool {
-    line.split_whitespace().nth(2) == Some(BACKEND_LOG_PREFIX)
+/// DGR-022 — whether one of `targets` wrote the line. A dependency's line can carry
+/// a file name or a message, so it never reaches a report; the backend's lines (B44)
+/// and the screens' (DGR-033) carry no patient data. The line format is tracing's:
+/// `<time> <LEVEL> <target>: <message>`.
+fn is_written_by(line: &str, targets: &[&str]) -> bool {
+    line.split_whitespace()
+        .nth(2)
+        .is_some_and(|target| targets.contains(&target))
 }
 
 fn last_log_lines(log_file: &Path) -> anyhow::Result<Vec<String>> {
-    let lines = backend_log_lines(log_file)?;
+    let lines = log_lines(log_file, &[BACKEND_LOG_PREFIX, FRONTEND_LOG_PREFIX])?;
     let skipped = lines.len().saturating_sub(LOG_LINES);
     Ok(lines.into_iter().skip(skipped).collect())
 }
 
-/// The lines the backend wrote (DGR-022), the user's home folder written `~`
+/// The lines `targets` wrote (DGR-022), the user's home folder written `~`
 /// (DGR-032A), or `(no log file)` (DGR-021).
-fn backend_log_lines(log_file: &Path) -> anyhow::Result<Vec<String>> {
+fn log_lines(log_file: &Path, targets: &[&str]) -> anyhow::Result<Vec<String>> {
     let bytes = match std::fs::read(log_file) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -205,7 +211,7 @@ fn backend_log_lines(log_file: &Path) -> anyhow::Result<Vec<String>> {
     let home = secure_path::user_home();
     Ok(text
         .lines()
-        .filter(|line| is_backend_line(line))
+        .filter(|line| is_written_by(line, targets))
         .map(|line| without_home(line.to_string(), home.as_deref()))
         .collect())
 }

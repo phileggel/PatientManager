@@ -12,9 +12,10 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-import { toastService } from "@/ui/components/snackbar";
 import * as gateway from "../gateway";
 import { useDiagnosticReport } from "./useDiagnosticReport";
+
+const onError = vi.fn();
 
 describe("useDiagnosticReport", () => {
   beforeEach(() => {
@@ -25,7 +26,7 @@ describe("useDiagnosticReport", () => {
   it("test_dgr_011_proposes_a_dated_txt_file_and_does_nothing_when_cancelled", async () => {
     vi.mocked(gateway.pickDiagnosticReportPath).mockResolvedValue(null);
 
-    const { result } = renderHook(() => useDiagnosticReport());
+    const { result } = renderHook(() => useDiagnosticReport(onError));
     await act(() => result.current.generate());
 
     const [, defaultPath] = vi.mocked(gateway.pickDiagnosticReportPath).mock.calls[0] ?? [];
@@ -44,7 +45,7 @@ describe("useDiagnosticReport", () => {
       }),
     );
 
-    const { result } = renderHook(() => useDiagnosticReport());
+    const { result } = renderHook(() => useDiagnosticReport(onError));
     let pending: Promise<void> = Promise.resolve();
     await act(async () => {
       pending = result.current.generate();
@@ -66,7 +67,7 @@ describe("useDiagnosticReport", () => {
       data: { support_code: "K7QF-2M4X" },
     });
 
-    const { result } = renderHook(() => useDiagnosticReport());
+    const { result } = renderHook(() => useDiagnosticReport(onError));
     await act(() => result.current.generate());
 
     expect(gateway.generateDiagnosticReport).toHaveBeenCalledWith("/home/me/docs/report.txt");
@@ -81,7 +82,7 @@ describe("useDiagnosticReport", () => {
       data: { support_code: "K7QF-2M4X" },
     });
 
-    const { result } = renderHook(() => useDiagnosticReport());
+    const { result } = renderHook(() => useDiagnosticReport(onError));
     await act(() => result.current.generate());
 
     expect(result.current.saved?.fileName).toBe("report.txt");
@@ -98,7 +99,7 @@ describe("useDiagnosticReport", () => {
       error: { code: "ReportFailed" },
     });
 
-    const { result } = renderHook(() => useDiagnosticReport());
+    const { result } = renderHook(() => useDiagnosticReport(onError));
     await act(() => result.current.generate());
     expect(result.current.saved).not.toBeNull();
     await act(() => result.current.generate());
@@ -106,30 +107,27 @@ describe("useDiagnosticReport", () => {
     expect(result.current.saved).toBeNull();
   });
 
-  it("test_dgr_015_a_save_dialog_that_fails_becomes_a_toast", async () => {
+  it("test_dgr_015_a_save_dialog_that_fails_is_given_to_the_caller", async () => {
     vi.mocked(gateway.pickDiagnosticReportPath).mockRejectedValue(new Error("dialog failed"));
 
-    const { result } = renderHook(() => useDiagnosticReport());
+    const { result } = renderHook(() => useDiagnosticReport(onError));
     await act(() => result.current.generate());
 
-    expect(toastService.show).toHaveBeenCalledWith("error", "errors.unexpected");
+    expect(onError).toHaveBeenCalledWith("diagnostic-report:errors.unexpected");
     expect(result.current.isGenerating).toBe(false);
   });
 
-  it("test_dgr_015_a_typed_error_becomes_a_toast_and_nothing_is_shown_as_saved", async () => {
+  it("test_dgr_015_a_typed_error_is_given_to_the_caller_and_nothing_is_shown_as_saved", async () => {
     vi.mocked(gateway.pickDiagnosticReportPath).mockResolvedValue("/home/me/report.txt");
     vi.mocked(gateway.generateDiagnosticReport).mockResolvedValue({
       success: false,
       error: { code: "ReportFailed" },
     });
 
-    const { result } = renderHook(() => useDiagnosticReport());
+    const { result } = renderHook(() => useDiagnosticReport(onError));
     await act(() => result.current.generate());
 
-    expect(toastService.show).toHaveBeenCalledWith(
-      "error",
-      "diagnostic-report:errors.report_failed",
-    );
+    expect(onError).toHaveBeenCalledWith("diagnostic-report:errors.report_failed");
     expect(result.current.saved).toBeNull();
     expect(result.current.isGenerating).toBe(false);
   });

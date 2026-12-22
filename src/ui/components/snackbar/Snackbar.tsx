@@ -1,5 +1,6 @@
 import { CircleCheckBig, CircleExclamationPoint, Info, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { ReportProblemLink } from "../error";
 import type { SnackbarType } from "./useSnackbar";
 
 interface SnackbarProps {
@@ -54,6 +55,7 @@ export function Snackbar({ id, type, message, onDismiss }: SnackbarProps) {
     >
       <div className="shrink-0">{iconMap[type]}</div>
       <p className="flex-1 text-sm font-medium">{message}</p>
+      {type === "error" && <ReportProblemLink id={`${id}-report`} onOpened={onDismiss} />}
       <button
         id={`${id}-dismiss`}
         type="button"

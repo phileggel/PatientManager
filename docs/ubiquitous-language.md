@@ -300,7 +300,7 @@ The label of a bank statement line, remembered per bank account together with it
 
 ### Diagnostic report
 
-A text file the user saves from the database backup dialog and sends to support: the state of the installation (version, migrations, database checks, row counts, backend log lines) and no practice data (DGR-020 to DGR-026).
+A text file the user saves from an error message or from the database backup dialog, and sends to support: the state of the installation (version, migrations, database checks, row counts, the log lines of the backend and of the screens) and no practice data (DGR-020 to DGR-033).
 
 > Status: confirmed (2026-10-03)
 

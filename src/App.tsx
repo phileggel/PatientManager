@@ -6,7 +6,7 @@ import { BankStatementPage } from "@/features/bank-statement-match";
 import { BankEntryManager } from "@/features/bank-transfer";
 import DashboardPage from "@/features/dashboard/presentation/DashboardPage";
 import { DbBackupModal } from "@/features/db-backup";
-import { DiagnosticReportSection } from "@/features/diagnostic-report";
+import { DiagnosticReportSection, ReportProblemDialog } from "@/features/diagnostic-report";
 import { ImportExcelPage } from "@/features/excel-import/presentation";
 import { FundsManager } from "@/features/fund";
 import { FundPaymentManager } from "@/features/fund-payment";
@@ -33,7 +33,7 @@ import { useUpdater } from "@/features/shell/useUpdater";
 import { useCacheSync } from "@/infra/cache/sync";
 import { logger } from "@/infra/logger";
 import { APP_NAME, APP_VERSION } from "@/lib/version";
-import { Snackbar, useSnackbar } from "@/ui/components/snackbar";
+import { SnackbarLayer, useSnackbar } from "@/ui/components/snackbar";
 
 const TAG = "[App]";
 
@@ -166,19 +166,7 @@ function AppContent() {
           )}
           {import.meta.env.DEV && currentPage === "design-system" && <DesignSystemPage />}
 
-          {/* Snackbars - display in center-bottom with slide-up animation */}
-          <div className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col gap-3 z-50 max-w-sm pointer-events-none">
-            {snackbars.map((snackbar) => (
-              <div key={snackbar.id} className="pointer-events-auto">
-                <Snackbar
-                  id={`snackbar-${snackbar.id}`}
-                  type={snackbar.type}
-                  message={snackbar.message}
-                  onDismiss={() => dismissSnackbar(snackbar.id)}
-                />
-              </div>
-            ))}
-          </div>
+          <SnackbarLayer snackbars={snackbars} onDismiss={dismissSnackbar} />
         </main>
 
         <Footer appName={APP_NAME} version={APP_VERSION} />
@@ -206,6 +194,7 @@ function AppContent() {
         onClose={() => setIsManagementOpen(false)}
         onNavigate={handleNavigate}
       />
+      <ReportProblemDialog />
       {isSettingsOpen && (
         <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
       )}

@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankEntry } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { CompactSelectField, ConfirmationDialog, FAB, ManagerHeader } from "@/ui/components";
+import {
+  CompactSelectField,
+  ConfirmationDialog,
+  ErrorNotice,
+  FAB,
+  ManagerHeader,
+} from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
 import { AddBankTransferModal } from "./add_bank_transfer_form/AddBankTransferModal";
 import { BankTransferList } from "./bank_transfer_list/BankTransferList";
@@ -98,9 +104,9 @@ export function BankEntryManager({ kind }: BankEntryManagerProps) {
           onDelete={setToDelete}
         />
         {error && (
-          <div className="p-4 mt-4 bg-m3-error-container rounded-xl text-m3-on-error-container text-sm">
+          <ErrorNotice id={`${idBase}-error`} className="mt-4">
             {error}
-          </div>
+          </ErrorNotice>
         )}
       </div>
 

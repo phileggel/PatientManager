@@ -1,7 +1,8 @@
-import { CircleCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/ui/components";
-import { useDiagnosticReport } from "./useDiagnosticReport";
+import { toastService } from "@/ui/components/snackbar";
+import { SavedReport } from "../shared/SavedReport";
+import { useDiagnosticReport } from "../shared/useDiagnosticReport";
 
 interface DiagnosticReportSectionProps {
   /** The dialog is busy with an export or a restore. */
@@ -14,7 +15,9 @@ interface DiagnosticReportSectionProps {
  */
 export function DiagnosticReportSection({ disabled }: DiagnosticReportSectionProps) {
   const { t } = useTranslation("diagnostic-report");
-  const { isGenerating, saved, generate } = useDiagnosticReport();
+  const { isGenerating, saved, generate } = useDiagnosticReport((key) =>
+    toastService.show("error", t(key)),
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -24,28 +27,7 @@ export function DiagnosticReportSection({ disabled }: DiagnosticReportSectionPro
           {t("section.description")}
         </p>
       </div>
-      {saved && (
-        <output
-          id="diagnostic-report-saved"
-          className="flex items-start gap-3 rounded-xl bg-m3-surface-container-high p-4"
-        >
-          <CircleCheck size={20} className="mt-0.5 shrink-0 text-m3-primary" />
-          <div className="flex flex-col gap-1 text-sm">
-            <span className="text-m3-on-surface">
-              {t("section.saved")} <span className="font-mono">{saved.fileName}</span>
-            </span>
-            <span className="text-m3-on-surface-variant">
-              {t("section.send")}{" "}
-              <span
-                id="diagnostic-report-code"
-                className="font-mono font-semibold text-m3-on-surface whitespace-nowrap"
-              >
-                {saved.supportCode}
-              </span>
-            </span>
-          </div>
-        </output>
-      )}
+      {saved && <SavedReport idPrefix="diagnostic-report" report={saved} />}
       <div className="flex justify-end">
         <Button
           id="diagnostic-report-generate"

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Button } from "@/ui/components/button";
+import { Button, ErrorNotice } from "@/ui/components";
 
 interface ImportErrorBannerProps {
   message: string;
@@ -12,21 +12,21 @@ export function ImportErrorBanner({ message, onRetry, onDismiss }: ImportErrorBa
   const { t } = useTranslation("excel-import");
 
   return (
-    <div
-      className="p-4 bg-m3-error-container rounded-xl text-m3-on-error-container"
-      role="alert"
-      aria-live="polite"
+    <ErrorNotice
+      id="excel-import-error"
+      title={t("status.import_failed")}
+      actions={
+        <>
+          <Button id="excel-import-error-retry" onClick={onRetry}>
+            {t("status.retry")}
+          </Button>
+          <Button id="excel-import-error-dismiss" variant="secondary" onClick={onDismiss}>
+            {t("action.dismiss", { ns: "common" })}
+          </Button>
+        </>
+      }
     >
-      <p className="font-medium">{t("status.import_failed")}</p>
-      <p className="text-sm mt-1 opacity-90">{message}</p>
-      <div className="flex gap-2 mt-3">
-        <Button id="excel-import-error-retry" onClick={onRetry}>
-          {t("status.retry")}
-        </Button>
-        <Button id="excel-import-error-dismiss" variant="secondary" onClick={onDismiss}>
-          {t("action.dismiss", { ns: "common" })}
-        </Button>
-      </div>
-    </div>
+      {message}
+    </ErrorNotice>
   );
 }

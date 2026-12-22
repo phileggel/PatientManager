@@ -4,7 +4,7 @@ import type { ProcedureType } from "@/bindings";
 import * as procedureTypeGateway from "@/features/procedure-type/gateway";
 import { formatProcedureError } from "@/features/procedure-type/shared/presenter";
 import { logger } from "@/infra/logger";
-import { AmountField, Button, FormModal, TextField } from "@/ui/components";
+import { AmountField, Button, ErrorNotice, FormModal, TextField } from "@/ui/components";
 
 interface CreateProcedureTypeModalProps {
   isOpen: boolean;
@@ -115,11 +115,7 @@ export function CreateProcedureTypeModal({
         </div>
       }
     >
-      {error && (
-        <div className="p-3 bg-m3-error-container rounded-xl text-m3-on-error-container text-sm">
-          {error}
-        </div>
-      )}
+      {error && <ErrorNotice id="create-type-error">{error}</ErrorNotice>}
 
       <TextField
         id="type-name"

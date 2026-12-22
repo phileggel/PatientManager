@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { ErrorNotice } from "@/ui/components";
 import { TextField } from "@/ui/components/field";
 
 interface CreateAccountStepProps {
@@ -53,9 +54,9 @@ export function CreateAccountStep({
         autoFocus
       />
       {error && (
-        <p role="alert" className="text-sm text-m3-error">
+        <ErrorNotice id="create-account-error" variant="text">
           {error}
-        </p>
+        </ErrorNotice>
       )}
     </form>
   );

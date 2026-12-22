@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { FundGroupCandidate } from "@/bindings";
-import { Button } from "@/ui/components";
+import { Button, ErrorNotice } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
 import { useSelectFundGroupsPanel } from "./useSelectFundGroupsPanel";
 
@@ -98,13 +98,9 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
           {t("transfer.select_groups.loading")}
         </p>
       ) : loadFailed ? (
-        <p
-          id="bank-transfer-group-candidate-load-error"
-          role="alert"
-          className="text-sm text-m3-error py-2"
-        >
+        <ErrorNotice id="bank-transfer-group-candidate-load-error" variant="text" className="py-2">
           {t("transfer.select_groups.load_error")}
-        </p>
+        </ErrorNotice>
       ) : filteredCandidates.length === 0 ? (
         <p className="text-sm text-m3-on-surface-variant py-2">
           {isExpanded ? t("transfer.select_groups.empty_all") : t("transfer.select_groups.empty")}

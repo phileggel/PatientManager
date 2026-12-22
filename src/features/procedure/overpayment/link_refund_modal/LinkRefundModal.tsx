@@ -5,7 +5,7 @@
 
 import { useTranslation } from "react-i18next";
 import type { Procedure, RefundSourceCandidate } from "@/bindings";
-import { Button, Dialog } from "@/ui/components";
+import { Button, Dialog, ErrorNotice } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
 import { RefundSourceRow } from "./RefundSourceRow";
 import { useLinkRefundModal } from "./useLinkRefundModal";
@@ -79,9 +79,9 @@ export function LinkRefundModal({ line, patientName, onClose, onSuccess }: LinkR
           })}
         </p>
         {loadFailed && (
-          <p id="link-refund-modal-error" role="alert" className="text-sm text-m3-error">
+          <ErrorNotice id="link-refund-modal-error" variant="text">
             {t("link.load_failed")}
-          </p>
+          </ErrorNotice>
         )}
         {!loadFailed && sources == null && (
           <p id="link-refund-modal-loading" className="text-sm">

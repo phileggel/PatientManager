@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
-import { toastService } from "@/ui/components/snackbar";
 import { generateDiagnosticReport, pickDiagnosticReportPath } from "../gateway";
-import { formatDiagnosticReportError } from "../shared/errorPresenter";
+import { formatDiagnosticReportError } from "./errorPresenter";
 
 const TAG = "[useDiagnosticReport]";
 
@@ -15,8 +14,11 @@ export interface SavedDiagnosticReport {
   supportCode: string;
 }
 
-/** DGR-011 to DGR-015 — pick a destination, write the report, show the result. */
-export function useDiagnosticReport() {
+/**
+ * DGR-011 to DGR-015 — pick a destination, write the report, give the result. A refusal or
+ * a failure goes to `onError` as its translation key.
+ */
+export function useDiagnosticReport(onError: (key: string) => void) {
   const { t } = useTranslation("diagnostic-report");
   const [isGenerating, setIsGenerating] = useState(false);
   const [saved, setSaved] = useState<SavedDiagnosticReport | null>(null);
@@ -25,7 +27,7 @@ export function useDiagnosticReport() {
     const now = new Date();
     const fileName = `diagnostic-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.txt`;
     try {
-      const destPath = await pickDiagnosticReportPath(t("section.dialog_title"), fileName);
+      const destPath = await pickDiagnosticReportPath(t("dialog_title"), fileName);
       if (!destPath) return; // user cancelled
 
       // A new attempt replaces the previous result, whatever its outcome.
@@ -33,7 +35,7 @@ export function useDiagnosticReport() {
       setIsGenerating(true);
       const result = await generateDiagnosticReport(destPath);
       if (!result.success) {
-        toastService.show("error", t(formatDiagnosticReportError(result.error).key));
+        onError(formatDiagnosticReportError(result.error).key);
         return;
       }
       setSaved({
@@ -41,8 +43,8 @@ export function useDiagnosticReport() {
         supportCode: result.data.support_code,
       });
     } catch (err) {
-      logger.error(TAG, "diagnostic report failed", { error: String(err) });
-      toastService.show("error", t("errors.unexpected"));
+      logger.error(TAG, "diagnostic report failed", { error: err });
+      onError("diagnostic-report:errors.unexpected");
     } finally {
       setIsGenerating(false);
     }

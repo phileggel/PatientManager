@@ -60,7 +60,8 @@ describe("PatientDuplicateList", () => {
 
   it("test_pdu_015_says_the_load_failed", () => {
     renderList({ loadFailed: true });
-    expect(message()).toBe("The duplicates could not be loaded.");
+    expect(message()).toContain("The duplicates could not be loaded.");
+    expect(screen.getByRole("button", { name: "Report" })).toBeInTheDocument();
   });
 
   it("test_pdu_014_the_search_hides_the_other_names", () => {

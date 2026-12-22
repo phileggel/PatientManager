@@ -2,9 +2,29 @@
   "section": {
     "title": "Rapport de diagnostic",
     "description": "En cas de problème, enregistrez un rapport à envoyer au support. Il ne contient aucune donnée de patient : uniquement la version, l'état de la base et les derniers messages techniques.",
-    "button": "Générer le rapport",
-    "dialog_title": "Enregistrer le rapport de diagnostic",
-    "saved": "Rapport enregistré :",
+    "button": "Générer le rapport"
+  },
+  "window": {
+    "title": "Signaler un problème",
+    "intro": "Enregistrez un rapport à envoyer au support. L'application n'envoie rien elle-même.",
+    "holds": {
+      "title": "Il contient :",
+      "version": "la version de l'application et le système de l'ordinateur ;",
+      "database": "l'état de la base : ses contrôles et le nombre de lignes par table ;",
+      "log": "les 2 000 derniers messages techniques, ceux des écrans compris."
+    },
+    "leaves_out": {
+      "title": "Il ne contient pas :",
+      "data": "de nom, de numéro de sécurité sociale, d'IBAN ni de montant ;",
+      "document": "le document en cours d'import."
+    },
+    "cancel": "Annuler",
+    "save": "Enregistrer le rapport",
+    "close": "Fermer"
+  },
+  "dialog_title": "Enregistrer le rapport de diagnostic",
+  "saved": {
+    "file": "Rapport enregistré :",
     "send": "Envoyez ce fichier au support et indiquez le code"
   },
   "errors": {

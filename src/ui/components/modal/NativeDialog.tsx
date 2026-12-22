@@ -1,7 +1,6 @@
 import { Portal } from "@headlessui/react";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
-
-let openDialogCount = 0;
+import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { openDialogs } from "./openDialogs";
 
 interface NativeDialogProps {
   /** Stable id forwarded to the dialog root; F25. */
@@ -44,14 +43,16 @@ export function NativeDialog({
   }, []);
 
   // The top layer makes the page inert but does not stop it from scrolling.
-  // Reference-counted: closing a nested dialog must not unlock scrolling
-  // while its parent dialog is still open.
-  useEffect(() => {
-    openDialogCount += 1;
+  // Closing a nested dialog must not unlock scrolling while its parent dialog
+  // is still open.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    openDialogs.add(dialog);
     document.body.style.overflow = "hidden";
     return () => {
-      openDialogCount -= 1;
-      if (openDialogCount === 0) {
+      openDialogs.remove(dialog);
+      if (openDialogs.isEmpty()) {
         document.body.style.overflow = "unset";
       }
     };

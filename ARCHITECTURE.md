@@ -90,7 +90,7 @@ Use cases may import from contexts; never from another use case. No domain event
 - **`overpayment`** — Refund cascade across Procedure + Fund + Bank, and the link of a negative line to the procedure it takes back. (spec: `docs/spec/core/overpayment.md`)
 - **`patient_duplicates`** — Same-name patients listed as pairs; a merge moves the procedures and deletes the other patient in one unit of work (ADR-003); a dismissal is kept by the patient context. (spec: `docs/spec/core/patient-duplicates.md`)
 - **`db_backup`** — thin: the work is `shared/infrastructure/db_backup.rs` (SQLite `VACUUM INTO` + gzip; pending-import for Windows file-locking). (spec: `docs/spec/core/db-backup.md`)
-- **`diagnostic_report`** — a text report on the installation (version, migrations, database checks, row counts, last log lines) with no patient data, and what failed at start-up with its failure report; the log is emptied when the version changes. (spec: `docs/spec/core/diagnostic-report.md`)
+- **`diagnostic_report`** — a text report on the installation (version, migrations, database checks, row counts, last log lines, the screens' included) with no patient data, and what failed at start-up with its failure report; the log is emptied when the version changes. (spec: `docs/spec/core/diagnostic-report.md`)
 
 ---
 
@@ -180,7 +180,7 @@ Three generations coexist. The **bit-by-bit rule** applies (`loop.md` § 6): new
 - **Layer-first (middle, do not replicate)** — `api/` + `presentation/` split.
   Examples: `excel-import`, `procedure`.
 - **Feature-first (gold)** — `gateway.ts` at root + sub-feature directories with colocated component + hook + test.
-  Examples: `bank-account` (the reference), `bank-transfer`, `db-backup`.
+  Examples: `bank-account` (the reference), `bank-transfer`, `db-backup`, `diagnostic-report`.
 
 The tree is daneel's FE-1, with **F0** in `docs/frontend-rules.md`.
 

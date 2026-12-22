@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProcedureType } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { Button, ConfirmationDialog, IconButton, SortIcon } from "@/ui/components";
+import { Button, ConfirmationDialog, ErrorNotice, IconButton, SortIcon } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
 import { useFormatters } from "@/ui/format/formatters";
 import { EditProcedureTypeModal } from "../edit_procedure_type_modal/EditProcedureTypeModal";
@@ -91,7 +91,9 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
           ) : error ? (
             <tr>
               <td colSpan={4} className="m3-td text-center py-12">
-                <p className="text-m3-error mb-3">{t("list.load_error")}</p>
+                <ErrorNotice id="procedure-type-list-error" variant="text" className="mb-3">
+                  {t("list.load_error")}
+                </ErrorNotice>
                 <Button
                   id="procedure-type-list-retry"
                   variant="secondary"

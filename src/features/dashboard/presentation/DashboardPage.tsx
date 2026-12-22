@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
+import { ErrorNotice } from "@/ui/components";
 import { MonthCategoryTable } from "../components/MonthCategoryTable";
 import { useDashboardPage } from "./useDashboardPage";
 
@@ -31,13 +32,9 @@ export default function DashboardPage() {
   if (error) {
     return (
       <div className="h-full bg-m3-surface p-12 flex items-center justify-center">
-        <div
-          role="alert"
-          className="rounded-xl bg-m3-error-container p-6 text-m3-on-error-container"
-        >
-          <h2 className="text-lg font-semibold mb-2">{t("error")}</h2>
-          <p className="text-sm">{error}</p>
-        </div>
+        <ErrorNotice id="dashboard-error" variant="page" title={t("error")}>
+          {error}
+        </ErrorNotice>
       </div>
     );
   }
