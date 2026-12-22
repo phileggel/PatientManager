@@ -126,7 +126,10 @@ describe("useDiagnosticReport", () => {
     const { result } = renderHook(() => useDiagnosticReport());
     await act(() => result.current.generate());
 
-    expect(toastService.show).toHaveBeenCalledWith("error", "db-backup:errors.report_failed");
+    expect(toastService.show).toHaveBeenCalledWith(
+      "error",
+      "diagnostic-report:errors.report_failed",
+    );
     expect(result.current.saved).toBeNull();
     expect(result.current.isGenerating).toBe(false);
   });

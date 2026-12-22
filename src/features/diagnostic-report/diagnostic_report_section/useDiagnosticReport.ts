@@ -17,7 +17,7 @@ export interface SavedDiagnosticReport {
 
 /** DGR-011 to DGR-015 — pick a destination, write the report, show the result. */
 export function useDiagnosticReport() {
-  const { t } = useTranslation("db-backup");
+  const { t } = useTranslation("diagnostic-report");
   const [isGenerating, setIsGenerating] = useState(false);
   const [saved, setSaved] = useState<SavedDiagnosticReport | null>(null);
 
@@ -25,7 +25,7 @@ export function useDiagnosticReport() {
     const now = new Date();
     const fileName = `diagnostic-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.txt`;
     try {
-      const destPath = await pickDiagnosticReportPath(t("diagnostic.dialog_title"), fileName);
+      const destPath = await pickDiagnosticReportPath(t("section.dialog_title"), fileName);
       if (!destPath) return; // user cancelled
 
       // A new attempt replaces the previous result, whatever its outcome.

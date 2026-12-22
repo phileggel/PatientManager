@@ -4,7 +4,7 @@ import { DbBackupModal } from "./DbBackupModal";
 
 describe("DbBackupModal", () => {
   it("shows its translated title, not the translation key", () => {
-    render(<DbBackupModal isOpen onClose={vi.fn()} />);
+    render(<DbBackupModal isOpen onClose={vi.fn()} diagnosticReport={() => null} />);
     expect(screen.getByText("Database backup")).toBeInTheDocument();
     expect(screen.queryByText("modalTitle")).not.toBeInTheDocument();
   });

@@ -1,9 +1,8 @@
 import { LoaderCircle } from "lucide-react";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
 import { Button, ConfirmationDialog, Dialog } from "@/ui/components";
-import { DiagnosticReportSection } from "../diagnostic_report_section/DiagnosticReportSection";
 import { useDbBackupPanel } from "./useDbBackupPanel";
 
 const TAG = "[DbBackupModal]";
@@ -11,13 +10,15 @@ const TAG = "[DbBackupModal]";
 interface DbBackupModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** DGR-010 — the diagnostic report's section, off while the dialog is busy. */
+  diagnosticReport: (disabled: boolean) => ReactNode;
 }
 
 /**
  * Database backup modal — export and import (R1–R6).
  * Opened from the Maintenance section of the navigation drawer.
  */
-export function DbBackupModal({ isOpen, onClose }: DbBackupModalProps) {
+export function DbBackupModal({ isOpen, onClose, diagnosticReport }: DbBackupModalProps) {
   const { t } = useTranslation("db-backup");
   const {
     isExporting,
@@ -97,8 +98,7 @@ export function DbBackupModal({ isOpen, onClose }: DbBackupModalProps) {
             </div>
           </div>
 
-          {/* Diagnostic report (DGR-010) */}
-          <DiagnosticReportSection disabled={isBusy} />
+          {diagnosticReport(isBusy)}
 
           {/* Progress indicator — visible during export, import, and relaunch wait */}
           {isBusy && (
