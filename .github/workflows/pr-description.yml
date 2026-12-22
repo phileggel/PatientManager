@@ -24,7 +24,7 @@ jobs:
   privacy:
     name: PR description — no patient data
     if: github.event.action != 'closed'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       # The base branch's check judges the description: a pull request that edits
