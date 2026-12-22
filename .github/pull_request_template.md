@@ -4,7 +4,7 @@ Closes #123 (or none for a plain request). **Task** — the issue or the request
 
 What changes for the user (or "Nothing changes for a user — internal").
 
-- Done when "…" → the test that proves it
+- Done when "…" → `the_test` that proves it, seen red where (or `no test — <why>`)
 
 Reviewers (local): findings that changed something; issues filed.
 
