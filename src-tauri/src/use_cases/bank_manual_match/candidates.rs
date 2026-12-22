@@ -19,14 +19,17 @@ use super::orchestrator::{
 /// The days before an entry's date that its first list covers (R6, R14).
 pub(super) const WINDOW_DAYS: i64 = 7;
 
-/// The bounds of "every date" (R12, R20). The `expect`s are compile-time
-/// invariants: year 1 and year 9999 are valid Gregorian dates.
-#[allow(clippy::expect_used)]
-fn all_dates() -> (NaiveDate, NaiveDate) {
-    (
-        NaiveDate::from_ymd_opt(1, 1, 1).expect("sentinel date is valid"),
-        NaiveDate::from_ymd_opt(9999, 12, 31).expect("sentinel date is valid"),
-    )
+/// The bounds of "every date" (R12, R20). Years of four digits: the dates are compared as
+/// text, where `NaiveDate::MAX` ("+262142-…") would come before every real one.
+const FIRST_DATE: NaiveDate = day(1, 1, 1);
+const LAST_DATE: NaiveDate = day(9999, 12, 31);
+
+/// A date known when compiling: an invalid one fails the build.
+const fn day(year: i32, month: u32, day: u32) -> NaiveDate {
+    match NaiveDate::from_ymd_opt(year, month, day) {
+        Some(date) => date,
+        None => unreachable!(),
+    }
 }
 
 /// BSM-070, BSM-071 — the newest date first, then the ascending identifier.
@@ -84,8 +87,7 @@ impl BankManualMatchOrchestrator {
     pub async fn get_all_eligible_procedures_for_direct_payment(
         &self,
     ) -> Result<Vec<DirectPaymentProcedureCandidate>, BankManualMatchError> {
-        let (first, last) = all_dates();
-        self.created_procedures(first, last).await
+        self.created_procedures(FIRST_DATE, LAST_DATE).await
     }
 
     async fn created_procedures(
