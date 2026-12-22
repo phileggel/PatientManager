@@ -1,4 +1,5 @@
 mod db;
+pub mod db_backup;
 pub mod db_diagnostics;
 pub mod event_bus;
 pub mod logger;
