@@ -21,6 +21,8 @@ ID is defined twice, or when a guide grows past its ceiling (`workflow.md` § Th
   rules and the format.
 - **Workflow** — `workflow.md`: what this project adds to the plugins' method and loop; the backlog itself
   is on GitHub (issues and this project board), never in the repository.
+- **External terms** — `external-dependencies.md`: the terms of the services the application
+  calls and of the files it embeds.
 - **Records** — `../CHANGELOG.md`: what was shipped.
 - **Reference** — `ddd-reference.md`: background an agent reads when a task needs it.
 - **Map** — `../ARCHITECTURE.md`: where code lives.

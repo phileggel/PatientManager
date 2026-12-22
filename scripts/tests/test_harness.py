@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REAL = ("harness.sh", "usage-log.sh", "usage_log.py", "changed-scope.sh")
-STUBS = ("privacy-check.py", "arch-check.py", "rule-homes.py", "check.py", "coverage-gate.py")
+STUBS = ("privacy-check.py", "licence-check.py", "arch-check.py", "rule-homes.py", "check.py", "coverage-gate.py")
 LOG_STUB = 'import os, sys; open(os.environ["CALLS"], "a").write(" ".join([sys.argv[0].split("/")[-1], *sys.argv[1:]]) + "\\n")\n'
 
 
@@ -101,7 +101,7 @@ class HarnessCoverage(unittest.TestCase):
     def test_docs_measure_nothing(self):
         result, calls = self.harness("docs/a.md", "--coverage")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls, ["privacy-check.py", "arch-check.py", "rule-homes.py"])
+        self.assertEqual(calls, ["privacy-check.py", "licence-check.py", "arch-check.py", "rule-homes.py"])
 
     def test_an_unknown_argument_is_refused(self):
         result, calls = self.harness("src/a.ts", "--covrage")

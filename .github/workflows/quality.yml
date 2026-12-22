@@ -27,7 +27,7 @@ jobs:
     name: PR checks (commit-msg hygiene + repo invariants)
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 6
     permissions:
       contents: read
     steps:
@@ -113,6 +113,14 @@ jobs:
         # scripts/rule-homes.py: every Markdown file in a location of docs/README.md,
         # every rule and lesson ID defined once.
         run: python3 scripts/rule-homes.py
+      - name: Install the pinned Rust toolchain
+        # src-tauri/rust-toolchain.toml; cargo reads the crates' licences below.
+        working-directory: src-tauri
+        run: rustup toolchain install
+      - name: Licences of the shipped dependencies
+        # scripts/licence-check.py: every shipped crate and npm package against
+        # licence-allowlist.json. cargo metadata downloads the crates' manifests.
+        run: python3 scripts/licence-check.py
       - name: Unit tests of the repository scripts
         # Same command as `just test-scripts`; the repository's own scripts are under test.
         run: python3 -m unittest discover -s scripts/tests -p "test_*.py"
