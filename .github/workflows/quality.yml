@@ -132,3 +132,16 @@ jobs:
       e2e-platforms: linux,windows
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  # The screens the E2E scenarios capture (e2e/shell/screens.test.ts), compared with main's
+  # last green run (#842): a screen that moves with no frontend change fails the pull request.
+  screens:
+    needs: quality
+    # A manual run would leave a skipped `screens / Screens`, newer than a red one.
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    uses: phileggel/tauri-ci/.github/workflows/screens.yml@d4e24aee4aa2877db7b14c2e4fec1143846d6241  # v0.7.1
+    permissions:
+      actions: read # the E2E artifacts of this run and of main's
+      pull-requests: write # the comment that lists the screens
+    with:
+      threshold: "0.3" # percent of a screen's pixels
