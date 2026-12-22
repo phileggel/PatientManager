@@ -18,7 +18,7 @@ export async function listBankStatementLabels(): Promise<LabelResult<BankFundLab
   return { success: false, error: result.error };
 }
 
-/** BAS-042 — assign a label to another fund, or to ignored. */
+/** BAS-042 — assign a label to another fund, or to rejected. */
 export async function reassignBankStatementLabel(
   id: string,
   assignment: FundAssignment,

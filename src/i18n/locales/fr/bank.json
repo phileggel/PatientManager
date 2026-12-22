@@ -9,17 +9,17 @@
       "known": "Reconnu",
       "new": "Nouveau lien",
       "todo": "À associer",
-      "ignored": "Ignoré"
+      "rejected": "Ignoré"
     },
     "ignore": "Ignorer",
-    "ignored_note": "Ignoré : ses lignes ne seront pas rapprochées, et ce libellé sera ignoré aux prochains imports.",
+    "rejected_note": "Ignoré : ses lignes ne seront pas rapprochées, et ce libellé sera ignoré aux prochains imports.",
     "changed_note_one": "Lien modifié : sa ligne repartira à zéro au rapprochement. Les autres lignes gardent leur rapprochement.",
     "changed_note_other": "Lien modifié : ses {{count}} lignes repartiront à zéro au rapprochement. Les autres lignes gardent leur rapprochement.",
     "counter": {
       "known": "{{count}} reconnu(s)",
       "new": "{{count}} nouveau(x)",
       "todo": "{{count}} à associer",
-      "ignored": "{{count}} ignoré(s)"
+      "rejected": "{{count}} ignoré(s)"
     },
     "cancel_all": "Tout annuler",
     "continue": "Continuer ›",
@@ -328,7 +328,7 @@
       "fund": "Caisse",
       "actions": "Actions"
     },
-    "ignored": "Ignoré",
+    "rejected": "Ignoré",
     "loading": "Chargement des libellés…",
     "empty": "Aucun libellé enregistré. Les libellés sont enregistrés lors de l'import d'un relevé bancaire.",
     "no_match": "Aucun libellé ne correspond à votre recherche.",

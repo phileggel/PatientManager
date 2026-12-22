@@ -23,10 +23,10 @@ const label = (
   bank_label: text,
   fund_id: fund,
 });
-const TEXTS = { ignored: "Ignoré" };
+const TEXTS = { rejected: "Ignoré" };
 
 describe("toRows", () => {
-  it("test_bas_041_shows_account_label_and_fund_or_ignored", () => {
+  it("test_bas_041_shows_account_label_and_fund_or_rejected", () => {
     const rows = toRows(
       [label("m1", "acc-1", "VIR CPAM", "fund-1"), label("m2", "acc-2", "CHQ", null)],
       accounts,
@@ -34,7 +34,7 @@ describe("toRows", () => {
     );
     expect(rows.map((r) => [r.accountName, r.label, r.assignment])).toEqual([
       ["Compte courant", "VIR CPAM", { kind: "fund", fundName: "CPAM 75" }],
-      ["Compte pro", "CHQ", { kind: "ignored" }],
+      ["Compte pro", "CHQ", { kind: "rejected" }],
     ]);
   });
 

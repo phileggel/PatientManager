@@ -6,7 +6,7 @@ import type {
 } from "@/bindings";
 
 /** What a bank statement label is assigned to (BAS-030). */
-export type LabelAssignment = { kind: "fund"; fundName: string } | { kind: "ignored" };
+export type LabelAssignment = { kind: "fund"; fundName: string } | { kind: "rejected" };
 
 export interface BankStatementLabelRow {
   id: string;
@@ -24,7 +24,7 @@ export interface SortConfig {
 
 /** Translated text for the assignment that carries no fund name. */
 export interface AssignmentTexts {
-  ignored: string;
+  rejected: string;
 }
 
 /** BAS-041 / BAS-041D — one row per saved label, with its account and fund names. */
@@ -37,7 +37,7 @@ export function toRows(
     const fund = l.fund_id === null ? undefined : funds.find((f) => f.id === l.fund_id);
     // BAS-041D — the backend leaves out a label whose fund is gone.
     const assignment: LabelAssignment =
-      l.fund_id === null ? { kind: "ignored" } : { kind: "fund", fundName: fund?.name ?? "" };
+      l.fund_id === null ? { kind: "rejected" } : { kind: "fund", fundName: fund?.name ?? "" };
     return {
       id: l.id,
       accountName: accounts.find((a) => a.id === l.bank_account_id)?.name ?? "",
@@ -52,8 +52,8 @@ export function assignmentText(assignment: LabelAssignment, texts: AssignmentTex
   switch (assignment.kind) {
     case "fund":
       return assignment.fundName;
-    case "ignored":
-      return texts.ignored;
+    case "rejected":
+      return texts.rejected;
   }
 }
 

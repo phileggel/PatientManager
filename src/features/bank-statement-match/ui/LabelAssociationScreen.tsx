@@ -14,7 +14,7 @@ const ORIGIN_TONE: Record<LabelOrigin, TagTone> = {
   known: "done",
   new: "new",
   todo: "action",
-  ignored: "aside",
+  rejected: "aside",
 };
 
 interface LabelAssociationScreenProps {
@@ -27,13 +27,13 @@ interface LabelAssociationScreenProps {
   onApplyCorrection: (correction: BankStatementCorrection) => Promise<boolean>;
   onContinue: () => void;
   onCancel: () => void;
-  /** Each label's fund (or null when ignored) when the matching step was left;
+  /** Each label's fund (or null when rejected) when the matching step was left;
    *  null on the way in — back from the matching, the primary action returns there. */
   linksAtMatching: ReadonlyMap<string, string | null> | null;
 }
 
 /**
- * #692, step 2 — the labels of this import: an « Ignorer » switch, a
+ * #692, step 2 — the labels of this import: a switch that rejects, a
  * searchable fund field of one width, the row on one line with its notes under
  * it, a tag for where its link comes from. A link changed on return from the
  * matching says its lines start again (BAS-066B).
@@ -56,11 +56,11 @@ export function LabelAssociationScreen({
   const savedFundIds = new Map(
     deriveLabelRows(initialReconciliation?.lines ?? []).map((row) => [row.label, row.fundId]),
   );
-  // An ignored label switched back on stays « À associer » until a fund is picked.
-  const [unignored, setUnignored] = useState<string[]>([]);
+  // A rejected label switched back on stays to link until a fund is picked.
+  const [reopened, setReopened] = useState<string[]>([]);
 
   const link = (row: LabelRow, fundId: string) => {
-    setUnignored((current) => current.filter((label) => label !== row.label));
+    setReopened((current) => current.filter((label) => label !== row.label));
     void onApplyCorrection({
       type: "LinkFund",
       bank_label: row.label,
@@ -68,9 +68,9 @@ export function LabelAssociationScreen({
     });
   };
 
-  const toggleIgnored = (row: LabelRow, ignored: boolean) => {
-    if (ignored) {
-      setUnignored((current) => current.filter((label) => label !== row.label));
+  const toggleRejected = (row: LabelRow, rejected: boolean) => {
+    if (rejected) {
+      setReopened((current) => current.filter((label) => label !== row.label));
       void onApplyCorrection({
         type: "LinkFund",
         bank_label: row.label,
@@ -78,10 +78,10 @@ export function LabelAssociationScreen({
       });
       return;
     }
-    setUnignored((current) => [...current, row.label]);
+    setReopened((current) => [...current, row.label]);
   };
 
-  const { origins, counts, allDecided } = presentLabelOrigins(rows, savedFundIds, unignored);
+  const { origins, counts, allDecided } = presentLabelOrigins(rows, savedFundIds, reopened);
 
   return (
     <div className="flex flex-col flex-1 gap-3 min-h-0">
@@ -105,7 +105,7 @@ export function LabelAssociationScreen({
           >
             {t("label_association.counter.todo", { count: counts.todo })}
           </span>{" "}
-          · {t("label_association.counter.ignored", { count: counts.ignored })}
+          · {t("label_association.counter.rejected", { count: counts.rejected })}
         </span>
       </div>
 
@@ -116,7 +116,7 @@ export function LabelAssociationScreen({
         {rows.map((row, index) => {
           const origin = origins[index] ?? "todo";
           const slug = labelSlug(row.label);
-          const ignored = origin === "ignored";
+          const rejected = origin === "rejected";
           const linkAtMatching = linksAtMatching?.get(row.label);
           const currentLink = row.isRejected ? null : row.fundId;
           const changedSinceMatching =
@@ -125,14 +125,14 @@ export function LabelAssociationScreen({
             <div
               key={row.label}
               id={`bank-statement-label-association-row-${slug}`}
-              className={`rounded-xl border border-m3-outline/20 px-4 py-2.5 ${ignored ? "bg-m3-surface-container-low" : ""}`}
+              className={`rounded-xl border border-m3-outline/20 px-4 py-2.5 ${rejected ? "bg-m3-surface-container-low" : ""}`}
             >
               <div className="grid grid-cols-[minmax(0,1fr)_max-content_30ch_7rem] items-center gap-x-4">
                 <div className="flex min-w-0 flex-col">
                   <span
                     id={`bank-statement-label-association-label-${slug}`}
                     title={row.label}
-                    className={`truncate italic ${ignored ? "text-m3-on-surface-variant/70 line-through" : "text-m3-on-surface-variant"}`}
+                    className={`truncate italic ${rejected ? "text-m3-on-surface-variant/70 line-through" : "text-m3-on-surface-variant"}`}
                   >
                     {row.label}
                   </span>
@@ -143,12 +143,12 @@ export function LabelAssociationScreen({
                 </div>
                 <Switch
                   id={`bank-statement-label-association-ignore-${slug}`}
-                  checked={ignored}
-                  onChange={(next) => toggleIgnored(row, next)}
+                  checked={rejected}
+                  onChange={(next) => toggleRejected(row, next)}
                   label={t("label_association.ignore")}
                   disabled={isBusy}
                 />
-                <div className={`min-w-0 ${ignored ? "opacity-40" : ""}`}>
+                <div className={`min-w-0 ${rejected ? "opacity-40" : ""}`}>
                   <ComboboxField
                     id={`bank-statement-label-association-fund-${slug}`}
                     label={t("label_association.field_label", { label: row.label })}
@@ -157,10 +157,10 @@ export function LabelAssociationScreen({
                     displayKey="name"
                     idKey="id"
                     searchKeys={["fund_identifier", "name"]}
-                    value={origin === "todo" || ignored ? "" : (row.fundId ?? "")}
+                    value={origin === "todo" || rejected ? "" : (row.fundId ?? "")}
                     onChange={(fundId) => link(row, fundId)}
                     placeholder={t("label_association.search_placeholder")}
-                    disabled={isBusy || ignored}
+                    disabled={isBusy || rejected}
                   />
                 </div>
                 <Tag
@@ -178,9 +178,9 @@ export function LabelAssociationScreen({
                     {t("label_association.suggestion", { name: row.suggestedFundName })}
                   </span>
                 )}
-                {ignored && (
+                {rejected && (
                   <p className="col-span-full mt-2 text-xs text-m3-on-surface-variant">
-                    {t("label_association.ignored_note")}
+                    {t("label_association.rejected_note")}
                   </p>
                 )}
                 {changedSinceMatching && (

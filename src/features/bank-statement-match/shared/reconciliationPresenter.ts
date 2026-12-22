@@ -126,27 +126,27 @@ export function presentReconciliationError(err: BankStatementReconciliationError
   }
 }
 
-/** Where a label's assignment comes from (#692): saved, set in this import, none, ignored. */
-export type LabelOrigin = "known" | "new" | "todo" | "ignored";
+/** Where a label's assignment comes from (#692): saved, set in this import, none, rejected. */
+export type LabelOrigin = "known" | "new" | "todo" | "rejected";
 
 /**
- * #692, step 2 — each label's origin, the header's counts and the « Continuer »
- * gate. `savedFundIds` holds each label's fund before any correction; a label
- * in `unignored` was switched back on and stays « À associer » until a fund is
+ * #692, step 2 — each label's origin, the header's counts and the gate to
+ * the matching. `savedFundIds` holds each label's fund before any correction; a label
+ * in `reopened` was switched back on and stays to link until a fund is
  * picked.
  */
 export function presentLabelOrigins(
   rows: readonly LabelRow[],
   savedFundIds: ReadonlyMap<string, string | null>,
-  unignored: readonly string[],
+  reopened: readonly string[],
 ): { origins: LabelOrigin[]; counts: Record<LabelOrigin, number>; allDecided: boolean } {
   const origins = rows.map((row): LabelOrigin => {
-    if (unignored.includes(row.label)) return "todo";
-    if (row.isRejected) return "ignored";
+    if (reopened.includes(row.label)) return "todo";
+    if (row.isRejected) return "rejected";
     if (!row.fundId) return "todo";
     return savedFundIds.get(row.label) === row.fundId ? "known" : "new";
   });
-  const counts: Record<LabelOrigin, number> = { known: 0, new: 0, todo: 0, ignored: 0 };
+  const counts: Record<LabelOrigin, number> = { known: 0, new: 0, todo: 0, rejected: 0 };
   for (const origin of origins) counts[origin] += 1;
   return { origins, counts, allDecided: counts.todo === 0 };
 }

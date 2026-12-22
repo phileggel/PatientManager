@@ -9,17 +9,17 @@
       "known": "Recognized",
       "new": "New link",
       "todo": "To link",
-      "ignored": "Ignored"
+      "rejected": "Ignored"
     },
     "ignore": "Ignore",
-    "ignored_note": "Ignored: its lines will not be matched, and this label will be ignored on the next imports.",
+    "rejected_note": "Ignored: its lines will not be matched, and this label will be ignored on the next imports.",
     "changed_note_one": "Link changed: its line will start again at the matching. The other lines keep their matching.",
     "changed_note_other": "Link changed: its {{count}} lines will start again at the matching. The other lines keep their matching.",
     "counter": {
       "known": "{{count}} recognized",
       "new": "{{count}} new",
       "todo": "{{count}} to link",
-      "ignored": "{{count}} ignored"
+      "rejected": "{{count}} ignored"
     },
     "cancel_all": "Cancel all",
     "continue": "Continue ›",
@@ -328,7 +328,7 @@
       "fund": "Fund",
       "actions": "Actions"
     },
-    "ignored": "Ignored",
+    "rejected": "Ignored",
     "loading": "Loading labels…",
     "empty": "No saved label. Labels are saved when a bank statement is imported.",
     "no_match": "No label matches your search.",

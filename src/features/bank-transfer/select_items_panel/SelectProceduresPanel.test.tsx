@@ -14,7 +14,7 @@ const PROC: DirectPaymentProcedureCandidate = {
 vi.mock("./useSelectProceduresPanel", () => ({
   useSelectProceduresPanel: () => ({
     loading: false,
-    isExpanded: false,
+    isExpanded: true,
     searchQuery: "",
     setSearchQuery: vi.fn(),
     filteredCandidates: [PROC],
@@ -37,5 +37,19 @@ describe("SelectProceduresPanel", () => {
     );
 
     expect(screen.getAllByTitle(LONG_NAME)).toHaveLength(2);
+  });
+
+  it("#760 — the filter has a name, not a placeholder alone", () => {
+    render(
+      <SelectProceduresPanel
+        transferDate="2026-11-10"
+        selectedProcedureIds={[]}
+        onSelectionChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("textbox").getAttribute("aria-label")).toBe(
+      "Search by patient, SSN or date…",
+    );
   });
 });
