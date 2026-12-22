@@ -24,13 +24,13 @@ beforeEach(() => {
 });
 
 describe("EditBankStatementLabelModal", () => {
-  it("test_bas_042a_offers_ignored_first_then_the_active_funds", () => {
+  it("test_bas_042a_offers_rejected_first_then_the_active_funds", () => {
     render(<EditBankStatementLabelModal row={ROW} onSubmit={vi.fn()} onClose={vi.fn()} />);
     const options = screen.getAllByRole("option").map((o) => o.textContent);
     expect(options).toEqual(["— Ignore this label —", "CPAM 75", "CPAM 93"]);
   });
 
-  it("test_bas_042_submits_another_fund_or_ignored", async () => {
+  it("test_bas_042_submits_another_fund_or_rejected", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     const user = userEvent.setup();
     render(<EditBankStatementLabelModal row={ROW} onSubmit={onSubmit} onClose={vi.fn()} />);
@@ -41,7 +41,7 @@ describe("EditBankStatementLabelModal", () => {
     await user.click(submit);
     expect(onSubmit).toHaveBeenLastCalledWith("m1", { type: "Fund", fund_id: "fund-2" });
 
-    await user.selectOptions(select, "ignored");
+    await user.selectOptions(select, "rejected");
     await user.click(submit);
     expect(onSubmit).toHaveBeenLastCalledWith("m1", { type: "Rejected" });
   });

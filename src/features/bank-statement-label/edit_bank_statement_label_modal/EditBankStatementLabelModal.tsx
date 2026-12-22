@@ -5,7 +5,7 @@ import { useCacheStore } from "@/infra/cache/store";
 import { Button, Dialog, SelectField, TextField } from "@/ui/components";
 import type { BankStatementLabelRow } from "../shared/presenter";
 
-const IGNORED = "ignored";
+const REJECTED = "rejected";
 
 interface EditBankStatementLabelModalProps {
   row: BankStatementLabelRow | null;
@@ -15,7 +15,7 @@ interface EditBankStatementLabelModalProps {
 
 /**
  * BAS-042 / BAS-042A — reassign a label: account and label read-only, the
- * picker offers « Ignoré » first, then the active funds in their usual order.
+ * picker offers the rejection first, then the active funds in their usual order.
  */
 export function EditBankStatementLabelModal({
   row,
@@ -24,11 +24,11 @@ export function EditBankStatementLabelModal({
 }: EditBankStatementLabelModalProps) {
   const { t } = useTranslation("bank");
   const funds = useCacheStore((s) => s.funds);
-  const [choice, setChoice] = useState(IGNORED);
+  const [choice, setChoice] = useState(REJECTED);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (row) setChoice(row.fundId ?? IGNORED);
+    if (row) setChoice(row.fundId ?? REJECTED);
   }, [row]);
 
   if (!row) return null;
@@ -37,14 +37,14 @@ export function EditBankStatementLabelModal({
     e.preventDefault();
     setSaving(true);
     const assignment: FundAssignment =
-      choice === IGNORED ? { type: "Rejected" } : { type: "Fund", fund_id: choice };
+      choice === REJECTED ? { type: "Rejected" } : { type: "Fund", fund_id: choice };
     await onSubmit(row.id, assignment);
     setSaving(false);
     onClose();
   };
 
   const options = [
-    { label: t("statement_label.edit.ignore_option"), value: IGNORED },
+    { label: t("statement_label.edit.ignore_option"), value: REJECTED },
     ...funds.map((f) => ({ label: f.name, value: f.id })),
   ];
 

@@ -17,7 +17,7 @@ interface BankEntryManagerProps {
 }
 
 /**
- * #642 — « Paiements directs » or « Virements de caisse », built like the procedure type
+ * #642 — the direct payments' page or the fund wires', built like the procedure type
  * page: a full-width list, a (+) opening the add window, a row's pencil the same window
  * in edit mode, its bin a confirmed delete (R5).
  */

@@ -247,21 +247,26 @@ describe("presentLabelOrigins — step 2 (#697)", () => {
     ["NEW", null],
   ]);
 
-  it("tags a saved link known, a link set now new, none to link, a rejection ignored", () => {
+  it("tags a saved link known, a link set now new, none to link, a rejected label rejected", () => {
     const { origins, counts, allDecided } = presentLabelOrigins(
-      [row("KNOWN", "fund-1"), row("NEW", "fund-2"), row("TODO", null), row("IGNORED", null, true)],
+      [
+        row("KNOWN", "fund-1"),
+        row("NEW", "fund-2"),
+        row("TODO", null),
+        row("REJECTED", null, true),
+      ],
       saved,
       [],
     );
 
-    expect(origins).toEqual(["known", "new", "todo", "ignored"]);
-    expect(counts).toEqual({ known: 1, new: 1, todo: 1, ignored: 1 });
+    expect(origins).toEqual(["known", "new", "todo", "rejected"]);
+    expect(counts).toEqual({ known: 1, new: 1, todo: 1, rejected: 1 });
     expect(allDecided).toBe(false);
   });
 
   it("a label switched back on is to link until a fund is picked", () => {
-    const { origins, allDecided } = presentLabelOrigins([row("IGNORED", null, true)], saved, [
-      "IGNORED",
+    const { origins, allDecided } = presentLabelOrigins([row("REJECTED", null, true)], saved, [
+      "REJECTED",
     ]);
 
     expect(origins).toEqual(["todo"]);

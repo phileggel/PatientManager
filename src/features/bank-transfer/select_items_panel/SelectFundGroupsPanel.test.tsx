@@ -14,7 +14,7 @@ const GROUP: FundGroupCandidate = {
 vi.mock("./useSelectFundGroupsPanel", () => ({
   useSelectFundGroupsPanel: () => ({
     loading: false,
-    isExpanded: false,
+    isExpanded: true,
     fundFilter: "",
     setFundFilter: vi.fn(),
     filteredCandidates: [GROUP],
@@ -37,5 +37,19 @@ describe("SelectFundGroupsPanel", () => {
     );
 
     expect(screen.getAllByTitle(LONG_NAME)).toHaveLength(2);
+  });
+
+  it("#760 — the filter has a name, not a placeholder alone", () => {
+    render(
+      <SelectFundGroupsPanel
+        transferDate="2026-11-10"
+        selectedGroupIds={[]}
+        onSelectionChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("textbox").getAttribute("aria-label")).toBe(
+      "Filter by fund (name or identifier)…",
+    );
   });
 });

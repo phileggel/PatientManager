@@ -63,7 +63,7 @@ function makeReconciliation(lines: BankStatementLine[]) {
   };
 }
 
-// The four origins: saved and unchanged, newly linked, to link, ignored.
+// The four origins: saved and unchanged, newly linked, to link, rejected.
 const KNOWN = makeLine({
   line_id: "line-0",
   credit_line: { date: "2026-04-01", label: "KNOWN", amount: 1000 },
@@ -81,14 +81,14 @@ const TODO = makeLine({
   credit_line: { date: "2026-04-03", label: "TODO", amount: 3000 },
   suggested_fund_name: "CPAM 75",
 });
-const IGNORED = makeLine({
+const REJECTED = makeLine({
   line_id: "line-3",
-  credit_line: { date: "2026-04-04", label: "IGNORED", amount: 4000 },
+  credit_line: { date: "2026-04-04", label: "REJECTED", amount: 4000 },
   status: "Rejected",
 });
 
 // What the saved links gave before any correction: NEW had no fund yet.
-const INITIAL = [KNOWN, { ...NEW, fund_id: null, status: "NeedsLink" as const }, TODO, IGNORED];
+const INITIAL = [KNOWN, { ...NEW, fund_id: null, status: "NeedsLink" as const }, TODO, REJECTED];
 
 interface Overrides {
   lines?: BankStatementLine[];
@@ -103,7 +103,7 @@ function renderScreen(overrides: Overrides = {}) {
   const linksAtMatching = overrides.linksAtMatching ?? null;
   return render(
     <LabelAssociationScreen
-      reconciliation={makeReconciliation(overrides.lines ?? [KNOWN, NEW, TODO, IGNORED])}
+      reconciliation={makeReconciliation(overrides.lines ?? [KNOWN, NEW, TODO, REJECTED])}
       initialReconciliation={makeReconciliation(overrides.initial ?? INITIAL)}
       isBusy={false}
       onApplyCorrection={overrides.onApplyCorrection ?? vi.fn().mockResolvedValue(true)}
@@ -149,8 +149,8 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     expect(element("bank-statement-label-association-chip-TODO").textContent).toBe(
       "label_association.chip.todo",
     );
-    expect(element("bank-statement-label-association-chip-IGNORED").textContent).toBe(
-      "label_association.chip.ignored",
+    expect(element("bank-statement-label-association-chip-REJECTED").textContent).toBe(
+      "label_association.chip.rejected",
     );
   });
 
@@ -160,17 +160,17 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     const counter = element("bank-statement-label-association-counter").textContent ?? "";
     expect(counter).toContain('label_association.counter.known:{"count":1}');
     expect(counter).toContain('label_association.counter.todo:{"count":1}');
-    expect(counter).toContain('label_association.counter.ignored:{"count":1}');
+    expect(counter).toContain('label_association.counter.rejected:{"count":1}');
   });
 
-  it("shows a suggestion under the field of a label to link, and a note under an ignored one", () => {
+  it("shows a suggestion under the field of a label to link, and a note under a rejected one", () => {
     renderScreen();
 
     expect(element("bank-statement-label-association-suggestion-TODO").textContent).toContain(
       "CPAM 75",
     );
-    expect(element("bank-statement-label-association-row-IGNORED").textContent).toContain(
-      "label_association.ignored_note",
+    expect(element("bank-statement-label-association-row-REJECTED").textContent).toContain(
+      "label_association.rejected_note",
     );
   });
 
@@ -188,15 +188,15 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     });
   });
 
-  it("turns an ignored label back to « À associer » until a fund is picked, sending nothing", async () => {
+  it("turns a rejected label back to « À associer » until a fund is picked, sending nothing", async () => {
     const user = userEvent.setup();
     const onApplyCorrection = vi.fn().mockResolvedValue(true);
-    renderScreen({ lines: [KNOWN, IGNORED], initial: [KNOWN, IGNORED], onApplyCorrection });
+    renderScreen({ lines: [KNOWN, REJECTED], initial: [KNOWN, REJECTED], onApplyCorrection });
 
-    await user.click(element("bank-statement-label-association-ignore-IGNORED"));
+    await user.click(element("bank-statement-label-association-ignore-REJECTED"));
 
     expect(onApplyCorrection).not.toHaveBeenCalled();
-    expect(element("bank-statement-label-association-chip-IGNORED").textContent).toBe(
+    expect(element("bank-statement-label-association-chip-REJECTED").textContent).toBe(
       "label_association.chip.todo",
     );
     expect(
@@ -206,18 +206,18 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
 
   it("test_622_bas_120c_ignoring_again_after_unlocking_disables_the_fund_field", async () => {
     const user = userEvent.setup();
-    renderScreen({ lines: [KNOWN, IGNORED], initial: [KNOWN, IGNORED] });
+    renderScreen({ lines: [KNOWN, REJECTED], initial: [KNOWN, REJECTED] });
     const fundField = () =>
-      element("bank-statement-label-association-fund-IGNORED").querySelector("input") ??
-      element("bank-statement-label-association-fund-IGNORED");
+      element("bank-statement-label-association-fund-REJECTED").querySelector("input") ??
+      element("bank-statement-label-association-fund-REJECTED");
 
-    await user.click(element("bank-statement-label-association-ignore-IGNORED"));
+    await user.click(element("bank-statement-label-association-ignore-REJECTED"));
     expect((fundField() as HTMLInputElement).disabled).toBe(false);
-    await user.click(element("bank-statement-label-association-ignore-IGNORED"));
+    await user.click(element("bank-statement-label-association-ignore-REJECTED"));
 
     expect((fundField() as HTMLInputElement).disabled).toBe(true);
-    expect(element("bank-statement-label-association-chip-IGNORED").textContent).toBe(
-      "label_association.chip.ignored",
+    expect(element("bank-statement-label-association-chip-REJECTED").textContent).toBe(
+      "label_association.chip.rejected",
     );
   });
 
@@ -269,7 +269,7 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     ).toBe(true);
     unmount();
 
-    renderScreen({ lines: [KNOWN, NEW, IGNORED], initial: [KNOWN, NEW, IGNORED] });
+    renderScreen({ lines: [KNOWN, NEW, REJECTED], initial: [KNOWN, NEW, REJECTED] });
     expect(
       (element("bank-statement-label-association-continue") as HTMLButtonElement).disabled,
     ).toBe(false);
@@ -282,13 +282,13 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     const user = userEvent.setup();
     const onContinue = vi.fn();
     renderScreen({
-      lines: [KNOWN, NEW, IGNORED],
-      initial: [KNOWN, NEW, IGNORED],
+      lines: [KNOWN, NEW, REJECTED],
+      initial: [KNOWN, NEW, REJECTED],
       onContinue,
       linksAtMatching: new Map([
         ["KNOWN", "fund-1"],
         ["NEW", "fund-1"],
-        ["IGNORED", null],
+        ["REJECTED", null],
       ]),
     });
 

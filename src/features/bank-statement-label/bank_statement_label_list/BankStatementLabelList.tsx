@@ -33,7 +33,7 @@ export function BankStatementLabelList({
 
   const texts = useMemo(
     () => ({
-      ignored: t("statement_label.ignored"),
+      rejected: t("statement_label.rejected"),
     }),
     [t],
   );
@@ -108,7 +108,7 @@ export function BankStatementLabelList({
                   ) : (
                     <span
                       className={`text-xs font-semibold rounded-full px-2 py-1 ${
-                        row.assignment.kind === "ignored"
+                        row.assignment.kind === "rejected"
                           ? "bg-m3-surface-variant text-m3-on-surface-variant"
                           : "bg-m3-error-container text-m3-on-error-container"
                       }`}

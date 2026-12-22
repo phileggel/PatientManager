@@ -83,6 +83,7 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={t("transfer.select_procedures.filter_placeholder")}
+          aria-label={t("transfer.select_procedures.filter_placeholder")}
           className="w-full px-3 py-2 text-sm border border-m3-outline/40 rounded-lg bg-transparent text-m3-on-surface focus:outline-none focus:ring-2 focus:ring-m3-primary"
         />
       )}
