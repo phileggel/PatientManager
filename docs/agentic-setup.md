@@ -55,6 +55,8 @@ reads each generic piece against its line. A piece is a list item opened by its 
   here per piece, one ceiling per guide. Never: judges what a document says.
 - `scripts/privacy-check.py` — keeps private data out of logs, files and commit
   messages. Never: prints the data it found.
+- `scripts/licence-check.py` — refuses a shipped dependency whose licence is outside
+  `licence-allowlist.json`. Never: extends the list, which is the owner's.
 - `scripts/usage_log.py` — one line per run of a tool, locally. Never: in CI, nor the data.
 - `scripts/usage-log.sh` — the same line for a shell script. Never: changes its exit code.
 
@@ -68,8 +70,6 @@ reads each generic piece against its line. A piece is a list item opened by its 
 - `.githooks/pre-merge-commit` — refuses a merge commit. Never: blocks a fast-forward.
 
 ## This project
-
-The pieces only this repository has: the tools of its build.
 
 - `.claude/hooks/session-start.sh` — installs a web session's toolchain. Never: the app's data.
 - `scripts/start-app.sh` — starts the application in development mode. Never: touches the installed application's data.

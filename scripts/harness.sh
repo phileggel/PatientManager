@@ -5,7 +5,7 @@
 # files) is classified by scripts/changed-scope.sh with the same rule as the
 # Quality workflow: a layer runs its lint, build and tests only when the
 # change touched it; tooling changes run both; docs-only runs none. The privacy
-# check, the architecture rules, the doc map and the script unit tests always run.
+# check, the licences, the architecture rules, the doc map and the script unit tests always run.
 # Coverage is CI's gate; `--coverage` measures it here too, against the floors in
 # coverage-gates.json, before a first push. E2E stays CI's job (it needs the built
 # app under Xvfb).
@@ -44,13 +44,14 @@ scope=$(printf '%s\n' "$changed" | bash scripts/changed-scope.sh)
 echo -e "${BLUE}🔍 Harness scope: ${scope}${NC}"
 
 python3 scripts/privacy-check.py
+python3 scripts/licence-check.py
 python3 scripts/arch-check.py
 python3 scripts/rule-homes.py
 USAGE_LOG=off python3 -m unittest discover -s scripts/tests -p "test_*.py"
 
 case "$scope" in
     docs)
-        echo -e "${GREEN}✅ Docs only — privacy, architecture, doc map and script tests are the whole gate.${NC}"
+        echo -e "${GREEN}✅ Docs only — privacy, licences, architecture, doc map and script tests are the whole gate.${NC}"
         exit 0
         ;;
     frontend) layer=(--frontend) ;;

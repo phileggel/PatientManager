@@ -41,8 +41,8 @@ declare an emergency release in chat: the next batch's audit covers it and says 
 
 - **Lint, format, types, build** — `scripts/check.py`, every PR.
 - **Screens** — a PR with no frontend file fails when a key screen differs from `main`'s: a regression to fix. When the comment says the runner image moved: re-run after `main`'s next green run. When a change the PR makes on purpose explains it: `python3 scripts/screens-page.py PR` opens the screens side by side, then `AskUserQuestion` names each screen and its cause. On a yes, every other check green, the findings graded, the owner squash-merges on GitHub, the one merge without `merge.py`; so the check is in `required-checks.json`, never in the ruleset of `main` (owner, 2026-12-22, #842).
-- **Core without the desktop shell** — `scripts/core-without-tauri.sh`, when the backend
-  changes: the crate builds with no Tauri dependency (B47).
+- **Core without the desktop shell** (B47) — `scripts/core-without-tauri.sh`, when the backend changes.
+- **Dependency licences** — `scripts/licence-check.py`, every PR: a shipped dependency outside `licence-allowlist.json` fails; the list is the owner's (owner, 2026-12-14, #557).
 - **Architecture rule A8**, this project's own — `scripts/arch-check.py`; **the common rules a script decides** — daneel's `checks` action (job `Common rules`), its settings in `.claude/daneel.json`; locally `push.py` runs it before every push, no hook does.
 - **Doc map and rule homes** — `scripts/rule-homes.py`: every Markdown file in a
   location of `docs/README.md`, every rule ID defined once.
@@ -92,7 +92,7 @@ the source.
 ## Infra review
 
 `app:reviewer-infra` adds these to its own checks (`.claude/daneel.json` names this document),
-and the files `guide-ceilings.json`, `.claude/rules/*.md` and `.claude/hooks/*.sh`:
+and the files `guide-ceilings.json`, `licence-allowlist.json` (an entry added without the owner's yes 🔴), `.claude/rules/*.md` and `.claude/hooks/*.sh`:
 
 - a ceiling in `guide-ceilings.json` raised without the owner's yes 🔴; the deny list losing a prohibition of `CLAUDE.md` § Core rules 1 🔴;
 - `Bash(python3 -c *)` / `Bash(python3 - *)` are accepted, never widened; another spelling

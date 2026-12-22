@@ -57,6 +57,10 @@ rule-homes *ARGS:
 privacy-check:
     python3 scripts/privacy-check.py
 
+# Refuse a shipped dependency whose licence is outside licence-allowlist.json
+licence-check:
+    python3 scripts/licence-check.py
+
 # One line in the usage log (logs/usage.log) for a recipe that runs no script of its own; scripts log themselves
 _used RECIPE:
     @python3 scripts/usage_log.py used {{RECIPE}}

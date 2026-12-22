@@ -20,7 +20,7 @@
       "infra": ["docs/workflow.md"]
     },
     "lanes": {
-      "infra": ["^guide-ceilings\\.json$", "^\\.claude/rules/[^/]*\\.md$", "^\\.claude/hooks/.*\\.sh$"],
+      "infra": ["^guide-ceilings\\.json$", "^licence-allowlist\\.json$", "^\\.claude/rules/[^/]*\\.md$", "^\\.claude/hooks/.*\\.sh$"],
       "security": ["^src-tauri/src/shared/infrastructure/secure_path\\.rs$"]
     }
   },
@@ -55,6 +55,7 @@
     "release_workflow": "release.yml",
     "release_check": "release-check"
   },
+  "dep-audit": { "licence_check": "licence-check", "terms_doc": "docs/external-dependencies.md" },
   "run-entry": { "recipes": { "push_harness": "harness --coverage" } },
   "design-proposal": { "repo": "phileggel/PatientManager-design", "views": "docs/spec/README.md" },
   "spec-proposal": { "repo": "phileggel/PatientManager-spec" },
