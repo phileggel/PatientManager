@@ -12,29 +12,32 @@ export type SelectionKind = "groups" | "procedures";
  * last one known stays; an answer for a selection no longer held is dropped.
  */
 export function useSelectionTotal(kind: SelectionKind, ids: string[]): number | null {
-  const [answer, setAnswer] = useState<{ key: string; total: number | null } | null>(null);
-  // One string, so a new array of the same ids reads nothing again.
-  const key = ids.length === 0 ? "" : `${kind}\n${ids.join("\n")}`;
+  const [total, setTotal] = useState<number | null>(null);
+  // The selection last read: a new array of the same ids is not another one.
+  const [held, setHeld] = useState({ kind, ids });
+  if (held.kind !== kind || !sameIds(held.ids, ids)) setHeld({ kind, ids });
 
   useEffect(() => {
-    if (!key) return;
-    const [selectionKind, ...selected] = key.split("\n");
+    if (held.ids.length === 0) return;
     let current = true;
-    const read = selectionKind === "groups" ? getFundGroupsTotal : getProceduresTotal;
-    read(selected).then((result) => {
+    const read = held.kind === "groups" ? getFundGroupsTotal : getProceduresTotal;
+    read(held.ids).then((result) => {
       if (!current) return;
       if (result.success) {
-        setAnswer({ key, total: result.data });
+        setTotal(result.data);
       } else {
         logger.error("[useSelectionTotal] total failed", { code: result.error.code });
-        setAnswer({ key, total: null });
+        setTotal(null);
       }
     });
     return () => {
       current = false;
     };
-  }, [key]);
+  }, [held]);
 
-  if (!key) return 0;
-  return answer?.key === key ? answer.total : (answer?.total ?? null);
+  return ids.length === 0 ? 0 : total;
+}
+
+function sameIds(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
 }
