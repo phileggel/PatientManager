@@ -9,8 +9,7 @@ what is this project's; where it and they disagree on what they state, they are 
 ## Issues and the Project
 
 - **This project board** — never "project 4"; "the PatientManager board" beside another board (owner, 2026-11-01, #578) — is github.com/users/phileggel/projects/4; `4` is only the `gh` identifier: `gh project item-add 4 --owner phileggel --url <url>`. An old `TODO-NNN`, `DEBT-NNN` or `FLOW-NNN` is found by searching
-  the issues for `Migrated from <id>`. A spec rule is `TRIGRAM-NNN`, a
-  scenario `TRIGRAM-SN` (`docs/spec/README.md`).
+  the issues for `Migrated from <id>`.
 - **Its own labels**, beside a kind, never in its place (owner, 2026-10-18): `spec`, a spec,
   contract, glossary, ADR or `ARCHITECTURE.md` drifting from right code, a `task` queued on
   its own; `mock`, a Design needing a mock.
@@ -38,9 +37,10 @@ declare an emergency release in chat: the next batch's audit covers it and says 
 
 `just harness` runs it locally, scoped to the touched layers; `--coverage` adds the floors of
 `coverage-gates.json`, before a first push. The script unit tests never run in a hook (hooks export
-`GIT_DIR`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. A pull request builds and runs the E2E on Linux alone; `main` and a manual run add Windows. Beside the loop's checks:
+`GIT_DIR`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. A pull request builds and runs the E2E on Linux alone. `main` and a manual run add Windows. Beside the loop's checks:
 
 - **Lint, format, types, build** — `scripts/check.py`, every PR.
+- **Screens** — a PR with no frontend file fails when a key screen differs from `main`'s: a regression to fix. When the comment says the runner image moved: re-run after `main`'s next green run. When a change the PR makes on purpose explains it: `python3 scripts/screens-page.py PR` opens the screens side by side, then `AskUserQuestion` names each screen and its cause. On a yes, every other check green, the findings graded, the owner squash-merges on GitHub, the one merge without `merge.py`; so the check is in `required-checks.json`, never in the ruleset of `main` (owner, 2026-12-22, #842).
 - **Core without the desktop shell** — `scripts/core-without-tauri.sh`, when the backend
   changes: the crate builds with no Tauri dependency (B47).
 - **Architecture rule A8**, this project's own — `scripts/arch-check.py`; **the common rules a script decides** — daneel's `checks` action (job `Common rules`), its settings in `.claude/daneel.json`; locally `push.py` runs it before every push, no hook does.
@@ -99,6 +99,6 @@ and the files `guide-ceilings.json`, `.claude/rules/*.md` and `.claude/hooks/*.s
   slipping past a deny rule is no finding, the list is a net under the rule (owner, 2026-10-11);
 - a source scanner (`arch-check.py`, `privacy-check.py`, `rule-homes.py`) stripping
   comments differently across its rules 🟡; local and CI running different checks for one
-  scope (`scoped-checks.sh`, `harness.sh`, the `ci-*` recipes) 🟡, 🔴 when a hook skips a check CI requires, except the `Common rules` job;
+  scope (`scoped-checks.sh`, `harness.sh`, the `ci-*` recipes) 🟡, 🔴 when a hook skips a check CI requires, except the `Common rules` and `Screens` jobs;
 - a GNU-only flag or format in `scripts/` or `.githooks/` (`sed -i` with no suffix,
   `grep -P`, `date +%N`, `xargs -r`) 🟡 — a finding here, unlike the plugin's own lane (owner, 2026-10-26).

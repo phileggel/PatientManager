@@ -116,6 +116,18 @@ export async function seedProcedureType(name: string, amount: string): Promise<v
   await $("#procedure-type-list").$(`td=${name}`).waitForExist({ timeout: 10000 });
 }
 
+export async function seedFund(identifier: string, name: string): Promise<void> {
+  await browser.keys(["Escape"]);
+  await openManagementPage("#mgmt-card-funds", "#fund-search");
+
+  await setReactInputValue("add-fund-identifier", identifier);
+  await setReactInputValue("add-fund-name", name);
+  const submitBtn = await $("#add-fund-submit");
+  await submitBtn.waitForEnabled({ timeout: 5000 });
+  await submitBtn.click();
+  await $("#fund-list").$(`td=${identifier}`).waitForExist({ timeout: 10000 });
+}
+
 export async function seedPatient(name: string): Promise<void> {
   await browser.keys(["Escape"]);
   await openManagementPage("#mgmt-card-patients", "#patient-search");

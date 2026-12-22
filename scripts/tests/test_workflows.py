@@ -80,6 +80,16 @@ class DaneelPins(unittest.TestCase):
         self.assertRegex(self.REVIEW, r"(?m)^  checks:\n    name: Common rules$")
 
 
+class Screens(unittest.TestCase):
+    def test_842_the_screens_are_compared_after_the_e2e_and_required(self):
+        required = json.loads((WORKFLOWS.parents[1] / "required-checks.json").read_text(encoding="utf-8"))["checks"]
+        self.assertIn("screens / Screens", required)
+        quality = (WORKFLOWS / "quality.yml").read_text(encoding="utf-8")
+        # A manual run's skipped check would hide a red one.
+        self.assertIn("if: github.event_name == 'pull_request' &&", quality.split("\n  screens:\n")[1])
+        self.assertRegex(quality, r"(?m)^  screens:\n    needs: quality\n(?:    .*\n)*?    uses: phileggel/tauri-ci/\.github/workflows/screens\.yml@")
+
+
 class RunnerImages(unittest.TestCase):
     def test_572_every_job_runs_on_the_image_of_the_shared_checks(self):
         """tauri-ci's Linux jobs run on this image: a check on another, or on `latest`,

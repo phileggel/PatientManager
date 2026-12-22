@@ -2,6 +2,7 @@
   "checks": [
     "PR checks (commit-msg hygiene + repo invariants)",
     "quality / Quality",
+    "screens / Screens",
     "PR description — no patient data",
     "Lanes touched by the diff",
     "Common rules",
