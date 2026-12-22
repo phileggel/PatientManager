@@ -1,0 +1,16 @@
+{
+  "section": {
+    "title": "Rapport de diagnostic",
+    "description": "En cas de problème, enregistrez un rapport à envoyer au support. Il ne contient aucune donnée de patient : uniquement la version, l'état de la base et les derniers messages techniques.",
+    "button": "Générer le rapport",
+    "dialog_title": "Enregistrer le rapport de diagnostic",
+    "saved": "Rapport enregistré :",
+    "send": "Envoyez ce fichier au support et indiquez le code"
+  },
+  "errors": {
+    "home_unresolved": "Impossible de localiser votre dossier personnel. Veuillez réessayer.",
+    "path_rejected": "L'emplacement sélectionné n'est pas autorisé. Choisissez un dossier dans votre répertoire personnel.",
+    "report_failed": "Le rapport n'a pas pu être enregistré. Veuillez réessayer.",
+    "unexpected": "Une erreur inattendue s'est produite. Veuillez réessayer."
+  }
+}

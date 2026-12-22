@@ -13,15 +13,15 @@ interface DiagnosticReportSectionProps {
  * backup dialog: one button, then the saved file's name and its support code.
  */
 export function DiagnosticReportSection({ disabled }: DiagnosticReportSectionProps) {
-  const { t } = useTranslation("db-backup");
+  const { t } = useTranslation("diagnostic-report");
   const { isGenerating, saved, generate } = useDiagnosticReport();
 
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <h3 className="text-base font-medium text-m3-on-surface">{t("diagnostic.title")}</h3>
+        <h3 className="text-base font-medium text-m3-on-surface">{t("section.title")}</h3>
         <p className="mt-1 text-sm text-m3-on-surface-variant leading-relaxed">
-          {t("diagnostic.description")}
+          {t("section.description")}
         </p>
       </div>
       {saved && (
@@ -32,10 +32,10 @@ export function DiagnosticReportSection({ disabled }: DiagnosticReportSectionPro
           <CircleCheck size={20} className="mt-0.5 shrink-0 text-m3-primary" />
           <div className="flex flex-col gap-1 text-sm">
             <span className="text-m3-on-surface">
-              {t("diagnostic.saved")} <span className="font-mono">{saved.fileName}</span>
+              {t("section.saved")} <span className="font-mono">{saved.fileName}</span>
             </span>
             <span className="text-m3-on-surface-variant">
-              {t("diagnostic.send")}{" "}
+              {t("section.send")}{" "}
               <span
                 id="diagnostic-report-code"
                 className="font-mono font-semibold text-m3-on-surface whitespace-nowrap"
@@ -54,7 +54,7 @@ export function DiagnosticReportSection({ disabled }: DiagnosticReportSectionPro
           loading={isGenerating}
           disabled={disabled || isGenerating}
         >
-          {t("diagnostic.button")}
+          {t("section.button")}
         </Button>
       </div>
     </div>

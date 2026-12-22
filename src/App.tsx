@@ -6,6 +6,7 @@ import { BankStatementPage } from "@/features/bank-statement-match";
 import { BankEntryManager } from "@/features/bank-transfer";
 import DashboardPage from "@/features/dashboard/presentation/DashboardPage";
 import { DbBackupModal } from "@/features/db-backup";
+import { DiagnosticReportSection } from "@/features/diagnostic-report";
 import { ImportExcelPage } from "@/features/excel-import/presentation";
 import { FundsManager } from "@/features/fund";
 import { FundPaymentManager } from "@/features/fund-payment";
@@ -189,7 +190,11 @@ function AppContent() {
         )}
       </div>
 
-      <DbBackupModal isOpen={isDbBackupOpen} onClose={() => setIsDbBackupOpen(false)} />
+      <DbBackupModal
+        isOpen={isDbBackupOpen}
+        onClose={() => setIsDbBackupOpen(false)}
+        diagnosticReport={(disabled) => <DiagnosticReportSection disabled={disabled} />}
+      />
       <ImportModal
         isOpen={isImportOpen}
         onClose={() => setIsImportOpen(false)}

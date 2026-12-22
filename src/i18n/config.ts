@@ -4,6 +4,7 @@ import bankEn from "./locales/en/bank.json";
 import commonEn from "./locales/en/common.json";
 import dashboardEn from "./locales/en/dashboard.json";
 import dbBackupEn from "./locales/en/db-backup.json";
+import diagnosticReportEn from "./locales/en/diagnostic-report.json";
 import excelImportEn from "./locales/en/excel-import.json";
 import fundEn from "./locales/en/fund.json";
 import fundPaymentEn from "./locales/en/fund-payment.json";
@@ -18,6 +19,7 @@ import bankFr from "./locales/fr/bank.json";
 import commonFr from "./locales/fr/common.json";
 import dashboardFr from "./locales/fr/dashboard.json";
 import dbBackupFr from "./locales/fr/db-backup.json";
+import diagnosticReportFr from "./locales/fr/diagnostic-report.json";
 import excelImportFr from "./locales/fr/excel-import.json";
 import fundFr from "./locales/fr/fund.json";
 import fundPaymentFr from "./locales/fr/fund-payment.json";
@@ -52,6 +54,7 @@ i18n.use(initReactI18next).init({
     "dashboard",
     "excel-import",
     "db-backup",
+    "diagnostic-report",
     "import-modal",
     "management-modal",
     "overpayment",
@@ -69,6 +72,7 @@ i18n.use(initReactI18next).init({
       dashboard: dashboardFr,
       "excel-import": excelImportFr,
       "db-backup": dbBackupFr,
+      "diagnostic-report": diagnosticReportFr,
       "import-modal": importModalFr,
       "management-modal": managementModalFr,
       overpayment: overpaymentFr,
@@ -85,6 +89,7 @@ i18n.use(initReactI18next).init({
       dashboard: dashboardEn,
       "excel-import": excelImportEn,
       "db-backup": dbBackupEn,
+      "diagnostic-report": diagnosticReportEn,
       "import-modal": importModalEn,
       "management-modal": managementModalEn,
       overpayment: overpaymentEn,
