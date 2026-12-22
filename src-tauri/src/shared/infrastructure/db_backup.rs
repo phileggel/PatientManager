@@ -9,12 +9,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::db::{pending_path_for, Database};
+use super::db_backup_check;
 use super::logger::BACKEND;
 use super::secure_path;
 
 /// Why a backup could not be made or staged. The cause is logged where it happens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum DbBackupFailure {
+pub(crate) enum DbBackupFailure {
     /// Reading, writing, compressing or decompressing failed.
     #[error("the backup operation failed")]
     Failed,
@@ -50,7 +51,7 @@ fn copy_capped(
 /// Uses `VACUUM INTO` to produce a clean, consistent snapshot without
 /// interrupting active connections, then compresses the result with gzip.
 /// Temporary files are always cleaned up (R11).
-pub async fn export(db: &Database, dest_path: &str) -> Result<(), DbBackupFailure> {
+pub(crate) async fn export(db: &Database, dest_path: &str) -> Result<(), DbBackupFailure> {
     tracing::info!(target: BACKEND, "Starting database export");
 
     let db_dir = db_dir(db)?;
@@ -119,7 +120,7 @@ async fn do_export(
 /// Decompresses and validates the backup at `source_path`, then stages it
 /// as a pending import (R9, R10). The active database is not modified — the
 /// replacement takes effect on next startup (R11 startup check in `Database::new`).
-pub async fn stage_import(db: &Database, source_path: &str) -> Result<(), DbBackupFailure> {
+pub(crate) async fn stage_import(db: &Database, source_path: &str) -> Result<(), DbBackupFailure> {
     tracing::info!(target: BACKEND, "Starting database import");
 
     let db_dir = db_dir(db)?;
@@ -149,23 +150,18 @@ async fn do_import(
     temp_path: &Path,
     pending_path: &Path,
 ) -> Result<(), DbBackupFailure> {
-    // Decompress source → temp (R9)
-    let input = fs::File::open(source_path).map_err(|e| {
-        tracing::error!(target: BACKEND, error = %e, "Cannot open backup file");
-        DbBackupFailure::Failed
-    })?;
-    let output = fs::File::create(temp_path).map_err(|e| {
-        tracing::error!(target: BACKEND, error = %e, "Cannot create temp import file");
-        DbBackupFailure::Failed
-    })?;
-    let mut decoder = GzDecoder::new(io::BufReader::new(input));
-    let mut writer = io::BufWriter::new(output);
-    copy_capped(&mut decoder, &mut writer, MAX_DECOMPRESSED_BYTES)?;
-    drop(writer);
+    // Decompress source → temp (R9): up to 2 GB, so off the async runtime.
+    let (source, temp) = (PathBuf::from(source_path), temp_path.to_path_buf());
+    tokio::task::spawn_blocking(move || decompress(&source, &temp))
+        .await
+        .unwrap_or_else(|joined| {
+            tracing::error!(target: BACKEND, error = %joined, "The decompression did not end");
+            Err(DbBackupFailure::Failed)
+        })?;
 
     // Validate the decompressed database (R9) — a bad payload is a corrupt
     // backup, distinct from an I/O failure.
-    validate_sqlite(temp_path).await?;
+    db_backup_check::validate(temp_path).await?;
 
     // Stage as pending — active database is not touched (R10)
     fs::rename(temp_path, pending_path).map_err(|e| {
@@ -176,51 +172,22 @@ async fn do_import(
     Ok(())
 }
 
-/// Opens the SQLite file at `path` and runs `PRAGMA integrity_check`.
-///
-/// A structurally invalid payload (cannot open as SQLite, or fails the
-/// integrity check) means the file is not a usable backup → `Unusable`.
-/// A non-UTF-8 path is an internal anomaly on our own generated temp path,
-/// not a property of the user's file → `Failed`.
-async fn validate_sqlite(path: &Path) -> Result<(), DbBackupFailure> {
-    use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-    use sqlx::ConnectOptions;
-
-    let path_str = path.to_str().ok_or_else(|| {
-        tracing::error!(target: BACKEND, "Temp import path contains invalid UTF-8");
+fn decompress(source: &Path, temp: &Path) -> Result<(), DbBackupFailure> {
+    let input = fs::File::open(source).map_err(|e| {
+        tracing::error!(target: BACKEND, error = %e, "Cannot open backup file");
         DbBackupFailure::Failed
     })?;
-
-    let opts = SqliteConnectOptions::new()
-        .filename(path_str)
-        .read_only(true)
-        .disable_statement_logging();
-
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect_with(opts)
-        .await
-        .map_err(|e| {
-            tracing::error!(target: BACKEND, error = %e, "Cannot open backup file as SQLite database");
-            DbBackupFailure::Unusable
-        })?;
-
-    let row: (String,) = sqlx::query_as("PRAGMA integrity_check")
-        .fetch_one(&pool)
-        .await
-        .map_err(|e| {
-            tracing::error!(target: BACKEND, error = %e, "integrity_check query failed");
-            DbBackupFailure::Unusable
-        })?;
-
-    pool.close().await;
-
-    if row.0 != "ok" {
-        tracing::error!(target: BACKEND, result = %row.0, "Backup file integrity check failed");
-        return Err(DbBackupFailure::Unusable);
-    }
-
-    Ok(())
+    let output = fs::File::create(temp).map_err(|e| {
+        tracing::error!(target: BACKEND, error = %e, "Cannot create temp import file");
+        DbBackupFailure::Failed
+    })?;
+    let mut decoder = GzDecoder::new(io::BufReader::new(input));
+    let mut writer = io::BufWriter::new(output);
+    copy_capped(&mut decoder, &mut writer, MAX_DECOMPRESSED_BYTES)?;
+    io::Write::flush(&mut writer).map_err(|e| {
+        tracing::error!(target: BACKEND, error = %e, "Cannot write temp import file");
+        DbBackupFailure::Failed
+    })
 }
 
 /// The directory holding the active database file.

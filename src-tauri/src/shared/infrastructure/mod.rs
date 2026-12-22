@@ -1,5 +1,6 @@
 mod db;
-pub mod db_backup;
+pub(crate) mod db_backup;
+mod db_backup_check;
 pub mod db_diagnostics;
 pub mod event_bus;
 pub mod logger;

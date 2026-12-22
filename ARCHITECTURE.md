@@ -148,6 +148,7 @@ Recorded in [`docs/adr/`](docs/adr/). Each ADR ratifies a non-obvious design cho
 - [ADR-007](docs/adr/007-e2e-native-dialog-override.md) — E2E native-dialog override. Retired: `docs/e2e-rules.md` E12 holds its rules.
 - [ADR-008](docs/adr/008-native-dialog-modal-system.md) — Native `<dialog>` top layer for the modal system.
 - [ADR-009](docs/adr/009-soft-delete-leaves-table-by-table.md) — Soft delete leaves the project table by table, bank statement labels first.
+- [ADR-010](docs/adr/010-home-folder-is-the-path-root.md) — The home folder is the root of the paths a command accepts.
 
 ---
 

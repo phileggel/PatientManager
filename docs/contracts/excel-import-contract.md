@@ -1,17 +1,17 @@
 # Contract — Excel Import
 
 > Domain: excel-import
-> Last updated by: excel-import spec, what blocks a month and what to undo (#881), 2026-12-13
+> Last updated by: excel-import spec, a workbook too large (#547), 2026-12-22
 
 ## Commands
 
-### `parse_excel_file` — R1, R2, R3, R4, R5, R6, EXI-020A, EXI-020B, EXI-030A, EXI-030B, EXI-030C, EXI-031, EXI-032, EXI-080
+### `parse_excel_file` — R1, R2, R3, R4, R5, R6, EXI-011, EXI-020A, EXI-020B, EXI-030A, EXI-030B, EXI-030C, EXI-031, EXI-032, EXI-080
 
 Parses the Excel file at the given path, which must be an existing `.xlsx` file under the user's home directory. Reads `Patiente`, `Secu`, and monthly sheets. Assigns `temp_id` UUIDs to each entity (R5) and groups procedures by amount to derive `procedure_type_tmp_id` (R6). Validates SSNs (R3; EXI-030A–C) and fund identifiers (R4). A monthly row finds its patient by its `CODE` and its name, compared trimmed at its ends and lowercased (EXI-031, EXI-032, EXI-080). Returns skipped lines and missing sheets in `parsing_issues` (R2, R21), each line once under the first cause of EXI-020A's order. On a monthly row, a patient name empty, whitespace only or an Excel error other than `#N/A` is `MissingPatientName`; on the `Patiente` sheet, an empty, whitespace-only or Excel-error name other than `#N/A` is too (EXI-020B). An `#N/A` name or an empty row is never reported (EXI-220). Each parse draws new `procedure_type_tmp_id` UUIDs, so a type mapping holds for the parse that produced it only (EXI-070).
 
 - **Args:** `file_path: String`
 - **Returns:** `ParseExcelResponse`
-- **Errors:** `PathRejected` (missing, outside the home directory, inside the app's data or log folder, wrong extension or not a regular file), `InvalidFormat` (unreadable as xlsx, or above 50 MB), `ParseError`
+- **Errors:** `PathRejected` (missing, outside the home directory, inside the app's data or log folder, wrong extension or not a regular file), `InvalidFormat` (unreadable as xlsx, above 50 MB, or above 1 GB once decompressed (EXI-011)), `ParseError`
 
 ---
 
@@ -248,3 +248,4 @@ Each is raised after the commit, at most once per import; a failed import raises
 - 2026-06-06 — Typed-error migration: all 4 commands return `ExcelImportError` (flat `#[serde(tag = "code")]` enum) instead of `Result<T, String>`. `get_excel_amount_mappings` / `save_excel_amount_mappings` now surface `DatabaseError` on infra failure (previously `Errors: —`).
 - 2026-10-24 — `parse_excel_file`: a path inside the app's data or log folder is `PathRejected`, a file above 50 MB `InvalidFormat` (#512).
 - 2026-11-01 — `execute_excel_import`: every write is one transaction, so on any error nothing was written (EXI-175, #580); its events are raised after the commit; `PatientInvalid` and `FundInvalid` added (EXI-179).
+- 2026-12-22 — `parse_excel_file`: a workbook above 1 GB once decompressed is `InvalidFormat` (EXI-011, #547).

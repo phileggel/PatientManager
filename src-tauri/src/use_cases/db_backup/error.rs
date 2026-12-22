@@ -33,8 +33,9 @@ pub enum DbBackupError {
     #[error("Failed to import the database")]
     ImportFailed,
 
-    /// The decompressed file is not a valid, intact SQLite database — the
-    /// integrity check failed. The selected file is not a usable backup.
+    /// The selected file is not a usable backup: not an intact SQLite database,
+    /// not one of the application's (DBB-010), or holding a view or a trigger
+    /// that is not its own (DBB-011).
     #[error("The backup file is corrupt or not a valid database")]
     BackupCorrupted,
 }

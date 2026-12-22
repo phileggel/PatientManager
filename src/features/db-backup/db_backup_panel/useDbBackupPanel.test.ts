@@ -173,6 +173,7 @@ describe("useDbBackupPanel — import flow (R4, R5, R6)", () => {
 
     expect(toastService.show).toHaveBeenCalledWith("error", "db-backup:errors.backup_corrupted");
     expect(result.current.isImporting).toBe(false);
+    expect(process.relaunch).not.toHaveBeenCalled(); // DBB-S1
   });
 
   it("falls back to the generic key when the import gateway throws (IPC safety net)", async () => {

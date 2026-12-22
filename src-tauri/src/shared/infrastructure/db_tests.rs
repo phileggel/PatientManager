@@ -197,8 +197,7 @@ fn pending_path_resolves_under_db_parent_in_production_mode() {
 
 /// Regression: in E2E mode (`PATIENT_MANAGER_E2E_DB` set) the pending-path
 /// lookup follows the redirected DB location — must match what
-/// `db_backup::orchestrator::do_import` writes via
-/// `self.db.get_path().parent().join("patient_manager.db.pending")`.
+/// `db_backup::stage_import` writes.
 #[test]
 fn pending_path_follows_db_redirect_in_e2e_mode() {
     let e2e_db = PathBuf::from("/tmp/release-smoke.db");

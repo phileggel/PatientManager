@@ -7,7 +7,7 @@
 //! WebView and could be tampered with — this module catches that case.
 //!
 //! The current policy is permissive: the user's home directory is the sole
-//! allowed root. See `(backend/security)` in `docs/todo.md` for the rationale.
+//! allowed root (ADR-010).
 //!
 //! Callers pass an `allowed_root` explicitly (see [`user_home`] for the
 //! standard resolution) so the validator stays pure and trivially testable.
