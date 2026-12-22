@@ -80,5 +80,18 @@ class DaneelPins(unittest.TestCase):
         self.assertRegex(self.REVIEW, r"(?m)^  checks:\n    name: Common rules$")
 
 
+class RunnerImages(unittest.TestCase):
+    def test_572_every_job_runs_on_the_image_of_the_shared_checks(self):
+        """tauri-ci's Linux jobs run on this image: a check on another, or on `latest`,
+        would see other tools than the ones beside it (#572)."""
+        images = {
+            (workflow.name, image)
+            for workflow in WORKFLOWS.glob("*.yml")
+            for image in re.findall(r"(?m)^\s*runs-on:\s*(\S+)", workflow.read_text(encoding="utf-8"))
+        }
+        self.assertTrue(images, "no job names its image")
+        self.assertEqual({(name, image) for name, image in images if image != "ubuntu-24.04"}, set())
+
+
 if __name__ == "__main__":
     unittest.main()

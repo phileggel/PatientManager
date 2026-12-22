@@ -45,7 +45,7 @@ jobs:
   lanes:
     name: Lanes touched by the diff
     if: github.event.action != 'closed'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
       lanes: ${{ steps.lanes.outputs.lanes }}
@@ -60,7 +60,7 @@ jobs:
   checks:
     name: Common rules
     if: github.event.action != 'closed'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -73,7 +73,7 @@ jobs:
     name: reviewer-${{ matrix.lane }}
     needs: lanes
     if: github.event.action != 'closed'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # The release's: a step of a composite action takes no timeout.
     timeout-minutes: 15
     permissions:
