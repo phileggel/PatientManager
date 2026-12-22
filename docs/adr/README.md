@@ -49,3 +49,4 @@ decision stays an open question in its spec.
 | [ADR-007](007-e2e-native-dialog-override.md)          | E2E native-dialog override pattern (`window.__e2e` + `e2eOverride()`)              | Retired — E2E rules, E12      |
 | [ADR-008](008-native-dialog-modal-system.md)          | Native `<dialog>` top layer for the modal system                                   | Accepted                      |
 | [ADR-009](009-soft-delete-leaves-table-by-table.md)   | Soft delete leaves the project table by table, bank statement labels first         | Accepted — supersedes ADR-001 |
+| [ADR-010](010-home-folder-is-the-path-root.md)        | The home folder is the root of the paths a command accepts                         | Accepted                      |

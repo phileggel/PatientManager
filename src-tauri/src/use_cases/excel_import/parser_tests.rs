@@ -564,18 +564,6 @@ async fn parse_excel_returns_invalid_format_for_nonexistent_file() {
     ));
 }
 
-#[test]
-fn test_ensure_under_cap_refuses_a_file_above_the_cap_only() {
-    let mut file = tempfile::tempfile().unwrap();
-    std::io::Write::write_all(&mut file, b"12345").unwrap();
-
-    assert!(ExcelParserService::ensure_under_cap(&file, 5).is_ok());
-    assert!(matches!(
-        ExcelParserService::ensure_under_cap(&file, 4),
-        Err(ExcelImportError::InvalidFormat)
-    ));
-}
-
 #[tokio::test]
 async fn parse_excel_returns_invalid_format_for_non_xlsx_file() {
     // Cargo.toml exists but is not an xlsx workbook: File::open succeeds,

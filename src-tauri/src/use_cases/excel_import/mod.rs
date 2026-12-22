@@ -18,6 +18,7 @@ mod parser;
 mod row_gates;
 mod sqlx_uow;
 mod uow;
+mod workbook_file;
 
 pub use amount_mapping_repo::{
     ExcelAmountMapping, ExcelAmountMappingRepository, SaveExcelAmountMappingRequest,

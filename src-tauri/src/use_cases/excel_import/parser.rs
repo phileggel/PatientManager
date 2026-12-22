@@ -6,15 +6,12 @@ use crate::use_cases::excel_import::excel_codec::{
     ParsedExcelData, ParsingIssues, SkipReason, SkippedRow,
 };
 use crate::use_cases::excel_import::monthly_row::{ColIdx, RowCells};
+use crate::use_cases::excel_import::workbook_file;
 use calamine::{Reader, Xlsx};
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::path::Path;
 use uuid::Uuid;
-
-/// The largest workbook read: a picked file above it is refused before it is
-/// opened (#512).
-const MAX_XLSX_BYTES: u64 = 50 * 1024 * 1024;
 
 /// The parse's patients and funds, by the keys a monthly row names them with.
 struct RowLookups<'a> {
@@ -72,19 +69,6 @@ impl ExcelParserService {
         (name, String::new(), key)
     }
 
-    /// Refuses a file above `cap` bytes before calamine reads it (#512).
-    fn ensure_under_cap(file: &File, cap: u64) -> Result<(), ExcelImportError> {
-        let size = file.metadata().map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "Failed to read the Excel file's size");
-            ExcelImportError::InvalidFormat
-        })?;
-        if size.len() > cap {
-            tracing::error!(target: BACKEND, cap, "Excel file above its size cap");
-            return Err(ExcelImportError::InvalidFormat);
-        }
-        Ok(())
-    }
-
     /// Parse an Excel file and extract patients, funds, and procedures.
     ///
     /// Per-row issues are collected into `ParsingIssues`; only structural
@@ -94,15 +78,7 @@ impl ExcelParserService {
     pub async fn parse_excel(file_path: &Path) -> Result<ParsedExcelData, ExcelImportError> {
         tracing::debug!(target: BACKEND, "Starting Excel file parse");
 
-        let file = File::open(file_path).map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "Failed to open Excel file");
-            ExcelImportError::InvalidFormat
-        })?;
-        Self::ensure_under_cap(&file, MAX_XLSX_BYTES)?;
-        let mut workbook = Xlsx::new(file).map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "Failed to read file as xlsx workbook");
-            ExcelImportError::InvalidFormat
-        })?;
+        let mut workbook = workbook_file::open(file_path)?;
 
         tracing::debug!(target: BACKEND, "Excel file opened successfully");
 
