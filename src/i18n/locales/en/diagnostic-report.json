@@ -2,9 +2,29 @@
   "section": {
     "title": "Diagnostic report",
     "description": "If something goes wrong, save a report to send to support. It holds no patient data: only the version, the state of the database and the latest technical messages.",
-    "button": "Generate the report",
-    "dialog_title": "Save the diagnostic report",
-    "saved": "Report saved:",
+    "button": "Generate the report"
+  },
+  "window": {
+    "title": "Report a problem",
+    "intro": "Save a report to send to support. The application sends nothing itself.",
+    "holds": {
+      "title": "It holds:",
+      "version": "the application's version and the computer's system;",
+      "database": "the state of the database: its checks and the number of rows per table;",
+      "log": "the last 2,000 technical messages, the screens' included."
+    },
+    "leaves_out": {
+      "title": "It does not hold:",
+      "data": "any name, social security number, IBAN or amount;",
+      "document": "the document being imported."
+    },
+    "cancel": "Cancel",
+    "save": "Save the report",
+    "close": "Close"
+  },
+  "dialog_title": "Save the diagnostic report",
+  "saved": {
+    "file": "Report saved:",
     "send": "Send this file to support and quote the code"
   },
   "errors": {

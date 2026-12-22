@@ -66,7 +66,8 @@
   },
   "error": {
     "unknown": "Une erreur inattendue s'est produite.",
-    "loading": "Erreur de chargement des données"
+    "loading": "Erreur de chargement des données",
+    "report": "Signaler"
   },
   "updater": {
     "available": "Mise à jour v{{version}} disponible —",

@@ -66,7 +66,8 @@
   },
   "error": {
     "unknown": "An unexpected error occurred.",
-    "loading": "Error loading data"
+    "loading": "Error loading data",
+    "report": "Report"
   },
   "updater": {
     "available": "Update v{{version}} available —",

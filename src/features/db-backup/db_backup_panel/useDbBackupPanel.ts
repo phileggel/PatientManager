@@ -63,7 +63,7 @@ export function useDbBackupPanel(): UseDbBackupPanelReturn {
       if (parent) setLastFolder("db-backup", parent);
       toastService.show("success", t("export.success"));
     } catch (err) {
-      logger.error(TAG, "export failed", { error: String(err) });
+      logger.error(TAG, "export failed", { error: err });
       toastService.show("error", t("errors.unexpected"));
     } finally {
       setIsExporting(false);
@@ -101,10 +101,10 @@ export function useDbBackupPanel(): UseDbBackupPanelReturn {
       setIsRelaunching(true);
       // Relaunch after brief delay so user sees the toast (R6)
       setTimeout(() => {
-        relaunch().catch((e) => logger.error(TAG, "relaunch failed", { error: String(e) }));
+        relaunch().catch((e) => logger.error(TAG, "relaunch failed", { error: e }));
       }, 1500);
     } catch (err) {
-      logger.error(TAG, "import failed", { error: String(err) });
+      logger.error(TAG, "import failed", { error: err });
       toastService.show("error", t("errors.unexpected"));
     } finally {
       setIsImporting(false); // W3: always reset, even on success path before relaunch

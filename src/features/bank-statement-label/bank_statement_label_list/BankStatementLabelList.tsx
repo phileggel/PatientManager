@@ -1,7 +1,7 @@
 import { Pen, Trash } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ConfirmationDialog, IconButton, SortIcon } from "@/ui/components";
+import { ConfirmationDialog, ErrorNotice, IconButton, SortIcon } from "@/ui/components";
 import { EditBankStatementLabelModal } from "../edit_bank_statement_label_modal/EditBankStatementLabelModal";
 import {
   assignmentText,
@@ -88,7 +88,13 @@ export function BankStatementLabelList({
                 colSpan={4}
                 className="m3-td text-center py-12 text-m3-on-surface-variant"
               >
-                {message}
+                {!loading && loadFailed ? (
+                  <ErrorNotice id="bank-statement-label-error" variant="text">
+                    {message}
+                  </ErrorNotice>
+                ) : (
+                  message
+                )}
               </td>
             </tr>
           ) : (

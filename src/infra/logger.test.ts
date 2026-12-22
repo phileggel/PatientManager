@@ -63,13 +63,69 @@ describe("logger (DEBT-059: no value of a logged object reaches the log file)", 
   });
 
   it("keeps the message of an error the runtime threw, not the object's other fields", () => {
-    const error = Object.assign(new TypeError("invoke failed"), { payload: "Nom Prenom" });
+    const error = Object.assign(new TypeError("null is not an object (evaluating 'row.id')"), {
+      payload: "Nom Prenom",
+    });
 
     logger.error("Exception", { error });
 
     expect(written()).toContain("TypeError");
-    expect(written()).toContain("invoke failed");
+    expect(written()).toContain("evaluating 'row.id'");
     expect(written()).not.toContain("Nom Prenom");
+  });
+
+  it("DGR-033 — writes a number only as a count or an identifier, never an amount", () => {
+    logger.error("Failed", {
+      defaultAmount: 48500,
+      error: { code: "AboveSource", available: 48500 },
+      groupCount: 2,
+      patients_created: 4,
+      reloadKey: 1,
+    });
+    logger.info("Total", 48500);
+
+    const lines = vi
+      .mocked(invoke)
+      .mock.calls.map((call) => (call[1] as { message: string }).message);
+    expect(lines.join("\n")).not.toContain("48500");
+    expect(lines[0]).toContain('"defaultAmount":"[redacted]"');
+    expect(lines[0]).toContain('"groupCount":2');
+    expect(lines[0]).toContain('"patients_created":4');
+    expect(lines[1]).toBe("Total [redacted]");
+  });
+
+  it.each([
+    new SyntaxError(`Unexpected token 'N', "Nom "Prenom" x" is not valid JSON`),
+    new SyntaxError("JSON Parse error: Unexpected identifier 'Nom Prenom'"),
+    new SyntaxError('JSON Parse error: Unexpected identifier "Nom Prenom"'),
+    new TypeError('"Nom Prenom" cannot be parsed as a URL.'),
+    new RangeError("Invalid currency code : Nom Prenom"),
+    // What the Windows build's browser writes: single quotes, or none.
+    new TypeError("Cannot create property 'x' on string 'Nom Prenom'"),
+    new TypeError("Cannot use 'in' operator to search for 'x' in Nom Prenom"),
+    new TypeError("Cannot read properties of undefined (reading 'Nom Prenom')"),
+    new TypeError("Nom Prenom is not a function"),
+    new TypeError("Nom is not a function. (In 'f(name)', 'f' is \"Nom Prenom\")"),
+  ])("DGR-033 — hides what a runtime error quotes: %s", (error) => {
+    logger.error("Exception", { error });
+
+    expect(written()).toContain(error.name);
+    expect(written()).not.toMatch(/Nom|Prenom/);
+  });
+
+  it.each([
+    [new TypeError("undefined is not an object (evaluating 'row.id')"), "evaluating 'row.id'"],
+    [new TypeError("Cannot read properties of null (reading 'id')"), "read properties of null"],
+    [
+      new TypeError("a.b is not a function. (In 'a.b()', 'a.b' is undefined)"),
+      "(In 'a.b()', 'a.b' is undefined)",
+    ],
+    [new ReferenceError("Can't find variable: rowId"), "variable: rowId"],
+    [new ReferenceError("rowId is not defined"), "rowId is not defined"],
+  ])("DGR-033 — keeps the code a runtime error names: %s", (error, kept) => {
+    logger.error("Exception", error);
+
+    expect(written()).toContain(kept);
   });
 
   it("writes only the kind of an error the application built, whose message may quote a name", () => {

@@ -62,34 +62,40 @@ async fn test_dgr_021_the_report_carries_version_schema_checks_and_counts() {
     ));
 }
 
+/// DGR-S3 — the failure of Monday is out of the last 2,000 messages of the week.
 #[tokio::test]
-async fn test_dgr_021_only_the_last_log_lines_are_kept() {
+async fn test_dgr_021_only_the_last_two_thousand_log_lines_are_kept() {
     let database = FakeDatabase::healthy();
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
-    let lines: Vec<String> = (0..LOG_LINES + 5)
-        .map(|i| format!("2026-01-01T10:00:00Z  INFO backend: line {i}"))
+    let lines: Vec<String> = (0..3000)
+        .map(|i| {
+            let target = if i % 2 == 0 { "backend" } else { "frontend" };
+            format!("2026-01-01T10:00:00Z  INFO {target}: line {i}")
+        })
         .collect();
     std::fs::write(&log, lines.join("\n")).expect("write log");
 
     let report = build(&database, &log, "ABCD-EFGH").await;
 
-    assert!(!report.contains(": line 4\n"), "older lines are left out");
-    assert!(report.contains(": line 5\n"));
-    assert!(report.contains(&format!(": line {}", LOG_LINES + 4)));
+    assert!(!report.contains(": line 999\n"), "older lines are left out");
+    assert!(report.contains(": line 1000\n"));
+    assert!(report.contains(": line 2999\n"));
 }
 
+/// DGR-S1 — the failed save told by the screen as well as by the backend.
 #[tokio::test]
-async fn test_dgr_022_a_line_forwarded_from_the_screen_never_reaches_the_report() {
+async fn test_dgr_022_the_screens_lines_are_kept_and_a_librarys_is_not() {
     let database = FakeDatabase::healthy();
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
     std::fs::write(
         &log,
         format!(
-            "2026-01-01T10:00:00Z  INFO backend: kept\n\
-             2026-01-01T10:00:01Z DEBUG frontend: import of {PATIENT_NAME}.xlsx\n\
+            "2026-01-01T10:00:00Z ERROR backend: save failed\n\
+             2026-01-01T10:00:01Z ERROR frontend: the save was refused\n\
              2026-01-01T10:00:02Z DEBUG some_crate::module: {PATIENT_SSN}\n\
+             2026-01-01T10:00:03Z DEBUG frontend_crate: {PATIENT_NAME}\n\
              a continuation line naming {FUND_NAME}\n"
         ),
     )
@@ -97,7 +103,8 @@ async fn test_dgr_022_a_line_forwarded_from_the_screen_never_reaches_the_report(
 
     let report = build(&database, &log, "ABCD-EFGH").await;
 
-    assert!(report.contains("backend: kept\n"));
+    assert!(report.contains("backend: save failed\n"));
+    assert!(report.contains("frontend: the save was refused\n"));
     for leaked in [PATIENT_NAME, PATIENT_SSN, FUND_NAME] {
         assert!(
             !report.contains(leaked),
@@ -270,7 +277,7 @@ fn test_dgr_043a_a_long_start_up_keeps_its_last_lines_only() {
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
     let mut text = format!("2026-01-01T10:00:00Z  INFO backend: {START_LINE}\n");
-    for i in 0..LOG_LINES + 10 {
+    for i in 0..START_LOG_LINES + 10 {
         text.push_str(&format!("2026-01-01T10:00:01Z  INFO backend: step {i}\n"));
     }
     std::fs::write(&log, text).expect("write log");
@@ -282,7 +289,7 @@ fn test_dgr_043a_a_long_start_up_keeps_its_last_lines_only() {
         "the oldest lines are left out"
     );
     assert!(!report.contains("step 9\n"));
-    assert!(report.contains(&format!("step {}", LOG_LINES + 9)));
+    assert!(report.contains(&format!("step {}", START_LOG_LINES + 9)));
 }
 
 #[test]

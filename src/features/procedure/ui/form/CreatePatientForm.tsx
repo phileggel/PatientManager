@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useCreateEntityForm } from "@/features/procedure/hooks/useCreateEntityForm";
 import { logger } from "@/infra/logger";
-import { Button, Dialog, TextField } from "@/ui/components";
+import { Button, Dialog, ErrorNotice, TextField } from "@/ui/components";
 
 export interface CreatePatientFormData {
   name: string;
@@ -116,9 +116,7 @@ export function CreatePatientForm({
         />
 
         {form.errors.submit && (
-          <div className="p-3 bg-m3-error-container rounded-xl text-m3-on-error-container text-xs font-medium">
-            {form.errors.submit}
-          </div>
+          <ErrorNotice id="create-patient-error">{form.errors.submit}</ErrorNotice>
         )}
       </form>
     </Dialog>

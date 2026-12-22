@@ -3,9 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankStatementCorrection, BankStatementLine } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
-import { Button } from "@/ui/components/button";
-import { IconButton } from "@/ui/components/button/IconButton";
-import { ModalContainer } from "@/ui/components/modal/ModalContainer";
+import { Button, ErrorNotice, IconButton, ModalContainer } from "@/ui/components";
 import { SegmentedControl } from "@/ui/components/segmented/SegmentedControl";
 import { useFormatters } from "@/ui/format/formatters";
 import { coveredAmount } from "../shared/candidateSelection";
@@ -318,9 +316,9 @@ export function AssignGroupsModal({
         </div>
 
         {errorText && (
-          <p id="bank-statement-assign-groups-error" role="alert" className="text-sm text-m3-error">
+          <ErrorNotice id="bank-statement-assign-groups-error" variant="text">
             {errorText}
-          </p>
+          </ErrorNotice>
         )}
       </div>
 

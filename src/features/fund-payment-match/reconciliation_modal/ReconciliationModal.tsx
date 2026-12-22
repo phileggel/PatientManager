@@ -11,6 +11,7 @@ import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
+import { ErrorNotice } from "@/ui/components";
 import { Button } from "@/ui/components/button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { ModalContainer } from "@/ui/components/modal/ModalContainer";
@@ -156,11 +157,7 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
                 <p className="text-sm">{t("modal.loading.content")}</p>
               </div>
             ) : error ? (
-              <div className="rounded-lg bg-m3-error-container/40 border border-m3-error/20 px-5 py-4">
-                <p role="alert" className="text-sm text-m3-on-error-container">
-                  {errorMessage}
-                </p>
-              </div>
+              <ErrorNotice id="reconciliation-modal-error">{errorMessage}</ErrorNotice>
             ) : alreadyImported ? (
               <output
                 id="reconciliation-modal-already-imported"
@@ -222,9 +219,13 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
           {!isLoading && !error && reconciliationData && (
             <div className="shrink-0 border-t border-m3-outline/20 bg-m3-surface-container-low px-6 py-4">
               {validationErrorMessage && (
-                <p role="alert" className="text-xs text-m3-error mb-3">
+                <ErrorNotice
+                  id="reconciliation-modal-validation-error"
+                  variant="text"
+                  className="mb-3"
+                >
                   {validationErrorMessage}
-                </p>
+                </ErrorNotice>
               )}
               <div className="flex items-center justify-between gap-3">
                 <Button id="reconciliation-modal-cancel" variant="ghost" onClick={onClose}>

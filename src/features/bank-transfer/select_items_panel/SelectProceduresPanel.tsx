@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { DirectPaymentProcedureCandidate } from "@/bindings";
-import { Button } from "@/ui/components";
+import { Button, ErrorNotice } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
 import { useSelectProceduresPanel } from "./useSelectProceduresPanel";
 
@@ -100,13 +100,13 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
           {t("transfer.select_procedures.loading")}
         </p>
       ) : loadFailed ? (
-        <p
+        <ErrorNotice
           id="bank-transfer-procedure-candidate-load-error"
-          role="alert"
-          className="text-sm text-m3-error py-2"
+          variant="text"
+          className="py-2"
         >
           {t("transfer.select_procedures.load_error")}
-        </p>
+        </ErrorNotice>
       ) : filteredCandidates.length === 0 ? (
         <p className="text-sm text-m3-on-surface-variant py-2">
           {isExpanded

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Procedure, ProcedureStatus } from "@/bindings";
 import { PageContent } from "@/features/shell";
 import { logger } from "@/infra/logger";
-import { ConfirmationDialog, FAB } from "@/ui/components";
+import { ConfirmationDialog, ErrorNotice, FAB } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
 import { useFormatters } from "@/ui/format/formatters";
 import * as gateway from "../api/gateway";
@@ -318,10 +318,9 @@ export default function ProcedurePage() {
   if (error) {
     return (
       <div className="flex flex-1 min-h-0 items-center justify-center bg-m3-surface">
-        <div className="rounded-xl bg-m3-error-container p-6 text-m3-on-error-container">
-          <h2 className="text-lg font-semibold mb-2">{t("error.loading")}</h2>
-          <p className="text-sm">{error}</p>
-        </div>
+        <ErrorNotice id="procedure-page-error" variant="page" title={t("error.loading")}>
+          {error}
+        </ErrorNotice>
       </div>
     );
   }

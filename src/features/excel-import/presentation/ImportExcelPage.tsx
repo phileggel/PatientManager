@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ImportExecutionResult, ParseExcelResponse } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
-import { FormModal } from "@/ui/components";
+import { ErrorNotice, FormModal } from "@/ui/components";
 import { Button } from "@/ui/components/button";
 import { useFormatters } from "@/ui/format/formatters";
 import { executeExcelImport, parseExcelFile } from "../api/gateway";
@@ -244,15 +244,13 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
           maxHeight="max-h-[80vh]"
         >
           {importError && (
-            <div
+            <ErrorNotice
               id="excel-import-mapping-failure"
-              className="mb-4 p-4 bg-m3-error-container rounded-xl text-m3-on-error-container"
-              role="alert"
-              aria-live="polite"
+              className="mb-4"
+              title={t("status.import_failed")}
             >
-              <p className="font-medium">{t("status.import_failed")}</p>
-              <p className="text-sm mt-1 opacity-90">{importError}</p>
-            </div>
+              {importError}
+            </ErrorNotice>
           )}
           {parsed && (
             <ProcedureTypeMappingStep

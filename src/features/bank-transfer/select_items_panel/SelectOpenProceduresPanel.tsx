@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { ErrorNotice } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
 import { useSelectOpenProceduresPanel } from "./useSelectOpenProceduresPanel";
 
@@ -44,9 +45,9 @@ export function SelectOpenProceduresPanel(props: SelectOpenProceduresPanelProps)
   }
   if (loadFailed) {
     return (
-      <p id={`${idPrefix}-load-error`} role="alert" className="text-sm text-m3-error">
+      <ErrorNotice id={`${idPrefix}-load-error`} variant="text">
         {t("transfer.open_procedures.load_error")}
-      </p>
+      </ErrorNotice>
     );
   }
   if (!hasCandidates) {

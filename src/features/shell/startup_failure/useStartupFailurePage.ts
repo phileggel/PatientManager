@@ -50,7 +50,7 @@ export function useStartupFailurePage() {
         supportCode: result.data.support_code,
       });
     } catch (err) {
-      logger.error(TAG, "start-up failure report failed", { error: String(err) });
+      logger.error(TAG, "start-up failure report failed", { error: err });
       setError("unexpected");
     } finally {
       setIsExporting(false);
@@ -61,7 +61,7 @@ export function useStartupFailurePage() {
     try {
       await closeApplication();
     } catch (err) {
-      logger.error(TAG, "closing the application failed", { error: String(err) });
+      logger.error(TAG, "closing the application failed", { error: err });
     }
   };
 

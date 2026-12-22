@@ -1,5 +1,6 @@
 // Button components
 export { Button, IconButton } from "./button";
+export { ErrorNotice, ReportProblemLink } from "./error";
 export { FAB } from "./fab/FAB";
 // Field components
 export {

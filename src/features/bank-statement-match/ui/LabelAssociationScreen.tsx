@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankStatementCorrection, BankStatementReconciliation } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
+import { ErrorNotice } from "@/ui/components";
 import { Button } from "@/ui/components/button";
 import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { Switch } from "@/ui/components/switch/Switch";
@@ -198,13 +199,9 @@ export function LabelAssociationScreen({
       </div>
 
       {errorText && (
-        <p
-          id="bank-statement-label-association-error"
-          role="alert"
-          className="text-sm text-m3-error"
-        >
+        <ErrorNotice id="bank-statement-label-association-error" variant="text">
           {errorText}
-        </p>
+        </ErrorNotice>
       )}
 
       <div className="flex items-center justify-between gap-3 border-t border-m3-outline/20 pt-4">

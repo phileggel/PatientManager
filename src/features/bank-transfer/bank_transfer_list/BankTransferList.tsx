@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankEntry } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { IconButton, Tag } from "@/ui/components";
+import { ErrorNotice, IconButton, Tag } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
 import { type BankEntryKind, paymentMethodKey } from "../shared/presenter";
 
@@ -72,12 +72,10 @@ export function BankTransferList({
             </tr>
           ) : loadFailed ? (
             <tr>
-              <td
-                id={`${idBase}-load-error`}
-                colSpan={isFund ? 5 : 4}
-                className="m3-td text-center py-12 text-m3-error"
-              >
-                <p role="alert">{t(`transfer.${kind}.load_error`)}</p>
+              <td colSpan={isFund ? 5 : 4} className="m3-td text-center py-12">
+                <ErrorNotice id={`${idBase}-load-error`} variant="text">
+                  {t(`transfer.${kind}.load_error`)}
+                </ErrorNotice>
               </td>
             </tr>
           ) : transfers.length === 0 ? (

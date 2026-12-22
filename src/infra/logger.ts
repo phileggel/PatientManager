@@ -12,22 +12,48 @@ const MAX_DEPTH = 3;
  */
 const WRITABLE_TEXT_KEY = /^(id|.*(Id|_id)|code|kind|type|status|mode|version)$/;
 
-/** The errors the runtime throws itself: their message describes code, never a person. */
-const RUNTIME_ERRORS = new Set(["TypeError", "RangeError", "ReferenceError", "SyntaxError"]);
+/**
+ * The keys whose number may be written: an identifier, or a count under its own name or a
+ * plural. Any other number may be an amount (DGR-033).
+ */
+const WRITABLE_NUMBER_KEY =
+  /^(id|.*(Id|_id)|count|.*(Count|_count|_created|_reused|_skipped|_rows|_sheets|Created|Corrections|Types)|candidates|characters|entries|funds|groups|issues|matches|patients|procedures|reloadKey)$/;
 
 /**
- * An error as a log may write it. A runtime error keeps its message. Any other
- * error is one the application or a library built, and its message may quote
- * what the user typed or a record's name: only its kind is written.
+ * What a fault of the code may say, by the kind of its error: the parts of a message that
+ * name code, never a value (DGR-033). A list of what is known, not of what is refused: each
+ * browser quotes a value its own way, or not at all (`Nom is not a function`).
  */
+const CODE_FAULTS: Record<string, RegExp[]> = {
+  TypeError: [
+    // Safari's engine (Linux) quotes the source line.
+    /^(undefined|null) is not an object \(evaluating '.*'\)$/s,
+    /is not a (function|constructor)\. \(In '.*', '.*' is (undefined|null)\)$/s,
+    // Chromium's (Windows); what it was reading may be a value, and is left out.
+    /^Cannot (read|set) properties of (undefined|null)/,
+    /^Assignment to constant variable\.$/,
+  ],
+  ReferenceError: [
+    /^Can't find variable: [\w$]+$/,
+    /^[\w$]+ is not defined$/,
+    /^Cannot access '[\w$]+' before initialization$/,
+  ],
+};
+
+/** An error as a log may write it: its kind, and what a fault of the code names (DGR-033). */
 function describeError(error: Error): string {
-  return RUNTIME_ERRORS.has(error.name) ? `${error.name}: ${error.message}` : error.name;
+  const faults = CODE_FAULTS[error.name];
+  const named = faults?.map((fault) => error.message.match(fault)?.[0]).find(Boolean);
+  return named ? `${error.name}: ${named}` : error.name;
 }
 
-/** A logged object with every text it holds redacted, except under a writable key. */
+/** A logged object with every text and number it holds redacted, except under a writable key. */
 function redact(value: unknown, key: string, depth: number): unknown {
-  if (value === null || typeof value === "number" || typeof value === "boolean") {
+  if (value === null || typeof value === "boolean") {
     return value;
+  }
+  if (typeof value === "number") {
+    return WRITABLE_NUMBER_KEY.test(key) ? value : REDACTED;
   }
   if (typeof value === "string") {
     return WRITABLE_TEXT_KEY.test(key) ? value : REDACTED;
@@ -68,7 +94,7 @@ function format(...args: unknown[]): string {
           return "[Circular or Non-Serializable Object]";
         }
       }
-      return String(arg);
+      return typeof arg === "number" ? REDACTED : String(arg);
     })
     .join(" ");
 }
