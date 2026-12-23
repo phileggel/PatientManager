@@ -41,7 +41,19 @@ impl ExcelParserService {
     /// failures (unopenable file, unreadable workbook, sheet parse failure)
     /// are returned as a typed [`ExcelImportError`]. `file_path` is the
     /// canonical path the command layer validated.
+    ///
+    /// Up to 1 GB is decompressed: the reading runs off the async runtime.
     pub async fn parse_excel(file_path: &Path) -> Result<ParsedExcelData, ExcelImportError> {
+        let path = file_path.to_path_buf();
+        tokio::task::spawn_blocking(move || Self::read_workbook(&path))
+            .await
+            .unwrap_or_else(|joined| {
+                tracing::error!(target: BACKEND, error = %joined, "The reading of the workbook did not end");
+                Err(ExcelImportError::ParseError)
+            })
+    }
+
+    fn read_workbook(file_path: &Path) -> Result<ParsedExcelData, ExcelImportError> {
         tracing::debug!(target: BACKEND, "Starting Excel file parse");
 
         let mut workbook = workbook_file::open(file_path)?;

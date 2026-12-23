@@ -23,6 +23,7 @@
     "close": "Close"
   },
   "dialog_title": "Save the diagnostic report",
+  "dialog_filter": "Diagnostic report",
   "saved": {
     "file": "Report saved:",
     "send": "Send this file to support and quote the code"

@@ -29,7 +29,8 @@ describe("useDiagnosticReport", () => {
     const { result } = renderHook(() => useDiagnosticReport(onError));
     await act(() => result.current.generate());
 
-    const [, defaultPath] = vi.mocked(gateway.pickDiagnosticReportPath).mock.calls[0] ?? [];
+    const [, defaultPath, filter] = vi.mocked(gateway.pickDiagnosticReportPath).mock.calls[0] ?? [];
+    expect(filter).toBe("dialog_filter");
     expect(defaultPath).toMatch(/^diagnostic-\d{8}\.txt$/);
     expect(gateway.generateDiagnosticReport).not.toHaveBeenCalled();
     expect(result.current.saved).toBeNull();

@@ -1,4 +1,5 @@
 {
+  "pdf_filter": "PDF files",
   "modal_title": "Import",
   "prerequisites": {
     "no_fund": "Create a fund first to access reconciliation."
@@ -6,7 +7,8 @@
   "excel": {
     "title": "Accounting from an Excel file",
     "description": "Upload an Excel file to import patients, funds, and procedures into the database.",
-    "dialog_title": "Select an Excel file"
+    "dialog_title": "Select an Excel file",
+    "dialog_filter": "Excel files"
   },
   "fund_reconciliation": {
     "title": "Fund Reconciliation from a PDF",

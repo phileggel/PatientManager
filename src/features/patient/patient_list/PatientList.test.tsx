@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toastService } from "@/ui/components/snackbar";
 import { PatientList } from "./PatientList";
 
 vi.mock("./usePatientList", () => ({
@@ -133,6 +134,25 @@ describe("PatientList", () => {
     await user.click(firstDeleteButton);
 
     expect(screen.getByText("Delete Patient")).toBeInTheDocument();
+  });
+
+  it("says why a deletion is refused, as a sentence", async () => {
+    const user = userEvent.setup();
+    vi.mocked(usePatientList).mockReturnValue({
+      patientRows: mockPatientRows,
+      patients: mockPatients,
+      loading: false,
+      deletePatient: vi.fn().mockRejectedValue(new Error("This patient has 2 procedures.")),
+    });
+    render(<PatientList searchTerm="" />);
+
+    await user.click(document.getElementById("patient-delete-p1") as HTMLElement);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    expect(toastService.show).toHaveBeenCalledWith(
+      "error",
+      "Failed to delete patient: This patient has 2 procedures.",
+    );
   });
 
   it("sorts by name when header is clicked", async () => {

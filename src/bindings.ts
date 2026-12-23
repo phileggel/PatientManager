@@ -1773,8 +1773,8 @@ export type ExcelImportError =
  */
 { code: "SheetTooLarge"; sheet: string; last_cell: string } | 
 /**
- * `parse_excel_file` — never returned today: a sheet that cannot be read
- * counts as missing.
+ * `parse_excel_file` — the reading of the workbook crashed before its
+ * end. A sheet that cannot be read counts as missing.
  */
 { code: "ParseError" } | 
 /**

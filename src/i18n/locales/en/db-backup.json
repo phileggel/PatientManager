@@ -1,4 +1,5 @@
 {
+  "dialog_filter": "Database backup",
   "modal_title": "Database backup",
   "export": {
     "title": "Export database",

@@ -23,6 +23,7 @@
     "close": "Fermer"
   },
   "dialog_title": "Enregistrer le rapport de diagnostic",
+  "dialog_filter": "Rapport de diagnostic",
   "saved": {
     "file": "Rapport enregistré :",
     "send": "Envoyez ce fichier au support et indiquez le code"

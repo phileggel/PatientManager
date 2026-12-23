@@ -11,7 +11,7 @@ Parses the Excel file at the given path, which must be an existing `.xlsx` file 
 
 - **Args:** `file_path: String`
 - **Returns:** `ParseExcelResponse`
-- **Errors:** `PathRejected` (missing, outside the home directory, inside the app's data or log folder, wrong extension or not a regular file, or the home directory itself cannot be found), `InvalidFormat` (unreadable as xlsx, above 50 MB, above 1 GB once decompressed (EXI-011), or whose sheets the import reads show more than 100 MB of text together (EXI-013)), `SheetTooLarge { sheet, last_cell }` (a sheet the import reads spans more than 20 million cells; its name as the workbook spells it, and the cell where it ends, as `XFD1048576` (EXI-012)), `ParseError` (never returned today: a sheet that cannot be read counts as missing)
+- **Errors:** `PathRejected` (missing, outside the home directory, inside the app's data or log folder, wrong extension or not a regular file, or the home directory itself cannot be found), `InvalidFormat` (unreadable as xlsx, above 50 MB, above 1 GB once decompressed (EXI-011), or whose sheets the import reads show more than 100 MB of text together (EXI-013)), `SheetTooLarge { sheet, last_cell }` (a sheet the import reads spans more than 20 million cells; its name as the workbook spells it, and the cell where it ends, as `XFD1048576` (EXI-012)), `ParseError` (the reading crashed before its end; a sheet that cannot be read counts as missing)
 
 ---
 
@@ -251,3 +251,4 @@ Each is raised after the commit, at most once per import; a failed import raises
 - 2026-12-22 — `parse_excel_file`: a workbook above 1 GB once decompressed is `InvalidFormat` (EXI-011, #547).
 - 2026-12-23 — #964: `parse_excel_file` says that `ParseError` is never returned today, and that `PathRejected` covers a home directory that cannot be found. No signature, type or error change.
 - 2026-12-23 — #955: `parse_excel_file` refuses a sheet spanning more than 20 million cells with the new `SheetTooLarge` (EXI-012), and more than 100 MB of text as `InvalidFormat` (EXI-013).
+- 2026-12-23 — #963: `parse_excel_file` reads the workbook off the runtime threads, and returns `ParseError` when that reading crashes. No signature or type change.

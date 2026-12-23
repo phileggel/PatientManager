@@ -27,7 +27,11 @@ export function useDiagnosticReport(onError: (key: string) => void) {
     const now = new Date();
     const fileName = `diagnostic-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}.txt`;
     try {
-      const destPath = await pickDiagnosticReportPath(t("dialog_title"), fileName);
+      const destPath = await pickDiagnosticReportPath(
+        t("dialog_title"),
+        fileName,
+        t("dialog_filter"),
+      );
       if (!destPath) return; // user cancelled
 
       // A new attempt replaces the previous result, whatever its outcome.

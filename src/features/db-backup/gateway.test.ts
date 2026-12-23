@@ -25,24 +25,24 @@ describe("db-backup/gateway — pickExportPath", () => {
 
   it("calls save() with the .gz filter and the provided title + default path", async () => {
     mockSave.mockResolvedValue("/tmp/backup.gz");
-    const result = await pickExportPath("Export DB", "/home/u/backup.gz");
+    const result = await pickExportPath("Export DB", "/home/u/backup.gz", "Backups");
     expect(mockSave).toHaveBeenCalledWith({
       title: "Export DB",
       defaultPath: "/home/u/backup.gz",
-      filters: [{ name: "Database backup", extensions: ["gz"] }],
+      filters: [{ name: "Backups", extensions: ["gz"] }],
     });
     expect(result).toBe("/tmp/backup.gz");
   });
 
   it("returns null when the user cancels", async () => {
     mockSave.mockResolvedValue(null);
-    expect(await pickExportPath("Export DB", "/home/u/backup.gz")).toBeNull();
+    expect(await pickExportPath("Export DB", "/home/u/backup.gz", "Backups")).toBeNull();
   });
 
   // E12: e2e override
   it("returns the override and skips save() when window.__e2e.pickExportPath is set", async () => {
     window.__e2e = { pickExportPath: "/fixture/backup.gz" };
-    expect(await pickExportPath("t", "/default.gz")).toBe("/fixture/backup.gz");
+    expect(await pickExportPath("t", "/default.gz", "f")).toBe("/fixture/backup.gz");
     expect(mockSave).not.toHaveBeenCalled();
   });
 });
@@ -55,29 +55,29 @@ describe("db-backup/gateway — pickImportPath", () => {
 
   it("calls open() with the .gz filter and the provided title", async () => {
     mockOpen.mockResolvedValue("/tmp/in.gz");
-    const result = await pickImportPath("Import DB");
+    const result = await pickImportPath("Import DB", undefined, "Backups");
     expect(mockOpen).toHaveBeenCalledWith({
       title: "Import DB",
       multiple: false,
-      filters: [{ name: "Database backup", extensions: ["gz"] }],
+      filters: [{ name: "Backups", extensions: ["gz"] }],
     });
     expect(result).toBe("/tmp/in.gz");
   });
 
   it("returns null when the user cancels", async () => {
     mockOpen.mockResolvedValue(null);
-    expect(await pickImportPath("t")).toBeNull();
+    expect(await pickImportPath("t", undefined, "f")).toBeNull();
   });
 
   it("returns null when open() returns a string array (defensive)", async () => {
     mockOpen.mockResolvedValue(["/tmp/a.gz", "/tmp/b.gz"]);
-    expect(await pickImportPath("t")).toBeNull();
+    expect(await pickImportPath("t", undefined, "f")).toBeNull();
   });
 
   // E12: e2e override
   it("returns the override and skips open() when window.__e2e.pickImportPath is set", async () => {
     window.__e2e = { pickImportPath: "/fixture/in.gz" };
-    expect(await pickImportPath("t")).toBe("/fixture/in.gz");
+    expect(await pickImportPath("t", undefined, "f")).toBe("/fixture/in.gz");
     expect(mockOpen).not.toHaveBeenCalled();
   });
 });

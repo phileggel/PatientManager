@@ -1,4 +1,5 @@
 {
+  "dialog_filter": "Sauvegarde de la base de données",
   "modal_title": "Sauvegarde de la base de données",
   "export": {
     "title": "Exporter la base de données",

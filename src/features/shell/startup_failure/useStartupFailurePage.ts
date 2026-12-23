@@ -33,6 +33,7 @@ export function useStartupFailurePage() {
       const destPath = await pickStartupFailureReportPath(
         t("startup_failure.dialog_title"),
         fileName,
+        t("startup_failure.dialog_filter"),
       );
       if (!destPath) return; // user cancelled
 
