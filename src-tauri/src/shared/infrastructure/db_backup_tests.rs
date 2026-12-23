@@ -1,6 +1,14 @@
 use super::*;
 use tempfile::tempdir;
 
+/// A file of `folder` whose name holds `part`, if any.
+fn file_named(folder: &Path, part: &str) -> Option<String> {
+    fs::read_dir(folder)
+        .expect("the folder")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .find(|name| name.contains(part))
+}
+
 /// Helper: create a minimal valid SQLite database file at the given path.
 async fn create_test_db(path: &PathBuf) {
     use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -41,6 +49,8 @@ async fn test_export_produces_valid_gzip_sqlite() {
         .expect("export_database");
 
     assert!(dest.exists(), "backup file should exist");
+    let left = file_named(dir.path(), "tmp_export");
+    assert_eq!(left, None, "the temporary copy is removed");
     let size = dest.metadata().expect("the backup's metadata").len();
     assert!(size > 0, "backup file should not be empty");
 
@@ -174,11 +184,24 @@ async fn test_export_cleans_up_temp_file_on_failure() {
         matches!(result, Err(DbBackupFailure::Failed)),
         "unreachable destination should be Failed, got {result:?}"
     );
-    // Temp export file must have been cleaned up
-    assert!(
-        !dir.path().join("patient_manager.db.tmp_export").exists(),
-        "temp export file should be removed on failure"
-    );
+    let left = file_named(dir.path(), "tmp_export");
+    assert_eq!(left, None, "temp export file should be removed on failure");
+}
+
+/// #980 — a copy an earlier export left does not stop the next one.
+#[tokio::test]
+async fn r11_an_export_succeeds_beside_the_copy_of_an_unfinished_one() {
+    let dir = tempdir().expect("tempdir");
+    let db = Database::new(dir.path().to_path_buf(), false)
+        .await
+        .expect("Database::new");
+    let left = dir.path().join("patient_manager.db.tmp_export");
+    fs::write(&left, b"an unfinished export").unwrap();
+    let dest = dir.path().join("backup.db.gz");
+
+    export(&db, dest.to_str().unwrap()).await.expect("export");
+
+    assert!(dest.exists());
 }
 
 /// R11: import failure leaves no temp file behind.
@@ -201,10 +224,7 @@ async fn test_import_cleans_up_temp_file_on_failure() {
         matches!(result, Err(DbBackupFailure::Failed)),
         "invalid gzip should be Failed, got {result:?}"
     );
-    let left = fs::read_dir(dir.path())
-        .expect("the folder")
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .find(|name| name.contains("tmp_import"));
+    let left = file_named(dir.path(), "tmp_import");
     assert_eq!(left, None, "temp import file should be removed on failure");
 }
 

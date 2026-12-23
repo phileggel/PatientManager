@@ -12,14 +12,24 @@ use crate::BACKEND;
 
 const DATABASE_FILENAME: &str = "patient_manager.db";
 
-/// How the name of the file a restore decompresses to ends.
+/// What the name of the file a restore decompresses to holds.
 const IMPORT_TEMP_SUFFIX: &str = ".tmp_import";
+
+/// What the name of the file an export copies the database to holds.
+const EXPORT_TEMP_SUFFIX: &str = ".tmp_export";
 
 /// Where one restore decompresses the backup, in `folder`: a file of its own, so that
 /// another restore never writes to it between its check and its staging.
 pub(super) fn temp_import_path(folder: &Path) -> PathBuf {
     let id = uuid::Uuid::new_v4().simple();
     folder.join(format!("{DATABASE_FILENAME}.{id}{IMPORT_TEMP_SUFFIX}"))
+}
+
+/// Where one export copies the database before compressing it, in `folder`: a file of its
+/// own, as the copy refuses a file that exists.
+pub(super) fn temp_export_path(folder: &Path) -> PathBuf {
+    let id = uuid::Uuid::new_v4().simple();
+    folder.join(format!("{DATABASE_FILENAME}.{id}{EXPORT_TEMP_SUFFIX}"))
 }
 
 /// Resolve the pending-import file path that corresponds to a live database
@@ -128,24 +138,27 @@ fn apply_pending_import(db_path: &Path) -> Result<(), DatabaseStartError> {
     Ok(())
 }
 
-/// Removes what a restore the application did not survive left: a copy of the user's data.
-/// No restore runs at start-up. One that cannot be removed does not stop the start.
-fn remove_unfinished_imports(db_path: &Path) {
+/// Removes what an export or a restore the application did not survive left: a copy of the
+/// user's data (R11). Neither runs at start-up. One that cannot be removed does not stop
+/// the start.
+fn remove_unfinished_copies(db_path: &Path) {
     let folder = db_path.parent().unwrap_or_else(|| Path::new("."));
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         // A first start: the folder may not exist yet.
         Err(e) => {
-            tracing::warn!(target: BACKEND, error = %e, "Cannot look for unfinished imports");
+            tracing::warn!(target: BACKEND, error = %e, "Cannot look for unfinished exports and imports");
             return;
         }
     };
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if name.starts_with(DATABASE_FILENAME) && name.ends_with(IMPORT_TEMP_SUFFIX) {
+        // Not only at its end: SQLite's own files beside a copy add theirs (`-journal`).
+        let is_temporary = name.contains(IMPORT_TEMP_SUFFIX) || name.contains(EXPORT_TEMP_SUFFIX);
+        if name.starts_with(DATABASE_FILENAME) && is_temporary {
             if let Err(e) = fs::remove_file(entry.path()) {
-                tracing::warn!(target: BACKEND, error = %e, "Cannot remove an unfinished import");
+                tracing::warn!(target: BACKEND, error = %e, "Cannot remove an unfinished export or import");
             }
         }
     }
@@ -185,7 +198,7 @@ impl Database {
         );
 
         apply_pending_import(&db_path)?;
-        remove_unfinished_imports(&db_path);
+        remove_unfinished_copies(&db_path);
 
         if reset_allowed(is_db_reset, cfg!(debug_assertions)) {
             delete_for_reset(&db_path)?;

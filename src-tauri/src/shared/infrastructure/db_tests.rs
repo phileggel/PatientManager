@@ -609,3 +609,27 @@ async fn the_next_start_removes_what_an_interrupted_restore_left() {
     assert!(!left.exists(), "the unfinished restore is removed");
     assert!(unrelated.exists(), "any other file is kept");
 }
+
+/// #980 — nor an export: under the name a version before gave it, or its own, with the
+/// files SQLite writes beside a copy.
+#[tokio::test]
+async fn r11_the_next_start_removes_what_an_interrupted_export_left() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let left = [
+        dir.path().join("patient_manager.db.tmp_export"),
+        temp_export_path(dir.path()),
+        dir.path().join("patient_manager.db.1.tmp_export-journal"),
+        dir.path().join("patient_manager.db.1.tmp_import-wal"),
+    ];
+    for path in &left {
+        fs::write(path, b"a copy of the database").unwrap();
+    }
+
+    Database::new(dir.path().to_path_buf(), false)
+        .await
+        .expect("Database::new");
+
+    for path in left {
+        assert!(!path.exists(), "{}", path.display());
+    }
+}
