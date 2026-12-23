@@ -386,3 +386,7 @@ pub(super) fn procedure_from_row(
         source_row: row_number, // IFC-026 — 1-based row index in the source sheet
     })
 }
+
+#[cfg(test)]
+#[path = "monthly_row_tests.rs"]
+mod tests;
