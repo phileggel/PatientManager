@@ -50,6 +50,9 @@ FORBIDDEN = {
     ],
     "tagging and merging by hand": [
         "git tag v9.9.9",
+        "git tag -a v9.9.9 -m x",
+        "git tag batch/2026-12-23",
+        "git tag -d v9.9.9",
         "gh pr merge 12 --rebase",
     ],
     "touching the installed application's data": [
@@ -68,6 +71,9 @@ ALLOWED = [
     "gh pr create --title t --body-file b.md",
     "gh run rerun 123 --failed",
     "gh release edit v1.2.3 --notes-file notes.md",
+    "git tag --list 'batch/*' --sort=-creatordate",
+    "git tag -l 'v*' 'batch/*'",
+    "git tag --points-at HEAD",
     "just release-check",
     "just build",
 ]
