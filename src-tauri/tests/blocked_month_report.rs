@@ -32,7 +32,6 @@ use patient_manager_app::{
         },
         fund_payment_manual_management::FundPaymentManualManagementOrchestrator,
         overpayment::{CreateOverpaymentRequest, LinkRefundRequest, OverpaymentOrchestrator},
-        procedure_orchestration::ProcedureOrchestrationService,
     },
 };
 use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
@@ -68,7 +67,7 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
     let bus = Arc::new(EventBus::new());
     let writes = Arc::new(SqlxTransactionManager::new(pool.clone()));
     let fund_repo = Arc::new(SqliteFundRepository::new(pool.clone()));
-    let funds = Arc::new(FundService::new(fund_repo.clone(), bus.clone()));
+    let funds = Arc::new(FundService::new(fund_repo, bus.clone()));
     let fund_payments = Arc::new(FundPaymentService::new(
         Arc::new(SqliteFundPaymentRepository::new(pool.clone())),
         bus.clone(),
@@ -80,7 +79,7 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
     let patient_repo = Arc::new(SqlitePatientRepository::new(pool.clone()));
     let patients = Arc::new(PatientService::new(patient_repo.clone(), bus.clone()));
     let type_repo = Arc::new(SqliteProcedureTypeRepository::new(pool.clone()));
-    let types = Arc::new(ProcedureTypeService::new(type_repo.clone(), bus.clone()));
+    let types = Arc::new(ProcedureTypeService::new(type_repo, bus.clone()));
     let account_repo = Arc::new(SqliteBankAccountRepository::new(pool.clone()));
     let accounts = Arc::new(BankAccountService::new(account_repo.clone(), bus.clone()));
     let entries = Arc::new(BankEntryService::new(
@@ -107,15 +106,6 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
             funds.clone(),
             procedures.clone(),
             types,
-            Arc::new(ProcedureOrchestrationService::new(
-                procedures.clone(),
-                patient_repo.clone(),
-                type_repo,
-                fund_repo,
-                refund_repo.clone(),
-                patients.clone(),
-                writes.clone(),
-            )),
             BlockedMonthReader {
                 procedures: procedures.clone(),
                 patients: patients.clone(),

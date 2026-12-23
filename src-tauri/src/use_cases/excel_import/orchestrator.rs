@@ -14,9 +14,9 @@ use crate::use_cases::excel_import::dto::{
 };
 use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::excel_codec::{sheet_nominal_month, ExcelFund, ExcelPatient};
+use crate::use_cases::excel_import::procedure_batch::{patient_tracking_updates, prepare_batch};
 use crate::use_cases::excel_import::row_gates::{workbook_year, RowGates, DEFAULT_TYPE_ID};
 use crate::use_cases::excel_import::uow::ExcelImportTransactionManager;
-use crate::use_cases::procedure_orchestration::ProcedureOrchestrationService;
 
 /// The patients of a workbook: each `temp_id` with its id, and the ones to create.
 struct ResolvedPatients {
@@ -129,7 +129,6 @@ pub struct ExcelImportOrchestrator {
     fund_service: Arc<FundService>,
     procedure_service: Arc<ProcedureService>,
     procedure_type_service: Arc<ProcedureTypeService>,
-    procedure_orchestration: Arc<ProcedureOrchestrationService>,
     blocked_month_reader: BlockedMonthReader,
     transaction_manager: Arc<dyn ExcelImportTransactionManager>,
 }
@@ -140,7 +139,6 @@ impl ExcelImportOrchestrator {
         fund_service: Arc<FundService>,
         procedure_service: Arc<ProcedureService>,
         procedure_type_service: Arc<ProcedureTypeService>,
-        procedure_orchestration: Arc<ProcedureOrchestrationService>,
         blocked_month_reader: BlockedMonthReader,
         transaction_manager: Arc<dyn ExcelImportTransactionManager>,
     ) -> Self {
@@ -149,7 +147,6 @@ impl ExcelImportOrchestrator {
             fund_service,
             procedure_service,
             procedure_type_service,
-            procedure_orchestration,
             blocked_month_reader,
             transaction_manager,
         }
@@ -219,15 +216,17 @@ impl ExcelImportOrchestrator {
         );
         let months_imported = months_to_clear.len() as u32;
 
-        let procedures = ProcedureOrchestrationService::prepare_batch(rows.candidates);
-        let tracked_patients = self
-            .procedure_orchestration
-            .patient_tracking_updates(&procedures, &new_patients)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "Failed to compute patient tracking");
-                ExcelImportError::ImportFailed
-            })?;
+        let procedures = prepare_batch(rows.candidates);
+        let tracked_patients = patient_tracking_updates(
+            &self.patient_service,
+            &procedures,
+            &new_patients,
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "Failed to compute patient tracking");
+            ExcelImportError::ImportFailed
+        })?;
 
         let procedures_created = procedures.len() as u32;
         let patients_written = !new_patients.is_empty() || !tracked_patients.is_empty();

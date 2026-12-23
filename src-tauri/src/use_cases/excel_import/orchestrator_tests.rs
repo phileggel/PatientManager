@@ -18,7 +18,6 @@ use crate::use_cases::excel_import::excel_codec::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsingIssues, SkipReason, SkippedRow,
 };
 use crate::use_cases::excel_import::uow::{ExcelImportOperation, ExcelImportUnitOfWork};
-use crate::use_cases::procedure_orchestration::ProcedureOrchestrationService;
 
 /// What the orchestrator asked the unit of work to write.
 #[derive(Default)]
@@ -106,13 +105,8 @@ struct OrchestratorMocks {
     patient_repo: MockPatientRepository,
     fund_repo: MockFundRepository,
     proc_repo: MockProcedureRepository,
-    orch_proc_repo: MockProcedureRepository,
-    orch_patient_repo: MockPatientRepository,
-    orch_fund_repo: MockFundRepository,
-    orch_type_repo: MockProcedureTypeRepository,
     /// EXI-151 — the types the import checks the mapping against.
     type_repo: MockProcedureTypeRepository,
-    orch_refund_repo: MockProcedureRefundRepository,
     writes: Arc<Mutex<Writes>>,
     deleted_per_month: u64,
     writes_fail: bool,
@@ -138,12 +132,7 @@ impl Default for OrchestratorMocks {
             patient_repo: MockPatientRepository::new(),
             fund_repo: MockFundRepository::new(),
             proc_repo: MockProcedureRepository::new(),
-            orch_proc_repo: MockProcedureRepository::new(),
-            orch_patient_repo: MockPatientRepository::new(),
-            orch_fund_repo: MockFundRepository::new(),
-            orch_type_repo: MockProcedureTypeRepository::new(),
             type_repo: type_repo_holding_every_type(),
-            orch_refund_repo: MockProcedureRefundRepository::new(),
             writes: Arc::default(),
             deleted_per_month: 0,
             writes_fail: false,
@@ -162,22 +151,6 @@ fn make_orchestrator(mocks: OrchestratorMocks) -> ExcelImportOrchestrator {
         Arc::new(mocks.proc_repo),
         bus.clone(),
     ));
-    let orch_proc_svc = Arc::new(ProcedureService::new(
-        Arc::new(mocks.orch_proc_repo),
-        bus.clone(),
-    ));
-    let proc_orch = Arc::new(ProcedureOrchestrationService::new(
-        orch_proc_svc,
-        Arc::new(mocks.orch_patient_repo),
-        Arc::new(mocks.orch_type_repo),
-        Arc::new(mocks.orch_fund_repo),
-        Arc::new(mocks.orch_refund_repo),
-        patient_svc.clone(),
-        // A creation this test never reaches: a lazy pool opens no connection.
-        Arc::new(crate::shared::uow::SqlxTransactionManager::new(
-            sqlx::SqlitePool::connect_lazy("sqlite::memory:").expect("lazy pool"),
-        )),
-    ));
     let blocked_month_reader = blocked_month_reader(proc_svc.clone(), &bus);
     ExcelImportOrchestrator::new(
         patient_svc,
@@ -187,7 +160,6 @@ fn make_orchestrator(mocks: OrchestratorMocks) -> ExcelImportOrchestrator {
             Arc::new(mocks.type_repo),
             bus.clone(),
         )),
-        proc_orch,
         blocked_month_reader,
         Arc::new(FakeTransactionManager {
             writes: mocks.writes,
@@ -531,8 +503,6 @@ async fn debt_031_a_blocked_month_is_neither_deleted_nor_recreated() {
         )))
     });
 
-    let orch_proc_repo = MockProcedureRepository::new();
-
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
         temp_id: "tmp-1".to_string(),
@@ -562,7 +532,6 @@ async fn debt_031_a_blocked_month_is_neither_deleted_nor_recreated() {
         writes: writes.clone(),
         patient_repo,
         proc_repo,
-        orch_proc_repo,
         ..Default::default()
     });
     let result = orchestrator
@@ -979,11 +948,8 @@ async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
         )))
     });
 
-    let orch_proc_repo = MockProcedureRepository::new();
-
-    let mut orch_patient_repo = MockPatientRepository::new();
-    orch_patient_repo.expect_read_patient().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_patients_by_ids().returning(|_| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -992,9 +958,8 @@ async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
             None,
             None,
             None,
-        )))
+        )])
     });
-    orch_patient_repo.expect_update_patient().returning(Ok);
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
@@ -1023,8 +988,6 @@ async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
     let orchestrator = make_orchestrator(OrchestratorMocks {
         patient_repo,
         proc_repo,
-        orch_proc_repo,
-        orch_patient_repo,
         ..Default::default()
     });
     let result = orchestrator
@@ -1135,11 +1098,8 @@ async fn exi_281_procedure_date_in_correct_month_is_accepted() {
         )))
     });
 
-    let orch_proc_repo = MockProcedureRepository::new();
-
-    let mut orch_patient_repo = MockPatientRepository::new();
-    orch_patient_repo.expect_read_patient().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_patients_by_ids().returning(|_| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -1148,9 +1108,8 @@ async fn exi_281_procedure_date_in_correct_month_is_accepted() {
             None,
             None,
             None,
-        )))
+        )])
     });
-    orch_patient_repo.expect_update_patient().returning(Ok);
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
@@ -1180,8 +1139,6 @@ async fn exi_281_procedure_date_in_correct_month_is_accepted() {
     let orchestrator = make_orchestrator(OrchestratorMocks {
         patient_repo,
         proc_repo,
-        orch_proc_repo,
-        orch_patient_repo,
         ..Default::default()
     });
     let result = orchestrator
@@ -1212,19 +1169,6 @@ async fn test_621_exi_180_the_writes_follow_the_execution_order() {
     fund_repo
         .expect_find_fund_by_identifier()
         .returning(|_| Ok(None));
-    let mut orch_patient_repo = MockPatientRepository::new();
-    orch_patient_repo.expect_read_patient().returning(|id| {
-        Ok(Some(crate::context::patient::Patient::restore(
-            id.to_string(),
-            false,
-            Some("Test".to_string()),
-            None,
-            None,
-            None,
-            None,
-            None,
-        )))
-    });
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
@@ -1258,7 +1202,6 @@ async fn test_621_exi_180_the_writes_follow_the_execution_order() {
         patient_repo,
         fund_repo,
         proc_repo,
-        orch_patient_repo,
         writes: writes.clone(),
         ..Default::default()
     });
@@ -1300,11 +1243,8 @@ async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
         )))
     });
 
-    let orch_proc_repo = MockProcedureRepository::new();
-
-    let mut orch_patient_repo = MockPatientRepository::new();
-    orch_patient_repo.expect_read_patient().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_patients_by_ids().returning(|_| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -1313,9 +1253,8 @@ async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
             None,
             None,
             None,
-        )))
+        )])
     });
-    orch_patient_repo.expect_update_patient().returning(Ok);
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
@@ -1346,8 +1285,6 @@ async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
     let orchestrator = make_orchestrator(OrchestratorMocks {
         patient_repo,
         proc_repo,
-        orch_proc_repo,
-        orch_patient_repo,
         ..Default::default()
     });
     let result = orchestrator

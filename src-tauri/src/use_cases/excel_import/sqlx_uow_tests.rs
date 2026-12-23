@@ -27,7 +27,6 @@ use crate::use_cases::excel_import::excel_codec::{
 };
 use crate::use_cases::excel_import::orchestrator::ExcelImportOrchestrator;
 use crate::use_cases::excel_import::ExcelImportError;
-use crate::use_cases::procedure_orchestration::ProcedureOrchestrationService;
 
 /// January and February each hold one `Created` procedure, neither blocking.
 /// February's is still referenced by a procedure refund, so the database refuses
@@ -82,15 +81,6 @@ fn orchestrator_on(pool: &SqlitePool, bus: Arc<EventBus>) -> ExcelImportOrchestr
         Arc::new(ProcedureTypeService::new(
             Arc::new(SqliteProcedureTypeRepository::new(pool.clone())),
             bus.clone(),
-        )),
-        Arc::new(ProcedureOrchestrationService::new(
-            procedure_service,
-            patient_repo.clone(),
-            Arc::new(SqliteProcedureTypeRepository::new(pool.clone())),
-            fund_repo,
-            Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
-            Arc::new(PatientService::new(patient_repo.clone(), bus.clone())),
-            Arc::new(SqlxTransactionManager::new(pool.clone())),
         )),
         BlockedMonthReader {
             procedures,
