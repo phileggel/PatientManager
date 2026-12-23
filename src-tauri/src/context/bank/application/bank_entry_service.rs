@@ -30,27 +30,6 @@ impl BankEntryService {
         }
     }
 
-    /// Create a new bank transfer — a direct payment on its technical account,
-    /// whatever account is sent (BSM-026, BAC-056). The caller tells listeners
-    /// ([`Self::notify_transfers_updated`]).
-    pub async fn create_transfer(
-        &self,
-        transfer_date: String,
-        amount: i64,
-        transfer_type: BankEntryType,
-        bank_account_id: String,
-    ) -> Result<BankEntry, BankError> {
-        let entry = self
-            .prepare_transfer(transfer_date, amount, transfer_type, bank_account_id)
-            .await?;
-        let transfer = self.repository.persist_transfer(entry).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "create_transfer: repository failed");
-            BankError::DatabaseError
-        })?;
-
-        Ok(transfer)
-    }
-
     /// Read a single transfer with account info
     pub async fn read_transfer(&self, id: &str) -> Result<Option<BankEntry>, BankError> {
         self.repository.read_transfer(id).await.map_err(|e| {
@@ -68,6 +47,8 @@ impl BankEntryService {
     }
 
     /// Check and build a new transfer, writing nothing: a unit of work writes it (ADR-003).
+    /// A direct payment goes on its technical account, whatever account is sent (BSM-026,
+    /// BAC-056).
     pub async fn prepare_transfer(
         &self,
         transfer_date: String,
@@ -229,13 +210,6 @@ mod tests {
             }
             Ok(vec![])
         }
-
-        async fn persist_transfer(&self, transfer: BankEntry) -> anyhow::Result<BankEntry> {
-            if self.should_fail {
-                return Err(anyhow!("Mock repository error"));
-            }
-            Ok(transfer)
-        }
     }
 
     struct MockBankAccountRepositoryReturnsNone;
@@ -267,13 +241,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_transfer_success() {
+    async fn test_prepare_transfer_success() {
         let repo = Arc::new(MockBankEntryRepository { should_fail: false });
         let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
         let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
 
         let result = service
-            .create_transfer(
+            .prepare_transfer(
                 "2026-02-15".to_string(),
                 1500000,
                 BankEntryType::FundWire,
@@ -288,13 +262,13 @@ mod tests {
 
     // BSM-026, BAC-056 — a cash payment is recorded on its technical account, whatever is sent.
     #[tokio::test]
-    async fn test_create_transfer_cash_sent_another_account_records_the_cash_account() {
+    async fn test_prepare_transfer_cash_sent_another_account_records_the_cash_account() {
         let repo = Arc::new(MockBankEntryRepository { should_fail: false });
         let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
         let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
 
         let entry = service
-            .create_transfer(
+            .prepare_transfer(
                 "2026-02-15".to_string(),
                 20_000,
                 BankEntryType::PatientCash,
@@ -307,13 +281,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_transfer_invalid_amount() {
+    async fn test_prepare_transfer_invalid_amount() {
         let repo = Arc::new(MockBankEntryRepository { should_fail: false });
         let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
         let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
 
         let result = service
-            .create_transfer(
+            .prepare_transfer(
                 "2026-02-15".to_string(),
                 -100000,
                 BankEntryType::FundWire,
@@ -369,7 +343,7 @@ mod tests {
         );
 
         let created = service
-            .create_transfer(
+            .prepare_transfer(
                 "2026-02-15".to_string(),
                 1_000,
                 BankEntryType::FundWire,
@@ -488,13 +462,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_create_transfer_account_not_found() {
+    async fn test_prepare_transfer_account_not_found() {
         let repo = Arc::new(MockBankEntryRepository { should_fail: false });
         let account_repo = Arc::new(MockBankAccountRepositoryReturnsNone);
         let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
 
         let result = service
-            .create_transfer(
+            .prepare_transfer(
                 "2026-02-15".to_string(),
                 1000000,
                 BankEntryType::FundWire,
@@ -511,34 +485,14 @@ mod tests {
     // happy-path / not-found tests above do not reach.
 
     #[tokio::test]
-    async fn test_create_transfer_read_account_repository_error_translates() {
+    async fn test_prepare_transfer_read_account_repository_error_translates() {
         // account_repo fails → the `read_account` `.map_err` arm.
         let repo = Arc::new(MockBankEntryRepository { should_fail: false });
         let account_repo = Arc::new(MockBankAccountRepository { should_fail: true });
         let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
 
         let result = service
-            .create_transfer(
-                "2026-02-15".to_string(),
-                1000000,
-                BankEntryType::FundWire,
-                "acc-123".to_string(),
-            )
-            .await;
-
-        assert!(matches!(result, Err(BankError::DatabaseError)));
-    }
-
-    #[tokio::test]
-    async fn test_create_transfer_persist_repository_error_translates() {
-        // account_repo ok (account found, valid amount) → failure comes from the
-        // entry repo's `persist_transfer` `.map_err` arm.
-        let repo = Arc::new(MockBankEntryRepository { should_fail: true });
-        let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
-        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
-
-        let result = service
-            .create_transfer(
+            .prepare_transfer(
                 "2026-02-15".to_string(),
                 1000000,
                 BankEntryType::FundWire,

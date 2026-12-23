@@ -6,6 +6,8 @@ use uuid::Uuid;
 
 use crate::shared::domain::folded_text::fold;
 
+use super::validation::LabelAssignment;
+
 /// A mapping between a bank label (as seen on statements) and a fund
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct BankFundLabelMapping {
@@ -39,14 +41,6 @@ pub trait BankFundLabelMappingRepository: Send + Sync {
 
     /// BAS-043 — really delete a mapping; `false` when none has this id.
     async fn delete_mapping(&self, id: &str) -> anyhow::Result<bool>;
-
-    /// Save a new mapping (or update if label already mapped for this account)
-    async fn save_mapping(
-        &self,
-        bank_account_id: &str,
-        bank_label: &str,
-        fund_id: &str,
-    ) -> anyhow::Result<BankFundLabelMapping>;
 }
 
 pub struct SqliteBankFundLabelMappingRepository {
@@ -56,6 +50,31 @@ pub struct SqliteBankFundLabelMappingRepository {
 impl SqliteBankFundLabelMappingRepository {
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
+    }
+
+    /// BAS-035 — save a label's assignment, replacing the one saved before, on a connection
+    /// the caller owns (ADR-003).
+    pub(super) async fn save_in(
+        conn: &mut sqlx::SqliteConnection,
+        bank_account_id: &str,
+        label: &LabelAssignment,
+    ) -> anyhow::Result<()> {
+        let id = Uuid::new_v4().to_string();
+        sqlx::query!(
+            r#"
+            INSERT INTO bank_fund_label_mapping (id, bank_account_id, bank_label, fund_id)
+            VALUES ($1, $2, $3, $4)
+            ON CONFLICT (bank_account_id, bank_label) DO UPDATE SET fund_id = excluded.fund_id
+            "#,
+            id,
+            bank_account_id,
+            label.bank_label,
+            label.fund_id,
+        )
+        .execute(conn)
+        .await
+        .context("Failed to save label mapping")?;
+        Ok(())
     }
 }
 
@@ -159,79 +178,6 @@ impl BankFundLabelMappingRepository for SqliteBankFundLabelMappingRepository {
 
         Ok(result.rows_affected() > 0)
     }
-
-    async fn save_mapping(
-        &self,
-        bank_account_id: &str,
-        bank_label: &str,
-        fund_id: &str,
-    ) -> anyhow::Result<BankFundLabelMapping> {
-        // Map "REJECTED" to NULL for database
-        let db_fund_id = if fund_id == "REJECTED" {
-            None
-        } else {
-            Some(fund_id.to_string())
-        };
-
-        // Check if mapping already exists for this account+label
-        let existing = sqlx::query!(
-            r#"
-            SELECT id FROM bank_fund_label_mapping
-            WHERE bank_account_id = $1 AND bank_label = $2
-            "#,
-            bank_account_id,
-            bank_label,
-        )
-        .fetch_optional(&self.pool)
-        .await
-        .context("Failed to check existing mapping")?;
-
-        if let Some(row) = existing {
-            // Update existing mapping
-            sqlx::query!(
-                r#"
-                UPDATE bank_fund_label_mapping
-                SET fund_id = $1
-                WHERE id = $2
-                "#,
-                db_fund_id,
-                row.id,
-            )
-            .execute(&self.pool)
-            .await
-            .context("Failed to update label mapping")?;
-
-            Ok(BankFundLabelMapping {
-                id: row.id,
-                bank_account_id: bank_account_id.to_string(),
-                bank_label: bank_label.to_string(),
-                fund_id: db_fund_id,
-            })
-        } else {
-            // Create new mapping
-            let id = Uuid::new_v4().to_string();
-            sqlx::query!(
-                r#"
-                INSERT INTO bank_fund_label_mapping (id, bank_account_id, bank_label, fund_id)
-                VALUES ($1, $2, $3, $4)
-                "#,
-                id,
-                bank_account_id,
-                bank_label,
-                db_fund_id,
-            )
-            .execute(&self.pool)
-            .await
-            .context("Failed to insert label mapping")?;
-
-            Ok(BankFundLabelMapping {
-                id,
-                bank_account_id: bank_account_id.to_string(),
-                bank_label: bank_label.to_string(),
-                fund_id: db_fund_id,
-            })
-        }
-    }
 }
 
 #[cfg(test)]
@@ -266,6 +212,30 @@ mod tests {
         .await
         .expect("Failed to create test bank account");
         id
+    }
+
+    async fn save(
+        pool: &SqlitePool,
+        account: &str,
+        bank_label: &str,
+        fund_id: Option<&str>,
+    ) -> BankFundLabelMapping {
+        let label = LabelAssignment {
+            bank_label: bank_label.to_string(),
+            fund_id: fund_id.map(str::to_string),
+        };
+        let mut conn = pool.acquire().await.expect("a connection");
+        SqliteBankFundLabelMappingRepository::save_in(&mut conn, account, &label)
+            .await
+            .expect("saved");
+        drop(conn);
+        SqliteBankFundLabelMappingRepository::new(pool.clone())
+            .find_mappings_for_account(account)
+            .await
+            .expect("the account's labels")
+            .into_iter()
+            .find(|mapping| mapping.bank_label == bank_label)
+            .expect("the saved label")
     }
 
     async fn create_test_fund(pool: &SqlitePool) -> String {
@@ -413,10 +383,7 @@ mod tests {
         let account_id = create_test_bank_account(&pool).await;
         let fund_id = create_test_fund(&pool).await;
 
-        let mapping = repo
-            .save_mapping(&account_id, "CPAM93", &fund_id)
-            .await
-            .unwrap();
+        let mapping = save(&pool, &account_id, "CPAM93", Some(&fund_id)).await;
         assert_eq!(mapping.bank_label, "CPAM93");
         assert_eq!(mapping.fund_id, Some(fund_id));
 
@@ -431,10 +398,7 @@ mod tests {
         let account_id = create_test_bank_account(&pool).await;
         let fund_id = create_test_fund(&pool).await;
 
-        let first = repo
-            .save_mapping(&account_id, "CPAM93", &fund_id)
-            .await
-            .unwrap();
+        let first = save(&pool, &account_id, "CPAM93", Some(&fund_id)).await;
 
         // Create a second fund
         let fund_id2 = Uuid::new_v4().to_string();
@@ -447,10 +411,7 @@ mod tests {
         .unwrap();
 
         // Save same label with different fund
-        let updated = repo
-            .save_mapping(&account_id, "CPAM93", &fund_id2)
-            .await
-            .unwrap();
+        let updated = save(&pool, &account_id, "CPAM93", Some(&fund_id2)).await;
 
         assert_eq!(updated.id, first.id); // Same ID (updated)
         assert_eq!(updated.fund_id, Some(fund_id2));
@@ -472,15 +433,12 @@ mod tests {
         let (repo, pool) = setup_test_repo().await;
         let account_id = create_test_bank_account(&pool).await;
 
-        let mapping = repo
-            .save_mapping(&account_id, "CHARGES", "REJECTED")
-            .await
-            .unwrap();
+        let mapping = save(&pool, &account_id, "CHARGES", None).await;
 
         assert_eq!(mapping.bank_label, "CHARGES");
         assert_eq!(
             mapping.fund_id, None,
-            "REJECTED sentinel must be stored as NULL"
+            "a rejected label is stored with no fund"
         );
 
         let found = repo.find_mappings_for_account(&account_id).await.unwrap();
@@ -495,16 +453,10 @@ mod tests {
         let account_id = create_test_bank_account(&pool).await;
         let fund_id = create_test_fund(&pool).await;
 
-        let first = repo
-            .save_mapping(&account_id, "CPAM93", &fund_id)
-            .await
-            .unwrap();
+        let first = save(&pool, &account_id, "CPAM93", Some(&fund_id)).await;
 
         // Re-save the same label → same fund (idempotent)
-        let second = repo
-            .save_mapping(&account_id, "CPAM93", &fund_id)
-            .await
-            .unwrap();
+        let second = save(&pool, &account_id, "CPAM93", Some(&fund_id)).await;
 
         assert_eq!(first.id, second.id, "Upsert must preserve UUID");
 

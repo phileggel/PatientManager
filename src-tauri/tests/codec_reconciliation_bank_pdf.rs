@@ -34,7 +34,7 @@ use patient_manager_app::{
     context::{
         bank::{
             BankAccountService, BankEntryService, SqliteBankAccountRepository,
-            SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
+            SqliteBankEntryRepository,
         },
         fund::{
             FundPaymentService, FundService, SqliteFundPaymentRepository, SqliteFundRepository,
@@ -115,16 +115,14 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
     let fp_repo = Arc::new(SqliteFundPaymentRepository::new(pool.clone()));
     let fund_payment_service = Arc::new(FundPaymentService::new(fp_repo, bus.clone()));
 
-    let bank_entry_repo = Arc::new(SqliteBankEntryRepository::new(pool.clone()));
     let bank_entry_service = Arc::new(BankEntryService::new(
-        bank_entry_repo,
+        Arc::new(SqliteBankEntryRepository::new(pool.clone())),
         bank_account_repo,
         bus.clone(),
     ));
 
-    let transfer_link_repo = Arc::new(SqliteBankEntryLinkRepository::new(pool.clone()));
     let proc_repo = Arc::new(SqliteProcedureRepository::new(pool.clone()));
-    let procedure_service = Arc::new(ProcedureService::new(proc_repo, bus.clone()));
+    let procedure_service = Arc::new(ProcedureService::new(proc_repo, bus));
 
     let label_mapping_repo = Arc::new(SqliteBankFundLabelMappingRepository::new(pool.clone()));
 
@@ -133,10 +131,8 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
         fund_service,
         fund_payment_service,
         bank_entry_service,
-        transfer_link_repo,
         procedure_service,
         label_mapping_repo,
-        bus,
         Arc::new(patient_manager_app::shared::uow::SqlxTransactionManager::new(pool.clone())),
     ));
 

@@ -415,15 +415,6 @@ impl FundPaymentLine {
 #[cfg_attr(test, mockall::automock)]
 #[async_trait::async_trait]
 pub trait FundPaymentRepository: Send + Sync {
-    /// Create a fund payment group with lines (atomic operation)
-    /// Repository generates IDs and timestamps
-    async fn create_group(
-        &self,
-        fund_id: String,
-        payment_date: NaiveDate,
-        total_amount: i64,
-        procedure_ids: Vec<String>,
-    ) -> anyhow::Result<FundPaymentGroup>;
     async fn read_group(&self, id: &str) -> anyhow::Result<Option<FundPaymentGroup>>;
     /// The group holding this procedure's line, if any (REF-070).
     async fn find_group_id_by_procedure(

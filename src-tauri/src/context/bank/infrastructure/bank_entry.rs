@@ -188,13 +188,6 @@ impl BankEntryRepository for SqliteBankEntryRepository {
             })
             .collect()
     }
-
-    /// Persist a fully-constructed BankEntry (validation lives in the service).
-    async fn persist_transfer(&self, transfer: BankEntry) -> anyhow::Result<BankEntry> {
-        let mut conn = self.pool.acquire().await?;
-        Self::insert_in(&mut conn, &transfer).await?;
-        Ok(transfer)
-    }
 }
 
 fn transfer_type_to_str(t: BankEntryType) -> &'static str {
