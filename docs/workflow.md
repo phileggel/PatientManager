@@ -4,7 +4,7 @@ The rules of how work moves are the method (`method.md` of the `flow` plugin: ow
 issues, the Project, the backlog, budget and stop rules, the batch end, the audit) and the
 loop (`loop.md` of the `app` plugin: one task to `main`, the gates before the code, reviewers, gold,
 pull request size). `CLAUDE.md` § Commands says where they are. This document holds only
-what is this project's; where it and they disagree on what they state, they are the rule. The plugins' newest version is read from the remote tags (`git ls-remote --tags https://github.com/phileggel/daneel.git`), never from the plugin cache.
+what is this project's; where it and they disagree on what they state, they are the rule. One exception: on a red `Screens` (§ The harness), this document wins over `method.md` § 1 and § 7 and `loop.md` § 1 and § 3. The plugins' newest version is read from the remote tags (`git ls-remote --tags https://github.com/phileggel/daneel.git`), never from the plugin cache.
 
 ## Issues and the Project
 
@@ -37,7 +37,7 @@ declare an emergency release in chat: the next batch's audit covers it and says 
 
 `just harness` runs it locally, scoped to the touched layers; `--coverage` adds the floors of
 `coverage-gates.json`, before a first push. The script unit tests never run in a hook (hooks export
-`GIT_DIR`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. A pull request builds and runs the E2E on Linux alone. `main` and a manual run add Windows. Beside the loop's checks:
+`GIT_DIR`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. The E2E is CI's alone: on Linux for a pull request, Windows added on `main` and a manual run. Beside the loop's checks:
 
 - **Lint, format, types, build** — `scripts/check.py`, every PR.
 - **Screens** — a PR with no frontend file fails when a key screen differs from `main`'s: a regression to fix. When the comment says the runner image moved: re-run after `main`'s next green run. When a change the PR makes on purpose explains it: `python3 scripts/screens-page.py PR` opens the screens side by side, then `AskUserQuestion` names each screen and its cause. On a yes, every other check green, the findings graded, the owner squash-merges on GitHub, the one merge without `merge.py`; so the check is in `required-checks.json`, never in the ruleset of `main` (owner, 2026-12-22, #842).
@@ -99,6 +99,6 @@ and the files `guide-ceilings.json`, `licence-allowlist.json` (an entry added wi
   slipping past a deny rule is no finding, the list is a net under the rule (owner, 2026-10-11);
 - a source scanner (`arch-check.py`, `privacy-check.py`, `rule-homes.py`) stripping
   comments differently across its rules 🟡; local and CI running different checks for one
-  scope (`scoped-checks.sh`, `harness.sh`, the `ci-*` recipes) 🟡, 🔴 when a hook skips a check CI requires, except the `Common rules` and `Screens` jobs;
+  scope (`scoped-checks.sh`, `harness.sh`, the `ci-*` recipes) 🟡, 🔴 when a hook skips a check CI requires, except the `Common rules`, `Screens` and E2E jobs;
 - a GNU-only flag or format in `scripts/` or `.githooks/` (`sed -i` with no suffix,
   `grep -P`, `date +%N`, `xargs -r`) 🟡 — a finding here, unlike the plugin's own lane (owner, 2026-10-26).

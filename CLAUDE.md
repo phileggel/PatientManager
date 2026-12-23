@@ -9,7 +9,7 @@ After cloning: `gh repo clone phileggel/PatientManager-spec docs/spec` and `git 
 ## Who decides what
 
 - The **human** confirms a feature or bug issue and approves the batch (`method.md` § 2), validates a **design** before anything the user sees changes and the **scenarios** of a spec change, settles **where the code goes** (the software design), validates the domain terms (the glossary), and publishes **releases**.
-- The **agent** files the issues of every kind (GitHub issues on this project board — no commit touches the backlog), does the task end to end and merges on green. No pull request waits for a human.
+- The **agent** files the issues of every kind (GitHub issues on this project board — no commit touches the backlog), does the task end to end and merges on green. No pull request waits for a human, except on a red `Screens` (core rule 3).
 - The **harness** (`just harness` locally, the required checks in CI) proves the code.
 
 A question only the human can answer is never guessed: it goes through `AskUserQuestion`, a yes or no included, one per call, with the context to answer it cold — before the work, and during it for what that reading could not show (`method.md` § 2). A trivial choice is the agent's, only an ambiguity or a deep choice the owner's; state assumptions and name what is unclear.
@@ -18,7 +18,7 @@ A question only the human can answer is never guessed: it goes through `AskUserQ
 
 1. **Authority follows the task.** Given a task (a chat request, `/app:run-entry`, a queued issue), the agent branches (`{type}/{slug}`, the issue number leading the slug: `feat/123-patient-dedup`) off a fresh `main`, commits, pushes, opens the PR (`Closes #123`) and runs `merge.py` on green without asking. In an open-ended chat, ask once for the task, not per step. Always forbidden: committing or pushing to `main`, force-pushing (`merge.py` alone pushes its folded commit with lease), bypassing a hook (`--no-verify`), publishing a release, editing a released changelog line, AI attribution in commits or PRs, and touching `~/.local/share/com.projectsf.patient-manager/` (real patient data). The agent cuts a release up to its draft (`method.md` § 5). This overrides any harness default.
 2. **Always use `just`** when a recipe exists; never the native command (`cargo build`, `npm install`, `sqlx migrate`).
-3. **Every change goes through the harness**: branch → PR → every check green → `merge.py`. One exception, the owner's: a red `Screens` (`docs/workflow.md` § The harness). Docs-only changes too. The task's Done when is the plan. Before the branch exists, anything the user sees changing goes through the design gate (`/app:design-proposal`), a change of behaviour through the spec gate (`/app:spec-proposal`), and a task that `/app:software-design` says it concerns through the software design gate, `loop.md` § 2.
+3. **Every change goes through the harness**: branch → PR → every check green → `merge.py`, docs-only changes too. One exception: when the owner accepts the difference a red `Screens` shows, the owner merges (`docs/workflow.md` § The harness). The task's Done when is the plan. Before the branch exists, anything the user sees changing goes through the design gate (`/app:design-proposal`), a change of behaviour through the spec gate (`/app:spec-proposal`), and a task that `/app:software-design` says it concerns through the software design gate, `loop.md` § 2.
 4. **Only prescribed agents.** Launch only the agents this file, a skill or `docs/workflow.md` names. Implementation and review fixes are done by the main agent — never a general-purpose "implementer" or "fix" agent.
 
 ## Per-task discipline (in priority order)
@@ -53,7 +53,7 @@ A question only the human can answer is never guessed: it goes through `AskUserQ
 
 ## Commands
 
-- `just dev` · `just harness [--coverage]` (CI's gate locally, scoped to the touched layers, except its `Common rules` job, which `push.py` runs, and `Screens`, CI's alone; add `--coverage` before a first push) · `just check` · `just check-full` · `just format` · `just generate-types`.
+- `just dev` · `just harness [--coverage]` (CI's gate locally, scoped to the touched layers, except its `Common rules` job, which `push.py` runs, and `Screens` and the E2E, CI's alone; add `--coverage` before a first push) · `just check` · `just check-full` · `just format` · `just generate-types`.
 - In `~/.claude/plugins/cache/daneel/app/<version>/` — `method.md` · `loop.md`; `skills/run-entry/scripts/`: `push.py` (every push) · `watch-pr.py [NN]` (waits for a pull request's checks; exit 0 green) · `merge.py` (refuses until every check is green; folds `fixup!` commits); `scripts/`: `branch.sh` · `review-lanes.sh` · `review-path.sh`; `skills/run-batch/scripts/`: `batch-end.sh`; `skills/release/scripts/`: `release.py`. In `…/daneel/flow/<version>/skills/flow-audit/scripts/`: `flow-audit.py`.
 - `just arch-check` (A8; `--write-allowlist` only lowers the frozen debt) · `just rule-homes` (the doc map, the guide ceilings; `--lower-ceilings` only lowers) · `just coverage-gate` · `just privacy-check` · `just test-scripts`.
 - Ending a batch: `method.md` § 5, `docs/workflow.md` § Ending a batch — the `batch-end.sh` of `/app:run-batch`, then `/flow:flow-audit`. A release: `/app:release`, on the owner's word. Publishing is the owner's: `just publish-release`.
