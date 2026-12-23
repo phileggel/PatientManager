@@ -443,11 +443,11 @@ async getFundPaymentGroupEditData(groupId: string) : Promise<Result<FundPaymentG
 }
 },
 /**
- * Tauri command: Read all bank transfers with account info
+ * Tauri command: Read the direct payments received, with account info
  */
-async readAllBankTransfers() : Promise<Result<BankEntry[], BankError>> {
+async readDirectPayments() : Promise<Result<BankEntry[], BankError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("read_all_bank_transfers") };
+    return { status: "ok", data: await TAURI_INVOKE("read_direct_payments") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

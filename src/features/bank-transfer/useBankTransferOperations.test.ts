@@ -5,7 +5,7 @@ import { useBankTransferStore } from "./store";
 import { useBankTransferOperations } from "./useBankTransferOperations";
 
 vi.mock("./gateway", () => ({
-  readAllBankTransfers: vi.fn(),
+  readDirectPayments: vi.fn(),
   deleteTransferByType: vi.fn(),
   getUnsettledFundGroups: vi.fn(),
   getAllUnsettledFundGroups: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock("./gateway", () => ({
 
 import * as gateway from "./gateway";
 
-const mockRead = vi.mocked(gateway.readAllBankTransfers);
+const mockRead = vi.mocked(gateway.readDirectPayments);
 const TRANSFER_1 = makeBankEntry({ id: "t1" });
 const TRANSFER_2 = makeBankEntry({ id: "t2" });
 
@@ -33,7 +33,7 @@ describe("useBankTransferOperations", () => {
     useBankTransferStore.setState({ transfers: [], loading: false, error: null });
   });
 
-  it("calls readAllBankTransfers on mount and populates transfers", async () => {
+  it("calls readDirectPayments on mount and populates transfers", async () => {
     mockRead.mockResolvedValue({ success: true, data: [TRANSFER_1] });
     const { result } = renderHook(() => useBankTransferOperations());
     await waitFor(() => expect(result.current.transfers).toHaveLength(1));
@@ -41,7 +41,7 @@ describe("useBankTransferOperations", () => {
     expect(result.current.isLoading).toBe(false);
   });
 
-  it("sets store error when readAllBankTransfers returns failure", async () => {
+  it("sets store error when readDirectPayments returns failure", async () => {
     mockRead.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
     const { result } = renderHook(() => useBankTransferOperations());
     await waitFor(() => expect(result.current.isLoading).toBe(false));

@@ -7,7 +7,7 @@ import { useSelectFundGroupsPanel } from "./useSelectFundGroupsPanel";
 vi.mock("../gateway", () => ({
   getUnsettledFundGroups: vi.fn(),
   getAllUnsettledFundGroups: vi.fn(),
-  readAllBankTransfers: vi.fn(),
+  readDirectPayments: vi.fn(),
   deleteTransferByType: vi.fn(),
   getFundGroupsByIds: vi.fn(),
   createFundTransfer: vi.fn(),

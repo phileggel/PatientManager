@@ -6,13 +6,13 @@ use super::{BankAccount, BankAccountService, BankEntry, BankEntryService, BankEr
 
 // ============ BankEntry Tauri Commands ============
 
-/// Tauri command: Read all bank transfers with account info
+/// Tauri command: Read the direct payments received, with account info
 #[tauri::command]
 #[specta::specta]
-pub async fn read_all_bank_transfers(
+pub async fn read_direct_payments(
     service: State<'_, Arc<BankEntryService>>,
 ) -> Result<Vec<BankEntry>, BankError> {
-    service.read_all_transfers().await
+    service.read_direct_payments().await
 }
 
 // ============ BankAccount Tauri Commands ============

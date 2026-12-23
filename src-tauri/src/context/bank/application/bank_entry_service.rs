@@ -46,6 +46,13 @@ impl BankEntryService {
         })
     }
 
+    /// Read the direct payments received, the latest first.
+    pub async fn read_direct_payments(&self) -> Result<Vec<BankEntry>, BankError> {
+        let mut entries = self.read_all_transfers().await?;
+        entries.retain(BankEntry::is_direct_payment);
+        Ok(entries)
+    }
+
     /// Check and build a new transfer, writing nothing: a unit of work writes it (ADR-003).
     /// A direct payment goes on its technical account, whatever account is sent (BSM-026,
     /// BAC-056).
@@ -208,7 +215,21 @@ mod tests {
             if self.should_fail {
                 return Err(anyhow!("Mock repository error"));
             }
-            Ok(vec![])
+            let entry = |id: &str, amount, transfer_type| {
+                BankEntry::restore(
+                    id.to_string(),
+                    "2026-02-15".to_string(),
+                    amount,
+                    transfer_type,
+                    BankAccount::restore("acc-123".to_string(), "Main Account".to_string(), None),
+                )
+            };
+            Ok(vec![
+                entry("check", 60_000, BankEntryType::PatientCheck),
+                entry("wire", 124_000, BankEntryType::FundWire),
+                entry("refund", -60_000, BankEntryType::PatientCheck),
+                entry("cash", 25_000, BankEntryType::PatientCash),
+            ])
         }
     }
 
@@ -321,6 +342,18 @@ mod tests {
         let result = service.read_all_transfers().await;
 
         assert!(result.is_ok());
+    }
+
+    #[tokio::test]
+    async fn test_656_the_direct_payments_are_read_without_wires_or_refunds() {
+        let repo = Arc::new(MockBankEntryRepository { should_fail: false });
+        let account_repo = Arc::new(MockBankAccountRepository { should_fail: false });
+        let service = BankEntryService::new(repo, account_repo, Arc::new(EventBus::new()));
+
+        let payments = service.read_direct_payments().await.unwrap();
+
+        let ids: Vec<&str> = payments.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, ["check", "cash"]);
     }
 
     fn technical_account() -> BankAccount {

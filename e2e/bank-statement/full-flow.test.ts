@@ -105,7 +105,7 @@ describe("Bank statement reconciliation — full flow from a statement PDF", () 
         },
       ],
     });
-    transfersBefore = (await invokeOk<unknown[]>("read_all_bank_transfers", {})).length;
+    transfersBefore = (await invokeOk<unknown[]>("get_fund_wires", {})).length;
 
     await setE2eOverrides({ pickPdfFilePath: statementPath });
   });
@@ -186,8 +186,8 @@ describe("Bank statement reconciliation — full flow from a statement PDF", () 
 
     await browser.waitUntil(
       async () =>
-        (await invokeOk<unknown[]>("read_all_bank_transfers", {})).length === transfersBefore + 1,
-      { timeout: 15000, timeoutMsg: "validation should create exactly one bank transfer" },
+        (await invokeOk<unknown[]>("get_fund_wires", {})).length === transfersBefore + 1,
+      { timeout: 15000, timeoutMsg: "validation should create exactly one fund wire" },
     );
 
     const labels = await invokeOk<{ bank_label: string; fund_id: string | null }[]>(

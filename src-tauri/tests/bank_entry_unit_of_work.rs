@@ -744,3 +744,39 @@ async fn test_bsm_035_a_direct_edit_keeps_what_stays_selected_paid() -> anyhow::
     }
     Ok(())
 }
+
+/// #656 — the direct payments are the patients' payments received: neither a fund's wire
+/// nor a refund (REF-110), the latest first.
+#[tokio::test]
+async fn test_656_the_direct_payments_leave_out_the_wires_and_the_refunds() {
+    let pool = setup_db().await;
+    for (id, date, amount, transfer_type) in [
+        ("check", "2026-03-10", 60_000, "CHECK"),
+        ("wire", "2026-03-11", 124_000, "FUND"),
+        ("cash", "2026-03-12", 25_000, "CASH"),
+        ("refund-check", "2026-03-13", -60_000, "CHECK"),
+        ("refund-wire", "2026-03-14", -60_000, "OUTGOING_WIRE"),
+    ] {
+        sqlx::query(
+            "INSERT INTO bank_transfer (id, transfer_date, amount, transfer_type, bank_account_id) \
+             VALUES (?, ?, ?, ?, 'bank-acc')",
+        )
+        .bind(id)
+        .bind(date)
+        .bind(amount)
+        .bind(transfer_type)
+        .execute(&pool)
+        .await
+        .expect("seed the bank entry");
+    }
+    let service = BankEntryService::new(
+        Arc::new(SqliteBankEntryRepository::new(pool.clone())),
+        Arc::new(SqliteBankAccountRepository::new(pool.clone())),
+        Arc::new(EventBus::new()),
+    );
+
+    let payments = service.read_direct_payments().await.expect("read");
+
+    let ids: Vec<&str> = payments.iter().map(|p| p.id.as_str()).collect();
+    assert_eq!(ids, ["cash", "check"]);
+}

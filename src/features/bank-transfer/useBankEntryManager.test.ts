@@ -19,25 +19,18 @@ describe("useBankEntryManager (#642)", () => {
     });
     // BSM-060 — the fund page lists the wires the backend reads with their groups.
     getFundWires.mockResolvedValue({ success: true, data: [{ wire, settled_group_count: 1 }] });
+    // #656 — the direct page lists the payments the backend reads, as they come.
     useBankTransferStore.setState({
       transfers: [
         makeBankEntry({ id: "check", transfer_type: "PATIENT_CHECK", amount: 60000 }),
         makeBankEntry({ id: "cash", transfer_type: "PATIENT_CASH", amount: 25000 }),
-        makeBankEntry({
-          id: "wire",
-          transfer_type: "FUND_WIRE",
-          amount: 124050,
-          bank_account: account,
-        }),
-        makeBankEntry({ id: "refund", transfer_type: "FUND_OUTGOING_WIRE", amount: -60000 }),
-        makeBankEntry({ id: "refund-check", transfer_type: "PATIENT_CHECK", amount: -30000 }),
       ],
       loading: false,
       error: null,
     });
   });
 
-  it("lists on each page its own kind only, no refund", async () => {
+  it("lists on each page what the backend reads for it", async () => {
     const direct = renderHook(() => useBankEntryManager("direct", "")).result.current;
     const fund = renderHook(() => useBankEntryManager("fund", "")).result;
 

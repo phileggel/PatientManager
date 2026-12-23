@@ -8,7 +8,7 @@ import { useSelectProceduresPanel } from "./useSelectProceduresPanel";
 vi.mock("../gateway", () => ({
   getEligibleProceduresForDirectPayment: vi.fn(),
   getAllEligibleProceduresForDirectPayment: vi.fn(),
-  readAllBankTransfers: vi.fn(),
+  readDirectPayments: vi.fn(),
   deleteTransferByType: vi.fn(),
   getUnsettledFundGroups: vi.fn(),
   getAllUnsettledFundGroups: vi.fn(),

@@ -89,7 +89,7 @@ Returns the IDs of groups currently linked to a fund wire. Used alongside `get_f
 
 ### `get_fund_wires` — BSM-060
 
-Returns every bank entry of type `FundWire`, each with the number of fund-payment groups it settles: its links (BSM-038), whatever the groups' status; a wire that settles none carries 0. Other bank entry types are not listed. The latest `transfer_date` comes first, as `read_all_bank_transfers` (`bank-contract.md`); each wire carries its own count.
+Returns every bank entry of type `FundWire`, each with the number of fund-payment groups it settles: its links (BSM-038), whatever the groups' status; a wire that settles none carries 0. Other bank entry types are not listed. The latest `transfer_date` comes first, as `read_direct_payments` (`bank-contract.md`); each wire carries its own count.
 
 - **Args:** —
 - **Returns:** `Vec<FundWireSettlement>`
@@ -294,3 +294,4 @@ An edit answered `Unchanged` (BSM-031), or a creation or edit refused or failed 
 - 2026-11-08 — `BankEntryType`: the refund variant is `FundOutgoingWire`, as the code names it (release sweep).
 - 2026-12-19 — #744: `update_fund_transfer` and `delete_fund_transfer` cite BSM-055 (a wire of BSM-051 is edited and deleted as any); the #712 line above added BSM-051 to BSM-056; `linked_count` is `usize` and `DirectPaymentProcedureCandidate.billed_amount` an `i64`, as the code sends them. No signature change.
 - 2026-12-19 — #938: added `get_fund_groups_total` and `get_procedures_total` (BSM-072, BSM-073); the four candidate reads answer in BSM-070's and BSM-071's order.
+- 2026-12-23 — #656: `get_fund_wires` names `read_direct_payments`, which replaces `read_all_bank_transfers`; no change of its own.

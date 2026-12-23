@@ -46,9 +46,9 @@ Really deletes a bank account and its bank statement labels (BAC-041, BAS-046). 
 
 ---
 
-### `read_all_bank_transfers`
+### `read_direct_payments` — `bank-statement-manual-match` R2, R4; REF-110
 
-Returns all bank entries with their associated account info. Used to populate the transfers list view.
+Returns the direct payments received, each with its account: the entries of type `PatientCheck`, `PatientCreditCard` and `PatientCash` with a positive amount. A fund's wire is read by `get_fund_wires` (`bank-statement-manual-match-contract.md`); an overpayment refund (REF-110) is in neither. The latest `transfer_date` comes first.
 
 - **Args:** —
 - **Returns:** `Vec<BankEntry>`
@@ -108,3 +108,4 @@ enum BankEntryType {
 - 2026-11-08 — `create_bank_transfer`: a direct payment is placed on its technical account; any other entry on a technical account is refused with `BankAccountNotFound` (BAC-055A, BAC-056, #518).
 - 2026-11-21 — #644: `read_all_bank_accounts` no longer cites the vacant BAC-016, BAC-042 and BAC-073.
 - 2026-12-13 — #871, #664: removed `create_bank_transfer`, `read_bank_transfer`, `update_bank_transfer` and `delete_bank_transfer`, which nothing called; the manual match, statement validation and overpayment commands write the bank entries.
+- 2026-12-23 — #656: `read_direct_payments` replaces `read_all_bank_transfers`: the backend says which entries are direct payments.

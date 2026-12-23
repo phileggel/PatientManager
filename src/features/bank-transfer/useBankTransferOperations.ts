@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { formatBankError } from "@/features/bank-account/shared/presenter";
 import { logger } from "@/infra/logger";
-import { deleteTransferByType, readAllBankTransfers } from "./gateway";
+import { deleteTransferByType, readDirectPayments } from "./gateway";
 import { useBankTransferStore } from "./store";
 import { useBankTransferController } from "./useBankTransferController";
 
@@ -35,7 +35,7 @@ export function useBankTransferOperations() {
     let isMounted = true;
 
     const loadData = async () => {
-      const result = await readAllBankTransfers();
+      const result = await readDirectPayments();
       if (!isMounted) return;
       if (result.success && result.data) {
         useBankTransferStore.setState({ transfers: result.data, loading: false });
@@ -60,7 +60,7 @@ export function useBankTransferOperations() {
 
     const handleUpdate = async () => {
       logger.info("banktransfer_updated event received");
-      const result = await readAllBankTransfers();
+      const result = await readDirectPayments();
       if (!isMounted) return;
       if (result.success && result.data) {
         useBankTransferStore.setState({ transfers: result.data, error: null });
