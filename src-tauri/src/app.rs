@@ -279,7 +279,6 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
         fund_service.clone(),
         context_procedure_service.clone(),
         procedure_type_service.clone(),
-        procedure_orchestration_service.clone(),
         BlockedMonthReader {
             procedures: context_procedure_service.clone(),
             patients: patient_service.clone(),
