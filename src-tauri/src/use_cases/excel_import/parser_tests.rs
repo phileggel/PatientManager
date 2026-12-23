@@ -207,8 +207,7 @@ fn parse_row_full(
         skipped_rows: vec![],
         missing_sheets: vec![],
     };
-    let procedure =
-        ExcelParserService::procedure_from_row(row, &idx, "Jan", 4, &lookups, &mut issues);
+    let procedure = procedure_from_row(row, &idx, "Jan", 4, &lookups, &mut issues);
     (procedure, issues.skipped_rows)
 }
 
@@ -520,37 +519,37 @@ fn col_idx_column_matching_is_case_insensitive_for_required_columns() {
     assert!(ColIdx::from_header_row(&header).is_some());
 }
 
-// --- ExcelParserService::is_excel_error ---
+// --- is_excel_error ---
 
 #[test]
 fn is_excel_error_detects_div_zero() {
-    assert!(ExcelParserService::is_excel_error("#DIV/0!"));
+    assert!(is_excel_error("#DIV/0!"));
 }
 
 #[test]
 fn is_excel_error_detects_n_a() {
-    assert!(ExcelParserService::is_excel_error("#N/A"));
+    assert!(is_excel_error("#N/A"));
 }
 
 #[test]
 fn is_excel_error_detects_ref_error() {
-    assert!(ExcelParserService::is_excel_error("#REF!"));
+    assert!(is_excel_error("#REF!"));
 }
 
 #[test]
 fn is_excel_error_rejects_normal_cell_value() {
-    assert!(!ExcelParserService::is_excel_error("CPAM"));
+    assert!(!is_excel_error("CPAM"));
 }
 
 #[test]
 fn is_excel_error_rejects_hash_without_bang_and_not_na() {
     // Starts with # but neither ends with ! nor equals "#N/A"
-    assert!(!ExcelParserService::is_excel_error("#UNKNOWN"));
+    assert!(!is_excel_error("#UNKNOWN"));
 }
 
 #[test]
 fn is_excel_error_trims_surrounding_whitespace() {
-    assert!(ExcelParserService::is_excel_error("  #DIV/0!  "));
+    assert!(is_excel_error("  #DIV/0!  "));
 }
 
 // --- ExcelParserService::parse_excel (integration: file system) ---
