@@ -24,7 +24,7 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     case "$path" in
         *.md|docs/*|screenshots/*) docs=1 ;;
         src-tauri/*) backend=1 ;;
-        # Committed under src/, but the Rust types write it: check.py --backend compares it.
+        # Committed under src/, but the Rust types write it: a test of specta_builder.rs compares it.
         src/bindings.ts) frontend=1; backend=1 ;;
         src/*|e2e/*|public/*|package.json|package-lock.json|index.html|biome.json|\
         tsconfig*.json|vite.config.*|vitest.config.*|wdio.conf.*)
