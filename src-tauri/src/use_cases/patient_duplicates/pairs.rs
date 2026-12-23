@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, HashSet};
 use chrono::NaiveDate;
 use serde::Serialize;
 use specta::Type;
-use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
+
+use crate::shared::domain::folded_text::fold;
 
 /// PDU-012 — what the list shows of one patient of a pair.
 #[derive(Debug, Clone, PartialEq, Serialize, Type)]
@@ -32,11 +33,7 @@ pub struct DuplicatePair {
 /// PDU-010 — the form two names are compared in: surrounding spaces, case and
 /// accents ignored.
 pub(super) fn fold_name(name: &str) -> String {
-    name.trim()
-        .nfd()
-        .filter(|c| !is_combining_mark(*c))
-        .collect::<String>()
-        .to_lowercase()
+    fold(name.trim())
 }
 
 /// A pair has no direction: the smaller identifier first.

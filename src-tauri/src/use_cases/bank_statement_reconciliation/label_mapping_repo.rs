@@ -4,6 +4,8 @@ use specta::Type;
 use sqlx::SqlitePool;
 use uuid::Uuid;
 
+use crate::shared::domain::folded_text::fold;
+
 /// A mapping between a bank label (as seen on statements) and a fund
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct BankFundLabelMapping {
@@ -23,7 +25,8 @@ pub trait BankFundLabelMappingRepository: Send + Sync {
         bank_account_id: &str,
     ) -> anyhow::Result<Vec<BankFundLabelMapping>>;
 
-    /// BAS-041 — every mapping, all accounts, ordered by account then label.
+    /// BAS-041, BAS-041A — every mapping, all accounts, ordered by account name then
+    /// label, case and accents ignored.
     async fn find_all_mappings(&self) -> anyhow::Result<Vec<BankFundLabelMapping>>;
 
     /// BAS-042 — set a mapping's fund (`None` = rejected, BAS-030).
@@ -88,19 +91,28 @@ impl BankFundLabelMappingRepository for SqliteBankFundLabelMappingRepository {
     }
 
     async fn find_all_mappings(&self) -> anyhow::Result<Vec<BankFundLabelMapping>> {
-        let rows = sqlx::query!(
+        let mut rows = sqlx::query!(
             r#"
-            SELECT id, bank_account_id, bank_label, fund_id
-            FROM bank_fund_label_mapping
+            SELECT m.id, m.bank_account_id, m.bank_label, m.fund_id, a.name AS account_name
+            FROM bank_fund_label_mapping m
+            JOIN bank_account a ON a.id = m.bank_account_id
             -- BAS-041D: a label whose fund is gone is left out of the list
-            WHERE fund_id IS NULL OR EXISTS (SELECT 1 FROM fund WHERE fund.id = fund_id)
-            ORDER BY bank_account_id, bank_label
+            WHERE m.fund_id IS NULL OR EXISTS (SELECT 1 FROM fund WHERE fund.id = m.fund_id)
             "#,
         )
         .fetch_all(&self.pool)
         .await
         .context("Failed to fetch all label mappings")?;
 
+        // The id decides between two accounts of one name, so that their labels never mix.
+        rows.sort_by_cached_key(|r| {
+            (
+                fold(&r.account_name),
+                r.bank_account_id.clone(),
+                fold(&r.bank_label),
+                r.bank_label.clone(),
+            )
+        });
         Ok(rows
             .into_iter()
             .map(|r| BankFundLabelMapping {
@@ -266,6 +278,55 @@ mod tests {
         .await
         .expect("Failed to create test fund");
         id
+    }
+
+    #[tokio::test]
+    async fn bas_041a_the_list_is_ordered_by_account_name_then_label() {
+        let (repo, pool) = setup_test_repo().await;
+        // The ids are in the reverse order of the names.
+        for (id, name) in [
+            ("a", "Zen"),
+            ("b", "épargne"),
+            ("c", "Divers"),
+            ("d", "Epargne"),
+        ] {
+            sqlx::query("INSERT INTO bank_account (id, name) VALUES (?, ?)")
+                .bind(id)
+                .bind(name)
+                .execute(&pool)
+                .await
+                .expect("seed");
+        }
+        for (account, label) in [
+            ("a", "CHQ"),
+            ("b", "VIR"),
+            ("b", "élan"),
+            ("b", "DIVERS"),
+            ("b", "Vir"),
+            ("c", "VIR"),
+            ("d", "ELAN"),
+        ] {
+            sqlx::query("INSERT INTO bank_fund_label_mapping (id, bank_account_id, bank_label) VALUES (?, ?, ?)")
+                .bind(format!("{account}-{label}"))
+                .bind(account)
+                .bind(label)
+                .execute(&pool)
+                .await
+                .expect("seed");
+        }
+
+        let listed: Vec<String> = repo
+            .find_all_mappings()
+            .await
+            .expect("the list")
+            .into_iter()
+            .map(|m| m.id)
+            .collect();
+
+        assert_eq!(
+            listed,
+            ["c-VIR", "b-DIVERS", "b-élan", "b-VIR", "b-Vir", "d-ELAN", "a-CHQ"]
+        );
     }
 
     /// BAS-041D — a label whose fund is gone is left out of both reads, so the next

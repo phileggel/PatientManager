@@ -1,7 +1,7 @@
 # Contract — Bank Statement Auto-Match
 
 > Domain: bank-statement-auto-match
-> Last updated by: `bank-statement-auto-match` spec (#741) and `overpayment` spec, REF-258 (#600), 2026-12-13; its errors list (#995), 2026-12-23
+> Last updated by: `bank-statement-auto-match` spec (#741) and `overpayment` spec, REF-258 (#600), 2026-12-13; its errors list (#995) and the order of the saved labels (#683), 2026-12-23
 
 > Wire errors are the composite `BankStatementReconciliationError` (untagged union of `BankError`, `FundError`, and the use-case `BankStatementReconciliationTask`). Each variant serializes as `{ "code": "<Variant>", ... }`; the rows below list the codes reachable per command. `DatabaseError` is the shared infra catch-all and may surface on any command that touches a repository.
 
@@ -107,7 +107,7 @@ Commits the reconciliation. An unknown account — a deleted one, or a technical
 
 ### `list_bank_label_mappings` — BAS-041, BAS-041A, BAS-041D
 
-Every saved label → fund mapping of every bank account, ordered by account name, then label (BAS-041A; today by account id, the frontend sorting by name — #683); a mapping whose fund is gone is left out (BAS-041D). Read-only; feeds the management screen's « Libellés bancaires » section.
+Every saved label → fund mapping of every bank account, ordered by account name, then label (BAS-041A), case and accents ignored; a mapping whose fund is gone is left out (BAS-041D). Read-only; feeds the management screen's « Libellés bancaires » section.
 
 - **Args:** none
 - **Returns:** `Vec<BankFundLabelMapping>`
@@ -341,3 +341,4 @@ struct BankStatementProcedureCandidate {
 - 2026-11-28 — #741: `compute_bank_statement_reconciliation`: a line the re-attempt matches drops a lone acknowledgment (BAS-066D); no signature change.
 - 2026-12-13 — #600, REF-258: a linked refund's procedure takes the wire's fields and keeps its status.
 - 2026-12-23 — #995: `validate_bank_statement_reconciliation` lists `InvalidConfirmedMatchDate`, which it already returned. No signature or type change.
+- 2026-12-23 — #683: `list_bank_label_mappings` answers in BAS-041A's order, by account name instead of account id; no signature change.

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT id, bank_account_id, bank_label, fund_id\n            FROM bank_fund_label_mapping\n            -- BAS-041D: a label whose fund is gone is left out of the list\n            WHERE fund_id IS NULL OR EXISTS (SELECT 1 FROM fund WHERE fund.id = fund_id)\n            ORDER BY bank_account_id, bank_label\n            ",
+  "query": "\n            SELECT m.id, m.bank_account_id, m.bank_label, m.fund_id, a.name AS account_name\n            FROM bank_fund_label_mapping m\n            JOIN bank_account a ON a.id = m.bank_account_id\n            -- BAS-041D: a label whose fund is gone is left out of the list\n            WHERE m.fund_id IS NULL OR EXISTS (SELECT 1 FROM fund WHERE fund.id = m.fund_id)\n            ",
   "describe": {
     "columns": [
       {
@@ -46,6 +46,17 @@
             "name": "fund_id"
           }
         }
+      },
+      {
+        "name": "account_name",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bank_account",
+            "name": "name"
+          }
+        }
       }
     ],
     "parameters": {
@@ -55,8 +66,9 @@
       false,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "ad9160a60e6152fbba7cbb06f8db4ed628dded7899f9eb272ea43968587a1355"
+  "hash": "4fc27ed8b3ae715dd2cf1b23010e0a0c43bf7c0474a61272321c42cc7996c9df"
 }

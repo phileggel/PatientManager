@@ -77,8 +77,8 @@ function columnValue(row: BankStatementLabelRow, key: SortKey, texts: Assignment
 }
 
 /**
- * BAS-041A / BAS-041B — keep the rows whose account, label or fund contains the
- * search text, then sort by the chosen column, or by account then label.
+ * Keep the rows whose account, label or fund contains the search text,
+ * sorted by the chosen column; with none, in the order the backend gave (BAS-041A).
  */
 export function filterAndSortRows(
   rows: BankStatementLabelRow[],
@@ -95,10 +95,8 @@ export function filterAndSortRows(
       )
     : rows;
   const compare = (a: string, b: string) => fold(a).localeCompare(fold(b));
+  if (!sort) return kept;
   return kept.toSorted((a, b) => {
-    if (!sort) {
-      return compare(a.accountName, b.accountName) || compare(a.label, b.label);
-    }
     const order = compare(columnValue(a, sort.key, texts), columnValue(b, sort.key, texts));
     return sort.direction === "asc" ? order : -order;
   });
