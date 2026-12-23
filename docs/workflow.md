@@ -4,7 +4,7 @@ The rules of how work moves are the method (`method.md` of the `flow` plugin: ow
 issues, the Project, the backlog, budget and stop rules, the batch end, the audit) and the
 loop (`loop.md` of the `app` plugin: one task to `main`, the gates before the code, reviewers, gold,
 pull request size). `CLAUDE.md` § Commands says where they are. This document holds only
-what is this project's; where it and they disagree on what they state, they are the rule.
+what is this project's; where it and they disagree on what they state, they are the rule. The plugins' newest version is read from the remote tags (`git ls-remote --tags https://github.com/phileggel/daneel.git`), never from the plugin cache.
 
 ## Issues and the Project
 
@@ -87,7 +87,7 @@ a script that only CI runs does not); a recipe that runs no script depends on
 
 A command whose text names the installed application's identifier is refused by the deny
 list, even a `grep`: search for it with the search tool, and read paths and log formats from
-the source.
+the source. A setting the agent may not change (`.claude/settings.json`, the ruleset of `main`, the plugin marketplace) goes to the owner as one script to run, which says what it changes and reads the result back.
 
 ## Infra review
 
