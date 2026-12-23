@@ -9,15 +9,9 @@ interface MonthCategoryTableProps {
   /** None for a year with no procedure and no payment: every month shows empty. */
   table: MonthlyTable | undefined;
   columns: CategoryColumn[];
-  annualProcedureCount: number;
 }
 
-export function MonthCategoryTable({
-  title,
-  table,
-  columns,
-  annualProcedureCount,
-}: MonthCategoryTableProps) {
+export function MonthCategoryTable({ title, table, columns }: MonthCategoryTableProps) {
   const { t, i18n } = useTranslation("dashboard");
   const { formatCurrency } = useFormatters();
 
@@ -29,15 +23,8 @@ export function MonthCategoryTable({
     [i18n.language],
   );
 
-  const amountOf = (month: number, index: number) => table?.months[month]?.amounts[index] ?? 0;
-  const rowTotals = months.map((_, month) =>
-    columns.reduce((sum, { index }) => sum + amountOf(month, index), 0),
-  );
-  const colTotals = columns.map(({ index }) =>
-    months.reduce((sum, _, month) => sum + amountOf(month, index), 0),
-  );
-
-  const grandTotal = rowTotals.reduce((sum, val) => sum + val, 0);
+  // DSH-014 — a refund can take a month or a category below zero: it is written.
+  const amountText = (amount: number) => (amount === 0 ? "—" : formatCurrency(amount));
 
   return (
     <div className="rounded-xl bg-m3-surface-container-lowest overflow-hidden shadow-elevation-1">
@@ -85,18 +72,18 @@ export function MonthCategoryTable({
                     {monthData?.procedure_count ?? 0}
                   </td>
                   {columns.map(({ index }) => {
-                    const value = amountOf(idx, index);
+                    const value = monthData?.amounts[index] ?? 0;
                     return (
                       <td
                         key={index}
                         className="px-2 py-1 text-right text-m3-on-surface-variant whitespace-nowrap text-xs"
                       >
-                        {value > 0 ? formatCurrency(value) : "—"}
+                        {amountText(value)}
                       </td>
                     );
                   })}
                   <td className="px-2 py-1 text-right font-semibold text-m3-on-surface whitespace-nowrap text-xs">
-                    {(rowTotals[idx] ?? 0) > 0 ? formatCurrency(rowTotals[idx] ?? 0) : "—"}
+                    {amountText(monthData?.total ?? 0)}
                   </td>
                 </tr>
               );
@@ -111,18 +98,18 @@ export function MonthCategoryTable({
                 {table?.patient_count ?? 0}
               </td>
               <td className="px-2 py-1 text-right font-semibold text-m3-on-surface whitespace-nowrap text-xs">
-                {annualProcedureCount}
+                {table?.procedure_count ?? 0}
               </td>
-              {columns.map(({ index }, idx) => (
+              {columns.map(({ index }) => (
                 <td
                   key={index}
                   className="px-2 py-1 text-right font-semibold text-m3-on-surface whitespace-nowrap text-xs"
                 >
-                  {(colTotals[idx] ?? 0) > 0 ? formatCurrency(colTotals[idx] ?? 0) : "—"}
+                  {amountText(table?.amounts[index] ?? 0)}
                 </td>
               ))}
               <td className="px-2 py-1 text-right font-bold text-m3-primary whitespace-nowrap text-xs">
-                {formatCurrency(grandTotal)}
+                {formatCurrency(table?.total ?? 0)}
               </td>
             </tr>
           </tfoot>

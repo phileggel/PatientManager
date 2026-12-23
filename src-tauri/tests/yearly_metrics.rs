@@ -63,7 +63,9 @@ async fn test_426_a_stored_procedure_counts_in_the_month_and_category_it_was_bil
         .iter()
         .position(|c| c.as_deref() == Some("Care"))
         .expect("the category is a column");
-    let february = &metrics.years[0].procedures.months[1];
+    let procedures = &metrics.years[0].procedures;
+    assert_eq!(procedures.procedure_count, 1);
+    let february = &procedures.months[1];
     assert_eq!((metrics.years[0].year, february.procedure_count), (2026, 1));
     assert_eq!(february.amounts[care], 25_000);
 }

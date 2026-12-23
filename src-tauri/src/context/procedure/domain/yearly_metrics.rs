@@ -16,6 +16,8 @@ pub struct MonthMetrics {
     pub procedure_count: u32,
     /// One amount per category, in the order of `YearlyMetrics::categories`.
     pub amounts: Vec<i64>,
+    /// The sum of its amounts.
+    pub total: i64,
 }
 
 /// A year's twelve months, January first.
@@ -23,6 +25,12 @@ pub struct MonthMetrics {
 pub struct MonthlyTable {
     /// Distinct patients over the whole year.
     pub patient_count: u32,
+    /// The sum of its months'.
+    pub procedure_count: u32,
+    /// Per category, the sum of its months' amounts.
+    pub amounts: Vec<i64>,
+    /// The sum of its months' totals.
+    pub total: i64,
     pub months: Vec<MonthMetrics>,
 }
 
@@ -30,8 +38,6 @@ pub struct MonthlyTable {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct YearMetrics {
     pub year: i32,
-    /// The procedures dated in the year.
-    pub procedure_count: u32,
     /// By procedure date, with the billed amounts.
     pub procedures: MonthlyTable,
     /// By confirmed payment date, with the paid amounts.
@@ -55,6 +61,13 @@ struct Entry<'a> {
     amount: i64,
 }
 
+impl Entry<'_> {
+    /// DSH-014 — a refund lowers the amount of its month; neither it nor its patient counts.
+    fn counts(&self) -> bool {
+        self.amount >= 0
+    }
+}
+
 fn count(entries: usize) -> u32 {
     u32::try_from(entries).unwrap_or(u32::MAX)
 }
@@ -75,15 +88,22 @@ impl MonthlyTable {
                         *amount += entry.amount;
                     }
                 }
+                let counted = || of_month().filter(|e| e.counts());
                 MonthMetrics {
-                    patient_count: patient_count(of_month()),
-                    procedure_count: count(of_month().count()),
+                    patient_count: patient_count(counted()),
+                    procedure_count: count(counted().count()),
+                    total: amounts.iter().sum(),
                     amounts,
                 }
             })
-            .collect();
+            .collect::<Vec<_>>();
         Self {
-            patient_count: patient_count(of_year()),
+            patient_count: patient_count(of_year().filter(|e| e.counts())),
+            procedure_count: months.iter().map(|m| m.procedure_count).sum(),
+            amounts: (0..category_count)
+                .map(|c| months.iter().filter_map(|m| m.amounts.get(c)).sum())
+                .collect(),
+            total: months.iter().map(|m| m.total).sum(),
             months,
         }
     }
@@ -141,7 +161,6 @@ impl YearlyMetrics {
                 .rev()
                 .map(|year| YearMetrics {
                     year,
-                    procedure_count: count(billed.iter().filter(|e| e.date.year() == year).count()),
                     procedures: MonthlyTable::of(&billed, year, categories.len()),
                     payments: MonthlyTable::of(&paid, year, categories.len()),
                 })

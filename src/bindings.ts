@@ -2316,7 +2316,11 @@ patient_count: number; procedure_count: number;
 /**
  * One amount per category, in the order of `YearlyMetrics::categories`.
  */
-amounts: number[] }
+amounts: number[]; 
+/**
+ * The sum of its amounts.
+ */
+total: number }
 /**
  * A year's twelve months, January first.
  */
@@ -2324,7 +2328,19 @@ export type MonthlyTable = {
 /**
  * Distinct patients over the whole year.
  */
-patient_count: number; months: MonthMetrics[] }
+patient_count: number; 
+/**
+ * The sum of its months'.
+ */
+procedure_count: number; 
+/**
+ * Per category, the sum of its months' amounts.
+ */
+amounts: number[]; 
+/**
+ * The sum of its months' totals.
+ */
+total: number; months: MonthMetrics[] }
 /**
  * A normalized PDF procedure line — the ONE domain object for reconciliation.
  * 
@@ -3339,10 +3355,6 @@ export type UnreconciledSection =
  * A year with a procedure or a payment.
  */
 export type YearMetrics = { year: number; 
-/**
- * The procedures dated in the year.
- */
-procedure_count: number; 
 /**
  * By procedure date, with the billed amounts.
  */
