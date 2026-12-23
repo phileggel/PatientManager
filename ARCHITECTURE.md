@@ -28,7 +28,7 @@ Primary locale **fr-FR**; secondary **en-GB**. PDF parsing is French-format-spec
 - **Tauri 2** desktop app — Rust backend + React 19 + TypeScript frontend, single executable.
 - **SQLite** via `sqlx` (compile-time query verification). No other database.
 - **IPC via Specta** — `src/bindings.ts` is **auto-generated**, never edit. Run `just generate-types` after Tauri-command changes.
-- **FE state**: Zustand (`src/lib/appStore.ts`).
+- **FE state**: Zustand (`src/infra/cache/store.ts`).
 - **i18n**: `react-i18next`, locales under `src/i18n/locales/{fr,en}/`.
 
 ---
@@ -109,7 +109,6 @@ The non-obvious facts that constrain future work — things you'd never guess fr
   `None → Created → {Reconciled, PartiallyReconciled, DirectlyPaid} → {FundPaid, PartiallyFundPaid}`,
   plus refund branches `Overpaid` / `OverpaymentRefund` (REF-160 / REF-090) and import variants `ImportDirectlyPaid` / `ImportFundPaid`.
   A procedure with a "blocking status" (reconciled or paid) **cannot be deleted** without first un-reconciling (R5, REF-220, REF-230).
-- **`Procedure.billed_amount: Option<i64>`** is optional. When `None`, the procedure conceptually inherits its `ProcedureType.default_amount`. The auto-match algorithm filters `None`-billed procedures out, so this rarely surfaces — but two inline TODOs at `use_cases/fund_payment_reconciliation/orchestrator.rs:328,498` flag that `paid_amount` may be left `None` on edge-path reconciliation.
 - **Patient name dedup is Unicode-aware** (since 2026-05-18 fix `1a4a4d6`): comparison happens in Rust via `str::to_lowercase()`, not SQLite `LOWER()` which is ASCII-only. EXI-080 symmetry holds across accented characters.
 - **Reserved sentinel `procedure_type.id = "import-pdf"`** (displayed as "Import" in the UI). Hidden from the type-management UI, protected against add/update/delete. Used when the fund-PDF reconciliation flow has to create a procedure for an unmatched line, and for an Excel procedure mapped to the default type `imported-from-excel` (EXI-131).
 - **Technical accounts**: `cash-account-default`, `check-account-default`, `card-account-default` — the accounts a patient's direct payment of each type is recorded on, never listed or chosen (`BankAccountType`, BAC-050A to BAC-056, BSM-026).

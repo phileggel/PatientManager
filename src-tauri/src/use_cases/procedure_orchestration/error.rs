@@ -55,8 +55,7 @@ pub enum ProcedureOrchestrationTask {
 /// sub-enum. Both carry their own `#[serde(tag = "code")]`, so the untagged
 /// composite flattens to a single `{ "code": "...", ... }` payload on the wire.
 ///
-/// Both arms emit `{ "code": "DatabaseError" }`; collision intentional — see
-/// `docs/techdebt.md`.
+/// Both arms emit `{ "code": "DatabaseError" }`; collision intentional.
 #[derive(Debug, Error, Serialize, Type)]
 #[serde(untagged)]
 pub enum ProcedureOrchestrationError {
