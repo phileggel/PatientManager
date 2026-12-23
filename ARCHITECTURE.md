@@ -143,7 +143,7 @@ Recorded in [`docs/adr/`](docs/adr/). Each ADR ratifies a non-obvious design cho
 - [ADR-002](docs/adr/002-overpayment-cascade-no-transaction.md) — Overpayment cascade — no DB transaction. Superseded by ADR-003.
 - [ADR-003](docs/adr/003-unit-of-work.md) — Unit of Work — explicit pattern across multi-context writes.
 - [ADR-004](docs/adr/004-e2e-rtl-test-boundary-combobox.md) — E2E / RTL test boundary for HeadlessUI `ComboboxField`. Retired: `docs/test-rules.md` (screen tests) and `docs/e2e-rules.md` E14 hold its rules.
-- [ADR-005](docs/adr/005-combobox-feasibility-investigation.md) — Combobox feasibility — investigation result.
+- [ADR-005](docs/adr/005-combobox-feasibility-investigation.md) — Combobox feasibility — investigation result. Retired: `docs/e2e-rules.md` E14 and the common rule TE-14 hold its rules.
 - [ADR-006](docs/adr/006-frontend-resolves-pdf-translations.md) — Frontend resolves PDF translations (backend places strings, never i18n).
 - [ADR-007](docs/adr/007-e2e-native-dialog-override.md) — E2E native-dialog override. Retired: `docs/e2e-rules.md` E12 holds its rules.
 - [ADR-008](docs/adr/008-native-dialog-modal-system.md) — Native `<dialog>` top layer for the modal system.
