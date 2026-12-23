@@ -1,11 +1,11 @@
 use anyhow::{anyhow, Context};
 use sqlx::SqlitePool;
-use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 use super::{
     Fund, FundPaymentGroup, FundPaymentGroupStatus, FundPaymentLine, FundPaymentRepository,
     GroupOrigin,
 };
+use crate::shared::domain::folded_text::fold;
 use crate::shared::logger::BACKEND;
 
 /// Internal row type for affiliated fund database mapping
@@ -35,15 +35,6 @@ pub trait FundRepository: Send + Sync {
     async fn read_fund(&self, id: &str) -> anyhow::Result<Option<Fund>>;
     async fn update_fund(&self, fund: Fund) -> anyhow::Result<Fund>;
     async fn find_fund_by_identifier(&self, identifier: &str) -> anyhow::Result<Option<Fund>>;
-}
-
-/// Alphabetical order a user expects: case and accents ignored ("Élan" sits with the E's).
-/// SQLite's NOCASE folds ASCII only, so the sort happens here.
-fn name_sort_key(name: &str) -> String {
-    name.nfd()
-        .filter(|c| !is_combining_mark(*c))
-        .collect::<String>()
-        .to_lowercase()
 }
 
 pub struct SqliteFundRepository {
@@ -143,7 +134,7 @@ impl FundRepository for SqliteFundRepository {
         .await?;
 
         let mut funds: Vec<Fund> = rows.into_iter().map(Fund::from).collect();
-        funds.sort_by_cached_key(|f| (name_sort_key(&f.name), f.fund_identifier.clone()));
+        funds.sort_by_cached_key(|f| (fold(&f.name), f.fund_identifier.clone()));
         Ok(funds)
     }
 

@@ -55,8 +55,8 @@ describe("filterAndSortRows", () => {
     funds,
   );
 
-  it("test_bas_041a_default_order_is_account_then_label", () => {
-    expect(filterAndSortRows(rows, "", null, TEXTS).map((r) => r.id)).toEqual(["m3", "m2", "m1"]);
+  it("bas_041a_with_no_chosen_column_the_backend_order_stays", () => {
+    expect(filterAndSortRows(rows, "", null, TEXTS).map((r) => r.id)).toEqual(["m1", "m2", "m3"]);
   });
 
   it("test_bas_041a_a_column_sorts_both_ways", () => {
@@ -66,7 +66,7 @@ describe("filterAndSortRows", () => {
     expect(desc.map((r) => r.id)).toEqual(["m3", "m1", "m2"]);
   });
 
-  it("test_bas_041b_search_matches_account_label_or_fund_ignoring_case_and_accents", () => {
+  it("search_matches_account_label_or_fund_ignoring_case_and_accents", () => {
     expect(filterAndSortRows(rows, "elan sante", null, TEXTS).map((r) => r.id)).toEqual(["m1"]);
     expect(filterAndSortRows(rows, "PRO", null, TEXTS).map((r) => r.id)).toEqual(["m1"]);
     expect(filterAndSortRows(rows, "ignore", null, TEXTS).map((r) => r.id)).toEqual(["m3"]);
