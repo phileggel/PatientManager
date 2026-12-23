@@ -129,13 +129,11 @@ impl ProcedureOrchestrationService {
         self.ensure_fund_exists(req.fund_id.as_deref()).await?;
 
         // Map payment method string to enum
-        let mapped_payment_method = Self::determine_payment_method(
-            req.payment_method.as_deref(),
-            req.confirmed_payment_date,
-        );
+        let mapped_payment_method =
+            PaymentMethod::from_payment(req.payment_method.as_deref(), req.confirmed_payment_date);
 
         // Determine initial status based on payment info
-        let status = Self::determine_procedure_status(
+        let status = ProcedureStatus::from_payment(
             req.billed_amount,
             req.paid_amount,
             req.confirmed_payment_date,
@@ -471,13 +469,13 @@ impl ProcedureOrchestrationService {
 
         for candidate in candidates {
             // Map payment method string to enum based on confirmed_payment_date
-            let payment_method = Self::determine_payment_method(
+            let payment_method = PaymentMethod::from_payment(
                 candidate.payment_method.as_deref(),
                 candidate.confirmed_payment_date,
             );
 
             // Determine status based on payment completeness
-            let status = Self::determine_procedure_status(
+            let status = ProcedureStatus::from_payment(
                 candidate.billed_amount,
                 candidate.paid_amount,
                 candidate.confirmed_payment_date,
@@ -572,67 +570,6 @@ impl ProcedureOrchestrationService {
             .context_procedure_service
             .find_unpaid_by_fund(fund_id)
             .await?)
-    }
-
-    /// Determine procedure status based on payment completeness and metadata.
-    ///
-    /// Import-specific statuses (non-blocking re-import):
-    /// - ImportDirectlyPaid: payment confirmed (date + amount) AND (method is ES/CH OR no fund)
-    /// - ImportFundPaid: payment confirmed AND method is not ES/CH AND fund is present
-    fn determine_procedure_status(
-        billed_amount: i64,
-        paid_amount: Option<i64>,
-        confirmed_payment_date: Option<chrono::NaiveDate>,
-        payment_method: Option<&str>,
-        fund_id: Option<&str>,
-    ) -> ProcedureStatus {
-        let is_paid = (confirmed_payment_date.is_some() && paid_amount.unwrap_or(0) > 0)
-            || Self::is_fully_paid(billed_amount, paid_amount);
-
-        if !is_paid {
-            // NEVER return None here, Created is the minimum state for a valid procedure
-            return ProcedureStatus::Created;
-        }
-
-        let is_direct_method = matches!(payment_method, Some("ES") | Some("CH"));
-        if is_direct_method || fund_id.is_none() {
-            ProcedureStatus::ImportDirectlyPaid
-        } else {
-            ProcedureStatus::ImportFundPaid
-        }
-    }
-
-    /// Check if a procedure is fully paid (amount >= required).
-    /// A required amount of `0` is treated as "no amount expected" and never
-    /// triggers the paid classification — pairing it with `paid_amount = Some(0)`
-    /// would otherwise misclassify a procedure with no billed value as paid.
-    fn is_fully_paid(required: i64, paid: Option<i64>) -> bool {
-        required > 0 && paid.is_some_and(|p| p >= required)
-    }
-
-    /// Determine payment method from Excel import data
-    ///
-    /// Rules:
-    /// - If confirmed_payment_date is empty → None (no payment info)
-    /// - If confirmed_payment_date exists:
-    ///   - If payment_method is "ES" → Cash
-    ///   - If payment_method is "CH" → Check
-    ///   - Otherwise → BankEntry (inferred from presence of date)
-    fn determine_payment_method(
-        payment_method: Option<&str>,
-        confirmed_payment_date: Option<chrono::NaiveDate>,
-    ) -> PaymentMethod {
-        // If no confirmed payment date, payment method is None
-        if confirmed_payment_date.is_none() {
-            return PaymentMethod::None;
-        }
-
-        // If confirmed payment date exists, map the explicit payment method
-        match payment_method {
-            Some("ES") => PaymentMethod::Cash,
-            Some("CH") => PaymentMethod::Check,
-            _ => PaymentMethod::BankTransfer, // Infer from date
-        }
     }
 }
 
@@ -1594,157 +1531,6 @@ mod tests {
             "latest_fund must be cleared when newest procedure has no fund"
         );
         assert_eq!(updated.latest_procedure_amount, Some(100000));
-    }
-
-    // --- determine_payment_method ---
-
-    #[test]
-    fn determine_payment_method_no_date_returns_none() {
-        assert_eq!(
-            ProcedureOrchestrationService::determine_payment_method(Some("ES"), None),
-            PaymentMethod::None
-        );
-    }
-
-    #[test]
-    fn determine_payment_method_es_returns_cash() {
-        assert_eq!(
-            ProcedureOrchestrationService::determine_payment_method(
-                Some("ES"),
-                Some(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap())
-            ),
-            PaymentMethod::Cash
-        );
-    }
-
-    #[test]
-    fn determine_payment_method_ch_returns_check() {
-        assert_eq!(
-            ProcedureOrchestrationService::determine_payment_method(
-                Some("CH"),
-                Some(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap())
-            ),
-            PaymentMethod::Check
-        );
-    }
-
-    #[test]
-    fn determine_payment_method_other_infers_bank_transfer() {
-        assert_eq!(
-            ProcedureOrchestrationService::determine_payment_method(
-                Some("VIR"),
-                Some(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap())
-            ),
-            PaymentMethod::BankTransfer
-        );
-    }
-
-    // --- determine_procedure_status ---
-
-    #[test]
-    fn determine_procedure_status_no_payment_returns_created() {
-        assert_eq!(
-            ProcedureOrchestrationService::determine_procedure_status(
-                100_000, None, None, None, None
-            ),
-            ProcedureStatus::Created
-        );
-    }
-
-    #[test]
-    fn determine_procedure_status_paid_es_no_fund_returns_import_directly_paid() {
-        assert_eq!(
-            ProcedureOrchestrationService::determine_procedure_status(
-                100_000,
-                Some(100_000),
-                Some(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()),
-                Some("ES"),
-                Some("fund-1")
-            ),
-            ProcedureStatus::ImportDirectlyPaid
-        );
-    }
-
-    #[test]
-    fn determine_procedure_status_paid_no_fund_returns_import_directly_paid() {
-        assert_eq!(
-            ProcedureOrchestrationService::determine_procedure_status(
-                100_000,
-                Some(100_000),
-                Some(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()),
-                Some("VIR"),
-                None
-            ),
-            ProcedureStatus::ImportDirectlyPaid
-        );
-    }
-
-    #[test]
-    fn determine_procedure_status_paid_with_fund_returns_import_fund_paid() {
-        assert_eq!(
-            ProcedureOrchestrationService::determine_procedure_status(
-                100_000,
-                Some(100_000),
-                Some(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()),
-                Some("VIR"),
-                Some("fund-1")
-            ),
-            ProcedureStatus::ImportFundPaid
-        );
-    }
-
-    #[test]
-    fn determine_procedure_status_date_present_zero_paid_returns_created() {
-        assert_eq!(
-            ProcedureOrchestrationService::determine_procedure_status(
-                100_000,
-                Some(0),
-                Some(chrono::NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()),
-                Some("VIR"),
-                Some("fund-1")
-            ),
-            ProcedureStatus::Created
-        );
-    }
-
-    // --- is_fully_paid ---
-
-    #[test]
-    fn is_fully_paid_true_when_paid_equals_required() {
-        assert!(ProcedureOrchestrationService::is_fully_paid(
-            100_000,
-            Some(100_000)
-        ));
-    }
-
-    #[test]
-    fn is_fully_paid_true_when_paid_exceeds_required() {
-        assert!(ProcedureOrchestrationService::is_fully_paid(
-            100_000,
-            Some(110_000)
-        ));
-    }
-
-    #[test]
-    fn is_fully_paid_false_when_paid_less_than_required() {
-        assert!(!ProcedureOrchestrationService::is_fully_paid(
-            100_000,
-            Some(50_000)
-        ));
-    }
-
-    #[test]
-    fn is_fully_paid_false_when_required_is_zero() {
-        assert!(!ProcedureOrchestrationService::is_fully_paid(0, Some(0)));
-        assert!(!ProcedureOrchestrationService::is_fully_paid(
-            0,
-            Some(100_000)
-        ));
-    }
-
-    #[test]
-    fn is_fully_paid_false_when_paid_is_none() {
-        assert!(!ProcedureOrchestrationService::is_fully_paid(100_000, None));
     }
 
     // --- edit_procedure (PRO-255) ---
