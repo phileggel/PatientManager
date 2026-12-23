@@ -1,7 +1,7 @@
 # ADR 005 — ComboboxField replacement feasibility investigation
 
 **Date**: 2026-05-02
-**Status**: Accepted
+**Status**: Retired — `docs/e2e-rules.md` E14 and the common rule TE-14 hold its rules (owner, 2026-12-12, #848)
 
 ---
 
