@@ -162,7 +162,7 @@ export function ProcedureFormModal({
               onCreateNew={(q) => setPatientModal({ open: true, query: q })}
               createLabel={t("create_patient.submit")}
               noResultLabel={(query) => t("form.no_patient_found", { query })}
-              error={fieldErrors.patientId}
+              error={fieldErrors.patientId && t(fieldErrors.patientId)}
             />
           ) : (
             <ComboboxField
@@ -176,7 +176,7 @@ export function ProcedureFormModal({
               onChange={handlePatientChange}
               placeholder={t("form.select_patient")}
               noResultLabel={(query) => t("form.no_patient_found", { query })}
-              error={fieldErrors.patientId}
+              error={fieldErrors.patientId && t(fieldErrors.patientId)}
             />
           )}
 
@@ -226,7 +226,7 @@ export function ProcedureFormModal({
               value={procedureTypeId}
               onChange={(e) => handleProcedureTypeChange(e.target.value)}
               disabled={loading}
-              error={fieldErrors.procedureTypeId}
+              error={fieldErrors.procedureTypeId && t(fieldErrors.procedureTypeId)}
             />
           ) : (
             <TextField
@@ -252,7 +252,7 @@ export function ProcedureFormModal({
               value={procedureDate}
               onChange={(e) => setProcedureDate(e.target.value)}
               disabled={loading}
-              error={fieldErrors.procedureDate}
+              error={fieldErrors.procedureDate && t(fieldErrors.procedureDate)}
             />
           )}
 

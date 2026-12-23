@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 
 import { logger } from "@/infra/logger";
 
@@ -19,7 +18,7 @@ interface UseCreateEntityFormOptions<TFields, TFormData> {
   toFormData: (fields: TFields) => TFormData;
   /**
    * Submit handler: the backend judges the form (TODO-024) and the handler
-   * returns the messages to show under the refused fields, none on success.
+   * returns the i18n keys to show under the refused fields, none on success.
    */
   onSubmit: (data: TFormData) => Promise<Record<string, string>>;
   /** Callback when form is closed */
@@ -39,7 +38,6 @@ export function useCreateEntityForm<TFields extends Record<string, unknown>, TFo
   onSubmit,
   onClose,
 }: UseCreateEntityFormOptions<TFields, TFormData>) {
-  const { t } = useTranslation("common");
   const [fields, setFields] = useState<TFields>(initialFields);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -85,13 +83,13 @@ export function useCreateEntityForm<TFields extends Record<string, unknown>, TFo
         onClose();
       } catch (error) {
         logger.error("Entity form: submission failed", { kind: entityName, error });
-        // The caught error's text may quote the form or a library: the user gets a translated message (#465)
-        setErrors({ submit: t("error.unknown") });
+        // The caught error's text may quote the form or a library: the user gets a message of ours (#465)
+        setErrors({ submit: "common:error.unknown" });
       } finally {
         setIsSubmitting(false);
       }
     },
-    [entityName, fields, toFormData, onSubmit, onClose, reset, t],
+    [entityName, fields, toFormData, onSubmit, onClose, reset],
   );
 
   const handleClose = useCallback(() => {

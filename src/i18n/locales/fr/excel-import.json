@@ -16,6 +16,7 @@
     "info_description": "Pour chaque montant, sélectionnez le type d'acte correspondant ou créez-en un nouveau. Les montants sont pré-remplis avec un type par défaut — veuillez vérifier et modifier l'association si nécessaire.",
     "amount": "Montant",
     "procedure_type": "Type d'acte",
+    "type_for_amount": "Type d'acte pour {{amount}}",
     "imported_from_excel": "Importé depuis Excel",
     "create_new": "+ Créer un nouveau type...",
     "continue": "Continuer",

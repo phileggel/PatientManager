@@ -28,6 +28,7 @@ import {
 
 const TAG = "[useProcedureFormModal]";
 
+/** The i18n keys of the refused fields' messages (F27: the component translates them). */
 type FieldErrors = Partial<Record<ProcedureFormField, string>>;
 
 interface UseProcedureFormModalOptions {
@@ -179,11 +180,7 @@ export function useProcedureFormModal({
     (error: ProcedureOrchestrationError, context: string) => {
       logger.error(`${TAG} Refused`, { context, code: error.code });
       const fieldKeys = procedureFieldErrorKeys(error);
-      if (fieldKeys) {
-        setFieldErrors(
-          Object.fromEntries(Object.entries(fieldKeys).map(([field, key]) => [field, t(key)])),
-        );
-      }
+      if (fieldKeys) setFieldErrors(fieldKeys);
       const { key, params } = formatProcedureOrchestrationError(error);
       toastService.show("error", t(key, params));
     },
@@ -302,17 +299,16 @@ export function useProcedureFormModal({
   );
 
   // Patient inline creation handler (create mode only, R9)
-  // Returns the new-patient form's messages: under a field, or `submit` for the form (TODO-026); none on success.
+  // Returns the i18n keys of the new-patient form's messages: under a field, or `submit` for the form (TODO-026); none on success.
   const handlePatientCreated = useCallback(
     async (data: { name: string; ssn?: string }): Promise<Record<string, string>> => {
       const result = await gateway.createNewPatient(data.name, data.ssn ?? null);
       if (!result.success) {
         logger.error(`${TAG} Error creating patient`, { code: result.error.code });
         const nameKey = patientNameErrorKey(result.error);
-        if (nameKey) return { name: t(nameKey) };
+        if (nameKey) return { name: nameKey };
         // A refusal that names no field keeps the form open, its reason shown in it (F30).
-        const { key, params } = formatPatientError(result.error);
-        return { submit: t(key, params) || tc("error.unknown") };
+        return { submit: formatPatientError(result.error).key };
       }
       const patient: Patient = result.data;
       setPatientId(patient.id);
@@ -322,7 +318,7 @@ export function useProcedureFormModal({
       setPatientModal({ open: false, query: "" });
       return {};
     },
-    [t, tc, clearFieldError, mode, procedureDate, changeProcedureDate],
+    [clearFieldError, mode, procedureDate, changeProcedureDate],
   );
 
   const selectedPatient = useMemo(
