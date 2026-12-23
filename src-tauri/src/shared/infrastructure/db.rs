@@ -8,9 +8,10 @@ use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 
+use super::export_leftover;
 use crate::BACKEND;
 
-const DATABASE_FILENAME: &str = "patient_manager.db";
+pub(super) const DATABASE_FILENAME: &str = "patient_manager.db";
 
 /// What the name of the file a restore decompresses to holds.
 const IMPORT_TEMP_SUFFIX: &str = ".tmp_import";
@@ -139,7 +140,7 @@ fn apply_pending_import(db_path: &Path) -> Result<(), DatabaseStartError> {
 }
 
 /// Removes what an export or a restore the application did not survive left: a copy of the
-/// user's data (R11). Neither runs at start-up. One that cannot be removed does not stop
+/// user's data (DBB-012). Neither runs at start-up. One that cannot be removed does not stop
 /// the start.
 fn remove_unfinished_copies(db_path: &Path) {
     let folder = db_path.parent().unwrap_or_else(|| Path::new("."));
@@ -151,6 +152,7 @@ fn remove_unfinished_copies(db_path: &Path) {
             return;
         }
     };
+    export_leftover::remove_leftovers(folder);
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();

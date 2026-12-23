@@ -1,4 +1,6 @@
 use super::*;
+use crate::shared::infrastructure::export_leftover::ExportNote;
+use crate::shared::infrastructure::secure_path;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::AssertSqlSafe;
 
@@ -632,4 +634,24 @@ async fn r11_the_next_start_removes_what_an_interrupted_export_left() {
     for path in left {
         assert!(!path.exists(), "{}", path.display());
     }
+}
+
+/// DBB-012 — nor in the folder chosen for the backup; DBB-014 — one that cannot be removed,
+/// its folder missing, does not stop the start.
+#[tokio::test]
+async fn dbb_014_the_next_start_goes_on_past_a_leftover_it_cannot_reach() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let chosen = tempfile::tempdir().expect("tempdir");
+    let reached = secure_path::temp_beside(&chosen.path().join("backup.gz")).expect("a name");
+    let unreached = secure_path::temp_beside(&chosen.path().join("away").join("backup.gz"));
+    fs::write(&reached, b"half a copy").expect("the leftover");
+    for temp in [&unreached.expect("a name"), &reached] {
+        ExportNote::write(dir.path(), temp).expect("the note");
+    }
+
+    Database::new(dir.path().to_path_buf(), false)
+        .await
+        .expect("the start goes on");
+
+    assert!(!reached.exists());
 }

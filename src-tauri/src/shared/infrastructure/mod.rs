@@ -3,6 +3,7 @@ pub(crate) mod db_backup;
 mod db_backup_check;
 pub mod db_diagnostics;
 pub mod event_bus;
+mod export_leftover;
 pub mod logger;
 pub mod pdf_extractor;
 pub mod secure_path;
