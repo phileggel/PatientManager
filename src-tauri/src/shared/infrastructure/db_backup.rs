@@ -8,7 +8,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::db::{pending_path_for, temp_import_path, Database};
+use super::db::{pending_path_for, temp_export_path, temp_import_path, Database};
 use super::db_backup_check;
 use super::logger::BACKEND;
 use super::secure_path;
@@ -56,7 +56,7 @@ pub(crate) async fn export(db: &Database, dest_path: &str) -> Result<(), DbBacku
 
     let db_dir = db_dir(db)?;
 
-    let temp_path = db_dir.join("patient_manager.db.tmp_export");
+    let temp_path = temp_export_path(&db_dir);
 
     // Ensure temp file is cleaned up even on failure
     let result = do_export(db, &temp_path, dest_path).await;
