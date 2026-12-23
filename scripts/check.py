@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -51,6 +52,17 @@ SKIP_SQLX_ABSENT = f"{BACKEND_DIR}/.sqlx/ absent"
 # file in its data directory and reads no DATABASE_URL. Same path as the
 # justfile (`sqlx_db_url`); CI names its own in DATABASE_URL; `just clean-db` creates it.
 SQLX_CHECK_DB = Path(BACKEND_DIR) / ".local" / "dev_check.sqlite"
+
+
+# What `just generate-types` writes, committed.
+BINDINGS = "src/bindings.ts"
+
+
+def same_text(committed: Path, fresh: Path) -> bool:
+    """Whether both files hold the same text; a missing one holds none."""
+    if not (committed.exists() and fresh.exists()):
+        return False
+    return committed.read_text(encoding="utf-8") == fresh.read_text(encoding="utf-8")
 
 
 def sqlx_database_url(repo_root: Path, environ: dict) -> str:
@@ -170,6 +182,7 @@ class QualityChecker:
             "rust_beh": STATUS_SKIPPED,
             "build": STATUS_SKIPPED,
             "sqlx": STATUS_PENDING,
+            "bindings": STATUS_SKIPPED,
             "lint": STATUS_PENDING,
             "biome": STATUS_PENDING,
             "prettier_docs": STATUS_PENDING,
@@ -402,6 +415,32 @@ class QualityChecker:
         self._set_metric("sqlx", STATUS_PASS if success else STATUS_STALE)
         return success
 
+    def check_bindings(self) -> bool:
+        """src/bindings.ts is what the Rust types give: a stale one passes tsc
+        and fails at run time only. Generated aside, so the frontend group
+        running beside never reads a half-written file."""
+        if self._maybe_skip_for_stack(
+            "bindings", "TypeScript Bindings", self.cargo_toml, SKIP_BACKEND_ABSENT
+        ):
+            return True
+
+        name = "TypeScript Bindings"
+        with tempfile.TemporaryDirectory() as tmp:
+            fresh = Path(tmp) / "bindings.ts"
+            success = self.run_step(
+                name,
+                ["cargo", "run", "--quiet", "--bin", "generate_bindings", "--", str(fresh)],
+                cwd=self.repo_root / BACKEND_DIR,
+                env_update={"SQLX_OFFLINE": "true"},
+            )
+            if success and not same_text(self.repo_root / BINDINGS, fresh):
+                message = f"{BINDINGS} is not what the Rust types give. Run 'just generate-types' and commit it."
+                self._vprint(f"{FAILURE}✗ {name}: {message}{RESET}")
+                self._record_failure(name, message)
+                success = False
+        self._set_metric("bindings", STATUS_PASS if success else STATUS_STALE)
+        return success
+
     def run_all(self):
         self.print_header("Quality Check Suite")
 
@@ -541,7 +580,7 @@ class QualityChecker:
                 self._record_failure("TSC", err_output)
 
     def _run_backend_group(self):
-        """Backend steps: rust tests, sqlx, clippy, fmt."""
+        """Backend steps: rust tests, sqlx, bindings, clippy, fmt."""
         run_tests = not self.fast_mode and not self.skip_tests
 
         if run_tests:
@@ -574,6 +613,9 @@ class QualityChecker:
                     self._set_metric("rust_beh", STATUS_PASS)
 
         self.check_sqlx()
+
+        if not self.fast_mode:
+            self.check_bindings()
 
         if not self._maybe_skip_for_stack(
             "clippy", "Clippy", self.cargo_toml, SKIP_BACKEND_ABSENT
@@ -717,7 +759,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     group.add_argument(
         "--backend",
         action="store_true",
-        help="Run backend group only (cargo test, sqlx, clippy, fmt)",
+        help="Run backend group only (cargo test, sqlx, bindings, clippy, fmt)",
     )
     return parser.parse_args(argv)
 
