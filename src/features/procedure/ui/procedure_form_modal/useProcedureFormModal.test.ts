@@ -828,9 +828,9 @@ describe("TODO-026 — the backend judges the form, its refusals shown under eac
 
     expect(addProcedure).toHaveBeenCalledTimes(1);
     expect(result.current.fieldErrors).toEqual({
-      patientId: "Choose a patient.",
-      procedureTypeId: "Choose a procedure type.",
-      procedureDate: "Enter the procedure date.",
+      patientId: "procedure:form_errors.patient_missing",
+      procedureTypeId: "procedure:form_errors.procedure_type_missing",
+      procedureDate: "procedure:form_errors.procedure_date_missing",
     });
     expect(toastService.show).toHaveBeenCalledWith("error", expect.any(String));
   });
@@ -845,7 +845,9 @@ describe("TODO-026 — the backend judges the form, its refusals shown under eac
 
     await submit(result);
 
-    expect(result.current.fieldErrors).toEqual({ procedureDate: "Enter a valid date." });
+    expect(result.current.fieldErrors).toEqual({
+      procedureDate: "procedure:form_errors.procedure_date_invalid",
+    });
   });
 
   it("PRO-120: editing a refused field clears its message only", async () => {
@@ -861,7 +863,9 @@ describe("TODO-026 — the backend judges the form, its refusals shown under eac
       result.current.setProcedureDate("2026-10-18");
     });
 
-    expect(result.current.fieldErrors).toEqual({ procedureTypeId: "Choose a procedure type." });
+    expect(result.current.fieldErrors).toEqual({
+      procedureTypeId: "procedure:form_errors.procedure_type_missing",
+    });
   });
 
   it("PRO-122: a new submit clears the earlier messages, and another refusal puts none at a field", async () => {
@@ -877,7 +881,9 @@ describe("TODO-026 — the backend judges the form, its refusals shown under eac
       });
     const { result } = makeHook({ mode: "create", onClose: vi.fn() });
     await submit(result);
-    expect(result.current.fieldErrors).toEqual({ patientId: "Choose a patient." });
+    expect(result.current.fieldErrors).toEqual({
+      patientId: "procedure:form_errors.patient_missing",
+    });
 
     await submit(result);
 
@@ -977,7 +983,7 @@ describe("create mode — handlePatientCreated", () => {
       messages = await result.current.handlePatientCreated({ name: "Alice" });
     });
 
-    expect(messages).toEqual({ submit: expect.any(String) });
+    expect(messages).toEqual({ submit: "patient:errors.database_error" });
     expect(toastService.show).not.toHaveBeenCalled();
   });
 });
@@ -994,7 +1000,7 @@ describe("TODO-026 — the new-patient form shows the backend's refusal under th
       fieldErrors = await result.current.handlePatientCreated({ name: "" });
     });
 
-    expect(fieldErrors).toEqual({ name: "Enter the patient's name." });
+    expect(fieldErrors).toEqual({ name: "procedure:form_errors.patient_name_missing" });
     expect(toastService.show).not.toHaveBeenCalled();
   });
 });

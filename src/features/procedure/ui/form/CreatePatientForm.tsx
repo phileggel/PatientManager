@@ -13,7 +13,7 @@ export interface CreatePatientFormData {
 interface CreatePatientFormProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Returns the messages to show under the refused fields, none on success. */
+  /** Returns the i18n keys of the messages to show under the refused fields, none on success. */
   onSubmit: (data: CreatePatientFormData) => Promise<Record<string, string>>;
   initialQuery?: string;
 }
@@ -100,7 +100,7 @@ export function CreatePatientForm({
           value={form.fields.name}
           onChange={(e) => form.updateField("name", e.target.value)}
           placeholder={t("create_patient.name_placeholder")}
-          error={form.errors.name}
+          error={form.errors.name && t(form.errors.name)}
           disabled={form.isSubmitting}
           autoFocus
         />
@@ -116,7 +116,7 @@ export function CreatePatientForm({
         />
 
         {form.errors.submit && (
-          <ErrorNotice id="create-patient-error">{form.errors.submit}</ErrorNotice>
+          <ErrorNotice id="create-patient-error">{t(form.errors.submit)}</ErrorNotice>
         )}
       </form>
     </Dialog>

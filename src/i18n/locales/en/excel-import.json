@@ -16,6 +16,7 @@
     "info_description": "For each procedure amount, select the appropriate procedure type or create a new one. Amounts are pre-filled with a default type—please review and change the mapping if needed.",
     "amount": "Amount",
     "procedure_type": "Procedure Type",
+    "type_for_amount": "Procedure type for {{amount}}",
     "imported_from_excel": "Imported from Excel",
     "create_new": "+ Create new type...",
     "continue": "Continue",

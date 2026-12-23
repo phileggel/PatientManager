@@ -131,7 +131,7 @@ describe("useCreateEntityForm", () => {
     });
 
     // ticket #465: a translated message, never the caught error's own text
-    expect(result.current.errors.submit).toBe("An unexpected error occurred.");
+    expect(result.current.errors.submit).toBe("common:error.unknown");
     expect(onClose).not.toHaveBeenCalled();
     expect(result.current.isSubmitting).toBe(false);
   });

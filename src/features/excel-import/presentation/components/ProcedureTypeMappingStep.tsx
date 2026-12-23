@@ -175,6 +175,9 @@ export function ProcedureTypeMappingStep({
                     <div className="flex items-center gap-2">
                       <select
                         id={`excel-import-mapping-type-${procMapping.tmp_id}`}
+                        aria-label={t("mapping.type_for_amount", {
+                          amount: formatCurrency(procMapping.amount),
+                        })}
                         value={mappedTypeId}
                         onChange={(e) =>
                           handleMappingChange(

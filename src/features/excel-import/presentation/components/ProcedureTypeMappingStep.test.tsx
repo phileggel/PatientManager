@@ -42,6 +42,19 @@ describe("ProcedureTypeMappingStep — DEBT-046 (EXI-120)", () => {
     expect(gateway.saveExcelAmountMappings).not.toHaveBeenCalled();
   });
 
+  it("#387: each amount's type list is named after its amount", () => {
+    render(
+      <ProcedureTypeMappingStep
+        procedureMappings={procedureMappings}
+        procedureTypes={procedureTypes}
+        onMappingComplete={vi.fn()}
+      />,
+    );
+
+    const list = screen.getByRole("combobox", { name: /^Procedure type for .*50/ });
+    expect(list).toHaveAttribute("id", "excel-import-mapping-type-tmp-1");
+  });
+
   it("sends the saved mapping once it has loaded", async () => {
     const onMappingComplete = vi.fn();
     render(
