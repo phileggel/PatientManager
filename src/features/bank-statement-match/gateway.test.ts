@@ -164,6 +164,7 @@ const RECONCILIATION_FIXTURE: BankStatementReconciliation = {
       suggested_fund_name: null,
     },
   ],
+  label_rows: [],
   recap: {
     lines_taken_count: 0,
     total_amount: 0,

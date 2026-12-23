@@ -87,7 +87,7 @@ Superseded by the draft-UX rework (BAS-060–102): broadening moved server-side,
 
 ### `compute_bank_statement_reconciliation` — BAS-030–032, BAS-036, BAS-041D, BAS-060–068, BAS-090–092, BAS-094, BAS-112–113, BAS-117
 
-The reconciliation engine. Computes the full bank-statement reconciliation as a pure function of the parsed statement plus an ordered list of correction commands. A saved label whose fund is gone is not a known label, so it is asked again (BAS-041D). Reads live unsettled `FundPaymentGroup`s, saved label mappings, and — for linked lines — the fund's **open procedures with patient display names** (BAS-112 predicate: line's fund, `payment_status == Created`, in no active fund-payment-group line, positive billed amount; ordered oldest procedure date first, id tiebreak). Applies heuristic suggestions, runs the auto-match (BAS-050–054), then **replays the corrections in order**, each replacing what an earlier one set (BAS-064A) — link-fund cascade (BAS-066): a link to another fund, or a rejection, starts the label's lines again — every correction on them dropped, their groups and procedures released, its lines re-matched on a fund link only — never refused for what it drops (BAS-066B); every other free line is re-attempted either way (BAS-066A); a link to the same fund, or a rejection of a rejected label, drops nothing, the auto-match still re-attempted on every line with no settlement item and no hold (BAS-062A, BAS-066C, BAS-066A), except as BAS-066D says: a line a re-attempt matches drops the remainder acknowledged on it with no assignment; group assignment with consumption, the line's fund only (BAS-067, BAS-090, BAS-090A), procedure assignment with consumption and per-line group/procedure mutual exclusion — one kind replaces the other, never an error (BAS-113), remainder acknowledgment (BAS-092; applying either assignment kind resets a previously acknowledged remainder — its implied size changed, BAS-113; a zero-item acknowledgment resolves the line as left aside, BAS-123B) — re-deriving each line's status, candidate groups, and candidate procedures, and the recap — a view of the lines for the screen, no business rule of its own (owner, 2026-11-15). Read-only: no DB writes; the reconciliation is never persisted (ephemeral, BAS-064). The frontend re-calls this with the corrections made so far, in order.
+The reconciliation engine. Computes the full bank-statement reconciliation as a pure function of the parsed statement plus an ordered list of correction commands. A saved label whose fund is gone is not a known label, so it is asked again (BAS-041D). Reads live unsettled `FundPaymentGroup`s, saved label mappings, and — for linked lines — the fund's **open procedures with patient display names** (BAS-112 predicate: line's fund, `payment_status == Created`, in no active fund-payment-group line, positive billed amount; ordered oldest procedure date first, id tiebreak). Applies heuristic suggestions, runs the auto-match (BAS-050–054), then **replays the corrections in order**, each replacing what an earlier one set (BAS-064A) — link-fund cascade (BAS-066): a link to another fund, or a rejection, starts the label's lines again — every correction on them dropped, their groups and procedures released, its lines re-matched on a fund link only — never refused for what it drops (BAS-066B); every other free line is re-attempted either way (BAS-066A); a link to the same fund, or a rejection of a rejected label, drops nothing, the auto-match still re-attempted on every line with no settlement item and no hold (BAS-062A, BAS-066C, BAS-066A), except as BAS-066D says: a line a re-attempt matches drops the remainder acknowledged on it with no assignment; group assignment with consumption, the line's fund only (BAS-067, BAS-090, BAS-090A), procedure assignment with consumption and per-line group/procedure mutual exclusion — one kind replaces the other, never an error (BAS-113), remainder acknowledgment (BAS-092; applying either assignment kind resets a previously acknowledged remainder — its implied size changed, BAS-113; a zero-item acknowledgment resolves the line as left aside, BAS-123B) — re-deriving each line's status, candidate groups, and candidate procedures, the label rows (#428) and the recap (owner, 2026-11-15) — views of the lines for the screen, no business rule of their own. Read-only: no DB writes; the reconciliation is never persisted (ephemeral, BAS-064). The frontend re-calls this with the corrections made so far, in order.
 
 - **Args:** `bank_account_id: String, parse_result: BankStatementParseResult, corrections: Vec<BankStatementCorrection>`
 - **Returns:** `BankStatementReconciliation`
@@ -237,7 +237,18 @@ enum FundAssignment {
 // The recomputed reconciliation state: every statement line with its resolved status.
 struct BankStatementReconciliation {
     lines: Vec<BankStatementLine>,
+    label_rows: Vec<LabelRow>,   // one per distinct label, first occurrence first — a view of the lines, no business rule
     recap: BankStatementRecap,   // the screen's recap — a view of the lines, no business rule
+}
+
+// One label of the statement: what the step that links the labels shows of it.
+struct LabelRow {
+    label: String,
+    line_count: u32,             // credit lines carrying this label
+    total_amount: i64,           // Σ their amounts
+    fund_id: Option<String>,     // the fund once linked; absent while undecided or rejected
+    is_rejected: bool,           // BAS-030
+    suggested_fund_name: Option<String>, // BAS-032 — never the label's assignment (BAS-036)
 }
 
 // The recap: a view of the draft's lines and the statement's period for the screen before validate (owner, 2026-11-15).
@@ -342,3 +353,4 @@ struct BankStatementProcedureCandidate {
 - 2026-12-23 — #683: `list_bank_label_mappings` answers in BAS-041A's order, by account name instead of account id; no signature change.
 - 2026-12-23 — #997: `validate_bank_statement_reconciliation` records all it writes or nothing (BAS-074); a group settled meanwhile answers `GroupNotEligible` instead of `DatabaseError` (BAS-053C). No signature or type change.
 - 2026-12-23 — #359: `BankStatementReconciliation` loses `resolved_count` and `needs_correction_count`, which no screen read.
+- 2026-12-23 — #428: `BankStatementReconciliation` gains `label_rows` (`LabelRow`), which the frontend computed; no rule change.

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { BankStatementCorrection, BankStatementReconciliation } from "@/bindings";
+import type { BankStatementCorrection, BankStatementReconciliation, LabelRow } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { ErrorNotice } from "@/ui/components";
 import { Button } from "@/ui/components/button";
@@ -8,8 +8,11 @@ import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { Switch } from "@/ui/components/switch/Switch";
 import { Tag, type TagTone } from "@/ui/components/tag/Tag";
 import { useFormatters } from "@/ui/format/formatters";
-import { deriveLabelRows, type LabelRow, labelSlug } from "../shared/labelRows";
-import { type LabelOrigin, presentLabelOrigins } from "../shared/reconciliationPresenter";
+import {
+  type LabelOrigin,
+  labelSlug,
+  presentLabelOrigins,
+} from "../shared/reconciliationPresenter";
 
 const ORIGIN_TONE: Record<LabelOrigin, TagTone> = {
   known: "done",
@@ -53,9 +56,9 @@ export function LabelAssociationScreen({
   const { t } = useTranslation("bank");
   const { formatCurrency } = useFormatters();
   const funds = useCacheStore((state) => state.funds);
-  const rows = deriveLabelRows(reconciliation.lines);
+  const rows = reconciliation.label_rows;
   const savedFundIds = new Map(
-    deriveLabelRows(initialReconciliation?.lines ?? []).map((row) => [row.label, row.fundId]),
+    initialReconciliation?.label_rows.map((row) => [row.label, row.fund_id]),
   );
   // A rejected label switched back on stays to link until a fund is picked.
   const [reopened, setReopened] = useState<string[]>([]);
@@ -119,7 +122,7 @@ export function LabelAssociationScreen({
           const slug = labelSlug(row.label);
           const rejected = origin === "rejected";
           const linkAtMatching = linksAtMatching?.get(row.label);
-          const currentLink = row.isRejected ? null : row.fundId;
+          const currentLink = row.is_rejected ? null : row.fund_id;
           const changedSinceMatching =
             isBackFromMatching && linkAtMatching !== undefined && linkAtMatching !== currentLink;
           return (
@@ -138,8 +141,8 @@ export function LabelAssociationScreen({
                     {row.label}
                   </span>
                   <span className="whitespace-nowrap text-xs text-m3-on-surface-variant">
-                    {t("label_association.line_count", { count: row.count })} ·{" "}
-                    {formatCurrency(row.totalAmount)}
+                    {t("label_association.line_count", { count: row.line_count })} ·{" "}
+                    {formatCurrency(row.total_amount)}
                   </span>
                 </div>
                 <Switch
@@ -158,7 +161,7 @@ export function LabelAssociationScreen({
                     displayKey="name"
                     idKey="id"
                     searchKeys={["fund_identifier", "name"]}
-                    value={origin === "todo" || rejected ? "" : (row.fundId ?? "")}
+                    value={origin === "todo" || rejected ? "" : (row.fund_id ?? "")}
                     onChange={(fundId) => link(row, fundId)}
                     placeholder={t("label_association.search_placeholder")}
                     disabled={isBusy || rejected}
@@ -171,12 +174,12 @@ export function LabelAssociationScreen({
                   {t(`label_association.chip.${origin}`)}
                 </Tag>
 
-                {origin === "todo" && row.suggestedFundName && (
+                {origin === "todo" && row.suggested_fund_name && (
                   <span
                     id={`bank-statement-label-association-suggestion-${slug}`}
                     className="col-start-3 mt-1 text-xs text-m3-on-surface-variant"
                   >
-                    {t("label_association.suggestion", { name: row.suggestedFundName })}
+                    {t("label_association.suggestion", { name: row.suggested_fund_name })}
                   </span>
                 )}
                 {rejected && (
@@ -189,7 +192,7 @@ export function LabelAssociationScreen({
                     id={`bank-statement-label-association-changed-${slug}`}
                     className="col-span-full mt-2 text-xs text-m3-tertiary"
                   >
-                    {t("label_association.changed_note", { count: row.count })}
+                    {t("label_association.changed_note", { count: row.line_count })}
                   </p>
                 )}
               </div>

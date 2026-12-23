@@ -100,6 +100,15 @@ function makeReconciliation(
 ): BankStatementReconciliation {
   return {
     lines,
+    // Each fixture line has a label of its own.
+    label_rows: lines.map((line) => ({
+      label: line.credit_line.label,
+      line_count: 1,
+      total_amount: line.credit_line.amount,
+      fund_id: line.fund_id,
+      is_rejected: line.status === "Rejected",
+      suggested_fund_name: line.suggested_fund_name,
+    })),
     recap: {
       lines_taken_count: 0,
       total_amount: 0,

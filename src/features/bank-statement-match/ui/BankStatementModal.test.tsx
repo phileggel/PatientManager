@@ -46,6 +46,7 @@ const PARSE_RESULT = {
 
 const EMPTY_RECONCILIATION: BankStatementReconciliation = {
   lines: [],
+  label_rows: [],
   recap: {
     lines_taken_count: 0,
     total_amount: 0,
@@ -214,6 +215,16 @@ describe("BankStatementModal — the abandon confirmation and the fixed height (
         candidate_groups: [],
         candidate_procedures: [],
         suggested_fund_id: null,
+        suggested_fund_name: null,
+      },
+    ],
+    label_rows: [
+      {
+        label: "CPAM75",
+        line_count: 1,
+        total_amount: 150000,
+        fund_id: null,
+        is_rejected: false,
         suggested_fund_name: null,
       },
     ],

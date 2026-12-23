@@ -235,12 +235,11 @@ describe("presentLineBadge — BAS-123C", () => {
 describe("presentLabelOrigins — step 2 (#697)", () => {
   const row = (label: string, fundId: string | null, isRejected = false) => ({
     label,
-    count: 1,
-    totalAmount: 1000,
-    fundId,
-    isRejected,
-    suggestedFundId: null,
-    suggestedFundName: null,
+    line_count: 1,
+    total_amount: 1000,
+    fund_id: fundId,
+    is_rejected: isRejected,
+    suggested_fund_name: null,
   });
   const saved = new Map<string, string | null>([
     ["KNOWN", "fund-1"],
