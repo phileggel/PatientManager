@@ -2,6 +2,7 @@
 
 use std::str::FromStr;
 
+use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
@@ -25,6 +26,22 @@ pub enum PaymentMethod {
 }
 
 impl PaymentMethod {
+    /// The method of a payment given by its code in the workbook (`ES`, `CH`) and the
+    /// date it was confirmed: none without a date, a bank transfer for any other code.
+    pub(crate) fn from_payment(
+        code: Option<&str>,
+        confirmed_payment_date: Option<NaiveDate>,
+    ) -> Self {
+        if confirmed_payment_date.is_none() {
+            return PaymentMethod::None;
+        }
+        match code {
+            Some("ES") => PaymentMethod::Cash,
+            Some("CH") => PaymentMethod::Check,
+            _ => PaymentMethod::BankTransfer,
+        }
+    }
+
     /// SQLite-stored representation. `None` is encoded as SQL NULL
     /// (caller decides via `Option`).
     pub fn as_db_str(self) -> Option<&'static str> {
@@ -100,6 +117,29 @@ impl ProcedureStatus {
         ProcedureStatus::Overpaid,
         ProcedureStatus::OverpaymentRefund,
     ];
+
+    /// The status of a new procedure, from its payment: `Created` until it is paid,
+    /// then paid directly (cash, check, or no fund) or by the fund. The two paid
+    /// statuses are the import's own, which do not block a new import.
+    pub(crate) fn from_payment(
+        billed_amount: i64,
+        paid_amount: Option<i64>,
+        confirmed_payment_date: Option<NaiveDate>,
+        payment_code: Option<&str>,
+        fund_id: Option<&str>,
+    ) -> Self {
+        let is_paid = (confirmed_payment_date.is_some() && paid_amount.unwrap_or(0) > 0)
+            || is_fully_paid(billed_amount, paid_amount);
+        if !is_paid {
+            return ProcedureStatus::Created;
+        }
+        let is_direct = matches!(payment_code, Some("ES") | Some("CH"));
+        if is_direct || fund_id.is_none() {
+            ProcedureStatus::ImportDirectlyPaid
+        } else {
+            ProcedureStatus::ImportFundPaid
+        }
+    }
 
     /// The statuses `is_blocking` accepts, for a query that must name them.
     pub fn blocking() -> impl Iterator<Item = ProcedureStatus> {
@@ -202,6 +242,12 @@ impl ProcedureStatus {
             ProcedureStatus::OverpaymentRefund => "OVERPAYMENT_REFUND",
         }
     }
+}
+
+/// The whole amount is paid. An amount of `0` means none is expected: such a
+/// procedure is never paid, whatever was received.
+fn is_fully_paid(billed_amount: i64, paid_amount: Option<i64>) -> bool {
+    billed_amount > 0 && paid_amount.is_some_and(|paid| paid >= billed_amount)
 }
 
 impl FromStr for ProcedureStatus {
