@@ -10,9 +10,9 @@ what is this project's; where it and they disagree on what they state, they are 
 
 - **This project board** — never "project 4"; "the PatientManager board" beside another board (owner, 2026-11-01, #578) — is github.com/users/phileggel/projects/4; `4` is only the `gh` identifier: `gh project item-add 4 --owner phileggel --url <url>`. An old `TODO-NNN`, `DEBT-NNN` or `FLOW-NNN` is found by searching
   the issues for `Migrated from <id>`.
-- **Its own labels**, beside a kind, never in its place (owner, 2026-10-18): `spec`, a spec,
-  contract, glossary, ADR or `ARCHITECTURE.md` drifting from right code, a `task` queued on
-  its own; `mock`, a Design needing a mock.
+- **Its own labels**, beside a kind, never in its place (owner, 2026-10-18): `spec`, a `task` on a spec,
+  contract, glossary, ADR or `ARCHITECTURE.md` (drift met during a task gets no issue: that
+  task settles it, `loop.md` § 6); `mock`, a Design needing a mock.
 - **Priority**, one label each when filed or refined (owner, 2026-11-22, #750): `P1` a bug, checked
   against the code before it keeps the label; `P2` a feature; `P3` a task where something can go wrong
   (security, data, robustness, decided tooling); `P4` refactoring, drift and cleanup. The

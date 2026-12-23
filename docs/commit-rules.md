@@ -43,12 +43,11 @@ any AI attribution. No SSN, IBAN or patient name — the `commit-msg` hook refus
 A task (an issue, or a request) lands on `main` as **one** commit:
 review fixes, coverage top-ups and closure edits belong inside it.
 
-- Before the first push: fold locally (`git commit --amend`). Fold only what
-  `git log origin/<branch>..HEAD` lists: a commit already on the remote is never
-  rewritten.
-- After a push: `git commit --fixup <sha>` and push. `merge.py` folds every `fixup!`
-  into the commit it names; the hook and CI accept `fixup! <valid title>`. Never
-  force-push by hand, never `squash!` / `amend!`.
+- A fix is `git commit --fixup <sha>`, before the first push as after it. The first
+  `push.py` folds every `fixup!` into the commit it names, `merge.py` the later ones; a
+  commit already on the remote is never rewritten by hand.
+- The hook and CI accept `fixup! <valid title>`. Never force-push by hand, never
+  `squash!` / `amend!`.
 
 ## One changelog line per user-visible change
 
