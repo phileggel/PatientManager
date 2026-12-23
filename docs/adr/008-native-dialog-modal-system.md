@@ -14,8 +14,7 @@ window must still outnumber what it opens over, and two windows of the same numb
 
 Every modal window is the **native HTML `<dialog>` element, opened as a modal**. The browser
 draws it in its top layer, above any stacking number, and stacks nested windows in the order
-they open. It also gives the backdrop, keeps the focus inside and handles Escape. A window
-that existed before moved to it when its feature was next touched.
+they open. It also gives the backdrop, keeps the focus inside and handles Escape.
 
 Alternative set aside: **windows moved to the end of the page, with one stacking number for
 all** (the usual React libraries). More familiar and easier to adopt step by step, but its

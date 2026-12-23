@@ -1,8 +1,6 @@
 # The agentic setup
 
-What each piece of the setup is for, in one line, and what it must never do. The
-content of a piece differs from one repository to another; its responsibility does not.
-Only what this repository holds: what the plugins bring is in their own files.
+What each piece of the setup is for, in one line, and what it must never do. Only what this repository holds: what the plugins bring is in their own files.
 
 `scripts/rule-homes.py` fails when a script or a hook
 exists without a line here, or when a line names a path that is gone. `/flow:flow-audit`

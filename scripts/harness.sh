@@ -2,9 +2,9 @@
 # harness.sh — CI's merge gate, locally, scoped to what moved.
 #
 # The branch diff against main (committed, staged, unstaged and untracked
-# files) is classified by scripts/changed-scope.sh with the same rule as the
-# Quality workflow: a layer runs its lint, build and tests only when the
-# change touched it; tooling changes run both; docs-only runs none. The privacy
+# files) is classified by scripts/changed-scope.sh: a layer runs its lint, build
+# and tests only when the change touched it, where CI runs both on any change of
+# code; tooling changes alone run both; docs-only runs none. The privacy
 # check, the licences, the architecture rules, the doc map and the script unit tests always run.
 # Coverage is CI's gate; `--coverage` measures it here too, against the floors in
 # coverage-gates.json, before a first push. What it leaves out: docs/workflow.md

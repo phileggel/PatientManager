@@ -1,7 +1,7 @@
 # Contract — Bank Statement Auto-Match
 
 > Domain: bank-statement-auto-match
-> Last updated by: `bank-statement-auto-match` spec (#741) and `overpayment` spec, REF-258 (#600), 2026-12-13
+> Last updated by: `bank-statement-auto-match` spec (#741) and `overpayment` spec, REF-258 (#600), 2026-12-13; its errors list (#995), 2026-12-23
 
 > Wire errors are the composite `BankStatementReconciliationError` (untagged union of `BankError`, `FundError`, and the use-case `BankStatementReconciliationTask`). Each variant serializes as `{ "code": "<Variant>", ... }`; the rows below list the codes reachable per command. `DatabaseError` is the shared infra catch-all and may surface on any command that touches a repository.
 
@@ -101,7 +101,7 @@ Commits the reconciliation. An unknown account — a deleted one, or a technical
 
 - **Args:** `bank_account_id: String, parse_result: BankStatementParseResult, corrections: Vec<BankStatementCorrection>`
 - **Returns:** `u32` — count of `BankEntry` records created
-- **Errors:** `AssignmentOverflow`, `GroupNotEligible`, `GroupAlreadyConsumed`, `ProcedureNotEligible` (BAS-112/113/115 — incl. the stale-draft recheck above), `ProcedureAlreadyConsumed`, `BankAccountNotFound`, `AmountNotPositive`, `InvalidTransferDateFormat`, `FundNotFound`, `LineNotFound` (stale correction line id — validate replays the same corrections), `PaymentGroupNotFound`, `BankPaymentAlreadyConfirmed { fund_payment_group_id }` (BSM-037, defensive: a group `BankPaid` but not locked, which no flow leaves, answered after its entry and link are written; a locked group answers `GroupNotEligible` at the recompute, and a group already linked `DatabaseError` at its link, BSM-038), `DatabaseError` (incl. born-group persistence failures — group/line creation, lock, batch update)
+- **Errors:** `AssignmentOverflow`, `GroupNotEligible`, `GroupAlreadyConsumed`, `ProcedureNotEligible` (BAS-112/113/115 — incl. the stale-draft recheck above), `ProcedureAlreadyConsumed`, `BankAccountNotFound`, `AmountNotPositive`, `InvalidConfirmedMatchDate` (a line to settle whose date cannot be read; no group is created), `InvalidTransferDateFormat`, `FundNotFound`, `LineNotFound` (stale correction line id — validate replays the same corrections), `PaymentGroupNotFound`, `BankPaymentAlreadyConfirmed { fund_payment_group_id }` (BSM-037, defensive: a group `BankPaid` but not locked, which no flow leaves, answered after its entry and link are written; a locked group answers `GroupNotEligible` at the recompute, and a group already linked `DatabaseError` at its link, BSM-038), `DatabaseError` (incl. born-group persistence failures — group/line creation, lock, batch update)
 
 ---
 
@@ -340,3 +340,4 @@ struct BankStatementProcedureCandidate {
 - 2026-11-22 — #720: `compute_bank_statement_reconciliation` says which lines a link re-matches: those with no settlement item and no hold (BAS-062A); no signature change.
 - 2026-11-28 — #741: `compute_bank_statement_reconciliation`: a line the re-attempt matches drops a lone acknowledgment (BAS-066D); no signature change.
 - 2026-12-13 — #600, REF-258: a linked refund's procedure takes the wire's fields and keeps its status.
+- 2026-12-23 — #995: `validate_bank_statement_reconciliation` lists `InvalidConfirmedMatchDate`, which it already returned. No signature or type change.
