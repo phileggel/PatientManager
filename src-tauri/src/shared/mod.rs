@@ -9,5 +9,5 @@ pub use infrastructure::pdf_extractor;
 pub use infrastructure::secure_path;
 pub use infrastructure::uow;
 #[cfg(feature = "app")]
-pub use infrastructure::{bindings_path, create_specta_builder};
+pub use infrastructure::{create_specta_builder, export_bindings};
 pub use infrastructure::{Database, DatabaseStartError, DatabaseStartStage, PreMigrationStep};
