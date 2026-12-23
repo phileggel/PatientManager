@@ -9,12 +9,12 @@
   "CLAUDE.md": 68,
   "docs/agentic-setup.md": 78,
   "docs/backend-rules.md": 85,
-  "docs/commit-rules.md": 78,
+  "docs/commit-rules.md": 76,
   "docs/design-rules.md": 27,
   "docs/e2e-rules.md": 60,
   "docs/frontend-rules.md": 64,
   "docs/i18n-rules.md": 33,
   "docs/test-rules.md": 64,
   "docs/visual-proof-rules.md": 73,
-  "docs/workflow.md": 104
+  "docs/workflow.md": 103
 }

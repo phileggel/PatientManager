@@ -4,7 +4,7 @@ Guidance for Claude Code in this repository. It is an index: every rule lives in
 
 ## Setup
 
-After cloning: `gh repo clone phileggel/PatientManager-spec docs/spec` and `git config core.hooksPath .githooks` — the hooks refuse a commit to `main`, a bad commit format, an attribution line or patient data, and run the fast checks (`docs/agentic-setup.md`). No hook runs tests, coverage, the build or E2E: CI does.
+After cloning: `gh repo clone phileggel/PatientManager-spec docs/spec` and `git config core.hooksPath .githooks` — the hooks refuse a commit to `main`, a bad commit format, an attribution line and what `scripts/privacy-check.py` finds, and run the fast checks (`docs/agentic-setup.md`). No hook runs tests, coverage, the build or E2E: CI does.
 
 ## Who decides what
 
@@ -48,7 +48,7 @@ A question only the human can answer is never guessed: it goes through `AskUserQ
 - **Source docs** change in the task's PR: the contract, an ADR only for a hard technical choice (a functional decision goes in the spec or the glossary), `ARCHITECTURE.md` for a new module. The spec is none of them: it has its own repository and gate (core rule 3).
 - **Vocabulary**: `docs/ubiquitous-language.md` — the domain terms only: names the code gives its types, methods and properties, which the specs' rules share; a screen label is none (its header). Confirmed before use in code, specs, comments and logs; never extend a discrepant one. Give it to every reviewer you launch, with the branch and the spec — never a description of the change.
 - **Scripts and hooks**: [`docs/agentic-setup.md`](docs/agentic-setup.md) says what each one is for and what it must never do; skills and agents, the plugins' own files.
-- **Agents**: the reviewer lanes `branch.sh files | review-lanes.sh` prints (none for documents that are not guides), again on the fixes until no 🔴 before the first push, CI's code lanes after (`loop.md` § 5, `docs/workflow.md` § Reviewers); `app:spec-reviewer` inside the spec gate; `app:contract-reviewer`, `app:adr-reviewer` when their document changes; `app:spec-checker` once, with the lanes, when the code of a branch that touches or names a spec is finished; before every batch end, the batch sweep (`loop.md` § Batch sweep), and `app:spec-checker` on the rules and scenarios named in the Spec field of the batch's issues.
+- **Agents**: the reviewer lanes `branch.sh files | review-lanes.sh` prints, again on the fixes until no 🔴 before the first push, CI's code lanes after (`loop.md` § 5, `docs/workflow.md` § Reviewers); `app:spec-reviewer` inside the spec gate; `app:contract-reviewer`, `app:adr-reviewer` when their document changes; `app:spec-checker` once, with the lanes, when the code of a branch that touches or names a spec is finished; before every batch end, the batch sweep (`loop.md` § Batch sweep), and `app:spec-checker` on the rules and scenarios named in the Spec field of the batch's issues.
 - **Plans** (asked in chat): exact paths, functions and components per layer, gold work with its size, the tests for each clause. Once the user says go, the plan is the authority for the batch.
 
 ## Commands
