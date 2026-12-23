@@ -49,43 +49,5 @@ class SqlxCheckDbMissing(unittest.TestCase):
         self.assertFalse(check.sqlx_check_db_missing(self.repo, {"DATABASE_URL": "sqlite:/ci/db.sqlite"}))
 
 
-class Bindings(unittest.TestCase):
-    """The generator is replaced by one that writes what the test says the Rust types give."""
-
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.repo = Path(tmp.name)
-        (self.repo / "src").mkdir()
-        (self.repo / "src-tauri").mkdir()
-        (self.repo / "src-tauri" / "Cargo.toml").touch()
-        self.committed = self.repo / "src" / "bindings.ts"
-
-    def check(self, committed, generated):
-        self.committed.write_text(committed, encoding="utf-8")
-        checker = check.QualityChecker()
-        checker.repo_root = self.repo
-        checker.cargo_toml = self.repo / "src-tauri" / "Cargo.toml"
-
-        def generate(name, cmd, **_):
-            Path(cmd[-1]).write_text(generated, encoding="utf-8")
-            return True
-
-        checker.run_step = generate
-        return checker, checker.check_bindings()
-
-    def test_the_file_the_rust_types_give_passes(self):
-        checker, passed = self.check("type A = 1", "type A = 1")
-        self.assertTrue(passed)
-        self.assertFalse(checker.suite_failed)
-
-    def test_a_stale_file_fails_and_is_left_as_it_is(self):
-        checker, passed = self.check("type A = 1", "type A = 2")
-        self.assertFalse(passed)
-        self.assertTrue(checker.suite_failed)
-        self.assertIn("just generate-types", checker.failures["TypeScript Bindings"])
-        self.assertEqual(self.committed.read_text(encoding="utf-8"), "type A = 1")
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -13,4 +13,4 @@ pub mod uow;
 
 pub use db::{Database, DatabaseStartError, DatabaseStartStage, PreMigrationStep};
 #[cfg(feature = "app")]
-pub use specta_builder::{bindings_path, create_specta_builder};
+pub use specta_builder::{create_specta_builder, export_bindings};
