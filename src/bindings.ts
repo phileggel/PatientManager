@@ -1489,13 +1489,17 @@ period_end: string | null;
 period_month: string | null }
 /**
  * The recomputed reconciliation state: every statement line with its status
- * (BAS-061), candidate proposals, and the recap.
+ * (BAS-061), candidate proposals, the labels, and the recap.
  */
 export type BankStatementReconciliation = { 
 /**
  * All lines in document order (BAS-060).
  */
 lines: BankStatementLine[]; 
+/**
+ * One row per label, for the step that links them: a view of the lines (#428).
+ */
+label_rows: LabelRow[]; 
 /**
  * The recap the screen shows before validate: a view of the lines, no
  * business rule of its own (owner, 2026-11-15); see the contract.
@@ -2192,6 +2196,30 @@ blocked_months: BlockedMonth[];
  * shape): source sheet name, 1-based row number and a typed reason.
  */
 skipped_procedures: SkippedRow[] }
+/**
+ * One label of the statement and what its lines share (#428).
+ */
+export type LabelRow = { label: string; 
+/**
+ * Number of credit lines carrying this label.
+ */
+line_count: number; 
+/**
+ * Σ of those lines' amounts.
+ */
+total_amount: number; 
+/**
+ * The fund once linked; `None` while undecided or rejected.
+ */
+fund_id: string | null; 
+/**
+ * True when the label is marked not-a-fund-payment (BAS-030).
+ */
+is_rejected: boolean; 
+/**
+ * The name of the fund suggested for an unknown label (BAS-032), never applied (BAS-036).
+ */
+suggested_fund_name: string | null }
 /**
  * A group of the PDF the import leaves out because its stated total is not
  * positive: the fund takes money back (FPA-070). It is named to the user, who

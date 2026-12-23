@@ -4,6 +4,7 @@ pub mod bank_pdf_codec;
 mod error;
 mod fund_suggestion;
 mod label_mapping_repo;
+mod label_rows;
 mod orchestrator;
 pub mod parser;
 mod recap;
@@ -19,6 +20,7 @@ pub use error::{BankStatementReconciliationError, BankStatementReconciliationTas
 pub use label_mapping_repo::{
     BankFundLabelMapping, BankFundLabelMappingRepository, SqliteBankFundLabelMappingRepository,
 };
+pub use label_rows::LabelRow;
 pub use orchestrator::*;
 pub use recap::{BankStatementPartlyPaidLine, BankStatementRecap};
 pub use reconciliation::{

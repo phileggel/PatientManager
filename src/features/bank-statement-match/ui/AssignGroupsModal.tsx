@@ -6,8 +6,7 @@ import { useCacheStore } from "@/infra/cache/store";
 import { Button, ErrorNotice, IconButton, ModalContainer } from "@/ui/components";
 import { SegmentedControl } from "@/ui/components/segmented/SegmentedControl";
 import { useFormatters } from "@/ui/format/formatters";
-import { coveredAmount } from "../shared/candidateSelection";
-import { filterProceduresByWindow } from "../shared/procedureWindow";
+import { coveredAmount, filterProceduresByWindow } from "../shared/selectionPresenter";
 import { GroupCandidateRows } from "./CandidateList";
 import { ProcedureCandidateList } from "./ProcedureCandidateList";
 

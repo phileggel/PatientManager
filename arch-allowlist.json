@@ -1,8 +1,5 @@
 {
   "frontend_logic_files": [
-    "src/features/bank-statement-match/shared/candidateSelection.ts",
-    "src/features/bank-statement-match/shared/labelRows.ts",
-    "src/features/bank-statement-match/shared/procedureWindow.ts",
     "src/features/excel-import/shared/mappings.ts",
     "src/features/excel-import/shared/sheets.ts",
     "src/features/fund-payment-match/shared/formatters.ts",

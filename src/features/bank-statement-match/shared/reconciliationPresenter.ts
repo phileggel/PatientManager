@@ -2,8 +2,8 @@ import type {
   BankStatementLine,
   BankStatementLineStatus,
   BankStatementReconciliationError,
+  LabelRow,
 } from "@/bindings";
-import type { LabelRow } from "./labelRows";
 
 /**
  * Pure presenters for the draft-UX reconciliation flow (F27 layer 3).
@@ -141,11 +141,20 @@ export function presentLabelOrigins(
 ): { origins: LabelOrigin[]; counts: Record<LabelOrigin, number>; allDecided: boolean } {
   const origins = rows.map((row): LabelOrigin => {
     if (reopened.includes(row.label)) return "todo";
-    if (row.isRejected) return "rejected";
-    if (!row.fundId) return "todo";
-    return savedFundIds.get(row.label) === row.fundId ? "known" : "new";
+    if (row.is_rejected) return "rejected";
+    if (!row.fund_id) return "todo";
+    return savedFundIds.get(row.label) === row.fund_id ? "known" : "new";
   });
   const counts: Record<LabelOrigin, number> = { known: 0, new: 0, todo: 0, rejected: 0 };
   for (const origin of origins) counts[origin] += 1;
   return { origins, counts, allDecided: counts.todo === 0 };
+}
+
+/**
+ * F25 — DOM-id-safe slug of a raw bank label: HTML ids must not contain
+ * whitespace, and real labels do (`SALAIRE KINE REMPL`). Whitespace runs
+ * collapse to `_`; everything else passes through (non-ASCII is id-legal).
+ */
+export function labelSlug(label: string): string {
+  return label.replace(/\s+/g, "_");
 }

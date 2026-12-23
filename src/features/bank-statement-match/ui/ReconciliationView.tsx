@@ -7,7 +7,6 @@ import type {
 } from "@/bindings";
 import { getProcedureWindowDays } from "@/infra/settings/store";
 import { Button } from "@/ui/components/button";
-import { deriveLabelRows } from "../shared/labelRows";
 import { presentReconciliationError } from "../shared/reconciliationPresenter";
 import { AssignGroupsModal } from "./AssignGroupsModal";
 import { ErrorStep } from "./ErrorStep";
@@ -207,9 +206,9 @@ export function ReconciliationView({
               clearError();
               setLinksAtMatching(
                 new Map(
-                  deriveLabelRows(reconciliation.lines).map((row) => [
+                  reconciliation.label_rows.map((row) => [
                     row.label,
-                    row.isRejected ? null : row.fundId,
+                    row.is_rejected ? null : row.fund_id,
                   ]),
                 ),
               );

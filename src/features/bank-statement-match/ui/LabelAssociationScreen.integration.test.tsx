@@ -11,7 +11,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { BankStatementCorrection, BankStatementLine, Fund } from "@/bindings";
+import type { BankStatementCorrection, Fund, LabelRow } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 
 vi.mock("react-i18next", () => ({
@@ -29,27 +29,21 @@ const MOCK_FUNDS: Fund[] = [
   { id: "fund-2", fund_identifier: "93", name: "Mutuelle Générale", temp_id: null },
 ];
 
-function makeLine(overrides: Partial<BankStatementLine> = {}): BankStatementLine {
+function makeRow(overrides: Partial<LabelRow> & { label: string }): LabelRow {
   return {
-    line_id: "line-1",
-    credit_line: { date: "2026-04-10", label: "CPAM75", amount: 150000 },
-    status: "NeedsLink",
+    line_count: 1,
+    total_amount: 1000,
     fund_id: null,
-    assigned_group_ids: [],
-    assigned_procedure_ids: [],
-    covered_amount: 0,
-    remainder_acknowledged: false,
-    candidate_groups: [],
-    candidate_procedures: [],
-    suggested_fund_id: null,
+    is_rejected: false,
     suggested_fund_name: null,
     ...overrides,
   };
 }
 
-function makeReconciliation(lines: BankStatementLine[]) {
+function makeReconciliation(label_rows: LabelRow[]) {
   return {
-    lines,
+    lines: [],
+    label_rows,
     recap: {
       lines_taken_count: 0,
       total_amount: 0,
@@ -62,35 +56,17 @@ function makeReconciliation(lines: BankStatementLine[]) {
 }
 
 // The four origins: saved and unchanged, newly linked, to link, rejected.
-const KNOWN = makeLine({
-  line_id: "line-0",
-  credit_line: { date: "2026-04-01", label: "KNOWN", amount: 1000 },
-  status: "Matched",
-  fund_id: "fund-1",
-});
-const NEW = makeLine({
-  line_id: "line-1",
-  credit_line: { date: "2026-04-02", label: "NEW", amount: 2000 },
-  status: "NeedsGroup",
-  fund_id: "fund-2",
-});
-const TODO = makeLine({
-  line_id: "line-2",
-  credit_line: { date: "2026-04-03", label: "TODO", amount: 3000 },
-  suggested_fund_name: "CPAM 75",
-});
-const REJECTED = makeLine({
-  line_id: "line-3",
-  credit_line: { date: "2026-04-04", label: "REJECTED", amount: 4000 },
-  status: "Rejected",
-});
+const KNOWN = makeRow({ label: "KNOWN", fund_id: "fund-1" });
+const NEW = makeRow({ label: "NEW", fund_id: "fund-2" });
+const TODO = makeRow({ label: "TODO", suggested_fund_name: "CPAM 75" });
+const REJECTED = makeRow({ label: "REJECTED", is_rejected: true });
 
 // What the saved links gave before any correction: NEW had no fund yet.
-const INITIAL = [KNOWN, { ...NEW, fund_id: null, status: "NeedsLink" as const }, TODO, REJECTED];
+const INITIAL = [KNOWN, { ...NEW, fund_id: null }, TODO, REJECTED];
 
 interface Overrides {
-  lines?: BankStatementLine[];
-  initial?: BankStatementLine[];
+  labels?: LabelRow[];
+  initial?: LabelRow[];
   onApplyCorrection?: (c: BankStatementCorrection) => Promise<boolean>;
   onContinue?: () => void;
   onCancel?: () => void;
@@ -101,7 +77,7 @@ function renderScreen(overrides: Overrides = {}) {
   const linksAtMatching = overrides.linksAtMatching ?? null;
   return render(
     <LabelAssociationScreen
-      reconciliation={makeReconciliation(overrides.lines ?? [KNOWN, NEW, TODO, REJECTED])}
+      reconciliation={makeReconciliation(overrides.labels ?? [KNOWN, NEW, TODO, REJECTED])}
       initialReconciliation={makeReconciliation(overrides.initial ?? INITIAL)}
       isBusy={false}
       onApplyCorrection={overrides.onApplyCorrection ?? vi.fn().mockResolvedValue(true)}
@@ -189,7 +165,7 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
   it("turns a rejected label back to one to link until a fund is picked, sending nothing", async () => {
     const user = userEvent.setup();
     const onApplyCorrection = vi.fn().mockResolvedValue(true);
-    renderScreen({ lines: [KNOWN, REJECTED], initial: [KNOWN, REJECTED], onApplyCorrection });
+    renderScreen({ labels: [KNOWN, REJECTED], initial: [KNOWN, REJECTED], onApplyCorrection });
 
     await user.click(element("bank-statement-label-association-ignore-REJECTED"));
 
@@ -204,7 +180,7 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
 
   it("test_622_bas_120c_ignoring_again_after_unlocking_disables_the_fund_field", async () => {
     const user = userEvent.setup();
-    renderScreen({ lines: [KNOWN, REJECTED], initial: [KNOWN, REJECTED] });
+    renderScreen({ labels: [KNOWN, REJECTED], initial: [KNOWN, REJECTED] });
     const fundField = () =>
       element("bank-statement-label-association-fund-REJECTED").querySelector("input") ??
       element("bank-statement-label-association-fund-REJECTED");
@@ -267,7 +243,7 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     ).toBe(true);
     unmount();
 
-    renderScreen({ lines: [KNOWN, NEW, REJECTED], initial: [KNOWN, NEW, REJECTED] });
+    renderScreen({ labels: [KNOWN, NEW, REJECTED], initial: [KNOWN, NEW, REJECTED] });
     expect(
       (element("bank-statement-label-association-continue") as HTMLButtonElement).disabled,
     ).toBe(false);
@@ -280,7 +256,7 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     const user = userEvent.setup();
     const onContinue = vi.fn();
     renderScreen({
-      lines: [KNOWN, NEW, REJECTED],
+      labels: [KNOWN, NEW, REJECTED],
       initial: [KNOWN, NEW, REJECTED],
       onContinue,
       linksAtMatching: new Map([

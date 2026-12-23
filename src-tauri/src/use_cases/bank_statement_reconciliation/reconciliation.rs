@@ -19,6 +19,7 @@ use crate::use_cases::bank_statement_reconciliation::{
     error::{BankStatementReconciliationError, BankStatementReconciliationTask},
     fund_suggestion::suggest_fund,
     label_mapping_repo::BankFundLabelMapping,
+    label_rows::{label_rows, LabelRow},
     orchestrator::MAX_DATE_OFFSET_DAYS,
     recap::{build_recap, BankStatementRecap},
 };
@@ -65,11 +66,13 @@ pub enum FundAssignment {
 }
 
 /// The recomputed reconciliation state: every statement line with its status
-/// (BAS-061), candidate proposals, and the recap.
+/// (BAS-061), candidate proposals, the labels, and the recap.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct BankStatementReconciliation {
     /// All lines in document order (BAS-060).
     pub lines: Vec<BankStatementLine>,
+    /// One row per label, for the step that links them: a view of the lines (#428).
+    pub label_rows: Vec<LabelRow>,
     /// The recap the screen shows before validate: a view of the lines, no
     /// business rule of its own (owner, 2026-11-15); see the contract.
     pub recap: BankStatementRecap,
@@ -322,6 +325,7 @@ pub fn compute_reconciliation(
 
     let recap = build_recap(&reconciliation_lines, parse_result.period.as_deref());
     Ok(BankStatementReconciliation {
+        label_rows: label_rows(&reconciliation_lines),
         lines: reconciliation_lines,
         recap,
     })
