@@ -224,25 +224,44 @@ pub fn write_replacing(
     dest: &Path,
     write: impl FnOnce(&mut fs::File) -> io::Result<()>,
 ) -> io::Result<()> {
+    write_through(&temp_beside(dest)?, dest, write)
+}
+
+/// A new name beside `dest` for [`write_through`]: short, whatever the leaf's length.
+pub(crate) fn temp_beside(dest: &Path) -> io::Result<PathBuf> {
     if dest.file_name().is_none() {
         return Err(io::Error::from(io::ErrorKind::InvalidInput));
     }
-    // A short name, whatever the leaf's length.
-    let temp = dest.with_file_name(format!(".{}.tmp", uuid::Uuid::new_v4().simple()));
+    Ok(dest.with_file_name(format!(".{}.tmp", uuid::Uuid::new_v4().simple())))
+}
 
+/// Whether `path` has a name [`temp_beside`] gives.
+pub(crate) fn is_temp_file(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_prefix('.')?.strip_suffix(".tmp"))
+        .is_some_and(|id| id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// [`write_replacing`] through a name the caller knows beforehand.
+pub(crate) fn write_through(
+    temp: &Path,
+    dest: &Path,
+    write: impl FnOnce(&mut fs::File) -> io::Result<()>,
+) -> io::Result<()> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let written = options
-        .open(&temp)
+        .open(temp)
         .and_then(|mut file| {
             write(&mut file)?;
             file.sync_all()
         })
-        .and_then(|()| fs::rename(&temp, dest));
+        .and_then(|()| fs::rename(temp, dest));
     if written.is_err() {
-        let _ = fs::remove_file(&temp);
+        let _ = fs::remove_file(temp);
     }
     written
 }

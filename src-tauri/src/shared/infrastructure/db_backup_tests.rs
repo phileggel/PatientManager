@@ -186,6 +186,8 @@ async fn test_export_cleans_up_temp_file_on_failure() {
     );
     let left = file_named(dir.path(), "tmp_export");
     assert_eq!(left, None, "temp export file should be removed on failure");
+    // DBB-013 — the folder is missing: the note stays, for the next start.
+    assert!(file_named(dir.path(), ".export_note").is_some());
 }
 
 /// #980 — a copy an earlier export left does not stop the next one.
@@ -202,6 +204,8 @@ async fn r11_an_export_succeeds_beside_the_copy_of_an_unfinished_one() {
     export(&db, dest.to_str().unwrap()).await.expect("export");
 
     assert!(dest.exists());
+    // DBB-012 — nothing is left to remove, so no note either.
+    assert_eq!(file_named(dir.path(), ".export_note"), None);
 }
 
 /// R11: import failure leaves no temp file behind.

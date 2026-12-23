@@ -89,7 +89,7 @@ Use cases may import from contexts; never from another use case. No domain event
 - **`bank_manual_match`** — BankTransfer ↔ FundPaymentGroup (Fund flow) / Procedure (Direct flow). (spec: `docs/spec/core/bank-statement-manual-match.md`)
 - **`overpayment`** — Refund cascade across Procedure + Fund + Bank, and the link of a negative line to the procedure it takes back. (spec: `docs/spec/core/overpayment.md`)
 - **`patient_duplicates`** — Same-name patients listed as pairs; a merge moves the procedures and deletes the other patient in one unit of work (ADR-003); a dismissal is kept by the patient context. (spec: `docs/spec/core/patient-duplicates.md`)
-- **`db_backup`** — thin: the work is `shared/infrastructure/db_backup.rs` (SQLite `VACUUM INTO` + gzip; pending-import for Windows file-locking). (spec: `docs/spec/core/db-backup.md`)
+- **`db_backup`** — thin: the work is `shared/infrastructure/db_backup.rs` (SQLite `VACUUM INTO` + gzip; pending-import for Windows file-locking; `export_leftover.rs` removes at the next start what an interrupted export left in the chosen folder). (spec: `docs/spec/core/db-backup.md`)
 - **`diagnostic_report`** — a text report on the installation (version, migrations, database checks, row counts, last log lines, the screens' included) with no patient data, and what failed at start-up with its failure report; the log is emptied when the version changes. (spec: `docs/spec/core/diagnostic-report.md`)
 
 ---

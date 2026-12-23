@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use super::db::{pending_path_for, temp_export_path, temp_import_path, Database};
 use super::db_backup_check;
+use super::export_leftover::ExportNote;
 use super::logger::BACKEND;
 use super::secure_path;
 
@@ -59,7 +60,7 @@ pub(crate) async fn export(db: &Database, dest_path: &str) -> Result<(), DbBacku
     let temp_path = temp_export_path(&db_dir);
 
     // Ensure temp file is cleaned up even on failure
-    let result = do_export(db, &temp_path, dest_path).await;
+    let result = do_export(db, &db_dir, &temp_path, dest_path).await;
 
     if temp_path.exists() {
         if let Err(e) = fs::remove_file(&temp_path) {
@@ -74,6 +75,7 @@ pub(crate) async fn export(db: &Database, dest_path: &str) -> Result<(), DbBacku
 
 async fn do_export(
     db: &Database,
+    db_dir: &Path,
     temp_path: &Path,
     dest_path: &str,
 ) -> Result<(), DbBackupFailure> {
@@ -99,13 +101,18 @@ async fn do_export(
     })?;
     // An existing file is replaced, a link at the name never followed (#512);
     // the copy and the fsync block, so they run off the async runtime.
-    let dest = PathBuf::from(dest_path);
+    let (dest, db_dir) = (PathBuf::from(dest_path), db_dir.to_path_buf());
     tokio::task::spawn_blocking(move || {
-        secure_path::write_replacing(&dest, |output| {
+        let temp = secure_path::temp_beside(&dest)?;
+        // DBB-012 — should the application stop before the end, the next start knows the file.
+        let note = ExportNote::write(&db_dir, &temp)?;
+        let written = secure_path::write_through(&temp, &dest, |output| {
             let mut encoder = GzEncoder::new(output, Compression::default());
             io::copy(&mut io::BufReader::new(input), &mut encoder)?;
             encoder.finish().map(drop)
-        })
+        });
+        note.settle();
+        written
     })
     .await
     .unwrap_or_else(|joined| Err(io::Error::other(joined)))
