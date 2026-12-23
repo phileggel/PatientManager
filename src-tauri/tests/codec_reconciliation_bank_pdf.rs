@@ -359,10 +359,6 @@ async fn initial_reconciliation_assigns_expected_statuses_per_fixture_line() {
         &BankStatementLineStatus::NeedsGroup,
         "HDS: mapped fund + candidate groups, none exact → NeedsGroup (BAS-061)"
     );
-
-    // One Matched line is resolved; the other two need correction.
-    assert_eq!(reconciliation.resolved_count, 1);
-    assert_eq!(reconciliation.needs_correction_count, 2);
 }
 
 /// LinkFund + AssignGroups corrections cascade-resolve the two open lines.

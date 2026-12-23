@@ -1478,21 +1478,13 @@ period_end: string | null;
 period_month: string | null }
 /**
  * The recomputed reconciliation state: every statement line with its status
- * (BAS-061), candidate proposals, and running coverage totals.
+ * (BAS-061), candidate proposals, and the recap.
  */
 export type BankStatementReconciliation = { 
 /**
  * All lines in document order (BAS-060).
  */
 lines: BankStatementLine[]; 
-/**
- * BAS-069 — count of lines whose status is Matched or Rejected.
- */
-resolved_count: number; 
-/**
- * BAS-069 — count of lines still needing correction.
- */
-needs_correction_count: number; 
 /**
  * The recap the screen shows before validate: a view of the lines, no
  * business rule of its own (owner, 2026-11-15); see the contract.

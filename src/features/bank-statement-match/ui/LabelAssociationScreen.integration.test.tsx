@@ -50,8 +50,6 @@ function makeLine(overrides: Partial<BankStatementLine> = {}): BankStatementLine
 function makeReconciliation(lines: BankStatementLine[]) {
   return {
     lines,
-    resolved_count: 0,
-    needs_correction_count: lines.length,
     recap: {
       lines_taken_count: 0,
       total_amount: 0,

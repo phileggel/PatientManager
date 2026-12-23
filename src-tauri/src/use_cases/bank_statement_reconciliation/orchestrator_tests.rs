@@ -490,8 +490,6 @@ async fn compute_reconciliation_no_corrections_auto_matches_eligible_line() {
         BankStatementLineStatus::Matched
     );
     assert_eq!(reconciliation.lines[0].assigned_group_ids, vec!["group-1"]);
-    assert_eq!(reconciliation.resolved_count, 1);
-    assert_eq!(reconciliation.needs_correction_count, 0);
 }
 
 // BAS-061 NeedsLink: a line whose label has no saved mapping and no
@@ -521,8 +519,6 @@ async fn compute_reconciliation_no_corrections_unknown_label_is_needs_link() {
         reconciliation.lines[0].status,
         BankStatementLineStatus::NeedsLink
     );
-    assert_eq!(reconciliation.needs_correction_count, 1);
-    assert_eq!(reconciliation.resolved_count, 0);
 }
 
 // BAS-061 Rejected: initial reconciliation with a saved rejection mapping → status
@@ -558,8 +554,6 @@ async fn compute_reconciliation_saved_rejection_mapping_gives_rejected_status() 
         reconciliation.lines[0].status,
         BankStatementLineStatus::Rejected
     );
-    // Rejected counts as resolved (BAS-061).
-    assert_eq!(reconciliation.resolved_count, 1);
 }
 
 // BAS-061 NeedsGroup: label mapped to a fund but no unsettled group matches.
@@ -597,61 +591,6 @@ async fn compute_reconciliation_fund_known_but_no_group_gives_needs_group_or_unr
             || reconciliation.lines[0].status == BankStatementLineStatus::Unresolved,
         "expected NeedsGroup or Unresolved, got {:?}",
         reconciliation.lines[0].status
-    );
-    assert_eq!(reconciliation.needs_correction_count, 1);
-}
-
-// BAS-061 summary counter: reconciliation.resolved_count + needs_correction_count ==
-// total lines.
-#[tokio::test]
-async fn compute_reconciliation_summary_counts_are_consistent() {
-    let mapping = BankFundLabelMapping {
-        id: "m-matched".to_string(),
-        bank_account_id: "acc-1".to_string(),
-        bank_label: "CPAM93".to_string(),
-        fund_id: Some("fund-1".to_string()),
-    };
-    let group = FundPaymentGroup::restore(
-        "group-ok".to_string(),
-        "fund-1".to_string(),
-        NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-        100_000,
-        vec![],
-        FundPaymentGroupStatus::Active,
-        crate::context::fund::GroupOrigin::Payment,
-    );
-    let orchestrator = make_orchestrator_with(vec![], vec![group], None, vec![mapping]);
-
-    // Two lines: one that auto-matches, one with unknown label.
-    let parse_result = BankStatementParseResult {
-        iban: None,
-        period: None,
-        credit_lines: vec![
-            BankStatementCreditLine {
-                date: "2026-01-15".to_string(),
-                label: "CPAM93".to_string(),
-                amount: 100_000,
-            },
-            BankStatementCreditLine {
-                date: "2026-01-16".to_string(),
-                label: "UNKNOWN".to_string(),
-                amount: 50_000,
-            },
-        ],
-        total_credits: 150_000,
-        unparsed_count: 0,
-    };
-
-    let reconciliation = orchestrator
-        .compute_reconciliation("acc-1", &parse_result, &[])
-        .await
-        .unwrap();
-
-    assert_eq!(reconciliation.lines.len(), 2);
-    assert_eq!(
-        reconciliation.resolved_count + reconciliation.needs_correction_count,
-        2,
-        "resolved_count + needs_correction_count must equal total lines"
     );
 }
 
@@ -756,7 +695,6 @@ async fn compute_reconciliation_link_fund_rejected_gives_rejected_status() {
         reconciliation.lines[0].status,
         BankStatementLineStatus::Rejected
     );
-    assert_eq!(reconciliation.resolved_count, 1);
 }
 
 // =========================================================================

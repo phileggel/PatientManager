@@ -237,8 +237,6 @@ enum FundAssignment {
 // The recomputed reconciliation state: every statement line with its resolved status.
 struct BankStatementReconciliation {
     lines: Vec<BankStatementLine>,
-    resolved_count: u32,        // whole-document totals, no consumer: the screen counts its visible lines;
-    needs_correction_count: u32, // removal deferred to the next wire change (#359)
     recap: BankStatementRecap,   // the screen's recap — a view of the lines, no business rule
 }
 
@@ -343,3 +341,4 @@ struct BankStatementProcedureCandidate {
 - 2026-12-23 — #995: `validate_bank_statement_reconciliation` lists `InvalidConfirmedMatchDate`, which it already returned. No signature or type change.
 - 2026-12-23 — #683: `list_bank_label_mappings` answers in BAS-041A's order, by account name instead of account id; no signature change.
 - 2026-12-23 — #997: `validate_bank_statement_reconciliation` records all it writes or nothing (BAS-074); a group settled meanwhile answers `GroupNotEligible` instead of `DatabaseError` (BAS-053C). No signature or type change.
+- 2026-12-23 — #359: `BankStatementReconciliation` loses `resolved_count` and `needs_correction_count`, which no screen read.

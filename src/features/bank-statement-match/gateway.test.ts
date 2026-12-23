@@ -164,8 +164,6 @@ const RECONCILIATION_FIXTURE: BankStatementReconciliation = {
       suggested_fund_name: null,
     },
   ],
-  resolved_count: 1,
-  needs_correction_count: 0,
   recap: {
     lines_taken_count: 0,
     total_amount: 0,
@@ -189,8 +187,6 @@ describe("bank-statement-match gateway — computeBankStatementReconciliation (B
 
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.resolved_count).toBe(1);
-      expect(result.data.needs_correction_count).toBe(0);
       expect(result.data.lines).toHaveLength(1);
       expect(result.data.lines[0]?.status).toBe("Matched");
     }

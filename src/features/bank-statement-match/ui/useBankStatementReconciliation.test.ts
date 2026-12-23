@@ -56,8 +56,6 @@ function makeReconciliation(
 ): BankStatementReconciliation {
   return {
     lines: [],
-    resolved_count: 0,
-    needs_correction_count: 2,
     recap: {
       lines_taken_count: 0,
       total_amount: 0,
@@ -68,6 +66,12 @@ function makeReconciliation(
     },
     ...overrides,
   };
+}
+
+/** A recomputed answer, told apart by its recap. */
+function recomputed(lines_taken_count: number): BankStatementReconciliation {
+  const reconciliation = makeReconciliation();
+  return { ...reconciliation, recap: { ...reconciliation.recap, lines_taken_count } };
 }
 
 const INITIAL_RECONCILIATION = makeReconciliation();
@@ -96,7 +100,7 @@ describe("useBankStatementReconciliation — applyCorrection (BAS-062/064)", () 
   });
 
   it("appends the correction to corrections[] and re-calls computeBankStatementReconciliation (BAS-064)", async () => {
-    const afterCorrection = makeReconciliation({ needs_correction_count: 1 });
+    const afterCorrection = recomputed(1);
     // First call: initial mount; second call: after correction
     mockCompute
       .mockResolvedValueOnce({ success: true, data: INITIAL_RECONCILIATION })
@@ -123,12 +127,12 @@ describe("useBankStatementReconciliation — applyCorrection (BAS-062/064)", () 
     expect(lastCall?.[2]).toContainEqual(LINK_FUND_CORRECTION);
 
     // Reconciliation updated to the recomputed result
-    expect(result.current.reconciliation?.needs_correction_count).toBe(1);
+    expect(result.current.reconciliation?.recap.lines_taken_count).toBe(1);
   });
 
   it("accumulates multiple corrections in order (BAS-062)", async () => {
-    const afterFirst = makeReconciliation({ needs_correction_count: 1 });
-    const afterSecond = makeReconciliation({ needs_correction_count: 0 });
+    const afterFirst = recomputed(1);
+    const afterSecond = recomputed(2);
 
     mockCompute
       .mockResolvedValueOnce({ success: true, data: INITIAL_RECONCILIATION }) // mount
@@ -177,7 +181,7 @@ describe("useBankStatementReconciliation — applyCorrection (BAS-062/064)", () 
 
   it("sets isBusy=true while compute is in flight and false after resolution (BAS-064)", async () => {
     let resolveCompute!: (v: { success: true; data: BankStatementReconciliation }) => void;
-    const afterCorrection = makeReconciliation({ needs_correction_count: 0 });
+    const afterCorrection = recomputed(1);
 
     mockCompute
       .mockResolvedValueOnce({ success: true, data: INITIAL_RECONCILIATION }) // mount
@@ -218,7 +222,7 @@ describe("useBankStatementReconciliation — validate (BAS-063/093)", () => {
   it("calls validateBankStatementReconciliation with bankAccountId + parseResult + current corrections and returns the count on success (BAS-093)", async () => {
     mockValidate.mockResolvedValue({ success: true, data: 7 });
 
-    const afterCorrection = makeReconciliation({ needs_correction_count: 0, resolved_count: 2 });
+    const afterCorrection = recomputed(2);
     mockCompute
       .mockResolvedValueOnce({ success: true, data: INITIAL_RECONCILIATION }) // mount
       .mockResolvedValueOnce({ success: true, data: afterCorrection }); // after correction
@@ -389,13 +393,13 @@ describe("useBankStatementReconciliation — corrections sent as made (BAS-064A,
 
     mockCompute.mockResolvedValue({
       success: true,
-      data: { ...INITIAL_RECONCILIATION, resolved_count: 99 },
+      data: recomputed(99),
     });
     await act(async () => {
       await result.current.applyCorrection(ASSIGN_GROUPS);
     });
 
     expect(result.current.initialReconciliation).toEqual(INITIAL_RECONCILIATION);
-    expect(result.current.reconciliation?.resolved_count).toBe(99);
+    expect(result.current.reconciliation?.recap.lines_taken_count).toBe(99);
   });
 });

@@ -100,9 +100,6 @@ function makeReconciliation(
 ): BankStatementReconciliation {
   return {
     lines,
-    resolved_count: lines.filter((l) => l.status === "Matched" || l.status === "Rejected").length,
-    needs_correction_count: lines.filter((l) => l.status !== "Matched" && l.status !== "Rejected")
-      .length,
     recap: {
       lines_taken_count: 0,
       total_amount: 0,
