@@ -45,9 +45,6 @@ pub const MONTHLY_SHEET_VARIATIONS: &[(&str, &[&str])] = &[
 /// Canonical sheet name → 1-based month ordinal. Matches the canonical
 /// entries in `MONTHLY_SHEET_VARIATIONS`. EXI-281 uses this to validate
 /// that a `procedure_date` falls in the source sheet's nominal month.
-///
-/// Cross-language mirror: the frontend keeps the same 12 entries at
-/// `src/features/excel-import/shared/sheets.ts`. Keep both aligned.
 pub const CANONICAL_SHEET_MONTH: &[(&str, u32)] = &[
     ("Jan", 1),
     ("Fév", 2),

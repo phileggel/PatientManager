@@ -1,7 +1,5 @@
 {
   "frontend_logic_files": [
-    "src/features/excel-import/shared/mappings.ts",
-    "src/features/excel-import/shared/sheets.ts",
     "src/features/fund-payment-match/shared/formatters.ts",
     "src/features/fund-payment-match/shared/utils.ts",
     "src/features/procedure/model/date.logic.ts",

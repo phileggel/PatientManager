@@ -7,23 +7,10 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import "@/i18n/config";
 import i18n from "i18next";
-import type { ParsingIssues, SkippedRow } from "@/bindings";
+import type { SkippedRow } from "@/bindings";
 import { ParsingReportModal } from "./ParsingReportModal";
 
-const emptyParsingIssues: ParsingIssues = {
-  skipped_rows: [],
-  missing_sheets: [],
-};
-
-const parsingSkips: ParsingIssues = {
-  skipped_rows: [
-    { sheet: "Jan", row_number: 3, reason: { code: "InvalidAmount", value: "abc" } },
-    { sheet: "Fév", row_number: 7, reason: { code: "FundNotFound", identifier: "440" } },
-  ],
-  missing_sheets: [],
-};
-
-const executeSkips: SkippedRow[] = [
+const skippedRows: SkippedRow[] = [
   {
     sheet: "Jan",
     row_number: 5,
@@ -36,11 +23,8 @@ const executeSkips: SkippedRow[] = [
   },
 ];
 
-const defaultProps = {
-  isOpen: true,
-  onClose: () => {},
-  parsingIssues: emptyParsingIssues,
-};
+const emptyReport = { blocked_months: [], missing_sheets: [], skipped_rows: [] };
+const defaultProps = { isOpen: true, onClose: () => {}, report: emptyReport };
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");
@@ -48,7 +32,7 @@ beforeEach(async () => {
 
 describe("ParsingReportModal — unified title", () => {
   it("uses the unified title `Import report`", () => {
-    render(<ParsingReportModal {...defaultProps} executeSkippedRows={[]} />);
+    render(<ParsingReportModal {...defaultProps} />);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.queryByText("Parsing Report")).not.toBeInTheDocument();
     expect(screen.getByText("Import report")).toBeInTheDocument();
@@ -57,7 +41,12 @@ describe("ParsingReportModal — unified title", () => {
 
 describe("ParsingReportModal — unified skipped-rows table", () => {
   it("renders execute-time skipped rows when only execute skips are present", () => {
-    render(<ParsingReportModal {...defaultProps} executeSkippedRows={executeSkips} />);
+    render(
+      <ParsingReportModal
+        {...defaultProps}
+        report={{ ...emptyReport, skipped_rows: skippedRows }}
+      />,
+    );
     // Section heading carries the merged count
     expect(screen.getByText(/skipped rows \(2\)/i)).toBeInTheDocument();
     // Each reason code is translated through the FE i18n pipeline (en here),
@@ -69,14 +58,24 @@ describe("ParsingReportModal — unified skipped-rows table", () => {
   });
 
   it("displays source row numbers as cell values", () => {
-    render(<ParsingReportModal {...defaultProps} executeSkippedRows={executeSkips} />);
+    render(
+      <ParsingReportModal
+        {...defaultProps}
+        report={{ ...emptyReport, skipped_rows: skippedRows }}
+      />,
+    );
     // Row numbers 5 and 12 in the Row column
     expect(screen.getByText("5")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
   });
 
   it("renders sheet names inline as a column (no tabs)", () => {
-    render(<ParsingReportModal {...defaultProps} executeSkippedRows={executeSkips} />);
+    render(
+      <ParsingReportModal
+        {...defaultProps}
+        report={{ ...emptyReport, skipped_rows: skippedRows }}
+      />,
+    );
     // No tab buttons — sheets appear as inline cells in the table
     expect(screen.queryByRole("button", { name: /jan/i })).not.toBeInTheDocument();
     // Sheet cells visible
@@ -88,31 +87,31 @@ describe("ParsingReportModal — unified skipped-rows table", () => {
   });
 
   it("renders the Sheet | Row | Reason header row", () => {
-    render(<ParsingReportModal {...defaultProps} executeSkippedRows={executeSkips} />);
+    render(
+      <ParsingReportModal
+        {...defaultProps}
+        report={{ ...emptyReport, skipped_rows: skippedRows }}
+      />,
+    );
     expect(screen.getByRole("columnheader", { name: /sheet/i })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: /^row$/i })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: /reason/i })).toBeInTheDocument();
   });
 
-  it("merges parse-time and execute-time skipped rows into one table", () => {
+  it("shows the lines in the order the backend gives them", () => {
+    const [first, second] = skippedRows as [SkippedRow, SkippedRow];
     render(
       <ParsingReportModal
         {...defaultProps}
-        parsingIssues={parsingSkips}
-        executeSkippedRows={executeSkips}
+        report={{ ...emptyReport, skipped_rows: [second, first] }}
       />,
     );
-    // Merged count = 2 parse + 2 execute = 4
-    expect(screen.getByText(/skipped rows \(4\)/i)).toBeInTheDocument();
-    // Parse-time reasons render
-    expect(screen.getByText("Invalid amount: abc")).toBeInTheDocument();
-    expect(screen.getByText("Fund '440' not found in the fund sheet")).toBeInTheDocument();
-    // Execute-time reasons render in the SAME table
-    expect(screen.getByText("Invalid procedure date: '31/12/2026'")).toBeInTheDocument();
+    const lines = screen.getAllByRole("row").slice(1);
+    expect(lines.map((line) => line.textContent?.slice(0, 3))).toEqual(["Fév", "Jan"]);
   });
 
   it("renders the no-issues banner when both lists are empty", () => {
-    render(<ParsingReportModal {...defaultProps} executeSkippedRows={[]} />);
+    render(<ParsingReportModal {...defaultProps} />);
     expect(screen.getByText(/no parsing issues detected/i)).toBeInTheDocument();
     // Table heading must NOT appear
     expect(screen.queryByText(/skipped rows \(/i)).not.toBeInTheDocument();
@@ -121,11 +120,8 @@ describe("ParsingReportModal — unified skipped-rows table", () => {
 
 describe("ParsingReportModal — missing sheets", () => {
   it("displays missing sheets with the same name as the sheet-selection step (no duplicate label)", () => {
-    const issues: ParsingIssues = {
-      skipped_rows: [],
-      missing_sheets: ["Juin", "Juil", "Août"],
-    };
-    render(<ParsingReportModal {...defaultProps} parsingIssues={issues} executeSkippedRows={[]} />);
+    const report = { ...emptyReport, missing_sheets: ["Juin", "Juil", "Août"] };
+    render(<ParsingReportModal {...defaultProps} report={report} />);
     // Each entry rendered ONCE via t("sheet_selection.sheets.${sheet}") — no canonical+full pair
     expect(screen.getByText("June")).toBeInTheDocument();
     expect(screen.getByText("July")).toBeInTheDocument();
@@ -142,8 +138,11 @@ describe("ParsingReportModal — blocked months (EXI-220)", () => {
     render(
       <ParsingReportModal
         {...defaultProps}
-        executeSkippedRows={executeSkips}
-        blockedMonths={[month("Jan", "2026-01"), month("Fév", "2026-02")]}
+        report={{
+          ...emptyReport,
+          skipped_rows: skippedRows,
+          blocked_months: [month("Jan", "2026-01"), month("Fév", "2026-02")],
+        }}
       />,
     );
 
@@ -164,7 +163,10 @@ describe("ParsingReportModal — blocked months (EXI-220)", () => {
     render(
       <ParsingReportModal
         {...defaultProps}
-        blockedMonths={[{ sheet: "Jan", month: "2026-01", procedures: [] }]}
+        report={{
+          ...emptyReport,
+          blocked_months: [{ sheet: "Jan", month: "2026-01", procedures: [] }],
+        }}
       />,
     );
 

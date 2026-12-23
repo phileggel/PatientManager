@@ -14,7 +14,8 @@ const result: ImportExecutionResult = {
   months_imported: 0,
   refused_sheets: [],
   blocked_months: [],
-  skipped_procedures: [],
+  missing_sheets: [],
+  skipped_rows: [],
 };
 
 describe("ImportResultBanner (EXI-210)", () => {

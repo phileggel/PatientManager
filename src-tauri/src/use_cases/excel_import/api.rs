@@ -9,11 +9,12 @@ use crate::use_cases::excel_import::amount_mapping_repo::{
     ExcelAmountMapping, ExcelAmountMappingRepository, SaveExcelAmountMappingRequest,
     SqliteExcelAmountMappingRepository,
 };
+use crate::use_cases::excel_import::amounts_to_map::amounts_to_map;
 use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::orchestrator::ExcelImportOrchestrator;
 use crate::use_cases::excel_import::parser::ExcelParserService;
 
-use super::dto::{ImportExecutionResult, ParseExcelResponse};
+use super::dto::{AmountToMap, ImportExecutionResult, ParseExcelResponse};
 
 // ============ Tauri Commands ============
 
@@ -57,6 +58,23 @@ pub async fn parse_excel_file(file_path: String) -> Result<ParseExcelResponse, E
     Ok(response)
 }
 
+/// Tauri command: the amounts of the selected sheets the user maps to a procedure type.
+///
+/// `parsed_data` is the response of `parse_excel_file`, as for the import.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_excel_amounts_to_map(
+    parsed_data: ParseExcelResponse,
+    selected_sheets: Vec<String>,
+) -> Result<Vec<AmountToMap>, ExcelImportError> {
+    tracing::debug!(
+        target: BACKEND,
+        selected_sheets = ?selected_sheets,
+        "Processing read_excel_amounts_to_map request"
+    );
+    Ok(amounts_to_map(&parsed_data.procedures, &selected_sheets))
+}
+
 /// Tauri command: Execute Excel import (creates patients, funds, and procedures)
 ///
 /// `parsed_data` must be the exact response from `parse_excel_file` — do NOT re-parse,
@@ -95,7 +113,7 @@ pub async fn execute_excel_import(
                 funds_reused = result.funds_reused,
                 procedures_created = result.procedures_created,
                 procedures_skipped = result.procedures_skipped,
-                skipped_procedures_count = result.skipped_procedures.len(),
+                skipped_rows_count = result.skipped_rows.len(),
                 "Excel import completed successfully"
             );
         })

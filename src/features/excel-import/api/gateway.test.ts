@@ -5,11 +5,12 @@ import * as gateway from "./gateway";
 
 // Gateway tests mock at the bindings boundary — the gateway is a typed pass-through
 // over commands.* (F3). We assert that the renamed selectedSheets arg is forwarded
-// positionally and that skipped_procedures flows back without transformation (EXI-290).
+// positionally and that skipped_rows flows back without transformation (EXI-290).
 
 vi.mock("@/bindings", () => ({
   commands: {
     parseExcelFile: vi.fn(),
+    readExcelAmountsToMap: vi.fn(),
     executeExcelImport: vi.fn(),
     getExcelAmountMappings: vi.fn(),
     saveExcelAmountMappings: vi.fn(),
@@ -21,6 +22,7 @@ const minimalParsedData: ParseExcelResponse = {
   patients: [],
   funds: [],
   procedures: [],
+  sheets: [],
   total_records: 0,
   parsing_issues: { skipped_rows: [], missing_sheets: [] },
 };
@@ -37,8 +39,31 @@ const baseExecutionResult: ImportExecutionResult = {
   months_imported: 1,
   refused_sheets: [],
   blocked_months: [],
-  skipped_procedures: [],
+  missing_sheets: [],
+  skipped_rows: [],
 };
+
+describe("excel-import gateway — readExcelAmountsToMap", () => {
+  it("asks for the amounts of the selected sheets and returns them unchanged", async () => {
+    const amounts = [{ procedure_type_tmp_id: "tmp-1", amount: 50000 }];
+    vi.mocked(commands.readExcelAmountsToMap).mockResolvedValue({ status: "ok", data: amounts });
+
+    const result = await gateway.readExcelAmountsToMap(minimalParsedData, ["Jan"]);
+
+    expect(commands.readExcelAmountsToMap).toHaveBeenCalledWith(minimalParsedData, ["Jan"]);
+    expect(result).toEqual({ success: true, data: amounts });
+  });
+
+  it("returns the typed error", async () => {
+    const error = { code: "ImportFailed" } as const;
+    vi.mocked(commands.readExcelAmountsToMap).mockResolvedValue({ status: "error", error });
+
+    expect(await gateway.readExcelAmountsToMap(minimalParsedData, ["Jan"])).toEqual({
+      success: false,
+      error,
+    });
+  });
+});
 
 describe("excel-import gateway — executeExcelImport", () => {
   beforeEach(() => {
@@ -97,8 +122,8 @@ describe("excel-import gateway — executeExcelImport", () => {
     expect(result.data).toEqual(baseExecutionResult);
   });
 
-  // EXI-290 — skipped_procedures array flows back to the caller without transformation
-  it("passes skipped_procedures from ImportExecutionResult through without transformation", async () => {
+  // EXI-290 — skipped_rows array flows back to the caller without transformation
+  it("passes skipped_rows from ImportExecutionResult through without transformation", async () => {
     const executeSkips: SkippedRow[] = [
       {
         sheet: "Jan",
@@ -114,7 +139,7 @@ describe("excel-import gateway — executeExcelImport", () => {
     const resultWithSkips: ImportExecutionResult = {
       ...baseExecutionResult,
       procedures_skipped: 2,
-      skipped_procedures: executeSkips,
+      skipped_rows: executeSkips,
     };
 
     vi.mocked(commands.executeExcelImport).mockResolvedValue({
@@ -125,20 +150,20 @@ describe("excel-import gateway — executeExcelImport", () => {
     const result = await gateway.executeExcelImport(minimalParsedData, {}, ["Jan", "Fév"]);
 
     expect(result.success).toBe(true);
-    expect(result.data?.skipped_procedures).toHaveLength(2);
-    expect(result.data?.skipped_procedures).toEqual(executeSkips);
+    expect(result.data?.skipped_rows).toHaveLength(2);
+    expect(result.data?.skipped_rows).toEqual(executeSkips);
   });
 
-  // EXI-290 — empty skipped_procedures array flows back unchanged
-  it("returns empty skipped_procedures array when no execute-time skips occurred", async () => {
+  // EXI-290 — empty skipped_rows array flows back unchanged
+  it("returns empty skipped_rows array when no execute-time skips occurred", async () => {
     vi.mocked(commands.executeExcelImport).mockResolvedValue({
       status: "ok",
-      data: { ...baseExecutionResult, skipped_procedures: [] },
+      data: { ...baseExecutionResult, skipped_rows: [] },
     });
 
     const result = await gateway.executeExcelImport(minimalParsedData, {}, ["Jan"]);
 
-    expect(result.data?.skipped_procedures).toEqual([]);
+    expect(result.data?.skipped_rows).toEqual([]);
   });
 
   // error pass-through — gateway surfaces the typed ExcelImportError verbatim

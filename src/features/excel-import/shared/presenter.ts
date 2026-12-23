@@ -1,5 +1,4 @@
-import type { ExcelImportError, ProcedureType } from "@/bindings";
-import type { ProcedureMapping } from "./mappings";
+import type { AmountToMap, ExcelImportError, ProcedureType } from "@/bindings";
 
 /**
  * Layer 3 of the F27 typed-error pipeline for the excel-import use case.
@@ -46,12 +45,14 @@ export function formatExcelImportError(err: ExcelImportError): {
 export function goneTypeDetails(
   procedureTypeId: string,
   mapping: Record<string, string>,
-  rows: ProcedureMapping[],
+  rows: AmountToMap[],
   types: ProcedureType[],
 ): { name: string | null; amounts: number[] } {
   return {
     name: types.find((type) => type.id === procedureTypeId)?.name ?? null,
-    amounts: rows.filter((row) => mapping[row.tmp_id] === procedureTypeId).map((row) => row.amount),
+    amounts: rows
+      .filter((row) => mapping[row.procedure_type_tmp_id] === procedureTypeId)
+      .map((row) => row.amount),
   };
 }
 
@@ -80,7 +81,7 @@ export function formatImportFailure(
   err: ExcelImportError,
   context: {
     mapping: Record<string, string>;
-    rows: ProcedureMapping[];
+    rows: AmountToMap[];
     types: ProcedureType[];
     formatAmount: (amount: number) => string;
   },

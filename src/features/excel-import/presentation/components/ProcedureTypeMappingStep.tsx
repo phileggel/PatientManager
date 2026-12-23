@@ -7,16 +7,15 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ProcedureType } from "@/bindings";
+import type { AmountToMap, ProcedureType } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { Button } from "@/ui/components/button";
 import { useFormatters } from "@/ui/format/formatters";
 import { getExcelAmountMappings, saveExcelAmountMappings } from "../../api/gateway";
-import type { ProcedureMapping } from "../../shared/mappings";
 import { CreateProcedureTypeModal } from "./CreateProcedureTypeModal";
 
 interface ProcedureTypeMappingStepProps {
-  procedureMappings: ProcedureMapping[];
+  procedureMappings: AmountToMap[];
   procedureTypes: ProcedureType[];
   onMappingComplete: (mapping: Record<string, string>) => void;
   isLoading?: boolean;
@@ -87,9 +86,9 @@ export function ProcedureTypeMappingStep({
     setMapping((prev) => {
       const updated = { ...prev };
       for (const procMapping of procedureMappings) {
-        if (!updated[procMapping.tmp_id]) {
+        if (!updated[procMapping.procedure_type_tmp_id]) {
           const saved = savedAmountMappings[procMapping.amount];
-          updated[procMapping.tmp_id] = saved ?? fallbackTypeId;
+          updated[procMapping.procedure_type_tmp_id] = saved ?? fallbackTypeId;
         }
       }
       return updated;
@@ -134,7 +133,7 @@ export function ProcedureTypeMappingStep({
     if (!savedMappingsUnread) {
       const toSave = procedureMappings.map((pm) => ({
         amount: pm.amount,
-        procedure_type_id: mapping[pm.tmp_id] ?? IMPORTED_FROM_EXCEL_ID,
+        procedure_type_id: mapping[pm.procedure_type_tmp_id] ?? IMPORTED_FROM_EXCEL_ID,
       }));
       saveExcelAmountMappings(toSave);
     }
@@ -164,24 +163,28 @@ export function ProcedureTypeMappingStep({
           </thead>
           <tbody>
             {procedureMappings.map((procMapping) => {
-              const mappedTypeId = mapping[procMapping.tmp_id] || IMPORTED_FROM_EXCEL_ID;
+              const mappedTypeId =
+                mapping[procMapping.procedure_type_tmp_id] || IMPORTED_FROM_EXCEL_ID;
 
               return (
-                <tr key={procMapping.tmp_id} className="hover:bg-m3-surface-variant/20">
+                <tr
+                  key={procMapping.procedure_type_tmp_id}
+                  className="hover:bg-m3-surface-variant/20"
+                >
                   <td className="px-4 py-3 font-mono text-neutral-90">
                     {formatCurrency(procMapping.amount)}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <select
-                        id={`excel-import-mapping-type-${procMapping.tmp_id}`}
+                        id={`excel-import-mapping-type-${procMapping.procedure_type_tmp_id}`}
                         aria-label={t("mapping.type_for_amount", {
                           amount: formatCurrency(procMapping.amount),
                         })}
                         value={mappedTypeId}
                         onChange={(e) =>
                           handleMappingChange(
-                            procMapping.tmp_id,
+                            procMapping.procedure_type_tmp_id,
                             procMapping.amount,
                             e.target.value,
                           )

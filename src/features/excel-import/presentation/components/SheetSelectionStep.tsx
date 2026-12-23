@@ -1,19 +1,17 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ParseExcelResponse } from "@/bindings";
 import { Button } from "@/ui/components/button";
-import { extractSheets } from "../../shared/sheets";
 
 interface SheetSelectionStepProps {
-  parsedData: ParseExcelResponse;
+  /** The sheets of the workbook, in month order. */
+  sheets: string[];
   onConfirm: (selectedSheets: string[]) => void;
   isLoading: boolean;
 }
 
-export function SheetSelectionStep({ parsedData, onConfirm, isLoading }: SheetSelectionStepProps) {
+export function SheetSelectionStep({ sheets, onConfirm, isLoading }: SheetSelectionStepProps) {
   const { t } = useTranslation("excel-import");
-  const availableSheets = extractSheets(parsedData);
-  const [selected, setSelected] = useState<Set<string>>(new Set(availableSheets));
+  const [selected, setSelected] = useState<Set<string>>(new Set(sheets));
 
   const toggleSheet = (sheet: string) => {
     setSelected((prev) => {
@@ -28,14 +26,14 @@ export function SheetSelectionStep({ parsedData, onConfirm, isLoading }: SheetSe
   };
 
   const toggleAll = () => {
-    if (selected.size === availableSheets.length) {
+    if (selected.size === sheets.length) {
       setSelected(new Set());
     } else {
-      setSelected(new Set(availableSheets));
+      setSelected(new Set(sheets));
     }
   };
 
-  const allSelected = selected.size === availableSheets.length;
+  const allSelected = selected.size === sheets.length;
 
   return (
     <div className="space-y-4">
@@ -61,13 +59,13 @@ export function SheetSelectionStep({ parsedData, onConfirm, isLoading }: SheetSe
             {allSelected ? t("sheet_selection.deselect_all") : t("sheet_selection.select_all")}
           </label>
           <span className="ml-auto text-xs text-neutral-50">
-            {selected.size}/{availableSheets.length} {t("sheet_selection.sheets_selected")}
+            {selected.size}/{sheets.length} {t("sheet_selection.sheets_selected")}
           </span>
         </div>
 
         {/* Sheet list */}
         <ul className="flex flex-col">
-          {availableSheets.map((sheet) => (
+          {sheets.map((sheet) => (
             <li key={sheet} className="flex items-center gap-3 px-4 py-3 hover:bg-neutral-5">
               <input
                 id={`sheet-selection-sheet-${sheet}`}

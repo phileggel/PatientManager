@@ -1,54 +1,32 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import type { BlockedMonth, ParsingIssues, SkippedRow } from "@/bindings";
+import type { ImportExecutionResult } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { Button, Dialog } from "@/ui/components";
-import { SHEET_ORDER } from "../../shared/sheets";
 import { formatSkipReason } from "../../shared/skipReasonPresenter";
 import { BlockedMonthSection } from "./BlockedMonthSection";
 
 interface ParsingReportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  parsingIssues: ParsingIssues;
-  /**
-   * EXI-290 — execute-time skipped procedures. Merged into the same flat
-   * table as parse-time skips (EXI-220) — the pipeline origin is not
-   * surfaced separately in the UI.
-   */
-  executeSkippedRows?: SkippedRow[];
-  /** EXI-220 — the months the import left as they were, with what blocks each. */
-  blockedMonths?: BlockedMonth[];
+  /** EXI-220 — the import's three lists, merged and sorted by the backend. */
+  report: Pick<ImportExecutionResult, "blocked_months" | "missing_sheets" | "skipped_rows">;
 }
 
-function compareRows(a: SkippedRow, b: SkippedRow): number {
-  const sheetDelta = (SHEET_ORDER[a.sheet] ?? 99) - (SHEET_ORDER[b.sheet] ?? 99);
-  if (sheetDelta !== 0) return sheetDelta;
-  return a.row_number - b.row_number;
-}
-
-export function ParsingReportModal({
-  isOpen,
-  onClose,
-  parsingIssues,
-  executeSkippedRows,
-  blockedMonths = [],
-}: ParsingReportModalProps) {
+export function ParsingReportModal({ isOpen, onClose, report }: ParsingReportModalProps) {
   const { t } = useTranslation("excel-import");
 
   useEffect(() => {
     logger.info("[ParsingReportModal] Component mounted");
   }, []);
 
-  // Merge parse-time + execute-time into a single sorted list.
-  // EXI-220 + EXI-290 — pipeline origin is internal, not user-visible.
-  const skippedRows = useMemo(() => {
-    const execute = executeSkippedRows ?? [];
-    return [...parsingIssues.skipped_rows, ...execute].toSorted(compareRows);
-  }, [parsingIssues.skipped_rows, executeSkippedRows]);
-
+  const {
+    blocked_months: blockedMonths,
+    missing_sheets: missingSheets,
+    skipped_rows: skippedRows,
+  } = report;
   const hasSkippedRows = skippedRows.length > 0;
-  const hasMissingSheets = parsingIssues.missing_sheets.length > 0;
+  const hasMissingSheets = missingSheets.length > 0;
   const hasAnyIssue = hasSkippedRows || hasMissingSheets || blockedMonths.length > 0;
 
   return (
@@ -79,7 +57,7 @@ export function ParsingReportModal({
             </p>
             <p>
               <span className="font-medium">{t("parsing_report.missing_sheets")}</span>{" "}
-              {parsingIssues.missing_sheets.length}
+              {missingSheets.length}
             </p>
           </div>
         </div>
@@ -97,11 +75,11 @@ export function ParsingReportModal({
             <div className="bg-m3-surface-container rounded-xl p-4">
               <p className="text-sm text-m3-on-surface-variant mb-4">
                 {t("parsing_report.missing_sheets_desc", {
-                  count: parsingIssues.missing_sheets.length,
+                  count: missingSheets.length,
                 })}
               </p>
               <div className="grid grid-cols-2 gap-3">
-                {parsingIssues.missing_sheets.map((sheet) => (
+                {missingSheets.map((sheet) => (
                   <div
                     key={sheet}
                     className="bg-m3-primary/10 rounded-xl px-3 py-2 text-m3-primary font-semibold text-sm"

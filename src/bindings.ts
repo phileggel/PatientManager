@@ -277,6 +277,19 @@ async parseExcelFile(filePath: string) : Promise<Result<ParseExcelResponse, Exce
 }
 },
 /**
+ * Tauri command: the amounts of the selected sheets the user maps to a procedure type.
+ * 
+ * `parsed_data` is the response of `parse_excel_file`, as for the import.
+ */
+async readExcelAmountsToMap(parsedData: ParseExcelResponse, selectedSheets: string[]) : Promise<Result<AmountToMap[], ExcelImportError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_excel_amounts_to_map", { parsedData, selectedSheets }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Tauri command: Execute Excel import (creates patients, funds, and procedures)
  * 
  * `parsed_data` must be the exact response from `parse_excel_file` — do NOT re-parse,
@@ -1057,6 +1070,14 @@ fund_label: string; payment_date: string;
  */
 total_amount: number }
 /**
+ * One amount of the selected sheets, with the id the mapping names it by.
+ */
+export type AmountToMap = { procedure_type_tmp_id: string; 
+/**
+ * In thousandths of a euro.
+ */
+amount: number }
+/**
  * Type of detected anomaly
  */
 export type AnomalyType = 
@@ -1754,7 +1775,7 @@ export type ExcelFund = { temp_id: string; fund_identifier: string; fund_name: s
  * 
  * A flat `#[serde(tag = "code")]` enum — NOT an untagged composite. The
  * excel-import contract keeps the error surface coarse: skipped rows are
- * reported in-band via `ParsingIssues` / `skipped_procedures`, never as
+ * reported in-band via `ParsingIssues` / `skipped_rows`, never as
  * command errors, and infrastructure failures collapse to a single
  * catch-all (`ImportFailed` for execution, `DatabaseError` for the mapping
  * repo). There are no FE-meaningful bounded-context errors to wrap with
@@ -2175,7 +2196,7 @@ export type ImportExecutionResult = { patients_created: number; patients_reused:
 /**
  * Counter of the rows the import skipped (EXI-210): a row of an
  * unselected sheet is only counted; every other one is also itemised in
- * `skipped_procedures` below.
+ * `skipped_rows` below.
  */
 procedures_skipped: number; procedures_deleted: number; 
 /**
@@ -2192,10 +2213,14 @@ refused_sheets: RefusedSheet[];
  */
 blocked_months: BlockedMonth[]; 
 /**
- * EXI-290 — every skipped row of a selected sheet (the EXI-220 `SkippedRow`
- * shape): source sheet name, 1-based row number and a typed reason.
+ * EXI-220 — the monthly sheets the workbook does not list, as the parse found.
  */
-skipped_procedures: SkippedRow[] }
+missing_sheets: string[]; 
+/**
+ * EXI-220 — the lines the parse skipped, and every row of a selected sheet the import
+ * left out (EXI-290), by sheet in month order, then by row.
+ */
+skipped_rows: SkippedRow[] }
 /**
  * One label of the statement and what its lines share (#428).
  */
@@ -2460,7 +2485,11 @@ export type OverpaymentTask =
 /**
  * Parsed Excel file with metadata (total record count)
  */
-export type ParseExcelResponse = { patients: ExcelPatient[]; funds: ExcelFund[]; procedures: ExcelProcedure[]; total_records: number; parsing_issues: ParsingIssues }
+export type ParseExcelResponse = { patients: ExcelPatient[]; funds: ExcelFund[]; procedures: ExcelProcedure[]; 
+/**
+ * The sheets with a row to import, in month order: what the user selects from (EXI-270).
+ */
+sheets: string[]; total_records: number; parsing_issues: ParsingIssues }
 /**
  * Parsing issues encountered during Excel file parsing
  */

@@ -234,6 +234,7 @@ fn refused(sheet: &str, reason: RefusedSheetReason) -> Vec<RefusedSheet> {
 
 fn empty_parse_result() -> ParseExcelResponse {
     ParseExcelResponse {
+        sheets: vec![],
         patients: vec![],
         funds: vec![],
         procedures: vec![],
@@ -243,6 +244,29 @@ fn empty_parse_result() -> ParseExcelResponse {
             missing_sheets: vec![],
         },
     }
+}
+
+/// EXI-220 — the import answers the whole report, what the parse found included.
+#[tokio::test]
+async fn exi_220_an_import_reports_what_the_parse_skipped_and_missed() {
+    let skipped = SkippedRow {
+        sheet: "Secu".to_string(),
+        row_number: 4,
+        reason: SkipReason::MissingFundName,
+    };
+    let mut parse_result = empty_parse_result();
+    parse_result.parsing_issues = ParsingIssues {
+        skipped_rows: vec![skipped.clone()],
+        missing_sheets: vec!["Déc".to_string()],
+    };
+
+    let result = make_orchestrator(OrchestratorMocks::default())
+        .execute_import(parse_result, HashMap::new(), vec![])
+        .await
+        .unwrap();
+
+    assert_eq!(result.skipped_rows, vec![skipped]);
+    assert_eq!(result.missing_sheets, vec!["Déc".to_string()]);
 }
 
 #[tokio::test]
@@ -673,7 +697,7 @@ async fn execute_import_skips_procedure_for_unmapped_type() {
     assert_eq!(result.procedures_created, 0);
     // EXI-290 (#621): the row is reported with its amount.
     assert_eq!(
-        result.skipped_procedures,
+        result.skipped_rows,
         vec![SkippedRow {
             sheet: "Fév".to_string(),
             row_number: 3,
@@ -720,9 +744,9 @@ async fn exi_270_row_excluded_when_sheet_not_selected() {
 
     assert_eq!(result.procedures_created, 0);
     assert_eq!(result.procedures_skipped, 1);
-    // Sheet-filter skips are NOT execute-time gate failures — skipped_procedures
+    // Sheet-filter skips are NOT execute-time gate failures — skipped_rows
     // must remain empty (only EXI-280/281 failures populate it).
-    assert!(result.skipped_procedures.is_empty());
+    assert!(result.skipped_rows.is_empty());
 }
 
 /// EXI-270: a procedure row whose `sheet_month` IS in `selected_sheets`
@@ -769,7 +793,7 @@ async fn exi_270_row_included_when_sheet_selected_continues_to_gates() {
     // patient comes first in EXI-180's order, so one entry, for it.
     assert_eq!(result.procedures_skipped, 1);
     assert_eq!(
-        result.skipped_procedures,
+        result.skipped_rows,
         vec![SkippedRow {
             sheet: "Jan".to_string(),
             row_number: 2,
@@ -840,8 +864,8 @@ async fn exi_280_malformed_procedure_date_skips_row_with_raw_text_in_reason() {
         .unwrap();
 
     assert_eq!(result.procedures_created, 0);
-    assert_eq!(result.skipped_procedures.len(), 1);
-    let entry = &result.skipped_procedures[0];
+    assert_eq!(result.skipped_rows.len(), 1);
+    let entry = &result.skipped_rows[0];
     assert_eq!(entry.sheet, "Jan");
     assert_eq!(entry.row_number, 5);
     // EXI-290: the raw cell text travels as the variant's payload.
@@ -912,8 +936,8 @@ async fn exi_280_malformed_confirmed_payment_date_skips_row_with_raw_text_in_rea
         .unwrap();
 
     assert_eq!(result.procedures_created, 0);
-    assert_eq!(result.skipped_procedures.len(), 1);
-    let entry = &result.skipped_procedures[0];
+    assert_eq!(result.skipped_rows.len(), 1);
+    let entry = &result.skipped_rows[0];
     assert_eq!(entry.sheet, "Jan");
     assert_eq!(entry.row_number, 7);
     // EXI-290: the raw cell text travels as the variant's payload.
@@ -926,7 +950,7 @@ async fn exi_280_malformed_confirmed_payment_date_skips_row_with_raw_text_in_rea
 }
 
 /// EXI-280: `confirmed_payment_date = None` is NOT a gate failure — the
-/// row must be accepted normally (no entry in skipped_procedures).
+/// row must be accepted normally (no entry in skipped_rows).
 #[tokio::test]
 async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
     let mut proc_repo = MockProcedureRepository::new();
@@ -996,8 +1020,8 @@ async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
         .unwrap();
 
     assert!(
-        result.skipped_procedures.is_empty(),
-        "confirmed_payment_date=None must not produce a skipped_procedures entry"
+        result.skipped_rows.is_empty(),
+        "confirmed_payment_date=None must not produce a skipped_rows entry"
     );
 }
 
@@ -1062,8 +1086,8 @@ async fn exi_281_procedure_date_in_wrong_month_skips_row_with_parsed_date_in_rea
         .unwrap();
 
     assert_eq!(result.procedures_created, 0);
-    assert_eq!(result.skipped_procedures.len(), 1);
-    let entry = &result.skipped_procedures[0];
+    assert_eq!(result.skipped_rows.len(), 1);
+    let entry = &result.skipped_rows[0];
     assert_eq!(entry.sheet, "Jan");
     assert_eq!(entry.row_number, 4);
     // EXI-290: the parsed date travels as the variant's payload.
@@ -1076,7 +1100,7 @@ async fn exi_281_procedure_date_in_wrong_month_skips_row_with_parsed_date_in_rea
 }
 
 /// EXI-281: `procedure_date` in the CORRECT month for the sheet is accepted
-/// (no entry in skipped_procedures).
+/// (no entry in skipped_rows).
 #[tokio::test]
 async fn exi_281_procedure_date_in_correct_month_is_accepted() {
     let mut proc_repo = MockProcedureRepository::new();
@@ -1147,8 +1171,8 @@ async fn exi_281_procedure_date_in_correct_month_is_accepted() {
         .unwrap();
 
     assert!(
-        result.skipped_procedures.is_empty(),
-        "correctly-dated row must not produce a skipped_procedures entry"
+        result.skipped_rows.is_empty(),
+        "correctly-dated row must not produce a skipped_rows entry"
     );
     assert_eq!(result.procedures_created, 1);
 }
@@ -1293,7 +1317,7 @@ async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
         .unwrap();
 
     assert!(
-        result.skipped_procedures.is_empty(),
+        result.skipped_rows.is_empty(),
         "confirmed_payment_date in a different month must not trigger EXI-281"
     );
     assert_eq!(result.procedures_created, 1);
@@ -1360,8 +1384,8 @@ async fn exi_281_unknown_sheet_name_soft_skips_row_without_panic() {
         .unwrap();
 
     assert_eq!(result.procedures_created, 0);
-    assert_eq!(result.skipped_procedures.len(), 1);
-    let entry = &result.skipped_procedures[0];
+    assert_eq!(result.skipped_rows.len(), 1);
+    let entry = &result.skipped_rows[0];
     assert_eq!(entry.sheet, "UnknownSheet");
     assert_eq!(entry.row_number, 3);
     // The sheet name is carried by `entry.sheet` (asserted above); the
@@ -1371,9 +1395,9 @@ async fn exi_281_unknown_sheet_name_soft_skips_row_without_panic() {
 
 // ── EXI-290 — Skip report shape ───────────────────────────────────────────
 
-/// EXI-290: `skipped_procedures` is empty when every row passes all gates.
+/// EXI-290: `skipped_rows` is empty when every row passes all gates.
 #[tokio::test]
-async fn exi_290_skipped_procedures_empty_when_all_rows_pass() {
+async fn exi_290_skipped_rows_empty_when_all_rows_pass() {
     let orchestrator = make_orchestrator(OrchestratorMocks::default());
 
     let result = orchestrator
@@ -1382,16 +1406,16 @@ async fn exi_290_skipped_procedures_empty_when_all_rows_pass() {
         .unwrap();
 
     assert!(
-        result.skipped_procedures.is_empty(),
-        "skipped_procedures must be empty when no rows fail any gate"
+        result.skipped_rows.is_empty(),
+        "skipped_rows must be empty when no rows fail any gate"
     );
 }
 
-/// EXI-290: `skipped_procedures` count equals the total number of execute-time
+/// EXI-290: `skipped_rows` count equals the total number of execute-time
 /// gate failures — each failing row contributes exactly one entry, and the
 /// count covers ALL EXI-280/281 failures in a single import.
 #[tokio::test]
-async fn exi_290_skipped_procedures_count_covers_all_gate_failures() {
+async fn exi_290_skipped_rows_count_covers_all_gate_failures() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
         .expect_find_blocking_in_months()
@@ -1462,9 +1486,9 @@ async fn exi_290_skipped_procedures_count_covers_all_gate_failures() {
         .unwrap();
 
     assert_eq!(
-        result.skipped_procedures.len(),
+        result.skipped_rows.len(),
         2,
-        "skipped_procedures must contain one entry per execute-time gate failure"
+        "skipped_rows must contain one entry per execute-time gate failure"
     );
     assert_eq!(result.procedures_created, 0);
     // procedures_skipped counter must also reflect the two gate failures.
@@ -1477,7 +1501,7 @@ async fn exi_290_skipped_procedures_count_covers_all_gate_failures() {
 /// derive a workbook year. Block + delete steps must be entirely skipped
 /// (no call to `find_blocking_in_months`, no month cleared),
 /// the import must return successfully with `procedures_created = 0` and
-/// the sheet refused for no accepted row (EXI-171), and every row must appear in `skipped_procedures`.
+/// the sheet refused for no accepted row (EXI-171), and every row must appear in `skipped_rows`.
 #[tokio::test]
 async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_report() {
     let mut patient_repo = MockPatientRepository::new();
@@ -1556,8 +1580,8 @@ async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_repo
         result.refused_sheets,
         refused("Jan", RefusedSheetReason::NoAcceptedRow)
     );
-    // All rows must be in skipped_procedures (EXI-280 date parse failures).
-    assert_eq!(result.skipped_procedures.len(), 2);
+    // All rows must be in skipped_rows (EXI-280 date parse failures).
+    assert_eq!(result.skipped_rows.len(), 2);
     let writes = writes.lock().unwrap();
     assert!(writes.months_cleared.is_empty());
     assert_eq!(writes.procedures, 0);
@@ -1565,7 +1589,7 @@ async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_repo
 
 /// Edge case: empty `parsed_data.procedures` (no procedures at all) — the
 /// block + delete steps must be skipped and the import returns with all-zero
-/// procedure counters and an empty `skipped_procedures`.
+/// procedure counters and an empty `skipped_rows`.
 #[tokio::test]
 async fn empty_workbook_no_procedures_skips_block_delete_returns_zeros() {
     // Strict mock: block/delete must never be called on an empty procedures list.
@@ -1592,7 +1616,7 @@ async fn empty_workbook_no_procedures_skips_block_delete_returns_zeros() {
         result.refused_sheets,
         refused("Jan", RefusedSheetReason::NoAcceptedRow)
     );
-    assert!(result.skipped_procedures.is_empty());
+    assert!(result.skipped_rows.is_empty());
     let writes = writes.lock().unwrap();
     assert!(writes.months_cleared.is_empty());
     assert_eq!(writes.procedures, 0);

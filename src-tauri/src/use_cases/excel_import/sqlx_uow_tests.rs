@@ -121,6 +121,7 @@ fn row(sheet: &str, date: &str) -> ExcelProcedure {
 /// A workbook bringing one patient and one fund the database does not hold.
 fn workbook(procedures: Vec<ExcelProcedure>) -> ParseExcelResponse {
     ParseExcelResponse {
+        sheets: vec![],
         patients: vec![ExcelPatient {
             temp_id: "tmp-new".to_string(),
             name: "Jean Martin".to_string(),
@@ -613,7 +614,7 @@ async fn test_621_exi_161_a_bank_entry_blocks_its_month_and_its_rows_are_reporte
     );
     assert_eq!(result.procedures_deleted, 0);
     assert_eq!(
-        result.skipped_procedures,
+        result.skipped_rows,
         vec![SkippedRow {
             sheet: "Jan".to_string(),
             row_number: 2,
@@ -798,7 +799,7 @@ async fn exi_s1_a_sheet_whose_every_row_is_refused_keeps_its_month() {
     assert_eq!(result.procedures_deleted, 0);
     assert_eq!(result.procedures_skipped, 14);
     assert_eq!(
-        result.skipped_procedures,
+        result.skipped_rows,
         vec![january_row_dated("2026-02-12"); 14]
     );
     assert_eq!(ids_of_month(&pool, "2026-01").await, before);
@@ -818,7 +819,7 @@ async fn exi_s2_one_accepted_row_replaces_the_month() {
     assert_eq!(result.procedures_created, 1);
     assert_eq!(result.procedures_deleted, 14);
     assert_eq!(
-        result.skipped_procedures,
+        result.skipped_rows,
         vec![january_row_dated("2026-02-12"); 13]
     );
     assert_eq!(ids_of_month(&pool, "2026-01").await.len(), 1);
@@ -887,7 +888,7 @@ async fn exi_s4_a_sheet_dated_in_another_year_is_refused() {
     );
     assert_eq!(result.procedures_created, 18);
     assert_eq!(
-        result.skipped_procedures,
+        result.skipped_rows,
         vec![january_row_dated("2025-01-12"); 14]
     );
     assert_eq!(ids_of_month(&pool, "2026-01").await, before);
@@ -906,10 +907,7 @@ async fn exi_282_the_sheets_left_out_count_for_the_workbook_year() {
         result.refused_sheets,
         refused("Jan", RefusedSheetReason::NoAcceptedRow)
     );
-    assert_eq!(
-        result.skipped_procedures,
-        vec![january_row_dated("2025-01-12")]
-    );
+    assert_eq!(result.skipped_rows, vec![january_row_dated("2025-01-12")]);
 }
 
 #[tokio::test]
