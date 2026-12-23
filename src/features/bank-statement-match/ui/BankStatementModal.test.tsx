@@ -46,8 +46,6 @@ const PARSE_RESULT = {
 
 const EMPTY_RECONCILIATION: BankStatementReconciliation = {
   lines: [],
-  resolved_count: 0,
-  needs_correction_count: 0,
   recap: {
     lines_taken_count: 0,
     total_amount: 0,

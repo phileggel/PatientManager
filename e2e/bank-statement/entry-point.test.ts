@@ -22,7 +22,6 @@ import { tauriInvoke } from "../helpers/tauri-invoke";
 
 interface ReconciliationSmoke {
   lines: { status: string }[];
-  needs_correction_count: number;
 }
 
 describe("Bank statement reconciliation entry point smoke", () => {
@@ -73,6 +72,5 @@ describe("Bank statement reconciliation entry point smoke", () => {
       "NeedsLink",
       "an unknown label recomputes to NeedsLink (BAS-061)",
     );
-    assert.strictEqual(result.data.needs_correction_count, 1);
   });
 });

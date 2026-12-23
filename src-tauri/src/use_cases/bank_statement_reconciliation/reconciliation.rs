@@ -64,15 +64,11 @@ pub enum FundAssignment {
 }
 
 /// The recomputed reconciliation state: every statement line with its status
-/// (BAS-061), candidate proposals, and running coverage totals.
+/// (BAS-061), candidate proposals, and the recap.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct BankStatementReconciliation {
     /// All lines in document order (BAS-060).
     pub lines: Vec<BankStatementLine>,
-    /// BAS-069 — count of lines whose status is Matched or Rejected.
-    pub resolved_count: u32,
-    /// BAS-069 — count of lines still needing correction.
-    pub needs_correction_count: u32,
     /// The recap the screen shows before validate: a view of the lines, no
     /// business rule of its own (owner, 2026-11-15); see the contract.
     pub recap: BankStatementRecap,
@@ -353,22 +349,9 @@ pub fn compute_reconciliation(
         })
         .collect();
 
-    let resolved_count = reconciliation_lines
-        .iter()
-        .filter(|l| {
-            matches!(
-                l.status,
-                BankStatementLineStatus::Matched | BankStatementLineStatus::Rejected
-            )
-        })
-        .count() as u32;
-    let needs_correction_count = reconciliation_lines.len() as u32 - resolved_count;
-
     let recap = build_recap(&reconciliation_lines, parse_result.period.as_deref());
     Ok(BankStatementReconciliation {
         lines: reconciliation_lines,
-        resolved_count,
-        needs_correction_count,
         recap,
     })
 }

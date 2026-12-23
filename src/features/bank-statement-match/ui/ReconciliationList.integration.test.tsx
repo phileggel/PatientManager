@@ -57,15 +57,9 @@ function makeLine(overrides: Partial<BankStatementLine>): BankStatementLine {
   };
 }
 
-function makeReconciliation(
-  lines: BankStatementLine[],
-  resolvedCount: number,
-  needsCorrectionCount: number,
-): BankStatementReconciliation {
+function makeReconciliation(lines: BankStatementLine[]): BankStatementReconciliation {
   return {
     lines,
-    resolved_count: resolvedCount,
-    needs_correction_count: needsCorrectionCount,
     recap: {
       lines_taken_count: 0,
       total_amount: 0,
@@ -123,7 +117,7 @@ describe("ReconciliationList — document order rendering (BAS-060)", () => {
   });
 
   it("renders all lines in document order with their line_id as stable id (BAS-060, F25)", () => {
-    const reconciliation = makeReconciliation([MATCHED_LINE, NEEDS_LINK_LINE], 1, 1);
+    const reconciliation = makeReconciliation([MATCHED_LINE, NEEDS_LINK_LINE]);
 
     render(
       <ReconciliationList
@@ -147,7 +141,7 @@ describe("ReconciliationList — document order rendering (BAS-060)", () => {
   it("resolves the fund name for a linked line and falls back to the bank label when unlinked", () => {
     // line-1 (Matched) is linked to fund-1 → resolved name "CPAM 75";
     // line-2 (NeedsLink, fund_id null) still shows its raw bank label "MGEN".
-    const reconciliation = makeReconciliation([MATCHED_LINE, NEEDS_LINK_LINE], 1, 1);
+    const reconciliation = makeReconciliation([MATCHED_LINE, NEEDS_LINK_LINE]);
 
     render(
       <ReconciliationList
@@ -178,7 +172,7 @@ describe("ReconciliationList — per-line status (BAS-061)", () => {
   });
 
   it("renders the status indicator for a Matched line (BAS-061)", () => {
-    const reconciliation = makeReconciliation([MATCHED_LINE], 1, 0);
+    const reconciliation = makeReconciliation([MATCHED_LINE]);
 
     render(
       <ReconciliationList
@@ -194,7 +188,7 @@ describe("ReconciliationList — per-line status (BAS-061)", () => {
   });
 
   it("renders the status indicator for a NeedsLink line (BAS-061)", () => {
-    const reconciliation = makeReconciliation([NEEDS_LINK_LINE], 0, 1);
+    const reconciliation = makeReconciliation([NEEDS_LINK_LINE]);
 
     render(
       <ReconciliationList
@@ -213,11 +207,12 @@ describe("ReconciliationList — per-line status (BAS-061)", () => {
   // shows its raw label in italics so it cannot pass for a fund name.
   it("tags each line by the import's colour meaning, the ignored line greyed out (#697)", () => {
     const rejected = makeLine({ line_id: "line-rejected", status: "Rejected" });
-    const reconciliation = makeReconciliation(
-      [MATCHED_LINE, NEEDS_LINK_LINE, NEEDS_GROUP_LINE, rejected],
-      1,
-      2,
-    );
+    const reconciliation = makeReconciliation([
+      MATCHED_LINE,
+      NEEDS_LINK_LINE,
+      NEEDS_GROUP_LINE,
+      rejected,
+    ]);
 
     render(
       <ReconciliationList
@@ -244,17 +239,17 @@ describe("ReconciliationList — per-line status (BAS-061)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// BAS-069 — summary count
+// summary count
 // ---------------------------------------------------------------------------
 
-describe("ReconciliationList — summary count (BAS-069)", () => {
+describe("ReconciliationList — summary count", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useCacheStore.setState({ funds: MOCK_FUNDS });
   });
 
-  it("renders a summary element with the resolved and needs-correction counts (BAS-069)", () => {
-    const reconciliation = makeReconciliation([MATCHED_LINE, NEEDS_LINK_LINE], 1, 1);
+  it("renders a summary element", () => {
+    const reconciliation = makeReconciliation([MATCHED_LINE, NEEDS_LINK_LINE]);
 
     render(
       <ReconciliationList
@@ -269,11 +264,7 @@ describe("ReconciliationList — summary count (BAS-069)", () => {
   });
 
   it("counts only the lines left to match (#697)", () => {
-    const reconciliation = makeReconciliation(
-      [MATCHED_LINE, NEEDS_GROUP_LINE, NEEDS_LINK_LINE],
-      1,
-      2,
-    );
+    const reconciliation = makeReconciliation([MATCHED_LINE, NEEDS_GROUP_LINE, NEEDS_LINK_LINE]);
 
     render(
       <ReconciliationList
@@ -300,7 +291,7 @@ describe("ReconciliationList — double-click opens correction modal (BAS-062)",
   it("calls onApplyCorrection with the line when a needs-link line is double-clicked (BAS-062)", async () => {
     const user = userEvent.setup();
     const onApplyCorrection = vi.fn();
-    const reconciliation = makeReconciliation([NEEDS_LINK_LINE], 0, 1);
+    const reconciliation = makeReconciliation([NEEDS_LINK_LINE]);
 
     render(
       <ReconciliationList
@@ -322,7 +313,7 @@ describe("ReconciliationList — double-click opens correction modal (BAS-062)",
   it("calls onApplyCorrection with the line when a needs-group line is double-clicked (BAS-062)", async () => {
     const user = userEvent.setup();
     const onApplyCorrection = vi.fn();
-    const reconciliation = makeReconciliation([NEEDS_GROUP_LINE], 0, 1);
+    const reconciliation = makeReconciliation([NEEDS_GROUP_LINE]);
 
     render(
       <ReconciliationList
@@ -344,7 +335,7 @@ describe("ReconciliationList — double-click opens correction modal (BAS-062)",
   it("does NOT prevent double-click on a Matched line (override allowed per BAS-062)", async () => {
     const user = userEvent.setup();
     const onApplyCorrection = vi.fn();
-    const reconciliation = makeReconciliation([MATCHED_LINE], 1, 0);
+    const reconciliation = makeReconciliation([MATCHED_LINE]);
 
     render(
       <ReconciliationList
@@ -367,7 +358,7 @@ describe("ReconciliationList — double-click opens correction modal (BAS-062)",
   it("does not call onApplyCorrection while isBusy=true (BAS-064 busy state)", async () => {
     const user = userEvent.setup();
     const onApplyCorrection = vi.fn();
-    const reconciliation = makeReconciliation([NEEDS_LINK_LINE], 0, 1);
+    const reconciliation = makeReconciliation([NEEDS_LINK_LINE]);
 
     render(
       <ReconciliationList
@@ -387,16 +378,16 @@ describe("ReconciliationList — double-click opens correction modal (BAS-062)",
 });
 
 // ---------------------------------------------------------------------------
-// BAS-069 — hide-resolved filter
+// hide-resolved filter
 // ---------------------------------------------------------------------------
 
-describe("ReconciliationList — hide-resolved filter (BAS-069)", () => {
+describe("ReconciliationList — hide-resolved filter", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useCacheStore.setState({ funds: MOCK_FUNDS });
   });
 
-  it("hides Matched/Rejected rows but keeps correction-needed rows when toggled (BAS-069)", async () => {
+  it("hides Matched/Rejected rows but keeps correction-needed rows when toggled", async () => {
     const user = userEvent.setup();
     const REJECTED_LINE = makeLine({
       line_id: "line-rejected",
@@ -404,11 +395,12 @@ describe("ReconciliationList — hide-resolved filter (BAS-069)", () => {
       fund_id: null,
     });
     // Mixed list: resolved (Matched, Rejected) + correction-needed (NeedsLink, NeedsGroup).
-    const reconciliation = makeReconciliation(
-      [MATCHED_LINE, NEEDS_LINK_LINE, REJECTED_LINE, NEEDS_GROUP_LINE],
-      2,
-      2,
-    );
+    const reconciliation = makeReconciliation([
+      MATCHED_LINE,
+      NEEDS_LINK_LINE,
+      REJECTED_LINE,
+      NEEDS_GROUP_LINE,
+    ]);
 
     render(
       <ReconciliationList
@@ -441,11 +433,7 @@ describe("ReconciliationList — hide-resolved filter (BAS-069)", () => {
   it("preserves document order among the shown rows when filtering (BAS-060/069)", async () => {
     const user = userEvent.setup();
     // Order: NeedsLink, Matched, NeedsGroup — after hiding Matched, NeedsLink stays before NeedsGroup.
-    const reconciliation = makeReconciliation(
-      [NEEDS_LINK_LINE, MATCHED_LINE, NEEDS_GROUP_LINE],
-      1,
-      2,
-    );
+    const reconciliation = makeReconciliation([NEEDS_LINK_LINE, MATCHED_LINE, NEEDS_GROUP_LINE]);
 
     render(
       <ReconciliationList
@@ -462,39 +450,6 @@ describe("ReconciliationList — hide-resolved filter (BAS-069)", () => {
     const shown = document.querySelectorAll("[id^='reconciliation-line-row-']");
     expect(shown[0]?.id).toBe("reconciliation-line-row-line-2");
     expect(shown[1]?.id).toBe("reconciliation-line-row-line-3");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// BAS-122 — the summary count is computed frontend-side over the lines array,
-// NOT from the wire's whole-document resolved_count/needs_correction_count
-// (settlement screen shows only linked labels' lines — the wire counts are
-// unconsumed and may not match the visible subset).
-// ---------------------------------------------------------------------------
-
-describe("ReconciliationList — FE-computed summary count (BAS-122)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    useCacheStore.setState({ funds: MOCK_FUNDS });
-  });
-
-  it("computes the summary from the lines array, ignoring mismatched wire counts", () => {
-    // Deliberately wrong wire counts (as if the whole-document counters from a
-    // different, larger draft leaked in) — the rendered summary must reflect
-    // only the two lines actually passed in (1 resolved, 1 needs-correction).
-    const reconciliation = makeReconciliation([MATCHED_LINE, NEEDS_GROUP_LINE], 99, 99);
-
-    render(
-      <ReconciliationList
-        reconciliation={reconciliation}
-        onApplyCorrection={vi.fn()}
-        isBusy={false}
-      />,
-    );
-
-    const summary = document.getElementById("reconciliation-summary");
-    expect(summary?.textContent).not.toMatch(/99/);
-    expect(summary?.textContent).toMatch(/1/);
   });
 });
 
@@ -516,7 +471,7 @@ describe("ReconciliationList — scrollable region (BAS-119)", () => {
   });
 
   it("wraps the line table in a dedicated scrollable region", () => {
-    const reconciliation = makeReconciliation([MATCHED_LINE], 1, 0);
+    const reconciliation = makeReconciliation([MATCHED_LINE]);
 
     render(
       <ReconciliationList
@@ -550,7 +505,7 @@ describe("ReconciliationList — left-aside badge (BAS-123C)", () => {
       covered_amount: 0,
       remainder_acknowledged: true,
     });
-    const reconciliation = makeReconciliation([leftAsideLine], 1, 0);
+    const reconciliation = makeReconciliation([leftAsideLine]);
 
     render(
       <ReconciliationList
@@ -565,7 +520,7 @@ describe("ReconciliationList — left-aside badge (BAS-123C)", () => {
   });
 
   it("renders the ordinary matched key for a ordinary Matched line (distinct from left-aside)", () => {
-    const reconciliation = makeReconciliation([MATCHED_LINE], 1, 0);
+    const reconciliation = makeReconciliation([MATCHED_LINE]);
 
     render(
       <ReconciliationList

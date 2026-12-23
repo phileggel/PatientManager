@@ -225,8 +225,6 @@ async fn compute_reconciliation_end_to_end_auto_match() {
         BankStatementLineStatus::Matched,
         "saved mapping + eligible group → auto-match → Matched (BAS-050–054)"
     );
-    assert_eq!(reconciliation.resolved_count, 1);
-    assert_eq!(reconciliation.needs_correction_count, 0);
 }
 
 /// LinkFund cascade end-to-end: two lines for the same label, one eligible
