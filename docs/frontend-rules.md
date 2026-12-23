@@ -6,7 +6,7 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 
 ## Structure
 
-**F0** — The layout is FE-1. What differs today stays until a task moves it: the shell is `src/features/shell/`; the translations are in `src/i18n/`; `src/lib/`, the old catch-all, is sorted into the buckets bit by bit, then deleted; older features keep their folders (`ARCHITECTURE.md` § Feature layout).
+**F0** — The layout is FE-1. What differs today stays until a task moves it: the shell is `src/features/shell/`; the translations are in `src/i18n/`; `src/lib/`, the old catch-all, is sorted into the buckets bit by bit, then deleted; older features keep their folders (`ARCHITECTURE.md` § Feature layout). A **modal** is a window above the main window (`ModalContainer`); a **page** is content in the main window, right of the drawer. `BankStatementPage` and `ReconciliationPage` only open a modal, despite their names.
 
 **F5** — What FE-5 keeps out of the frontend includes the default order of a list when it is a rule (funds are alphabetical everywhere). `just arch-check` rule A8 fails on a new logic file under `src/features/`; the ones that remain are frozen in `arch-allowlist.json` and leave it feature by feature.
 
@@ -22,7 +22,7 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 
 ## Errors and forms
 
-**F30** — A form F30 lists as moved MUST NOT judge its own fields (owner, 2026-10-18; this rule owns the list, each slice adding its forms): `ProcedureFormModal`, `CreatePatientForm`, `SplitEditor`, `AddBankTransferModal`, `EditBankTransferModal`, `AddFundPaymentPanel`, `EditFundPaymentModal`, `RecordOverpaymentModal`. Its Submit is enabled while not saving — except a bank entry window's, off while nothing is ticked (#642) — and sends the form as it is; the backend refuses every invalid field at once (`docs/error-model.md`, `{Aggregate}Invalid { reasons }`); FE-11's layers run per reason, each message in red under its field, cleared once that field is edited. An edit that changes nothing is answered unchanged by the backend. Client-side validation in a form not yet moved follows them too: typed errors with `code` fields, presenter keys, messages under the fields.
+**F30** — A form F30 lists as moved MUST NOT judge its own fields (owner, 2026-10-18; this rule owns the list, each slice adding its forms): `ProcedureFormModal`, `CreatePatientForm`, `SplitEditor`, `AddBankTransferModal`, `EditBankTransferModal`, `AddFundPaymentPanel`, `EditFundPaymentModal`, `RecordOverpaymentModal`. Its Submit is enabled while not saving — except a bank entry modal's, off while nothing is ticked (#642) — and sends the form as it is; the backend refuses every invalid field at once (`docs/error-model.md`, `{Aggregate}Invalid { reasons }`); FE-11's layers run per reason, each message in red under its field, cleared once that field is edited. An edit that changes nothing is answered unchanged by the backend. Client-side validation in a form not yet moved follows them too: typed errors with `code` fields, presenter keys, messages under the fields.
 
 ## Logging
 
