@@ -1,120 +1,85 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useCacheStore } from "@/infra/cache/store";
-import { makeProcedure } from "@/tests/procedure.factory";
+import type { YearlyMetrics } from "@/bindings";
+import { makeYearMetrics } from "@/tests/dashboard.factory";
 import { toastService } from "@/ui/components/snackbar";
+import { readYearlyMetrics } from "../gateway";
+
 import { useDashboardPage } from "./useDashboardPage";
 
-vi.mock("../api/dashboardService", () => ({
-  fetchDashboardData: vi.fn(),
-}));
+vi.mock("../gateway", () => ({ readYearlyMetrics: vi.fn() }));
 
-vi.mock("../utils/aggregation", () => ({
-  getAvailableYears: vi.fn(),
-  aggregateDashboardMetrics: vi.fn(),
-}));
+const mockRead = vi.mocked(readYearlyMetrics);
+const figures = (...years: number[]): { success: true; data: YearlyMetrics } => ({
+  success: true,
+  data: { categories: ["Care"], years: years.map((year) => makeYearMetrics({ year })) },
+});
 
-import { fetchDashboardData } from "../api/dashboardService";
-import { aggregateDashboardMetrics, getAvailableYears } from "../utils/aggregation";
-
-const mockFetch = vi.mocked(fetchDashboardData);
-const mockGetYears = vi.mocked(getAvailableYears);
-const mockAggregate = vi.mocked(aggregateDashboardMetrics);
-
-const MOCK_METRICS = {
-  totalBilledAmount: 50000,
-  procedureCount: 1,
-  byProcedureType: [],
-} as unknown as ReturnType<typeof aggregateDashboardMetrics>;
-
-const PROC = makeProcedure({ id: "p1", procedure_date: "2026-03-01" });
+async function loaded() {
+  const { result } = renderHook(() => useDashboardPage());
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  return result;
+}
 
 describe("useDashboardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useCacheStore.setState({ procedureTypes: [] });
-    mockGetYears.mockReturnValue([2026]);
-    mockAggregate.mockReturnValue(MOCK_METRICS);
+    vi.spyOn(toastService, "show").mockImplementation(() => {});
   });
 
-  it("loads procedures on mount and sets selectedYear to the most recent year", async () => {
-    mockFetch.mockResolvedValue({ success: true, data: { procedures: [PROC] } });
+  it("shows the latest year first, beside the one before", async () => {
+    mockRead.mockResolvedValue(figures(2026, 2025, 2023));
 
-    const { result } = renderHook(() => useDashboardPage());
+    const result = await loaded();
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    expect(result.current.allProcedures).toHaveLength(1);
-    expect(result.current.selectedYear).toBe(2026);
+    expect(result.current.availableYears).toEqual([2026, 2025, 2023]);
+    expect(result.current.selected?.year).toBe(2026);
+    expect(result.current.previous?.year).toBe(2025);
     expect(result.current.error).toBeNull();
-    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes year without another read; a year with nothing is not in the figures", async () => {
+    mockRead.mockResolvedValue(figures(2026, 2025, 2023));
+    const result = await loaded();
+
+    act(() => result.current.setSelectedYear(2023));
+
+    expect(result.current.selected?.year).toBe(2023);
+    expect(result.current.previous).toBeUndefined();
+    expect(mockRead).toHaveBeenCalledTimes(1);
   });
 
   it("#910: says that the dashboard could not be read, never the error's code", async () => {
-    mockFetch.mockResolvedValue({ success: false, error: "DatabaseError" });
+    mockRead.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
 
-    const { result } = renderHook(() => useDashboardPage());
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    const result = await loaded();
 
     expect(result.current.error).toBe("Failed to load dashboard data");
-    expect(result.current.allProcedures).toHaveLength(0);
     expect(result.current.selectedYear).toBeNull();
   });
 
-  it("recalculates metrics when setSelectedYear is called", async () => {
-    mockFetch.mockResolvedValue({ success: true, data: { procedures: [PROC] } });
-    mockGetYears.mockReturnValue([2026, 2025]);
+  it("reads again when a procedure changes, and keeps the year shown", async () => {
+    mockRead.mockResolvedValue(figures(2025));
+    const result = await loaded();
 
-    const { result } = renderHook(() => useDashboardPage());
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    vi.clearAllMocks();
-    mockAggregate.mockReturnValue(MOCK_METRICS);
-
-    act(() => result.current.setSelectedYear(2025));
-
-    await waitFor(() =>
-      expect(mockAggregate).toHaveBeenCalledWith(
-        expect.any(Array),
-        expect.any(Array),
-        2025,
-        expect.any(String),
-      ),
-    );
-  });
-
-  it("reloads procedures when procedure_updated window event fires", async () => {
-    const PROC_NEW = makeProcedure({ id: "p2" });
-    mockFetch.mockResolvedValue({ success: true, data: { procedures: [PROC] } });
-
-    const { result } = renderHook(() => useDashboardPage());
-
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-
-    mockFetch.mockResolvedValue({ success: true, data: { procedures: [PROC, PROC_NEW] } });
+    mockRead.mockResolvedValue(figures(2026, 2025));
     act(() => window.dispatchEvent(new Event("procedure_updated")));
 
-    await waitFor(() => expect(result.current.allProcedures).toHaveLength(2));
+    await waitFor(() => expect(result.current.availableYears).toEqual([2026, 2025]));
+    expect(result.current.selectedYear).toBe(2025);
   });
 
-  it("shows error toast when procedure_updated reload fails", async () => {
-    mockFetch.mockResolvedValue({ success: true, data: { procedures: [] } });
-    mockGetYears.mockReturnValue([]);
+  it("keeps the figures shown and says so when they cannot be read again", async () => {
+    mockRead.mockResolvedValue(figures(2025));
+    const result = await loaded();
 
-    const { result } = renderHook(() => useDashboardPage());
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    mockFetch.mockResolvedValue({ success: false, error: "reload failed" });
+    mockRead.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
     act(() => window.dispatchEvent(new Event("procedure_updated")));
 
     await waitFor(() =>
-      expect(vi.mocked(toastService.show)).toHaveBeenCalledWith(
-        "error",
-        "Failed to refresh dashboard data",
-      ),
+      expect(toastService.show).toHaveBeenCalledWith("error", "Failed to refresh dashboard data"),
     );
+    expect(result.current.selected?.year).toBe(2025);
+    expect(result.current.error).toBeNull();
   });
 });

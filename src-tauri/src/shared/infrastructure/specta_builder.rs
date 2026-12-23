@@ -83,6 +83,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             procedure::write_off_procedure,
             procedure::undo_procedure_write_off,
             procedure::get_written_off_procedures,
+            procedure::read_yearly_metrics,
             procedure::add_procedure_type,
             procedure::read_all_procedure_types,
             procedure::update_procedure_type,

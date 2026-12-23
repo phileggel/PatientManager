@@ -3,8 +3,6 @@
     "src/features/bank-statement-match/shared/candidateSelection.ts",
     "src/features/bank-statement-match/shared/labelRows.ts",
     "src/features/bank-statement-match/shared/procedureWindow.ts",
-    "src/features/dashboard/api/dashboardService.ts",
-    "src/features/dashboard/utils/aggregation.ts",
     "src/features/excel-import/shared/mappings.ts",
     "src/features/excel-import/shared/sheets.ts",
     "src/features/fund-payment-match/shared/formatters.ts",
