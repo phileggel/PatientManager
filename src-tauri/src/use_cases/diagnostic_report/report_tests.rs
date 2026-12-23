@@ -38,7 +38,7 @@ const PATIENT_SSN: &str = "2990199123456";
 const FUND_NAME: &str = "Caisse Vraiment Unique";
 
 #[tokio::test]
-async fn test_dgr_021_the_report_carries_version_schema_checks_and_counts() {
+async fn dgr_021_the_report_carries_version_schema_checks_and_counts() {
     let database = FakeDatabase::healthy();
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
@@ -62,9 +62,8 @@ async fn test_dgr_021_the_report_carries_version_schema_checks_and_counts() {
     ));
 }
 
-/// DGR-S3 — the failure of Monday is out of the last 2,000 messages of the week.
 #[tokio::test]
-async fn test_dgr_021_only_the_last_two_thousand_log_lines_are_kept() {
+async fn dgr_s3_only_the_last_two_thousand_log_lines_are_kept() {
     let database = FakeDatabase::healthy();
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
@@ -83,9 +82,8 @@ async fn test_dgr_021_only_the_last_two_thousand_log_lines_are_kept() {
     assert!(report.contains(": line 2999\n"));
 }
 
-/// DGR-S1 — the failed save told by the screen as well as by the backend.
 #[tokio::test]
-async fn test_dgr_022_the_screens_lines_are_kept_and_a_librarys_is_not() {
+async fn dgr_s1_the_screens_lines_are_kept_and_a_librarys_is_not() {
     let database = FakeDatabase::healthy();
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
@@ -114,7 +112,7 @@ async fn test_dgr_022_the_screens_lines_are_kept_and_a_librarys_is_not() {
 }
 
 #[tokio::test]
-async fn test_dgr_025_a_section_that_fails_is_reported_and_the_rest_is_kept() {
+async fn dgr_025_a_section_that_fails_is_reported_and_the_rest_is_kept() {
     let database = FakeDatabase {
         migrations_fail: true,
     };
@@ -128,7 +126,7 @@ async fn test_dgr_025_a_section_that_fails_is_reported_and_the_rest_is_kept() {
 }
 
 #[tokio::test]
-async fn test_dgr_025_an_unreadable_log_is_reported_as_unavailable() {
+async fn dgr_025_an_unreadable_log_is_reported_as_unavailable() {
     let database = FakeDatabase::healthy();
     let dir = tempfile::tempdir().expect("tempdir");
     // A folder where the log file should be: it exists and cannot be read as a file.
@@ -145,7 +143,7 @@ async fn test_dgr_025_an_unreadable_log_is_reported_as_unavailable() {
 }
 
 #[test]
-fn test_dgr_020_every_character_is_drawn_from_the_whole_alphabet() {
+fn dgr_020_every_character_is_drawn_from_the_whole_alphabet() {
     // The seventh character used to come from a UUID byte with fixed bits,
     // which left it sixteen possible values: over many codes, it takes more.
     let seventh: std::collections::BTreeSet<char> = (0..400)
@@ -159,7 +157,7 @@ fn test_dgr_020_every_character_is_drawn_from_the_whole_alphabet() {
 }
 
 #[test]
-fn test_dgr_020_a_support_code_is_two_groups_of_four_unambiguous_characters() {
+fn dgr_020_a_support_code_is_two_groups_of_four_unambiguous_characters() {
     let code = new_support_code();
     let (left, right) = code.split_once('-').expect("one dash");
     assert_eq!((left.len(), right.len()), (4, 4));
@@ -174,7 +172,7 @@ fn test_dgr_020_a_support_code_is_two_groups_of_four_unambiguous_characters() {
 }
 
 #[test]
-fn test_dgr_030_a_log_of_unknown_origin_is_emptied() {
+fn dgr_030_a_log_of_unknown_origin_is_emptied() {
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
     std::fs::write(&log, "written by an older version\n").expect("write log");
@@ -187,7 +185,7 @@ fn test_dgr_030_a_log_of_unknown_origin_is_emptied() {
 }
 
 #[test]
-fn test_dgr_030_a_log_marked_by_another_version_is_emptied() {
+fn dgr_030_a_log_marked_by_another_version_is_emptied() {
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
     reset_log_on_version_change(dir.path(), "1.2.2").expect("older start");
@@ -199,7 +197,7 @@ fn test_dgr_030_a_log_marked_by_another_version_is_emptied() {
 }
 
 #[test]
-fn test_dgr_031_a_reset_that_cannot_be_done_is_reported_not_fatal() {
+fn dgr_031_a_reset_that_cannot_be_done_is_reported_not_fatal() {
     let dir = tempfile::tempdir().expect("tempdir");
     let missing = dir.path().join("no-such-folder");
 
@@ -212,7 +210,7 @@ fn test_dgr_031_a_reset_that_cannot_be_done_is_reported_not_fatal() {
 }
 
 #[test]
-fn test_dgr_030_the_log_of_the_same_version_is_kept() {
+fn dgr_030_the_log_of_the_same_version_is_kept() {
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
     reset_log_on_version_change(dir.path(), "1.2.3").expect("first start");
@@ -236,7 +234,7 @@ fn failure() -> StartupFailure {
 }
 
 #[test]
-fn test_dgr_043_the_failure_report_holds_the_failure_and_this_start_only() {
+fn dgr_043_the_failure_report_holds_the_failure_and_this_start_only() {
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
     std::fs::write(
@@ -273,7 +271,7 @@ fn test_dgr_043_the_failure_report_holds_the_failure_and_this_start_only() {
 }
 
 #[test]
-fn test_dgr_043a_a_long_start_up_keeps_its_last_lines_only() {
+fn dgr_043a_a_long_start_up_keeps_its_last_lines_only() {
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
     let mut text = format!("2026-01-01T10:00:00Z  INFO backend: {START_LINE}\n");
@@ -293,7 +291,7 @@ fn test_dgr_043a_a_long_start_up_keeps_its_last_lines_only() {
 }
 
 #[test]
-fn test_dgr_043a_with_no_start_up_line_every_kept_line_is_there() {
+fn dgr_043a_with_no_start_up_line_every_kept_line_is_there() {
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
     std::fs::write(
@@ -309,7 +307,7 @@ fn test_dgr_043a_with_no_start_up_line_every_kept_line_is_there() {
 }
 
 #[test]
-fn test_dgr_043a_a_missing_log_file_reads_no_log_file() {
+fn dgr_043a_a_missing_log_file_reads_no_log_file() {
     let dir = tempfile::tempdir().expect("tempdir");
 
     let report = build_startup_failure(&failure(), Some(&dir.path().join("app.log")), "ABCD-EFGH");
@@ -318,7 +316,7 @@ fn test_dgr_043a_a_missing_log_file_reads_no_log_file() {
 }
 
 #[test]
-fn test_dgr_043_without_a_log_the_report_says_so() {
+fn dgr_043_without_a_log_the_report_says_so() {
     let report = build_startup_failure(&failure(), None, "ABCD-EFGH");
 
     assert!(report.contains("Stage: migration"));
@@ -337,7 +335,7 @@ fn home_line() -> (String, String) {
 }
 
 #[tokio::test]
-async fn test_dgr_032a_the_diagnostic_report_writes_the_home_folder_as_a_tilde() {
+async fn dgr_032a_the_diagnostic_report_writes_the_home_folder_as_a_tilde() {
     let database = FakeDatabase::healthy();
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
@@ -353,7 +351,7 @@ async fn test_dgr_032a_the_diagnostic_report_writes_the_home_folder_as_a_tilde()
 }
 
 #[test]
-fn test_dgr_032a_the_failure_report_writes_the_home_folder_as_a_tilde() {
+fn dgr_032a_the_failure_report_writes_the_home_folder_as_a_tilde() {
     let dir = tempfile::tempdir().expect("tempdir");
     let log = dir.path().join("app.log");
     let (line, home) = home_line();

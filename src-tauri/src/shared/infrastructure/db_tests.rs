@@ -1,5 +1,6 @@
 use super::*;
 use sqlx::sqlite::SqlitePoolOptions;
+use sqlx::AssertSqlSafe;
 
 async fn fresh_pool() -> SqlitePool {
     SqlitePoolOptions::new()

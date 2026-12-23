@@ -41,10 +41,8 @@ async fn test_export_produces_valid_gzip_sqlite() {
         .expect("export_database");
 
     assert!(dest.exists(), "backup file should exist");
-    assert!(
-        dest.metadata().unwrap().len() > 0,
-        "backup file should not be empty"
-    );
+    let size = dest.metadata().expect("the backup's metadata").len();
+    assert!(size > 0, "backup file should not be empty");
 
     // Verify it is a valid gzip stream
     let file = fs::File::open(&dest).unwrap();
@@ -159,7 +157,7 @@ async fn test_import_rejects_valid_gzip_with_non_sqlite_content() {
 }
 
 /// R11: export failure leaves no temp file behind.
-/// We simulate a failure by providing a read-only destination directory.
+/// The destination is in a folder that does not exist, so the write fails.
 #[tokio::test]
 async fn test_export_cleans_up_temp_file_on_failure() {
     let dir = tempdir().expect("tempdir");
@@ -169,7 +167,6 @@ async fn test_export_cleans_up_temp_file_on_failure() {
         .await
         .expect("Database::new");
 
-    // Point to a non-existent subdirectory so the gzip write fails
     let bad_dest = dir.path().join("nonexistent_dir").join("backup.db.gz");
     let result = export(&db, bad_dest.to_str().unwrap()).await;
 

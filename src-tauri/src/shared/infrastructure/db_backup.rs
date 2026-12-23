@@ -63,7 +63,7 @@ pub(crate) async fn export(db: &Database, dest_path: &str) -> Result<(), DbBacku
 
     if temp_path.exists() {
         if let Err(e) = fs::remove_file(&temp_path) {
-            tracing::warn!(target: BACKEND, "Failed to remove temp export file: {e}");
+            tracing::warn!(target: BACKEND, error = %e, "Failed to remove temp export file");
         }
     }
 
@@ -133,7 +133,7 @@ pub(crate) async fn stage_import(db: &Database, source_path: &str) -> Result<(),
 
     if result.is_err() && temp_path.exists() {
         if let Err(e) = fs::remove_file(&temp_path) {
-            tracing::warn!(target: BACKEND, "Failed to remove temp import file: {e}");
+            tracing::warn!(target: BACKEND, error = %e, "Failed to remove temp import file");
         }
     }
 

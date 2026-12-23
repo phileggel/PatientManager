@@ -21,15 +21,20 @@ export function useSelectionTotal(kind: SelectionKind, ids: string[]): number | 
     if (held.ids.length === 0) return;
     let current = true;
     const read = held.kind === "groups" ? getFundGroupsTotal : getProceduresTotal;
-    read(held.ids).then((result) => {
-      if (!current) return;
-      if (result.success) {
-        setTotal(result.data);
-      } else {
-        logger.error("[useSelectionTotal] total failed", { code: result.error.code });
-        setTotal(null);
-      }
-    });
+    read(held.ids)
+      .then((result) => {
+        if (!current) return;
+        if (result.success) {
+          setTotal(result.data);
+        } else {
+          logger.error("[useSelectionTotal] total failed", { code: result.error.code });
+          setTotal(null);
+        }
+      })
+      .catch((error) => {
+        logger.error("[useSelectionTotal] exception reading the total", { error });
+        if (current) setTotal(null);
+      });
     return () => {
       current = false;
     };

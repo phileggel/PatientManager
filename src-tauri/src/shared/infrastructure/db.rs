@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use sha2::{Digest, Sha384};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions, SqliteSynchronous};
-use sqlx::{AssertSqlSafe, ConnectOptions, Connection};
+use sqlx::{ConnectOptions, Connection};
 use std::collections::HashSet;
 use std::fs;
 use std::future::Future;
@@ -378,8 +378,11 @@ async fn backup_db_if_migrations_pending(pool: &SqlitePool, db_path: &Path) -> R
         "Backing up database before applying migrations"
     );
 
-    let escaped = backup_path.to_string_lossy().replace('\'', "''");
-    sqlx::query(AssertSqlSafe(format!("VACUUM INTO '{escaped}'")))
+    let target = backup_path
+        .to_str()
+        .context("the backup path is not valid UTF-8")?;
+    sqlx::query("VACUUM INTO ?")
+        .bind(target)
         .execute(pool)
         .await
         .with_context(|| {

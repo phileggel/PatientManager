@@ -7,7 +7,7 @@ import * as gateway from "../gateway";
 import { FundList } from "./FundList";
 
 // The real messages: the test setup replaces them everywhere else.
-vi.unmock("@/ui/components/snackbar");
+vi.unmock("@/ui/components/snackbar/toastService");
 vi.mock("../gateway");
 
 function Page() {

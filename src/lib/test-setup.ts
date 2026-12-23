@@ -22,10 +22,9 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(() => Promise.resolve(undefined)),
 }));
 
-vi.mock("@/ui/components/snackbar", () => ({
+// The service's file, never its folder, which holds a component (TE-14).
+vi.mock("@/ui/components/snackbar/toastService", () => ({
   toastService: { show: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
-  useSnackbar: () => ({ snackbars: [], dismissSnackbar: vi.fn() }),
-  SnackbarLayer: () => null,
 }));
 
 Object.defineProperty(window, "matchMedia", {

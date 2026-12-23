@@ -102,6 +102,19 @@ describe("useSelectionTotal (BSM-072)", () => {
     expect(logger.error).toHaveBeenCalled();
   });
 
+  it("knows no total once the read itself fails, and logs it", async () => {
+    groupsTotal
+      .mockResolvedValueOnce({ success: true, data: 50_000 })
+      .mockRejectedValueOnce(new Error("no answer"));
+    const { result, rerender } = render("groups", ["g-1"]);
+    await waitFor(() => expect(result.current).toBe(50_000));
+
+    rerender({ kind: "groups", ids: ["g-1", "g-2"] });
+
+    await waitFor(() => expect(result.current).toBeNull());
+    expect(logger.error).toHaveBeenCalled();
+  });
+
   it("is 0 again once the selection is emptied", async () => {
     groupsTotal.mockResolvedValue({ success: true, data: 50_000 });
     const { result, rerender } = render("groups", ["g-1"]);

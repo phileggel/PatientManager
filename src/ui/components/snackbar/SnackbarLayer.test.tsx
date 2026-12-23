@@ -7,6 +7,9 @@ import { SnackbarLayer } from "./SnackbarLayer";
 import { toastService } from "./toastService";
 import { type Snackbar, useSnackbar } from "./useSnackbar";
 
+// The real service: the test setup replaces it everywhere else.
+vi.unmock("@/ui/components/snackbar/toastService");
+
 const FAILED: Snackbar = { id: "1", type: "error", message: "Not saved." };
 const DONE: Snackbar = { id: "2", type: "success", message: "Saved." };
 

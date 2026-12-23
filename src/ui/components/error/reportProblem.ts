@@ -1,5 +1,5 @@
 /**
- * #349 — what an error's « Signaler » action asks for: the report window, which the
+ * #349 — what an error's report action asks for: the report window, which the
  * application's root mounts. An observer, as `toastService`: an error message anywhere
  * opens it with nothing passed down the tree.
  */

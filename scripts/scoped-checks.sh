@@ -5,6 +5,7 @@
 #   - Prettier on the Markdown among them (still on disk), and the doc map
 #     and rule homes (scripts/rule-homes.py) when any Markdown or the
 #     guide ceilings (guide-ceilings.json) moved;
+#   - the licences (scripts/licence-check.py) when a lockfile or their list moved;
 #   - the architecture rules (scripts/arch-check.py) and `check.py --fast`
 #     for the layers they touch (scripts/changed-scope.sh):
 #     frontend, backend, or both, and the core-without-Tauri build
@@ -48,6 +49,13 @@ fi
 if printf '%s\n' "$CHANGED" | grep -qE '(\.md|^guide-ceilings\.json)$'; then
     if ! python3 scripts/rule-homes.py; then
         echo -e "${RED}❌ Doc map or rule homes failed (docs/README.md).${NC}"
+        exit 1
+    fi
+fi
+
+if printf '%s\n' "$CHANGED" | grep -qE '^(package-lock\.json|src-tauri/Cargo\.lock|licence-allowlist\.json)$'; then
+    if ! python3 scripts/licence-check.py; then
+        echo -e "${RED}❌ Licence check failed.${NC}"
         exit 1
     fi
 fi

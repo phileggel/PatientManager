@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toastService } from "./toastService";
 
+// The real service: the test setup replaces it everywhere else.
+vi.unmock("@/ui/components/snackbar/toastService");
+
 describe("toastService", () => {
   afterEach(() => {
     vi.unstubAllEnvs();

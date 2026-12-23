@@ -1768,8 +1768,8 @@ export type ExcelImportError =
  */
 { code: "InvalidFormat" } | 
 /**
- * `parse_excel_file` — the workbook opened but a required sheet could not
- * be parsed.
+ * `parse_excel_file` — never returned today: a sheet that cannot be read
+ * counts as missing.
  */
 { code: "ParseError" } | 
 /**
