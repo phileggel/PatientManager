@@ -66,6 +66,21 @@ export async function clickWhenSettled(selector: string, timeout = 8000): Promis
 }
 
 /**
+ * Wait until no animation runs in the window. WebDriver reads where an element is, then
+ * clicks there: on a message that still slides in, the click can land beside it (#967).
+ * `what` names what was moving in the failure.
+ */
+export async function waitUntilStill(what: string, timeout = 8000): Promise<void> {
+  await browser.waitUntil(
+    async () =>
+      browser.execute(() =>
+        document.getAnimations().every((animation) => animation.playState !== "running"),
+      ),
+    { timeout, timeoutMsg: `${what} was still moving after ${timeout} ms` },
+  );
+}
+
+/**
  * Wait until `lookup` finds nothing (E10). WebKitWebDriver can answer the lookup of a
  * node removed mid-query with a stale-element error instead of « none » (#764): that
  * error means the node is going, so the wait goes on; any other error is thrown.

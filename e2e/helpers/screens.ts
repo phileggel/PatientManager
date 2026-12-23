@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { browser } from "@wdio/globals";
+import { waitUntilStill } from "./navigation";
 
 const SCREENS_DIR = fileURLToPath(new URL("../../e2e-output/screens/", import.meta.url));
 
@@ -15,14 +16,10 @@ export async function captureScreen(name: string): Promise<void> {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   });
   await browser.waitUntil(
-    async () =>
-      browser.execute(
-        () =>
-          document.fonts.status === "loaded" &&
-          document.getAnimations().every((animation) => animation.playState !== "running"),
-      ),
-    { timeout: 8000, timeoutMsg: `${name}: the window was still moving after 8000 ms` },
+    async () => browser.execute(() => document.fonts.status === "loaded"),
+    { timeout: 8000, timeoutMsg: `${name}: the fonts were not loaded after 8000 ms` },
   );
+  await waitUntilStill(`${name}: the window`);
   const image = await paintedImage(name);
   mkdirSync(SCREENS_DIR, { recursive: true });
   writeFileSync(`${SCREENS_DIR}${name}.png`, image, "base64");

@@ -17,7 +17,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import { join } from "node:path";
 import { clearE2eOverrides, setE2eOverrides } from "../helpers/e2e";
-import { clickWhenSettled, openManagementPage, waitUntilGone } from "../helpers/navigation";
+import { clickWhenSettled, openManagementPage, waitUntilGone, waitUntilStill } from "../helpers/navigation";
 import { seedFund, setReactInputValue } from "../helpers/seed";
 import { tauriInvoke } from "../helpers/tauri-invoke";
 
@@ -94,6 +94,7 @@ describe("Diagnostic report", () => {
 
     const report = await $('#edit-fund-modal [id^="snackbar-"][id$="-report"]');
     await report.waitForExist({ timeout: 8000 });
+    await waitUntilStill("the error message");
     await report.click();
     await $("#report-problem-dialog").waitForExist({ timeout: 8000 });
 
