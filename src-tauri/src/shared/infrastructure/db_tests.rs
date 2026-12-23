@@ -592,3 +592,20 @@ async fn test_863_only_a_new_database_migrates_without_waiting_for_the_disk() {
 
     assert!(waits_for_the_disk(migrated.get_path()).await);
 }
+
+/// A restore the application did not survive leaves a copy of the user's data behind.
+#[tokio::test]
+async fn the_next_start_removes_what_an_interrupted_restore_left() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let left = temp_import_path(dir.path());
+    let unrelated = dir.path().join("patient_manager.backup-pre-v1.db");
+    fs::write(&left, b"half a backup").unwrap();
+    fs::write(&unrelated, b"kept").unwrap();
+
+    Database::new(dir.path().to_path_buf(), false)
+        .await
+        .expect("Database::new");
+
+    assert!(!left.exists(), "the unfinished restore is removed");
+    assert!(unrelated.exists(), "any other file is kept");
+}

@@ -3,18 +3,26 @@ import type { ProcedureMapping } from "./mappings";
 
 /**
  * Layer 3 of the F27 typed-error pipeline for the excel-import use case.
- * Pure `code → { key }` mapping over the flat `ExcelImportError` enum. The
- * caller (Layer 4) calls `t(key)`. No runtime dependency on i18next.
+ * Pure `code → { key, params }` mapping over the flat `ExcelImportError` enum. The
+ * caller (Layer 4) calls `t(key, params)`. No runtime dependency on i18next.
  *
- * Exhaustive over the union. No params here; the gone-type message, which
- * names its type and amounts, is `formatGoneTypeError`'s.
+ * Exhaustive over the union. The gone-type message, which names its type and
+ * amounts, is `formatGoneTypeError`'s.
  */
-export function formatExcelImportError(err: ExcelImportError): { key: string } {
+export function formatExcelImportError(err: ExcelImportError): {
+  key: string;
+  params?: Record<string, string>;
+} {
   switch (err.code) {
     case "PathRejected":
       return { key: "excel-import:errors.path_rejected" };
     case "InvalidFormat":
       return { key: "excel-import:errors.invalid_format" };
+    case "SheetTooLarge":
+      return {
+        key: "excel-import:errors.sheet_too_large",
+        params: { sheet: err.sheet, last_cell: err.last_cell },
+      };
     case "ParseError":
       return { key: "excel-import:errors.parse_error" };
     case "PatientInvalid":

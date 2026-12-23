@@ -26,6 +26,18 @@ describe("formatExcelImportError", () => {
     });
   });
 
+  it("EXI-012 — names the sheet too large and where it ends", () => {
+    const err: ExcelImportError = {
+      code: "SheetTooLarge",
+      sheet: "Janvier",
+      last_cell: "XFD1048576",
+    };
+    expect(formatExcelImportError(err)).toEqual({
+      key: "excel-import:errors.sheet_too_large",
+      params: { sheet: "Janvier", last_cell: "XFD1048576" },
+    });
+  });
+
   it("maps ParseError to its key", () => {
     const err: ExcelImportError = { code: "ParseError" };
     expect(formatExcelImportError(err)).toEqual({

@@ -69,7 +69,8 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
         if (!parseResult.success) {
           // reviewer-frontend FP: storing only the translated string is the
           // terminal render form for this single-banner workflow (see PR #59).
-          throw new Error(t(formatExcelImportError(parseResult.error).key));
+          const { key, params } = formatExcelImportError(parseResult.error);
+          throw new Error(t(key, params));
         }
 
         setParsed(parseResult.data);
@@ -92,7 +93,8 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
 
           const result = await executeExcelImport(parseResult.data, {}, []);
           if (!result.success) {
-            throw new Error(t(formatExcelImportError(result.error).key));
+            const { key, params } = formatExcelImportError(result.error);
+            throw new Error(t(key, params));
           }
           setImportResult(result.data);
           setCurrentStep("complete");

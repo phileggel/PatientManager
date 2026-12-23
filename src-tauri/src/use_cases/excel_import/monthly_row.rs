@@ -10,21 +10,21 @@ use crate::use_cases::excel_import::excel_codec::{
 };
 
 /// The cells of a monthly-sheet row the parse reads, as typed unless said.
-pub(super) struct RowCells {
+struct RowCells {
     /// Trimmed (EXI-080).
-    pub(super) patient_name: String,
+    patient_name: String,
     /// Trimmed; empty for a patient without a fund.
-    pub(super) fund_identifier: String,
-    pub(super) amount_str: String,
-    pub(super) date_cell: String,
-    pub(super) payment_method: Option<String>,
-    pub(super) confirmed_payment_date_cell: String,
-    pub(super) paid_amount: Option<i64>,
-    pub(super) awaited_amount: Option<i64>,
+    fund_identifier: String,
+    amount_str: String,
+    date_cell: String,
+    payment_method: Option<String>,
+    confirmed_payment_date_cell: String,
+    paid_amount: Option<i64>,
+    awaited_amount: Option<i64>,
 }
 
 impl RowCells {
-    pub(super) fn read(row: &[calamine::Data], idx: &ColIdx) -> Self {
+    fn read(row: &[calamine::Data], idx: &ColIdx) -> Self {
         // EXI-080 — names are compared trimmed at their ends, then lowercased.
         let patient_name = row
             .get(idx.patient)

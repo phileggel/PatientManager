@@ -27,6 +27,11 @@ pub enum ExcelImportError {
     #[error("The file is not a readable Excel workbook")]
     InvalidFormat,
 
+    /// EXI-012 — a sheet the import reads spans too many cells: `sheet` as the
+    /// workbook spells it, and `last_cell`, where it ends (`XFD1048576`).
+    #[error("A sheet of the workbook is too large")]
+    SheetTooLarge { sheet: String, last_cell: String },
+
     /// `parse_excel_file` — never returned today: a sheet that cannot be read
     /// counts as missing.
     #[error("The Excel file could not be parsed")]
@@ -84,6 +89,19 @@ mod tests {
                 "variant {code} must serialize to {{\"code\": \"{code}\"}}",
             );
         }
+    }
+
+    #[test]
+    fn exi_012_a_sheet_too_large_carries_its_name_and_last_cell() {
+        let sent = to_value(ExcelImportError::SheetTooLarge {
+            sheet: "Janvier".to_string(),
+            last_cell: "XFD1048576".to_string(),
+        })
+        .unwrap();
+        assert_eq!(
+            sent,
+            json!({ "code": "SheetTooLarge", "sheet": "Janvier", "last_cell": "XFD1048576" }),
+        );
     }
 
     #[test]
