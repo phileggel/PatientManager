@@ -5,6 +5,7 @@ mod procedure_settlement;
 pub mod procedure_status;
 pub mod procedure_type;
 pub mod unpaid;
+pub mod yearly_metrics;
 
 pub use linked_refund::{NegativeLine, PaidProcedure, RefundSources};
 pub use procedure::{
@@ -14,6 +15,7 @@ pub use procedure_refund::{ProcedureRefund, ProcedureRefundRepository};
 pub use procedure_status::{PaymentMethod, ProcedureStatus};
 pub use procedure_type::{ProcedureType, ProcedureTypeRepository};
 pub use unpaid::{unpaid_in, AwaitedFrom, UnpaidPeriod, UnpaidProcedure};
+pub use yearly_metrics::{MonthMetrics, MonthlyTable, YearMetrics, YearlyMetrics};
 
 #[cfg(test)]
 pub use procedure::MockProcedureRepository;

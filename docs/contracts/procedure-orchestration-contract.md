@@ -96,6 +96,16 @@ Returns the written-off procedures, whatever their date, by procedure date ascen
 
 ---
 
+### `read_yearly_metrics` — #426, no spec rule
+
+Returns the dashboard's figures of every year that has a procedure or a confirmed payment, the latest first, in one read: the screen picks the year it shows and the one before. A procedure counts in the month of its `procedure_date`, with its billed amount; a payment in the month of its `confirmed_payment_date`, with its paid amount, unless none or 0 is paid. A patient counts once a month and once a year. Backend module: `context/procedure`.
+
+- **Args:** —
+- **Returns:** `YearlyMetrics`
+- **Errors:** `DatabaseError`
+
+---
+
 ### `read_procedures_by_ids`
 
 Returns procedures by a list of IDs. Used by features that need to resolve procedure details from a known set of IDs (e.g. manual-match edit pre-fill).
@@ -208,6 +218,30 @@ enum PaymentMethod {
     BankTransfer,
 }
 
+
+// #426 — the dashboard's figures
+struct YearlyMetrics {
+    categories: Vec<Option<String>>, // of the procedure types, sorted; null for the types without one
+    years: Vec<YearMetrics>,         // the latest first
+}
+
+struct YearMetrics {
+    year: i32,
+    procedure_count: u32,     // the procedures dated in the year
+    procedures: MonthlyTable, // by procedure date, billed amounts
+    payments: MonthlyTable,   // by confirmed payment date, paid amounts
+}
+
+struct MonthlyTable {
+    patient_count: u32,        // distinct over the year
+    months: Vec<MonthMetrics>, // twelve, January first
+}
+
+struct MonthMetrics {
+    patient_count: u32, // distinct over the month
+    procedure_count: u32,
+    amounts: Vec<i64>,  // in thousandths of a euro, one per category, in the order of `categories`
+}
 ```
 
 ## Events
@@ -235,3 +269,4 @@ A creation or deletion that fails raises neither (PRO-260A, PRO-270A).
 - 2026-12-12 — #597: `write_off_procedure`, `undo_procedure_write_off`, `get_written_off_procedures`, `Procedure.written_off_on`, the errors `ProcedureAlreadyWrittenOff`, `ProcedureAwaitsNothing`, `ProcedureNotWrittenOff` (PRO-340 to PRO-344); `update_procedure` keeps the stored write-off while it holds (PRO-342B, PRO-343); `get_unpaid_procedures` leaves out a written-off procedure (PRO-330).
 - 2026-12-12 — #858: an imported procedure paid in part (`ImportFundPaid`, `ImportDirectlyPaid`) counts as unpaid (PRO-330): `get_unpaid_procedures` returns it, `write_off_procedure` accepts it and `update_procedure` keeps its write-off. `update_procedure` and `get_unpaid_procedures_by_fund` list the errors the code raises. No signature or type change.
 - 2026-12-19 — #927: `update_procedure` keeps the write-off of an `Overpaid` procedure (REF-261); no signature change.
+- 2026-12-23 — #426: added `read_yearly_metrics` and its types; the dashboard computed them on screen from `read_all_procedures`.

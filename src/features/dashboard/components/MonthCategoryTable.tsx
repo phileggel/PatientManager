@@ -1,21 +1,21 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import type { MonthlyTable } from "@/bindings";
 import { useFormatters } from "@/ui/format/formatters";
-import type { YearlyData } from "../types";
+import type { CategoryColumn } from "../shared/presenter";
 
 interface MonthCategoryTableProps {
   title: string;
-  data: YearlyData;
-  categories: string[];
-  annualDistinctPatients: number;
+  /** None for a year with no procedure and no payment: every month shows empty. */
+  table: MonthlyTable | undefined;
+  columns: CategoryColumn[];
   annualProcedureCount: number;
 }
 
 export function MonthCategoryTable({
   title,
-  data,
-  categories,
-  annualDistinctPatients,
+  table,
+  columns,
   annualProcedureCount,
 }: MonthCategoryTableProps) {
   const { t, i18n } = useTranslation("dashboard");
@@ -29,22 +29,13 @@ export function MonthCategoryTable({
     [i18n.language],
   );
 
-  // Calculate row totals and metric totals
-  const rowTotals = months.map((_, idx) => {
-    const month = idx + 1;
-    const monthData = data[month];
-    if (!monthData) return 0;
-    return categories.reduce((sum, cat) => sum + (monthData.amounts[cat] || 0), 0);
-  });
-
-  // Calculate column totals
-  const colTotals = categories.map((cat) => {
-    let total = 0;
-    for (let month = 1; month <= 12; month++) {
-      total += data[month]?.amounts[cat] || 0;
-    }
-    return total;
-  });
+  const amountOf = (month: number, index: number) => table?.months[month]?.amounts[index] ?? 0;
+  const rowTotals = months.map((_, month) =>
+    columns.reduce((sum, { index }) => sum + amountOf(month, index), 0),
+  );
+  const colTotals = columns.map(({ index }) =>
+    months.reduce((sum, _, month) => sum + amountOf(month, index), 0),
+  );
 
   const grandTotal = rowTotals.reduce((sum, val) => sum + val, 0);
 
@@ -55,7 +46,7 @@ export function MonthCategoryTable({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="min-w-full text-xs">
+        <table aria-label={title} className="min-w-full text-xs">
           <thead className="bg-m3-surface-container-low">
             <tr>
               <th className="px-2 py-1 text-left text-xs font-medium text-m3-on-surface-variant">
@@ -67,12 +58,12 @@ export function MonthCategoryTable({
               <th className="px-2 py-1 text-right text-xs font-medium text-m3-on-surface-variant whitespace-nowrap">
                 {t("table.procedures")}
               </th>
-              {categories.map((cat) => (
+              {columns.map(({ index, label }) => (
                 <th
-                  key={cat}
+                  key={index}
                   className="px-2 py-1 text-right text-xs font-medium text-m3-on-surface-variant whitespace-nowrap"
                 >
-                  {cat}
+                  {label}
                 </th>
               ))}
               <th className="px-2 py-1 text-right text-xs font-semibold text-m3-on-surface">
@@ -82,23 +73,22 @@ export function MonthCategoryTable({
           </thead>
           <tbody className="divide-y divide-m3-outline-variant/10">
             {months.map((month, idx) => {
-              const monthNum = idx + 1;
-              const monthData = data[monthNum];
+              const monthData = table?.months[idx];
 
               return (
                 <tr key={month} className="hover:bg-m3-surface-container">
                   <td className="px-2 py-1 font-medium text-m3-on-surface text-xs">{month}</td>
                   <td className="px-2 py-1 text-right text-m3-on-surface-variant whitespace-nowrap text-xs">
-                    {monthData?.distinctPatients ?? 0}
+                    {monthData?.patient_count ?? 0}
                   </td>
                   <td className="px-2 py-1 text-right text-m3-on-surface-variant whitespace-nowrap text-xs">
-                    {monthData?.procedureCount ?? 0}
+                    {monthData?.procedure_count ?? 0}
                   </td>
-                  {categories.map((cat) => {
-                    const value = monthData?.amounts[cat] ?? 0;
+                  {columns.map(({ index }) => {
+                    const value = amountOf(idx, index);
                     return (
                       <td
-                        key={cat}
+                        key={index}
                         className="px-2 py-1 text-right text-m3-on-surface-variant whitespace-nowrap text-xs"
                       >
                         {value > 0 ? formatCurrency(value) : "—"}
@@ -118,14 +108,14 @@ export function MonthCategoryTable({
                 {t("table.total")}
               </td>
               <td className="px-2 py-1 text-right font-semibold text-m3-on-surface whitespace-nowrap text-xs">
-                {annualDistinctPatients}
+                {table?.patient_count ?? 0}
               </td>
               <td className="px-2 py-1 text-right font-semibold text-m3-on-surface whitespace-nowrap text-xs">
                 {annualProcedureCount}
               </td>
-              {categories.map((cat, idx) => (
+              {columns.map(({ index }, idx) => (
                 <td
-                  key={cat}
+                  key={index}
                   className="px-2 py-1 text-right font-semibold text-m3-on-surface whitespace-nowrap text-xs"
                 >
                   {(colTotals[idx] ?? 0) > 0 ? formatCurrency(colTotals[idx] ?? 0) : "—"}

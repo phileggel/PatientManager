@@ -4,7 +4,7 @@ use chrono::NaiveDate;
 
 use super::domain::{
     unpaid_in, Procedure, ProcedureRepository, ProcedureType, ProcedureTypeRepository,
-    UnpaidPeriod, UnpaidProcedure,
+    UnpaidPeriod, UnpaidProcedure, YearlyMetrics,
 };
 use super::dto::RawProcedureType;
 use super::error::ProcedureError;
@@ -167,6 +167,18 @@ impl ProcedureService {
         // PRO-333 — the period is checked before anything is read.
         let period = UnpaidPeriod::read(from_month, to_month)?;
         Ok(unpaid_in(self.read_all_procedures().await?, period))
+    }
+
+    /// #426 — the dashboard's figures of every year.
+    pub async fn read_yearly_metrics(
+        &self,
+        types: &ProcedureTypeService,
+    ) -> Result<YearlyMetrics, ProcedureError> {
+        let types = types.read_all_procedure_types().await?;
+        Ok(YearlyMetrics::of(
+            &self.read_all_procedures().await?,
+            &types,
+        ))
     }
 
     /// PRO-340, PRO-340A — writes off the procedure `id` on `today`.

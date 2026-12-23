@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use super::domain::{Procedure, ProcedureType};
+use super::domain::{Procedure, ProcedureType, YearlyMetrics};
 use super::error::ProcedureError;
 use super::service::{ProcedureService, ProcedureTypeService};
 
@@ -44,6 +44,21 @@ pub async fn get_written_off_procedures(
     service.read_written_off_procedures().await.inspect(|procedures| {
         tracing::info!(target: BACKEND, count = procedures.len(), "Written-off procedures read");
     })
+}
+
+/// #426 — the dashboard's figures of every year with a procedure or a payment.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_yearly_metrics(
+    service: State<'_, Arc<ProcedureService>>,
+    types: State<'_, Arc<ProcedureTypeService>>,
+) -> Result<YearlyMetrics, ProcedureError> {
+    service
+        .read_yearly_metrics(&types)
+        .await
+        .inspect(|metrics| {
+            tracing::info!(target: BACKEND, years = metrics.years.len(), "Yearly metrics read");
+        })
 }
 
 /// Tauri command: Add a new procedure type

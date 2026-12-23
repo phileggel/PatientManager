@@ -208,6 +208,17 @@ async getWrittenOffProcedures() : Promise<Result<Procedure[], ProcedureError>> {
 }
 },
 /**
+ * #426 — the dashboard's figures of every year with a procedure or a payment.
+ */
+async readYearlyMetrics() : Promise<Result<YearlyMetrics, ProcedureError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_yearly_metrics") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Tauri command: Add a new procedure type
  */
 async addProcedureType(name: string, defaultAmount: number, category: string | null) : Promise<Result<ProcedureType, ProcedureError>> {
@@ -2242,6 +2253,26 @@ refund_amount: number;
  */
 payment_date: string }
 /**
+ * One month's figures.
+ */
+export type MonthMetrics = { 
+/**
+ * Distinct patients.
+ */
+patient_count: number; procedure_count: number; 
+/**
+ * One amount per category, in the order of `YearlyMetrics::categories`.
+ */
+amounts: number[] }
+/**
+ * A year's twelve months, January first.
+ */
+export type MonthlyTable = { 
+/**
+ * Distinct patients over the whole year.
+ */
+patient_count: number; months: MonthMetrics[] }
+/**
  * A normalized PDF procedure line — the ONE domain object for reconciliation.
  * 
  * All dates are NaiveDate (serialized as ISO YYYY-MM-DD via serde/specta).
@@ -3231,6 +3262,30 @@ export type UnreconciledSection =
  * FPR-031, FPR-033 — populated table with header row, data rows, and total.
  */
 { type: "Rows"; data: { heading: string; column_headers: UnreconciledColumns; rows: UnreconciledRow[]; total_label: string; total_value: string } }
+/**
+ * A year with a procedure or a payment.
+ */
+export type YearMetrics = { year: number; 
+/**
+ * The procedures dated in the year.
+ */
+procedure_count: number; 
+/**
+ * By procedure date, with the billed amounts.
+ */
+procedures: MonthlyTable; 
+/**
+ * By confirmed payment date, with the paid amounts.
+ */
+payments: MonthlyTable }
+/**
+ * The figures of every year, the latest first.
+ */
+export type YearlyMetrics = { 
+/**
+ * The categories of the procedure types; `None` for the types without one.
+ */
+categories: (string | null)[]; years: YearMetrics[] }
 
 /** tauri-specta globals **/
 

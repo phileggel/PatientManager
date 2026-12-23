@@ -579,6 +579,44 @@ async fn test_pro_330_a_failed_read_of_the_unpaid_procedures_is_a_database_error
     assert!(matches!(failed, Err(ProcedureError::DatabaseError)));
 }
 
+/// The types answer; the procedures as `procedures` answers.
+async fn yearly_metrics(
+    types: anyhow::Result<Vec<ProcedureType>>,
+    procedures: anyhow::Result<Vec<Procedure>>,
+) -> Result<YearlyMetrics, ProcedureError> {
+    let mut type_repo = MockProcedureTypeRepository::new();
+    type_repo
+        .expect_read_all_procedure_types()
+        .return_once(move || types);
+    let mut repo = MockProcedureRepository::new();
+    repo.expect_read_all_procedures()
+        .return_once(move || procedures);
+    let bus = Arc::new(EventBus::new());
+    let types = ProcedureTypeService::new(Arc::new(type_repo), bus.clone());
+    ProcedureService::new(Arc::new(repo), bus)
+        .read_yearly_metrics(&types)
+        .await
+}
+
+#[tokio::test]
+async fn test_426_the_yearly_metrics_carry_the_categories_of_the_types() {
+    let care = ProcedureType::new("Visit".into(), 0, Some("Care".into())).unwrap();
+
+    let metrics = yearly_metrics(Ok(vec![care]), Ok(vec![])).await.unwrap();
+
+    assert_eq!(metrics.categories, [Some("Care".to_string())]);
+}
+
+#[tokio::test]
+async fn test_426_a_failed_read_of_the_types_or_the_procedures_is_a_database_error() {
+    for failed in [
+        yearly_metrics(Err(anyhow!("conn refused")), Ok(vec![])).await,
+        yearly_metrics(Ok(vec![]), Err(anyhow!("conn refused"))).await,
+    ] {
+        assert!(matches!(failed, Err(ProcedureError::DatabaseError)));
+    }
+}
+
 #[tokio::test]
 async fn procedure_read_all_procedures_translates_repo_failure_to_database_error() {
     let mut mock = MockProcedureRepository::new();

@@ -3,16 +3,18 @@ import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
 import { ErrorNotice } from "@/ui/components";
 import { MonthCategoryTable } from "../components/MonthCategoryTable";
+import { toCategoryColumns } from "../shared/presenter";
 import { useDashboardPage } from "./useDashboardPage";
 
 export default function DashboardPage() {
   const { t } = useTranslation("dashboard");
   const {
-    allProcedures,
+    categories,
+    availableYears,
     selectedYear,
     setSelectedYear,
-    metrics,
-    previousYearMetrics,
+    selected,
+    previous,
     loading,
     error,
   } = useDashboardPage();
@@ -40,7 +42,7 @@ export default function DashboardPage() {
   }
 
   // Show info message when there's no data
-  if (allProcedures.length === 0) {
+  if (selectedYear === null || availableYears.length === 0) {
     return (
       <div className="h-full bg-m3-surface p-12 flex items-start justify-center pt-56">
         <div className="max-w-md rounded-xl bg-m3-primary-container/20 p-8">
@@ -58,13 +60,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (!metrics || !selectedYear) {
-    return (
-      <div className="h-full bg-m3-surface p-12 flex items-center justify-center">
-        <div className="text-m3-on-surface-variant animate-pulse">{t("computing")}</div>
-      </div>
-    );
-  }
+  const columns = toCategoryColumns(categories, t("uncategorized"));
 
   return (
     <div className="flex flex-col h-full bg-m3-surface">
@@ -81,7 +77,7 @@ export default function DashboardPage() {
             onChange={(e) => setSelectedYear(Number(e.target.value))}
             className="rounded-xl bg-m3-surface-container px-2 py-1 text-xs text-m3-on-surface focus:outline-none focus:ring-2 focus:ring-m3-primary"
           >
-            {metrics.availableYears.map((year) => (
+            {availableYears.map((year) => (
               <option key={year} value={year}>
                 {year}
               </option>
@@ -98,40 +94,32 @@ export default function DashboardPage() {
             <div className="grid grid-cols-2 gap-4">
               <MonthCategoryTable
                 title={t("payments", { year: selectedYear })}
-                data={metrics.payments}
-                categories={metrics.categories}
-                annualDistinctPatients={metrics.annualDistinctPatientsPayments}
-                annualProcedureCount={metrics.annualProcedureCount}
+                table={selected?.payments}
+                columns={columns}
+                annualProcedureCount={selected?.procedure_count ?? 0}
               />
-              {previousYearMetrics && (
-                <MonthCategoryTable
-                  title={t("payments", { year: selectedYear - 1 })}
-                  data={previousYearMetrics.payments}
-                  categories={previousYearMetrics.categories}
-                  annualDistinctPatients={previousYearMetrics.annualDistinctPatientsPayments}
-                  annualProcedureCount={previousYearMetrics.annualProcedureCount}
-                />
-              )}
+              <MonthCategoryTable
+                title={t("payments", { year: selectedYear - 1 })}
+                table={previous?.payments}
+                columns={columns}
+                annualProcedureCount={previous?.procedure_count ?? 0}
+              />
             </div>
 
             {/* Procedures Section */}
             <div className="grid grid-cols-2 gap-4">
               <MonthCategoryTable
                 title={t("procedures", { year: selectedYear })}
-                data={metrics.procedures}
-                categories={metrics.categories}
-                annualDistinctPatients={metrics.annualDistinctPatientsProcedures}
-                annualProcedureCount={metrics.annualProcedureCount}
+                table={selected?.procedures}
+                columns={columns}
+                annualProcedureCount={selected?.procedure_count ?? 0}
               />
-              {previousYearMetrics && (
-                <MonthCategoryTable
-                  title={t("procedures", { year: selectedYear - 1 })}
-                  data={previousYearMetrics.procedures}
-                  categories={previousYearMetrics.categories}
-                  annualDistinctPatients={previousYearMetrics.annualDistinctPatientsProcedures}
-                  annualProcedureCount={previousYearMetrics.annualProcedureCount}
-                />
-              )}
+              <MonthCategoryTable
+                title={t("procedures", { year: selectedYear - 1 })}
+                table={previous?.procedures}
+                columns={columns}
+                annualProcedureCount={previous?.procedure_count ?? 0}
+              />
             </div>
           </div>
         </div>

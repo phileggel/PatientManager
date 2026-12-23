@@ -1,6 +1,5 @@
 {
   "loading": "Loading dashboard...",
-  "computing": "Computing...",
   "error": "Error",
   "load_failed": "Failed to load dashboard data",
   "reload_failed": "Failed to refresh dashboard data",
