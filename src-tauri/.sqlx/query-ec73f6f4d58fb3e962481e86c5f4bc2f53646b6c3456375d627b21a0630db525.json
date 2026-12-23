@@ -1,0 +1,81 @@
+{
+  "db_name": "SQLite",
+  "query": "\n        SELECT p.id AS procedure_id,\n               p.procedure_date AS \"procedure_date: NaiveDate\",\n               p.billed_amount,\n               p.written_off_on IS NOT NULL AS \"written_off!: bool\",\n               pat.name AS patient_name, pat.ssn AS patient_ssn\n        FROM \"procedure\" p\n        JOIN patient pat ON p.patient_id = pat.id\n        WHERE p.payment_status = 'CREATED'\n          AND p.id NOT IN (SELECT procedure_id FROM fund_payment_line)\n          AND ($1 IS NULL OR p.fund_id = $1)\n          AND ($2 IS NULL OR p.procedure_date BETWEEN $2 AND $3)\n        ORDER BY p.procedure_date\n        ",
+  "describe": {
+    "columns": [
+      {
+        "name": "procedure_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "procedure_date: NaiveDate",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure",
+            "name": "procedure_date"
+          }
+        }
+      },
+      {
+        "name": "billed_amount",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "procedure",
+            "name": "billed_amount"
+          }
+        }
+      },
+      {
+        "name": "written_off!: bool",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "patient_name",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "patient",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "patient_ssn",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "patient",
+            "name": "ssn"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "ec73f6f4d58fb3e962481e86c5f4bc2f53646b6c3456375d627b21a0630db525"
+}

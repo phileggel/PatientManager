@@ -439,14 +439,14 @@ impl ProcedureOrchestrationService {
         Ok(())
     }
 
-    /// Get unpaid procedures by fund (delegates to context service)
-    pub async fn get_unpaid_by_fund(
+    /// Get the `Created` procedures of a fund (delegates to context service)
+    pub async fn get_created_by_fund(
         &self,
         fund_id: &str,
     ) -> Result<Vec<Procedure>, ProcedureOrchestrationError> {
         Ok(self
             .context_procedure_service
-            .find_unpaid_by_fund(fund_id)
+            .find_created_by_fund(fund_id)
             .await?)
     }
 }

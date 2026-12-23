@@ -135,7 +135,7 @@ fn mock_proc_repo_passthrough() -> MockProcedureRepository {
         .returning(|_, _, _| panic!("not expected"));
     mock.expect_update_batch()
         .returning(|_| panic!("not expected"));
-    mock.expect_find_unpaid_by_fund()
+    mock.expect_find_created_by_fund()
         .returning(|_| panic!("not expected"));
     mock.expect_find_blocking_in_months()
         .returning(|_| panic!("not expected"));

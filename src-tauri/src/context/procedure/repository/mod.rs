@@ -1,3 +1,4 @@
+mod open_procedures;
 pub(super) mod procedure;
 pub(super) mod procedure_refund;
 pub(super) mod procedure_type;

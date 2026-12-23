@@ -2,6 +2,7 @@ use anyhow::{anyhow, Context};
 use chrono::NaiveDate;
 use sqlx::SqlitePool;
 
+use super::open_procedures;
 use crate::context::procedure::domain::{
     OpenProcedureCandidate, PaymentMethod, Procedure, ProcedureRepository, ProcedureStatus,
     UnreconciledProcedure,
@@ -41,50 +42,6 @@ pub(crate) struct ProcedureWithSSNRow {
     pub payment_status: Option<String>,
     pub written_off_on: Option<NaiveDate>,
     pub ssn: String,
-}
-
-/// Internal row type for unreconciled procedure queries with patient info
-#[derive(sqlx::FromRow)]
-struct UnreconciledProcedureRow {
-    procedure_id: String,
-    patient_name: Option<String>,
-    patient_ssn: Option<String>,
-    procedure_date: NaiveDate,
-    amount: Option<i64>,
-    written_off: bool,
-}
-
-impl From<UnreconciledProcedureRow> for UnreconciledProcedure {
-    fn from(row: UnreconciledProcedureRow) -> Self {
-        UnreconciledProcedure {
-            procedure_id: row.procedure_id,
-            patient_name: row.patient_name,
-            patient_ssn: row.patient_ssn,
-            procedure_date: row.procedure_date,
-            amount: row.amount,
-            written_off: row.written_off,
-        }
-    }
-}
-
-/// Internal row type for open-procedure candidate queries (BAS-112)
-#[derive(sqlx::FromRow)]
-struct OpenProcedureCandidateRow {
-    procedure_id: String,
-    procedure_date: NaiveDate,
-    billed_amount: i64,
-    patient_name: Option<String>,
-}
-
-impl From<OpenProcedureCandidateRow> for OpenProcedureCandidate {
-    fn from(row: OpenProcedureCandidateRow) -> Self {
-        OpenProcedureCandidate {
-            procedure_id: row.procedure_id,
-            procedure_date: row.procedure_date,
-            billed_amount: row.billed_amount,
-            patient_name: row.patient_name,
-        }
-    }
 }
 
 // Conversion function from row type to domain object
@@ -595,8 +552,8 @@ impl ProcedureRepository for SqliteProcedureRepository {
         Ok(updated_procedures)
     }
 
-    async fn find_unpaid_by_fund(&self, fund_id: &str) -> anyhow::Result<Vec<Procedure>> {
-        tracing::debug!(target: BACKEND, fund_id = %fund_id, "Finding unpaid procedures by fund");
+    async fn find_created_by_fund(&self, fund_id: &str) -> anyhow::Result<Vec<Procedure>> {
+        tracing::debug!(target: BACKEND, fund_id = %fund_id, "Finding created procedures by fund");
 
         let rows = sqlx::query_as!(
             ProcedureRow,
@@ -613,7 +570,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         )
         .fetch_all(&self.pool)
         .await
-        .context("Failed to find unpaid procedures by fund")?;
+        .context("Failed to find created procedures by fund")?;
 
         Ok(rows.into_iter().map(Procedure::from).collect())
     }
@@ -664,30 +621,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
     ) -> anyhow::Result<Vec<UnreconciledProcedure>> {
         tracing::debug!(target: BACKEND, start_date = %start_date, end_date = %end_date, "Finding unreconciled procedures by date range");
 
-        let rows = sqlx::query_as!(
-            UnreconciledProcedureRow,
-            r#"
-            SELECT p.id AS procedure_id,
-                   pat.name AS patient_name, pat.ssn AS patient_ssn,
-                   p.procedure_date AS "procedure_date: NaiveDate", p.billed_amount AS amount,
-                   p.written_off_on IS NOT NULL AS "written_off!: bool"
-            FROM "procedure" p
-            JOIN patient pat ON p.patient_id = pat.id
-            WHERE p.procedure_date BETWEEN $1 AND $2
-              AND p.payment_status = 'CREATED'
-              AND p.id NOT IN (
-                  SELECT procedure_id FROM fund_payment_line
-              )
-            ORDER BY p.procedure_date
-            "#,
-            start_date,
-            end_date
-        )
-        .fetch_all(&self.pool)
-        .await
-        .context("Failed to find unreconciled procedures by date range")?;
-
-        Ok(rows.into_iter().map(UnreconciledProcedure::from).collect())
+        open_procedures::unreconciled_in(&self.pool, start_date, end_date).await
     }
 
     async fn find_blocking_in_months(&self, months: &[String]) -> anyhow::Result<Vec<Procedure>> {
@@ -792,32 +726,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
     ) -> anyhow::Result<Vec<OpenProcedureCandidate>> {
         tracing::debug!(target: BACKEND, fund_id = %fund_id, "Finding open procedures by fund (BAS-112)");
 
-        // The anti-join is mandatory: group creation and the status flip are
-        // separate, non-atomic writes (same rationale as
-        // find_unreconciled_by_date_range).
-        let rows = sqlx::query_as!(
-            OpenProcedureCandidateRow,
-            r#"
-            SELECT p.id AS procedure_id,
-                   p.procedure_date AS "procedure_date: NaiveDate",
-                   p.billed_amount, pat.name AS patient_name
-            FROM "procedure" p
-            JOIN patient pat ON p.patient_id = pat.id
-            WHERE p.fund_id = $1
-              AND p.payment_status = 'CREATED'
-              AND p.billed_amount > 0
-              AND p.id NOT IN (
-                  SELECT procedure_id FROM fund_payment_line
-              )
-            ORDER BY p.procedure_date ASC, p.id ASC
-            "#,
-            fund_id
-        )
-        .fetch_all(&self.pool)
-        .await
-        .context("Failed to find open procedures by fund")?;
-
-        Ok(rows.into_iter().map(OpenProcedureCandidate::from).collect())
+        open_procedures::candidates_of_fund(&self.pool, fund_id).await
     }
 }
 

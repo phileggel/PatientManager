@@ -370,13 +370,13 @@ impl ProcedureService {
         Ok(deleted)
     }
 
-    /// Get unpaid procedures by fund
-    pub async fn find_unpaid_by_fund(
+    /// Get the `Created` procedures of a fund
+    pub async fn find_created_by_fund(
         &self,
         fund_id: &str,
     ) -> Result<Vec<Procedure>, ProcedureError> {
-        self.repository.find_unpaid_by_fund(fund_id).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "find_unpaid_by_fund: repository failed");
+        self.repository.find_created_by_fund(fund_id).await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "find_created_by_fund: repository failed");
             ProcedureError::DatabaseError
         })
     }

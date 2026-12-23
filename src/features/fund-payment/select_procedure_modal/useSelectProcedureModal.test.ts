@@ -7,16 +7,16 @@ import { toastService } from "@/ui/components/snackbar";
 import { useProcedureSelectionModal, useSelectedProcedures } from "./useSelectProcedureModal";
 
 vi.mock("../gateway", () => ({
-  getUnpaidProceduresByFund: vi.fn(),
+  getCreatedProceduresByFund: vi.fn(),
   createFundPayment: vi.fn(),
   deleteFundPaymentGroup: vi.fn(),
   updatePaymentGroupWithProcedures: vi.fn(),
   getFundPaymentGroupEditData: vi.fn(),
 }));
 
-import { getUnpaidProceduresByFund } from "../gateway";
+import { getCreatedProceduresByFund } from "../gateway";
 
-const mockFetch = vi.mocked(getUnpaidProceduresByFund);
+const mockFetch = vi.mocked(getCreatedProceduresByFund);
 const mockToast = vi.mocked(toastService.show);
 
 const NO_SELECTION: string[] = [];

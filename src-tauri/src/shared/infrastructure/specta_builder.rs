@@ -78,7 +78,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             use_cases_procedure::get_unpaid_procedures,
             use_cases_procedure::update_procedure,
             use_cases_procedure::delete_procedure,
-            use_cases_procedure::get_unpaid_procedures_by_fund,
+            use_cases_procedure::get_created_procedures_by_fund,
             use_cases_procedure::read_procedures_by_ids,
             procedure::write_off_procedure,
             procedure::undo_procedure_write_off,

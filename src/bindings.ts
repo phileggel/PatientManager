@@ -153,11 +153,11 @@ async deleteProcedure(id: string) : Promise<Result<null, ProcedureOrchestrationE
 }
 },
 /**
- * Tauri command: Get unpaid procedures by fund
+ * Tauri command: Get the `Created` procedures of a fund
  */
-async getUnpaidProceduresByFund(fundId: string) : Promise<Result<Procedure[], ProcedureOrchestrationError>> {
+async getCreatedProceduresByFund(fundId: string) : Promise<Result<Procedure[], ProcedureOrchestrationError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("get_unpaid_procedures_by_fund", { fundId }) };
+    return { status: "ok", data: await TAURI_INVOKE("get_created_procedures_by_fund", { fundId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

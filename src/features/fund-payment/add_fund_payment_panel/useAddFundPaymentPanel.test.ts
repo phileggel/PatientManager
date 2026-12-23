@@ -6,7 +6,7 @@ import { makeProcedure } from "@/tests/procedure.factory";
 import { useAddFundPaymentPanel } from "./useAddFundPaymentPanel";
 
 vi.mock("../gateway", () => ({
-  getUnpaidProceduresByFund: vi.fn(),
+  getCreatedProceduresByFund: vi.fn(),
   createFundPayment: vi.fn(),
   deleteFundPaymentGroup: vi.fn(),
   updatePaymentGroupWithProcedures: vi.fn(),
