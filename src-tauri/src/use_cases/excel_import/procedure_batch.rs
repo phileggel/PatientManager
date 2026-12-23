@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use crate::context::patient::{Patient, PatientError, PatientService};
+use crate::context::patient::{LatestProcedure, Patient, PatientError, PatientService};
 use crate::context::procedure::{PaymentMethod, Procedure, ProcedureCandidate, ProcedureStatus};
 use crate::shared::logger::BACKEND;
 
@@ -55,17 +55,15 @@ pub(super) async fn patient_tracking_updates(
     procedures: &[Procedure],
     new_patients: &[Patient],
 ) -> Result<Vec<Patient>, PatientError> {
-    let mut latest_per_patient: HashMap<&str, &Procedure> = HashMap::new();
+    let mut per_patient: HashMap<&str, Vec<&Procedure>> = HashMap::new();
     for procedure in procedures {
-        let entry = latest_per_patient
+        per_patient
             .entry(procedure.patient_id.as_str())
-            .or_insert(procedure);
-        if procedure.procedure_date > entry.procedure_date {
-            *entry = procedure;
-        }
+            .or_default()
+            .push(procedure);
     }
 
-    let known_ids: Vec<String> = (latest_per_patient.keys())
+    let known_ids: Vec<String> = (per_patient.keys())
         .filter(|id| !new_patients.iter().any(|p| p.id == **id))
         .map(|id| id.to_string())
         .collect();
@@ -76,26 +74,26 @@ pub(super) async fn patient_tracking_updates(
 
     let mut updates = Vec::new();
     for mut patient in touched {
-        let Some(latest) = latest_per_patient.get(patient.id.as_str()) else {
-            continue;
-        };
-
-        let should_update = patient
-            .latest_date
-            .as_ref()
-            .map(|existing_latest| latest.procedure_date > *existing_latest)
-            .unwrap_or(true);
-
-        if should_update {
-            patient.latest_date = Some(latest.procedure_date);
-            patient.latest_procedure_type = Some(latest.procedure_type_id.clone());
-            patient.latest_procedure_amount = Some(latest.billed_amount);
-            patient.latest_fund = latest.fund_id.clone();
+        let mut moved = false;
+        for procedure in per_patient.get(patient.id.as_str()).into_iter().flatten() {
+            moved |= patient.record_procedure(as_latest(procedure));
+        }
+        if moved {
             updates.push(patient);
         }
     }
 
     Ok(updates)
+}
+
+/// What the patient's defaults keep of this procedure.
+fn as_latest(procedure: &Procedure) -> LatestProcedure {
+    LatestProcedure::new(
+        procedure.procedure_date,
+        procedure.procedure_type_id.clone(),
+        procedure.fund_id.clone(),
+        procedure.billed_amount,
+    )
 }
 
 #[cfg(test)]

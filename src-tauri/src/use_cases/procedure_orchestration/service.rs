@@ -3,7 +3,7 @@ use specta::Type;
 use std::sync::Arc;
 
 use crate::context::fund::FundRepository;
-use crate::context::patient::{Patient, PatientRepository, PatientService};
+use crate::context::patient::{LatestProcedure, Patient, PatientRepository, PatientService};
 use crate::context::procedure::{
     PaymentMethod, Procedure, ProcedureError, ProcedureRefundRepository,
     ProcedureService as ContextProcedureService, ProcedureStatus, ProcedureTypeRepository,
@@ -110,7 +110,7 @@ impl ProcedureOrchestrationService {
     ///
     /// Orchestration responsibilities:
     /// 1. Validates that referenced entities (Patient, ProcedureType, optional Fund) exist
-    /// 2. Updates patient tracking fields if the procedure date is newer than latest_date
+    /// 2. Has the patient keep it as their latest procedure when it is (PRO-260)
     /// 3. Maps payment_method string to PaymentMethod enum
     pub async fn create_procedure(
         &self,
@@ -154,20 +154,11 @@ impl ProcedureOrchestrationService {
             status,
         )?;
 
-        // Update patient tracking if date is newer (cross-context side effect)
-        let should_update_tracking = patient
-            .latest_date
-            .as_ref()
-            .map(|latest| &procedure.procedure_date > latest)
-            .unwrap_or(true); // If no latest_date, this is the first procedure
-        let tracked_patient = should_update_tracking.then(|| {
-            let mut updated = patient.clone();
-            updated.latest_date = Some(procedure.procedure_date);
-            updated.latest_procedure_type = Some(req.procedure_type_id.clone());
-            updated.latest_procedure_amount = Some(req.billed_amount);
-            updated.latest_fund = req.fund_id.clone();
-            updated
-        });
+        // The patient's latest procedure moves with it (cross-context side effect, PRO-260)
+        let mut updated = patient;
+        let tracked_patient = updated
+            .record_procedure(as_latest(&procedure))
+            .then_some(updated);
 
         // #705 — the procedure and its patient's tracking are written as one (ADR-003).
         let to_insert = procedure.clone();
@@ -397,23 +388,9 @@ impl ProcedureOrchestrationService {
                 tracing::error!(target: BACKEND, err = ?e, "delete_procedure: read_patient failed");
                 ProcedureOrchestrationTask::DatabaseError
             })?
-            .map(|patient| {
-                let mut updated = patient;
-                if remaining.is_empty() {
-                    updated.latest_date = None;
-                    updated.latest_procedure_type = None;
-                    updated.latest_fund = None;
-                    updated.latest_procedure_amount = None;
-                } else if let Some(new_latest) = remaining
-                    .iter()
-                    .max_by(|a, b| a.procedure_date.cmp(&b.procedure_date))
-                {
-                    updated.latest_date = Some(new_latest.procedure_date);
-                    updated.latest_procedure_type = Some(new_latest.procedure_type_id.clone());
-                    updated.latest_fund = new_latest.fund_id.clone();
-                    updated.latest_procedure_amount = Some(new_latest.billed_amount);
-                }
-                updated
+            .map(|mut patient| {
+                patient.recompute_latest_procedure(remaining.iter().map(as_latest));
+                patient
             });
 
         // #705 — the delete and the patient's tracking are written as one (ADR-003).
@@ -472,6 +449,16 @@ impl ProcedureOrchestrationService {
             .find_unpaid_by_fund(fund_id)
             .await?)
     }
+}
+
+/// What the patient's defaults keep of this procedure.
+fn as_latest(procedure: &Procedure) -> LatestProcedure {
+    LatestProcedure::new(
+        procedure.procedure_date,
+        procedure.procedure_type_id.clone(),
+        procedure.fund_id.clone(),
+        procedure.billed_amount,
+    )
 }
 
 #[cfg(test)]
