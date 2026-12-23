@@ -37,10 +37,11 @@ impl ExcelParserService {
 
     /// Parse an Excel file and extract patients, funds, and procedures.
     ///
-    /// Per-row issues are collected into `ParsingIssues`; only structural
-    /// failures (unopenable file, unreadable workbook, sheet parse failure)
-    /// are returned as a typed [`ExcelImportError`]. `file_path` is the
-    /// canonical path the command layer validated.
+    /// Per-row issues and absent monthly sheets are collected into `ParsingIssues`.
+    /// An error is a workbook that cannot be opened (`InvalidFormat`), one of its
+    /// sheets too large or unreadable (`SheetTooLarge`, `SheetUnreadable`), or a
+    /// reading that crashed (`ParseError`). `file_path` is the canonical path the
+    /// command layer validated.
     ///
     /// Up to 1 GB is decompressed: the reading runs off the async runtime.
     pub async fn parse_excel(file_path: &Path) -> Result<ParsedExcelData, ExcelImportError> {
@@ -66,29 +67,19 @@ impl ExcelParserService {
         };
 
         // Parse Patiente sheet (generates temp_ids)
-        let patients =
-            Self::parse_patients_sheet(&mut workbook, &mut parsing_issues).map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "Failed to parse Patiente sheet");
-                ExcelImportError::ParseError
-            })?;
+        let patients = Self::parse_patients_sheet(&mut workbook, &mut parsing_issues);
         tracing::debug!(target: BACKEND, "Parsed {} patients from Patiente sheet", patients.len());
 
         // Fallback: if Patiente sheet was absent, extract patients from monthly sheets
         let patients = if patients.is_empty() {
             tracing::debug!(target: BACKEND, "Patiente sheet absent — extracting patients from monthly sheets");
-            Self::extract_patients_from_monthly_sheets(&mut workbook).map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "Failed to extract patients from monthly sheets");
-                ExcelImportError::ParseError
-            })?
+            Self::extract_patients_from_monthly_sheets(&mut workbook)
         } else {
             patients
         };
 
         // Parse Secu sheet (generates temp_ids)
-        let funds = Self::parse_funds_sheet(&mut workbook, &mut parsing_issues).map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "Failed to parse Secu sheet");
-            ExcelImportError::ParseError
-        })?;
+        let funds = Self::parse_funds_sheet(&mut workbook, &mut parsing_issues);
         tracing::debug!(target: BACKEND, "Parsed {} funds", funds.len());
 
         // Create lookup maps for procedures to reference patient/fund temp_ids
@@ -121,11 +112,7 @@ impl ExcelParserService {
             &patient_name_to_temp_id,
             &patient_without_ssn_name_to_temp_id,
             &fund_identifier_to_temp_id,
-        )
-        .map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "Failed to parse monthly procedure sheets");
-            ExcelImportError::ParseError
-        })?;
+        );
         tracing::debug!(target: BACKEND, "Parsed {} procedures", procedures.len());
 
         // Create tmp_ids for each unique procedure amount and assign to procedures
@@ -165,9 +152,7 @@ impl ExcelParserService {
     ///
     /// Used when the "Patiente" sheet is absent (old format).
     /// Deduplicates by SSN (col A = CODE). Patients without SSN are deduplicated by name.
-    fn extract_patients_from_monthly_sheets(
-        workbook: &mut Xlsx<File>,
-    ) -> anyhow::Result<Vec<ExcelPatient>> {
+    fn extract_patients_from_monthly_sheets(workbook: &mut Xlsx<File>) -> Vec<ExcelPatient> {
         let mut by_ssn: HashMap<String, ExcelPatient> = HashMap::new();
         let mut by_name: HashMap<String, ExcelPatient> = HashMap::new();
 
@@ -223,14 +208,14 @@ impl ExcelParserService {
             "Extracted {} unique patients from monthly sheets",
             patients.len()
         );
-        Ok(patients)
+        patients
     }
 
     /// Parse patients from Patiente sheet
     fn parse_patients_sheet(
         workbook: &mut Xlsx<File>,
         parsing_issues: &mut ParsingIssues,
-    ) -> anyhow::Result<Vec<ExcelPatient>> {
+    ) -> Vec<ExcelPatient> {
         let sheet_name = codec::PATIENTE_SHEET;
 
         let range = match workbook.worksheet_range(sheet_name) {
@@ -238,11 +223,11 @@ impl ExcelParserService {
             Err(_) => {
                 tracing::debug!(target: BACKEND, sheet = sheet_name, "Sheet not found, skipping");
                 // EXI-220 — "missing sheets" lists monthly sheets only.
-                return Ok(Vec::new());
+                return Vec::new();
             }
         };
 
-        Ok(Self::patients_from_rows(range.rows(), parsing_issues))
+        Self::patients_from_rows(range.rows(), parsing_issues)
     }
 
     /// The patients of the Patiente sheet's rows, in order.
@@ -324,7 +309,7 @@ impl ExcelParserService {
     fn parse_funds_sheet(
         workbook: &mut Xlsx<File>,
         parsing_issues: &mut ParsingIssues,
-    ) -> anyhow::Result<Vec<ExcelFund>> {
+    ) -> Vec<ExcelFund> {
         let sheet_name = codec::SECU_SHEET;
 
         let range = match workbook.worksheet_range(sheet_name) {
@@ -332,11 +317,11 @@ impl ExcelParserService {
             Err(_) => {
                 tracing::debug!(target: BACKEND, sheet = sheet_name, "Sheet not found, skipping");
                 // EXI-220 — "missing sheets" lists monthly sheets only.
-                return Ok(Vec::new());
+                return Vec::new();
             }
         };
 
-        Ok(Self::funds_from_rows(range.rows(), parsing_issues))
+        Self::funds_from_rows(range.rows(), parsing_issues)
     }
 
     /// The funds of the Secu sheet's rows, in order.
@@ -417,7 +402,7 @@ impl ExcelParserService {
         patient_name_to_temp_id: &HashMap<String, String>,
         patient_without_ssn_name_to_temp_id: &HashMap<String, String>,
         fund_identifier_to_temp_id: &HashMap<String, String>,
-    ) -> anyhow::Result<Vec<ExcelProcedure>> {
+    ) -> Vec<ExcelProcedure> {
         let mut procedures = Vec::new();
         let lookups = RowLookups {
             patient_by_ssn: patient_ssn_to_temp_id,
@@ -493,7 +478,7 @@ impl ExcelParserService {
             }
         }
 
-        Ok(procedures)
+        procedures
     }
 }
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::use_cases::excel_import::parser::ExcelParserService;
 use std::io::Write;
 use std::path::PathBuf;
 use tempfile::TempDir;
@@ -171,4 +172,71 @@ fn exi_013_a_sheet_too_large_is_said_before_too_much_text() {
     let text = r#"<row r="1"><c r="A1" t="s"><v>0</v></c></row>"#;
     let sheets = [("Jan", text), ("Mars", TWELVE_CELLS)];
     assert_eq!(refusal(&sheets, 11, 5), too_large("Mars", "E4"));
+}
+
+fn unreadable_sheet(sheet: &str) -> Option<ExcelImportError> {
+    Some(ExcelImportError::SheetUnreadable {
+        sheet: sheet.to_string(),
+    })
+}
+
+/// A first row read in full, then a cell cut short: the sheet is damaged at its end.
+const DAMAGED: &str =
+    r#"<row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="E4"><v>1</v></c><c r="A2"><v>1"#;
+
+#[test]
+fn exi_014_an_unreadable_sheet_the_import_reads_refuses_the_workbook() {
+    for sheet in ["Patiente", "Secu", "Janvier"] {
+        let sheets = [("Notes", DAMAGED), (sheet, DAMAGED)];
+        assert_eq!(refusal(&sheets, 100, 100), unreadable_sheet(sheet));
+    }
+}
+
+#[test]
+fn exi_014_an_absent_sheet_or_an_unreadable_one_the_import_ignores_is_allowed() {
+    assert_eq!(refusal(&[("Jan", "")], 100, 100), None);
+    assert_eq!(refusal(&[("Jan", ""), ("Notes", DAMAGED)], 100, 100), None);
+}
+
+#[test]
+fn exi_014a_the_first_unreadable_or_too_large_sheet_is_named() {
+    let sheets = [("Mars", TWELVE_CELLS), ("Secu", DAMAGED)];
+    assert_eq!(refusal(&sheets, 11, 100), too_large("Mars", "E4"));
+    let sheets = [("Secu", DAMAGED), ("Mars", TWELVE_CELLS)];
+    assert_eq!(refusal(&sheets, 11, 100), unreadable_sheet("Secu"));
+}
+
+#[test]
+fn exi_014a_a_sheet_both_too_large_and_unreadable_is_unreadable() {
+    assert_eq!(
+        refusal(&[("Jan", DAMAGED)], 3, 100),
+        unreadable_sheet("Jan")
+    );
+}
+
+#[test]
+fn exi_014a_an_unreadable_sheet_is_said_before_too_much_text() {
+    let text = r#"<row r="1"><c r="A1" t="s"><v>0</v></c></row>"#;
+    let sheets = [("Jan", text), ("Secu", DAMAGED)];
+    assert_eq!(refusal(&sheets, 100, 5), unreadable_sheet("Secu"));
+}
+
+#[test]
+fn b44_the_log_of_an_unreadable_sheet_says_nothing_of_its_cells() {
+    let rows = r#"<row r="1"><c r="A1" t="b"><v>Claire</v></c></row>"#;
+    let (_dir, path) = build(&[("Patiente", rows)], 0);
+    let mut workbook = open_within(&path, MAX_FILE_BYTES, MAX_CONTENT_BYTES).unwrap();
+    let mut cells = workbook.worksheet_cells_reader("Patiente").unwrap();
+    let cause = cells.next_cell().unwrap_err();
+    assert!(cause.to_string().contains("Claire"));
+    assert_eq!(kind(&cause), "Unrecognized");
+}
+
+/// The sheet's first row comes before the damage, and the month is intact: neither is kept.
+#[tokio::test]
+async fn exi_s9_a_damaged_patients_sheet_refuses_the_whole_workbook() {
+    let january = r#"<row r="1"><c r="A1"><v>1</v></c></row>"#;
+    let (_dir, path) = build(&[("Patiente", DAMAGED), ("Janvier", january)], 0);
+    let read = ExcelParserService::parse_excel(&path).await;
+    assert_eq!(read.err(), unreadable_sheet("Patiente"));
 }

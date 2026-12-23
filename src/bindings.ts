@@ -1544,7 +1544,7 @@ export type BankStatementReconciliationTask =
  */
 { code: "PdfExtractionFailed" } | 
 /**
- * A confirmed match carried a date that does not parse as `YYYY-MM-DD`.
+ * A statement line to settle carries a date that does not parse as `YYYY-MM-DD`.
  */
 { code: "InvalidConfirmedMatchDate" } | 
 /**
@@ -1773,8 +1773,12 @@ export type ExcelImportError =
  */
 { code: "SheetTooLarge"; sheet: string; last_cell: string } | 
 /**
- * `parse_excel_file` — the reading of the workbook crashed before its
- * end. A sheet that cannot be read counts as missing.
+ * EXI-014 — the workbook lists a sheet the import reads, but its cells cannot
+ * all be read: `sheet` as the workbook spells it.
+ */
+{ code: "SheetUnreadable"; sheet: string } | 
+/**
+ * `parse_excel_file` — the reading of the workbook crashed before its end.
  */
 { code: "ParseError" } | 
 /**
