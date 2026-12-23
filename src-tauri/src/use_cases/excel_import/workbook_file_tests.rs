@@ -7,7 +7,12 @@ use zip::ZipWriter;
 
 /// A workbook of one empty sheet, with `padding` zeros in each of two more entries.
 fn workbook(padding: usize) -> (TempDir, PathBuf) {
-    const PARTS: [(&str, &str); 5] = [
+    build(&[("Jan", "")], padding)
+}
+
+/// A workbook of `sheets`, each a name and its rows in XML, and the shared text `0123456789`.
+fn build(sheets: &[(&str, &str)], padding: usize) -> (TempDir, PathBuf) {
+    const PARTS: [(&str, &str); 3] = [
         (
             "[Content_Types].xml",
             r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>"#,
@@ -17,23 +22,39 @@ fn workbook(padding: usize) -> (TempDir, PathBuf) {
             r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"#,
         ),
         (
-            "xl/_rels/workbook.xml.rels",
-            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#,
-        ),
-        (
-            "xl/workbook.xml",
-            r#"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Jan" sheetId="1" r:id="rId1"/></sheets></workbook>"#,
-        ),
-        (
-            "xl/worksheets/sheet1.xml",
-            r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>"#,
+            "xl/sharedStrings.xml",
+            r#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>0123456789</t></si></sst>"#,
         ),
     ];
+    let mut parts: Vec<(String, String)> = PARTS
+        .iter()
+        .map(|(name, text)| (name.to_string(), text.to_string()))
+        .collect();
+    let (mut links, mut names) = (String::new(), String::new());
+    for (i, (name, rows)) in sheets.iter().enumerate() {
+        let id = i + 1;
+        links.push_str(&format!(r#"<Relationship Id="rId{id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{id}.xml"/>"#));
+        names.push_str(&format!(
+            r#"<sheet name="{name}" sheetId="{id}" r:id="rId{id}"/>"#
+        ));
+        parts.push((
+            format!("xl/worksheets/sheet{id}.xml"),
+            format!(r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{rows}</sheetData></worksheet>"#),
+        ));
+    }
+    parts.push((
+        "xl/_rels/workbook.xml.rels".to_string(),
+        format!(r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{links}<Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>"#),
+    ));
+    parts.push((
+        "xl/workbook.xml".to_string(),
+        format!(r#"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>{names}</sheets></workbook>"#),
+    ));
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("workbook.xlsx");
     let mut zip = ZipWriter::new(File::create(&path).unwrap());
     let options = SimpleFileOptions::default();
-    for (name, text) in PARTS {
+    for (name, text) in parts {
         zip.start_file(name, options).unwrap();
         zip.write_all(text.as_bytes()).unwrap();
     }
@@ -72,4 +93,82 @@ fn exi_s7_a_small_file_with_a_huge_content_is_refused() {
     assert!(size < 10_000);
     assert!(is_refused(open_within(&path, MAX_FILE_BYTES, 1_000_000)));
     assert!(open_within(&path, MAX_FILE_BYTES, 2_000_000).is_ok());
+}
+
+/// The refusal of `sheets` under small limits: `cells` a sheet, `text` bytes of text.
+fn refusal(sheets: &[(&str, &str)], cells: u64, text: u64) -> Option<ExcelImportError> {
+    let (_dir, path) = build(sheets, 0);
+    let mut workbook = open_within(&path, MAX_FILE_BYTES, MAX_CONTENT_BYTES).unwrap();
+    ensure_sheets_within(&mut workbook, cells, text).err()
+}
+
+fn too_large(sheet: &str, last_cell: &str) -> Option<ExcelImportError> {
+    Some(ExcelImportError::SheetTooLarge {
+        sheet: sheet.to_string(),
+        last_cell: last_cell.to_string(),
+    })
+}
+
+/// Four cells wide and three high, from `B2` to `E4`: twelve cells, the last one not filled.
+const TWELVE_CELLS: &str =
+    r#"<row r="2"><c r="E2"><v>1</v></c></row><row r="4"><c r="B4"><v>1</v></c></row>"#;
+
+#[test]
+fn exi_s8_a_word_in_the_very_last_cell_refuses_the_workbook() {
+    let rows = r#"<row r="2"><c r="A2"><v>1</v></c></row><row r="1048576"><c r="XFD1048576" t="s"><v>0</v></c></row>"#;
+    let (_dir, path) = build(&[("Janvier", rows)], 0);
+    assert_eq!(open(&path).err(), too_large("Janvier", "XFD1048576"));
+}
+
+#[test]
+fn exi_012_a_sheet_spans_the_rectangle_of_its_filled_cells() {
+    assert_eq!(refusal(&[("Jan", TWELVE_CELLS)], 12, 100), None);
+    assert_eq!(
+        refusal(&[("Jan", TWELVE_CELLS)], 11, 100),
+        too_large("Jan", "E4")
+    );
+}
+
+#[test]
+fn exi_012_a_formatted_cell_is_not_filled_and_an_empty_text_is() {
+    let formatted = r#"<row r="1"><c r="A1"><v>1</v></c><c r="Z1" s="1"/></row>"#;
+    let empty_text =
+        r#"<row r="1"><c r="A1"><v>1</v></c><c r="Z1" t="str"><f>""</f><v></v></c></row>"#;
+    assert_eq!(refusal(&[("Jan", formatted)], 1, 100), None);
+    assert_eq!(
+        refusal(&[("Jan", empty_text)], 1, 100),
+        too_large("Jan", "Z1")
+    );
+}
+
+#[test]
+fn exi_012_the_first_too_large_sheet_the_import_reads_is_named() {
+    let sheets = [
+        ("Notes", TWELVE_CELLS),
+        ("Secu", ""),
+        ("Février", TWELVE_CELLS),
+        ("Patiente", TWELVE_CELLS),
+    ];
+    assert_eq!(refusal(&sheets, 11, 100), too_large("Février", "E4"));
+    assert_eq!(refusal(&sheets[..2], 11, 100), None);
+}
+
+/// Three cells show the same ten-byte text: two in a sheet, one in another.
+#[test]
+fn exi_013_a_text_counts_once_for_each_cell_that_shows_it() {
+    let two = r#"<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>0</v></c></row>"#;
+    let one = r#"<row r="1"><c r="A1" t="inlineStr"><is><t>0123456789</t></is></c></row>"#;
+    let sheets = [("Jan", two), ("Secu", one), ("Notes", two)];
+    assert_eq!(refusal(&sheets, 100, 30), None);
+    assert_eq!(
+        refusal(&sheets, 100, 29),
+        Some(ExcelImportError::InvalidFormat)
+    );
+}
+
+#[test]
+fn exi_013_a_sheet_too_large_is_said_before_too_much_text() {
+    let text = r#"<row r="1"><c r="A1" t="s"><v>0</v></c></row>"#;
+    let sheets = [("Jan", text), ("Mars", TWELVE_CELLS)];
+    assert_eq!(refusal(&sheets, 11, 5), too_large("Mars", "E4"));
 }

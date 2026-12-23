@@ -201,8 +201,29 @@ async fn test_import_cleans_up_temp_file_on_failure() {
         matches!(result, Err(DbBackupFailure::Failed)),
         "invalid gzip should be Failed, got {result:?}"
     );
-    assert!(
-        !dir.path().join("patient_manager.db.tmp_import").exists(),
-        "temp import file should be removed on failure"
-    );
+    let left = fs::read_dir(dir.path())
+        .expect("the folder")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .find(|name| name.contains("tmp_import"));
+    assert_eq!(left, None, "temp import file should be removed on failure");
+}
+
+/// Two restores at once: the second must not write the file the first has checked.
+#[tokio::test]
+async fn a_restore_leaves_the_temporary_file_of_another_alone() {
+    let dir = tempdir().expect("tempdir");
+    let db = Database::new(dir.path().to_path_buf(), false)
+        .await
+        .expect("Database::new");
+    let backup = dir.path().join("backup.db.gz");
+    export(&db, backup.to_str().unwrap()).await.expect("export");
+    let other = temp_import_path(dir.path());
+    fs::write(&other, b"checked by another restore").unwrap();
+
+    stage_import(&db, backup.to_str().unwrap())
+        .await
+        .expect("import");
+
+    let kept = fs::read(&other).expect("the other restore's file");
+    assert_eq!(kept, b"checked by another restore");
 }

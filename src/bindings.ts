@@ -1768,6 +1768,11 @@ export type ExcelImportError =
  */
 { code: "InvalidFormat" } | 
 /**
+ * EXI-012 — a sheet the import reads spans too many cells: `sheet` as the
+ * workbook spells it, and `last_cell`, where it ends (`XFD1048576`).
+ */
+{ code: "SheetTooLarge"; sheet: string; last_cell: string } | 
+/**
  * `parse_excel_file` — never returned today: a sheet that cannot be read
  * counts as missing.
  */

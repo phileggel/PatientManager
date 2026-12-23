@@ -132,6 +132,20 @@ describe("ImportExcelPage", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
   });
 
+  it("EXI-S8 — says which sheet is too large and where it ends", async () => {
+    mockParseExcelFile.mockResolvedValue({
+      success: false,
+      error: { code: "SheetTooLarge", sheet: "Janvier", last_cell: "XFD1048576" },
+    });
+
+    render(<ImportExcelPage {...defaultProps} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'The "Janvier" sheet is too large: it goes as far as cell XFD1048576. Clear what is far from the table, then try again.',
+    );
+    expect(mockExecuteExcelImport).not.toHaveBeenCalled();
+  });
+
   it("reads the file again when the user retries after a parse error", async () => {
     const user = userEvent.setup();
     mockParseExcelFile.mockResolvedValueOnce({ success: false, error: { code: "IoError" } });

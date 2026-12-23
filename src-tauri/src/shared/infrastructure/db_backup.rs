@@ -8,7 +8,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::db::{pending_path_for, Database};
+use super::db::{pending_path_for, temp_import_path, Database};
 use super::db_backup_check;
 use super::logger::BACKEND;
 use super::secure_path;
@@ -125,7 +125,7 @@ pub(crate) async fn stage_import(db: &Database, source_path: &str) -> Result<(),
 
     let db_dir = db_dir(db)?;
 
-    let temp_path = db_dir.join("patient_manager.db.tmp_import");
+    let temp_path = temp_import_path(&db_dir);
     let pending_path = pending_path_for(db.get_path());
 
     // Ensure temp file is cleaned up on failure

@@ -12,6 +12,16 @@ use crate::BACKEND;
 
 const DATABASE_FILENAME: &str = "patient_manager.db";
 
+/// How the name of the file a restore decompresses to ends.
+const IMPORT_TEMP_SUFFIX: &str = ".tmp_import";
+
+/// Where one restore decompresses the backup, in `folder`: a file of its own, so that
+/// another restore never writes to it between its check and its staging.
+pub(super) fn temp_import_path(folder: &Path) -> PathBuf {
+    let id = uuid::Uuid::new_v4().simple();
+    folder.join(format!("{DATABASE_FILENAME}.{id}{IMPORT_TEMP_SUFFIX}"))
+}
+
 /// Resolve the pending-import file path that corresponds to a live database
 /// path. The pending file is staged in `db_path`'s parent (NOT in
 /// `app_data_dir`), so a `PATIENT_MANAGER_E2E_DB` redirect that moves the
@@ -118,6 +128,29 @@ fn apply_pending_import(db_path: &Path) -> Result<(), DatabaseStartError> {
     Ok(())
 }
 
+/// Removes what a restore the application did not survive left: a copy of the user's data.
+/// No restore runs at start-up. One that cannot be removed does not stop the start.
+fn remove_unfinished_imports(db_path: &Path) {
+    let folder = db_path.parent().unwrap_or_else(|| Path::new("."));
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        // A first start: the folder may not exist yet.
+        Err(e) => {
+            tracing::warn!(target: BACKEND, error = %e, "Cannot look for unfinished imports");
+            return;
+        }
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(DATABASE_FILENAME) && name.ends_with(IMPORT_TEMP_SUFFIX) {
+            if let Err(e) = fs::remove_file(entry.path()) {
+                tracing::warn!(target: BACKEND, error = %e, "Cannot remove an unfinished import");
+            }
+        }
+    }
+}
+
 /// Deletes the database a developer asked to start without.
 fn delete_for_reset(db_path: &Path) -> Result<(), DatabaseStartError> {
     tracing::warn!(target: BACKEND, "RESET_DATABASE is set - deleting existing database");
@@ -152,6 +185,7 @@ impl Database {
         );
 
         apply_pending_import(&db_path)?;
+        remove_unfinished_imports(&db_path);
 
         if reset_allowed(is_db_reset, cfg!(debug_assertions)) {
             delete_for_reset(&db_path)?;
