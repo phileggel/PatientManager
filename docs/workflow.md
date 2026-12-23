@@ -71,7 +71,7 @@ declare an emergency release in chat: the next batch's audit covers it and says 
 
 - The lanes `contract`, `adr` and `guides` run locally before the first push, never in
   CI whatever `loop.md` § 5 says; the batch sweep reads the batch's documents (owner, 2026-11-14, #677).
-- No lane runs for non-guide documents; a green CI needs no local code lane. In CI a lane reviews
+- No lane runs for non-guide documents. In CI a lane reviews
   a PR once (`loop.md` § 5; owner, 2026-11-16, #691).
 - A "not a finding" rule, and a rule for what CI found and the local run missed, go in the
   lane's rules document (`review.rules` of `.claude/daneel.json`): the prompts `loop.md` § 5
