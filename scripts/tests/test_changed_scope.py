@@ -28,6 +28,9 @@ class ChangedScope(unittest.TestCase):
     def test_both(self):
         self.assertEqual(scope("src/App.tsx", "src-tauri/src/lib.rs"), "both")
 
+    def test_the_generated_bindings_need_both(self):
+        self.assertEqual(scope("src/bindings.ts"), "both")
+
     def test_tooling_beside_docs_is_none_not_docs(self):
         self.assertEqual(scope("README.md", ".github/workflows/quality.yml"), "none")
 

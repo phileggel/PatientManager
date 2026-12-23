@@ -7,7 +7,7 @@
 #   docs      Markdown, docs/ and screenshots/ only — nothing a test can see
 #   frontend  src/, e2e/, package.json, the TS/Vite/Biome configs, root web files
 #   backend   src-tauri/ (except Markdown)
-#   both      frontend and backend
+#   both      frontend and backend, or src/bindings.ts alone
 #
 # Use:
 #   git diff --name-only BASE...HEAD | bash scripts/changed-scope.sh
@@ -24,6 +24,8 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     case "$path" in
         *.md|docs/*|screenshots/*) docs=1 ;;
         src-tauri/*) backend=1 ;;
+        # Committed under src/, but the Rust types write it: check.py --backend compares it.
+        src/bindings.ts) frontend=1; backend=1 ;;
         src/*|e2e/*|public/*|package.json|package-lock.json|index.html|biome.json|\
         tsconfig*.json|vite.config.*|vitest.config.*|wdio.conf.*)
             frontend=1 ;;

@@ -151,7 +151,7 @@ ci-frontend:
     npm run test:coverage
     python3 scripts/coverage-gate.py --frontend
 
-# Backend job (Rust, Linux packages, DATABASE_URL on the migrations' database): fmt, clippy, sqlx check, B47
+# Backend job (Rust, Linux packages, DATABASE_URL on the migrations' database): fmt, clippy, sqlx check, bindings, B47
 ci-backend:
     python3 scripts/check.py --backend --skip-tests
     bash scripts/core-without-tauri.sh

@@ -7,16 +7,19 @@ use specta_typescript::{BigIntExportBehavior, Typescript};
 /// Use this for CI pipelines and release builds where you want to pre-generate types
 /// without running the full Tauri application.
 ///
-/// Usage: cargo run --bin generate_bindings
+/// Usage: cargo run --bin generate_bindings [-- <file>]
+/// With a file, writes there and leaves src/bindings.ts alone (scripts/check.py compares the two).
 fn main() {
     println!("Generating TypeScript bindings...");
 
-    let output_path = bindings_path();
+    let output_path = std::env::args_os()
+        .nth(1)
+        .map_or_else(bindings_path, std::path::PathBuf::from);
 
     // Use the same builder configuration as main.rs
     let builder = create_specta_builder();
 
-    // Export TypeScript bindings to src/bindings.ts
+    // Export TypeScript bindings
     let ts_config = Typescript::default()
         .bigint(BigIntExportBehavior::Number)
         .header(
