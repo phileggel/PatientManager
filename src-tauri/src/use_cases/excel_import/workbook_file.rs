@@ -1,10 +1,11 @@
-//! Opening the picked workbook, within its size limits (EXI-011, EXI-012, EXI-013).
+//! Opening the picked workbook, within its size limits (EXI-011, EXI-012, EXI-013), its
+//! sheets readable (EXI-014).
 
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-use calamine::{DataRef, Reader, Xlsx};
+use calamine::{DataRef, Reader, Xlsx, XlsxError};
 use zip::ZipArchive;
 
 use crate::shared::logger::BACKEND;
@@ -24,7 +25,8 @@ const MAX_SHEET_CELLS: u64 = 20_000_000;
 /// EXI-013 — the most text the sheets may show: calamine copies it into each cell showing it.
 const MAX_TEXT_BYTES: u64 = 100 * 1024 * 1024;
 
-/// Opens the workbook at `path`, refused past any of its limits.
+/// Opens the workbook at `path`, refused past any of its limits or for a sheet that cannot
+/// be read.
 pub(super) fn open(path: &Path) -> Result<Xlsx<File>, ExcelImportError> {
     let mut workbook = open_within(path, MAX_FILE_BYTES, MAX_CONTENT_BYTES)?;
     ensure_sheets_within(&mut workbook, MAX_SHEET_CELLS, MAX_TEXT_BYTES)?;
@@ -32,7 +34,8 @@ pub(super) fn open(path: &Path) -> Result<Xlsx<File>, ExcelImportError> {
 }
 
 /// Reads the cells of every sheet the import reads one by one, before calamine builds a
-/// range from them. A sheet that cannot be read is left to the parser, which reports it.
+/// range from them. The first sheet unreadable or too large is named, in the workbook's
+/// order; one that is both is unreadable, as it is read to its end first (EXI-014A).
 fn ensure_sheets_within(
     workbook: &mut Xlsx<File>,
     cells_cap: u64,
@@ -43,11 +46,11 @@ fn ensure_sheets_within(
         if !is_read(&sheet) {
             continue;
         }
-        let Ok(mut cells) = workbook.worksheet_cells_reader(&sheet) else {
-            continue;
-        };
+        let mut cells = workbook
+            .worksheet_cells_reader(&sheet)
+            .map_err(|e| unreadable(&sheet, &e))?;
         let mut extent: Option<Extent> = None;
-        while let Ok(Some(cell)) = cells.next_cell() {
+        while let Some(cell) = cells.next_cell().map_err(|e| unreadable(&sheet, &e))? {
             if *cell.get_value() == DataRef::Empty {
                 continue;
             }
@@ -65,6 +68,21 @@ fn ensure_sheets_within(
         return Err(ExcelImportError::InvalidFormat);
     }
     Ok(())
+}
+
+fn unreadable(sheet: &str, cause: &XlsxError) -> ExcelImportError {
+    tracing::error!(target: BACKEND, sheet, cause = kind(cause), "Sheet unreadable");
+    ExcelImportError::SheetUnreadable {
+        sheet: sheet.to_string(),
+    }
+}
+
+/// The name of the error alone: what it holds may be a cell's text, a patient's name (B44).
+fn kind(cause: &XlsxError) -> String {
+    format!("{cause:?}")
+        .chars()
+        .take_while(|c| c.is_alphanumeric())
+        .collect()
 }
 
 /// EXI-010 — whether the import reads the sheet of this name.
@@ -135,7 +153,7 @@ fn open_within(
     ensure_file_under(&file, file_cap)?;
     ensure_content_under(&file, content_cap)?;
     Xlsx::new(file).map_err(|e| {
-        tracing::error!(target: BACKEND, err = ?e, "Failed to read file as xlsx workbook");
+        tracing::error!(target: BACKEND, cause = kind(&e), "Failed to read file as xlsx workbook");
         ExcelImportError::InvalidFormat
     })
 }

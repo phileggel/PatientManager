@@ -23,6 +23,8 @@ export function formatExcelImportError(err: ExcelImportError): {
         key: "excel-import:errors.sheet_too_large",
         params: { sheet: err.sheet, last_cell: err.last_cell },
       };
+    case "SheetUnreadable":
+      return { key: "excel-import:errors.sheet_unreadable", params: { sheet: err.sheet } };
     case "ParseError":
       return { key: "excel-import:errors.parse_error" };
     case "PatientInvalid":

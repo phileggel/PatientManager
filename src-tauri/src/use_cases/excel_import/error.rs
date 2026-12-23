@@ -32,8 +32,12 @@ pub enum ExcelImportError {
     #[error("A sheet of the workbook is too large")]
     SheetTooLarge { sheet: String, last_cell: String },
 
-    /// `parse_excel_file` — the reading of the workbook crashed before its
-    /// end. A sheet that cannot be read counts as missing.
+    /// EXI-014 — the workbook lists a sheet the import reads, but its cells cannot
+    /// all be read: `sheet` as the workbook spells it.
+    #[error("A sheet of the workbook cannot be read")]
+    SheetUnreadable { sheet: String },
+
+    /// `parse_excel_file` — the reading of the workbook crashed before its end.
     #[error("The Excel file could not be parsed")]
     ParseError,
 
@@ -101,6 +105,18 @@ mod tests {
         assert_eq!(
             sent,
             json!({ "code": "SheetTooLarge", "sheet": "Janvier", "last_cell": "XFD1048576" }),
+        );
+    }
+
+    #[test]
+    fn exi_014_an_unreadable_sheet_carries_its_name() {
+        let sent = to_value(ExcelImportError::SheetUnreadable {
+            sheet: "Patiente".to_string(),
+        })
+        .unwrap();
+        assert_eq!(
+            sent,
+            json!({ "code": "SheetUnreadable", "sheet": "Patiente" })
         );
     }
 

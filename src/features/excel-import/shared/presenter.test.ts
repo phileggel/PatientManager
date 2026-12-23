@@ -38,6 +38,14 @@ describe("formatExcelImportError", () => {
     });
   });
 
+  it("EXI-014 — names the sheet that cannot be read", () => {
+    const err: ExcelImportError = { code: "SheetUnreadable", sheet: "Patiente" };
+    expect(formatExcelImportError(err)).toEqual({
+      key: "excel-import:errors.sheet_unreadable",
+      params: { sheet: "Patiente" },
+    });
+  });
+
   it("maps ParseError to its key", () => {
     const err: ExcelImportError = { code: "ParseError" };
     expect(formatExcelImportError(err)).toEqual({

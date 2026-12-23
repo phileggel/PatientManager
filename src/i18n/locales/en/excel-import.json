@@ -78,6 +78,7 @@
     "path_rejected": "Could not open this file. Choose a file inside your home directory.",
     "invalid_format": "The file is not a readable Excel workbook.",
     "sheet_too_large": "The \"{{sheet}}\" sheet is too large: it goes as far as cell {{last_cell}}. Clear what is far from the table, then try again.",
+    "sheet_unreadable": "The \"{{sheet}}\" sheet cannot be read. Open the workbook in Excel, save it again, then try again.",
     "parse_error": "The Excel file could not be parsed.",
     "import_failed": "The import could not be completed. Please try again.",
     "database_error": "An unexpected database error occurred.",

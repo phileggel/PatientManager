@@ -78,6 +78,7 @@
     "path_rejected": "Impossible d'ouvrir ce fichier. Choisissez un fichier dans votre répertoire personnel.",
     "invalid_format": "Le fichier n'est pas un classeur Excel lisible.",
     "sheet_too_large": "La feuille « {{sheet}} » est trop grande : elle va jusqu'à la cellule {{last_cell}}. Effacez ce qui est loin du tableau, puis réessayez.",
+    "sheet_unreadable": "La feuille « {{sheet}} » est illisible. Ouvrez le classeur dans Excel, enregistrez-le de nouveau, puis réessayez.",
     "parse_error": "Le fichier Excel n'a pas pu être analysé.",
     "import_failed": "L'import n'a pas pu être effectué. Veuillez réessayer.",
     "database_error": "Une erreur de base de données inattendue s'est produite.",

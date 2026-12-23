@@ -146,6 +146,20 @@ describe("ImportExcelPage", () => {
     expect(mockExecuteExcelImport).not.toHaveBeenCalled();
   });
 
+  it("EXI-S9 — says which sheet cannot be read, and imports nothing", async () => {
+    mockParseExcelFile.mockResolvedValue({
+      success: false,
+      error: { code: "SheetUnreadable", sheet: "Patiente" },
+    });
+
+    render(<ImportExcelPage {...defaultProps} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'The "Patiente" sheet cannot be read. Open the workbook in Excel, save it again, then try again.',
+    );
+    expect(mockExecuteExcelImport).not.toHaveBeenCalled();
+  });
+
   it("reads the file again when the user retries after a parse error", async () => {
     const user = userEvent.setup();
     mockParseExcelFile.mockResolvedValueOnce({ success: false, error: { code: "IoError" } });
