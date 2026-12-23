@@ -8,8 +8,8 @@ git config core.hooksPath .githooks
 
 The hooks are the fast local net. The full gate — tests with coverage, the
 build, E2E — runs in CI on every pull request, and `merge.py` refuses until it
-is green. `just harness --coverage` runs it locally, without the E2E, `Screens` and
-`Common rules`, scoped to what the branch changed.
+is green. `just harness --coverage` runs it locally, scoped to what the branch changed,
+except what it leaves out ([`docs/workflow.md`](../docs/workflow.md#the-harness)).
 
 - **`pre-commit`** — refuses a commit on `main`; runs
   `scripts/privacy-check.py --staged`, then `scripts/scoped-checks.sh` on the

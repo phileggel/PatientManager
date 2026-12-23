@@ -7,8 +7,8 @@
 # change touched it; tooling changes run both; docs-only runs none. The privacy
 # check, the licences, the architecture rules, the doc map and the script unit tests always run.
 # Coverage is CI's gate; `--coverage` measures it here too, against the floors in
-# coverage-gates.json, before a first push. E2E stays CI's job (it needs the built
-# app under Xvfb).
+# coverage-gates.json, before a first push. What it leaves out: docs/workflow.md
+# § The harness.
 #
 # Use: just harness [--coverage]   (or: bash scripts/harness.sh [--coverage])
 set -euo pipefail
