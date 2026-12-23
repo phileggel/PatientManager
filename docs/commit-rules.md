@@ -43,7 +43,7 @@ any AI attribution. No SSN, IBAN or patient name — the `commit-msg` hook refus
 A task (an issue, or a request) lands on `main` as **one** commit: review fixes, coverage
 top-ups and closure edits belong inside it. One exception: the moves and splits that change
 no behaviour go first, in commits of their own. On such a branch, a fix pushed after the first
-push costs one more CI round, once `merge.py` has folded it (9 min on PR #957, 6 on PR #936).
+push costs one more CI round, once `merge.py` has folded it.
 
 - A fix is `git commit --fixup <sha>`: the first `push.py` folds those made before it,
   `merge.py` the later ones; a commit on the remote is never rewritten by hand.
