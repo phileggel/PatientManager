@@ -5,6 +5,31 @@ use uuid::Uuid;
 
 use crate::context::patient::error::PatientError;
 
+/// What a patient's defaults keep of their latest procedure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LatestProcedure {
+    pub date: NaiveDate,
+    pub procedure_type_id: String,
+    pub fund_id: Option<String>,
+    pub amount: i64,
+}
+
+impl LatestProcedure {
+    pub fn new(
+        date: NaiveDate,
+        procedure_type_id: String,
+        fund_id: Option<String>,
+        amount: i64,
+    ) -> Self {
+        Self {
+            date,
+            procedure_type_id,
+            fund_id,
+            amount,
+        }
+    }
+}
+
 /// Patient aggregate root
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
@@ -112,6 +137,32 @@ impl Patient {
             self.latest_procedure_amount = other.latest_procedure_amount;
         }
         self
+    }
+
+    /// PRO-260 — a procedure becomes the latest one when it is strictly more recent
+    /// than the one known, or when none is. True when it did.
+    pub fn record_procedure(&mut self, procedure: LatestProcedure) -> bool {
+        if self
+            .latest_date
+            .is_some_and(|latest| procedure.date <= latest)
+        {
+            return false;
+        }
+        self.set_latest_procedure(Some(procedure));
+        true
+    }
+
+    /// PRO-270 — the latest procedure is found again among those left after a
+    /// delete, or cleared when none is. On one date, the last given wins.
+    pub fn recompute_latest_procedure(&mut self, left: impl IntoIterator<Item = LatestProcedure>) {
+        self.set_latest_procedure(left.into_iter().max_by_key(|procedure| procedure.date));
+    }
+
+    fn set_latest_procedure(&mut self, latest: Option<LatestProcedure>) {
+        self.latest_date = latest.as_ref().map(|l| l.date);
+        self.latest_procedure_amount = latest.as_ref().map(|l| l.amount);
+        self.latest_fund = latest.as_ref().and_then(|l| l.fund_id.clone());
+        self.latest_procedure_type = latest.map(|l| l.procedure_type_id);
     }
 
     /// What this stored patient becomes when a user edits its name and SSN: the
@@ -266,6 +317,113 @@ mod tests {
             patient_with(None, None).absorb(&patient_with(None, Some(("2026-03-10", 300))));
         assert_eq!(merged.latest_procedure_amount, Some(300));
         assert!(merged.latest_date.is_some());
+    }
+
+    fn procedure_on(date: &str, amount: i64) -> LatestProcedure {
+        LatestProcedure::new(
+            date.parse().expect("a date"),
+            format!("type-{amount}"),
+            None,
+            amount,
+        )
+    }
+
+    /// (date, type, fund, amount) the patient keeps.
+    fn latest(patient: &Patient) -> (Option<String>, Option<&str>, Option<&str>, Option<i64>) {
+        (
+            patient.latest_date.map(|date| date.to_string()),
+            patient.latest_procedure_type.as_deref(),
+            patient.latest_fund.as_deref(),
+            patient.latest_procedure_amount,
+        )
+    }
+
+    #[test]
+    fn pro_260_a_first_procedure_becomes_the_latest() {
+        let mut patient = patient_with(None, None);
+
+        assert!(patient.record_procedure(procedure_on("2026-03-10", 300)));
+
+        let expected = (
+            Some("2026-03-10".to_string()),
+            Some("type-300"),
+            None,
+            Some(300),
+        );
+        assert_eq!(latest(&patient), expected);
+    }
+
+    #[test]
+    fn pro_260_a_more_recent_procedure_replaces_all_four_fields() {
+        let mut patient = patient_with(None, Some(("2026-01-10", 100)));
+
+        assert!(patient.record_procedure(procedure_on("2026-03-10", 300)));
+
+        // The fund of the one before goes too: this one has none.
+        let expected = (
+            Some("2026-03-10".to_string()),
+            Some("type-300"),
+            None,
+            Some(300),
+        );
+        assert_eq!(latest(&patient), expected);
+    }
+
+    #[test]
+    fn pro_260_an_older_or_same_day_procedure_changes_nothing() {
+        for date in ["2026-01-09", "2026-01-10"] {
+            let mut patient = patient_with(None, Some(("2026-01-10", 100)));
+
+            assert!(!patient.record_procedure(procedure_on(date, 300)), "{date}");
+
+            let expected = (
+                Some("2026-01-10".to_string()),
+                Some("type"),
+                Some("fund"),
+                Some(100),
+            );
+            assert_eq!(latest(&patient), expected, "{date}");
+        }
+    }
+
+    #[test]
+    fn pro_270_the_latest_is_found_again_among_those_left() {
+        let mut patient = patient_with(None, Some(("2026-05-10", 500)));
+
+        patient.recompute_latest_procedure([
+            procedure_on("2026-01-10", 100),
+            procedure_on("2026-03-10", 300),
+            procedure_on("2026-02-10", 200),
+        ]);
+
+        let expected = (
+            Some("2026-03-10".to_string()),
+            Some("type-300"),
+            None,
+            Some(300),
+        );
+        assert_eq!(latest(&patient), expected);
+    }
+
+    #[test]
+    fn pro_270_of_two_left_on_one_date_the_last_given_wins() {
+        let mut patient = patient_with(None, Some(("2026-05-10", 500)));
+
+        patient.recompute_latest_procedure([
+            procedure_on("2026-03-10", 100),
+            procedure_on("2026-03-10", 300),
+        ]);
+
+        assert_eq!(patient.latest_procedure_amount, Some(300));
+    }
+
+    #[test]
+    fn pro_270_none_left_clears_all_four_fields() {
+        let mut patient = patient_with(None, Some(("2026-05-10", 500)));
+
+        patient.recompute_latest_procedure([]);
+
+        assert_eq!(latest(&patient), (None, None, None, None));
     }
 
     #[test]
