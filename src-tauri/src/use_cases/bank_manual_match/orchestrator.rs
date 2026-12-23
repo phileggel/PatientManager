@@ -1891,7 +1891,7 @@ mod tests {
 
         let wires = orchestrator.get_fund_wires().await?;
 
-        // The latest wire first (2026-03-16), as `read_all_bank_transfers` orders them.
+        // The latest wire first (2026-03-16), as `read_direct_payments` orders them.
         let counts: Vec<(String, u32)> = wires
             .into_iter()
             .map(|w| (w.wire.id, w.settled_group_count))

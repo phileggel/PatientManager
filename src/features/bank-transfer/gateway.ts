@@ -42,11 +42,11 @@ async function call<T>(
 
 // ── Bank Transfer CRUD ──────────────────────────────────────────────────────
 
-export async function readAllBankTransfers(): Promise<ServiceResult<BankEntry[], BankError>> {
-  logger.debug("[bank-transfer] readAllBankTransfers");
-  const result = await commands.readAllBankTransfers();
+export async function readDirectPayments(): Promise<ServiceResult<BankEntry[], BankError>> {
+  logger.debug("[bank-transfer] readDirectPayments");
+  const result = await commands.readDirectPayments();
   if (result.status === "ok") return { success: true, data: result.data };
-  logger.error("[bank-transfer] readAllBankTransfers failed", { code: result.error.code });
+  logger.error("[bank-transfer] readDirectPayments failed", { code: result.error.code });
   return { success: false, error: result.error };
 }
 

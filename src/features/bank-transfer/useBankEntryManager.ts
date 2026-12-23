@@ -6,7 +6,7 @@ import { toastService } from "@/ui/components/snackbar";
 import { useFormatters } from "@/ui/format/formatters";
 import { getFundWires } from "./gateway";
 import { formatBankManualMatchError } from "./shared/errorPresenter";
-import { type BankEntryKind, entryKind, paymentMethodKey } from "./shared/presenter";
+import { type BankEntryKind, paymentMethodKey } from "./shared/presenter";
 import { useBankTransferController } from "./useBankTransferController";
 
 /**
@@ -23,10 +23,12 @@ export function useBankEntryManager(kind: BankEntryKind, searchTerm: string, noG
   const [fundWiresRead, setFundWiresRead] = useState(false);
   const [fundWiresFailed, setFundWiresFailed] = useState(false);
 
+  // `transfers` holds no wire, but it is read again on every `banktransfer_updated`, a wire's
+  // included: its new array is what tells this effect to read the wires again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `transfers` is the signal above
   useEffect(() => {
     if (kind !== "fund") return;
-    // Read again on every change of the entries: a wire added, edited or deleted.
-    logger.debug("[useBankEntryManager] reading fund wires", { entries: transfers.length });
+    logger.debug("[useBankEntryManager] reading fund wires");
     let cancelled = false;
     void getFundWires().then((result) => {
       if (cancelled) return;
@@ -53,7 +55,7 @@ export function useBankEntryManager(kind: BankEntryKind, searchTerm: string, noG
     const own: BankEntry[] =
       kind === "fund"
         ? fundWires.filter((w) => !noGroupOnly || w.settled_group_count === 0).map((w) => w.wire)
-        : transfers.filter((entry) => entryKind(entry) === kind);
+        : transfers;
     const term = searchTerm.trim().toLowerCase();
     if (!term) return own;
     return own.filter((entry) => {

@@ -94,6 +94,12 @@ where
 }
 
 impl BankEntry {
+    /// A direct payment received: a patient's payment by check, card or cash. A
+    /// refund, which takes money out (REF-110), is none, whatever its type.
+    pub fn is_direct_payment(&self) -> bool {
+        self.amount > 0 && self.transfer_type.is_patient_payment()
+    }
+
     /// BAC-056 — a patient's direct payment sits on its type's technical account;
     /// BAC-055A — anything else, a refund included, on one of the user's accounts.
     pub fn is_on_its_own_account(&self, account: &BankAccount) -> bool {
@@ -245,6 +251,27 @@ mod tests {
         assert_eq!(entry.amount, -56_000);
         assert_eq!(entry.transfer_date, date);
         assert!(entry.is_on_its_own_account(&make_account()));
+    }
+
+    #[test]
+    fn test_656_a_direct_payment_is_a_patient_payment_received() {
+        for (ty, amount, expected) in [
+            (BankEntryType::PatientCheck, 60_000, true),
+            (BankEntryType::PatientCreditCard, 60_000, true),
+            (BankEntryType::PatientCash, 60_000, true),
+            (BankEntryType::FundWire, 60_000, false),
+            (BankEntryType::PatientCheck, -60_000, false),
+            (BankEntryType::FundOutgoingWire, -60_000, false),
+        ] {
+            let entry = BankEntry::restore(
+                "e-1".to_string(),
+                "2026-03-10".to_string(),
+                amount,
+                ty,
+                make_account(),
+            );
+            assert_eq!(entry.is_direct_payment(), expected, "{ty:?} {amount}");
+        }
     }
 
     #[test]

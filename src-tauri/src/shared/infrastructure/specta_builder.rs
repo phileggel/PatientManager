@@ -102,7 +102,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             fund_payment_manual_management::api::create_fund_payment_group,
             fund_payment_manual_management::api::update_fund_payment_group_with_procedures,
             fund_payment_manual_management::api::get_fund_payment_group_edit_data,
-            bank::read_all_bank_transfers,
+            bank::read_direct_payments,
             bank::create_bank_account,
             bank::read_all_bank_accounts,
             bank::update_bank_account,
