@@ -37,7 +37,7 @@ clean-branches: (_used "clean-branches")
     git fetch --prune
     # Portable equivalent of `xargs -r` (which is GNU-only — BSD/macOS
     # xargs runs the command once with no arguments instead of skipping).
-    stale=$(git branch -vv | grep ': gone]' | awk '{print $1}')
+    stale=$(git branch -vv | awk '/: gone]/ {print $1}')
     [ -n "$stale" ] && echo "$stale" | xargs git branch -D || true
 
 stat: (_used "stat")

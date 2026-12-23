@@ -1,8 +1,7 @@
 # Commit Policy & Versioning
 
 Conventional commits, checked by the `commit-msg` hook and by CI on every pull request.
-The merged titles drive the version bump and the changelog (the release, `method.md` § 5), so a
-title is written for whoever reads the changelog.
+A title is written for whoever reads the changelog.
 
 ## Format
 
@@ -12,8 +11,8 @@ type: description
 
 **Title only.** No body: the pull request carries the context and the proof. At most
 72 characters, lowercase, imperative mood, no trailing period, no `Co-Authored-By` or
-any AI attribution. No SSN, IBAN or patient name — the `commit-msg` hook refuses them
-(`scripts/privacy-check.py`).
+any AI attribution. No SSN, IBAN or patient name: the `commit-msg` hook refuses an SSN or an
+IBAN with valid check digits (`scripts/privacy-check.py`); nothing catches a name.
 
 ## Choosing the type
 
@@ -54,7 +53,7 @@ push costs one more CI round, once `merge.py` has folded it.
 A `feat` / `fix` commit adds user-visible value of its own. A commit that does not —
 review fixes of a not-yet-released feature, second-layer wiring of a feature another
 commit already announced — is folded into its feature commit or typed
-`refactor` / `chore` / `ci` / `test` / `docs`, so it never reaches the changelog. Two
+`refactor` / `chore` / `ci` / `test` / `docs`. Two
 near-identical `feat` / `fix` titles in one release are the tell.
 
 ## Semantic versioning
@@ -74,5 +73,4 @@ The release computes the bump from the titles merged since the last tag:
 - ✅ `fix: the fund list keeps its order after an import`
 - ✅ `ci: run the end-to-end suite on every pull request`
 - ❌ `feat(FE): add PatientSearch component` — layer tag, code identifier
-- ❌ `fix: review fixes` — no user-visible value: fold it into the commit it fixes
 - ❌ `Fixed the bug.` — no type, past tense, trailing period

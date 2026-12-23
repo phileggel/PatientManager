@@ -36,8 +36,7 @@ declare an emergency release in chat: the next batch's audit covers it and says 
 ## The harness
 
 `just harness` runs it locally, scoped to the touched layers; `--coverage` adds the floors of
-`coverage-gates.json`, before a first push. The script unit tests never run in a hook (hooks export
-`GIT_DIR`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. **`just harness` leaves out**: the E2E and the packaged application's build, `Screens`, a layer the change does not touch (CI runs the frontend and the backend on any change of code), `Common rules`, the format of every commit (the `commit-msg` hook checks it), the reviewer lanes, the pull request's description, the audit of a changed lockfile, the check that `src-tauri/src/bin/` is empty, and the codec gate. Beside the loop's checks:
+`coverage-gates.json`, before a first push. The script unit tests never run in a hook (`.githooks/README.md`). CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. **`just harness` leaves out**: the E2E and the packaged application's build, `Screens`, a layer the change does not touch (CI runs the frontend and the backend on any change of code), `Common rules`, the format of every commit (the `commit-msg` hook checks it), the reviewer lanes, the pull request's description, the audit of a changed lockfile, the check that `src-tauri/src/bin/` is empty, and the codec gate. Beside the loop's checks:
 
 - **Lint, format, types, build** — `scripts/check.py`, every PR. `src/bindings.ts` as the Rust types give it — a Rust test, `specta_builder.rs`.
 - **Screens** — a PR with no frontend file fails when a key screen differs from `main`'s: a regression to fix. When the comment says the runner image moved: re-run after `main`'s next green run. When a change the PR makes on purpose explains it: `python3 scripts/screens-page.py PR` opens the screens side by side, then `AskUserQuestion` names each screen and its cause. On a yes, every other check green, the findings graded, the owner squash-merges on GitHub, the one merge without `merge.py`; so the check is in `required-checks.json`, never in the ruleset of `main` (owner, 2026-12-22, #842).
@@ -71,7 +70,7 @@ declare an emergency release in chat: the next batch's audit covers it and says 
 
 - The lanes `contract`, `adr` and `guides` run locally before the first push, never in
   CI whatever `loop.md` § 5 says; the batch sweep reads the batch's documents (owner, 2026-11-14, #677).
-- No lane runs for non-guide documents. In CI a lane reviews
+- Of the other documents, only a spec (its reviewer, in its gate) and `.githooks/README.md` (`infra`) are reviewed. In CI a lane reviews
   a PR once (`loop.md` § 5; owner, 2026-11-16, #691).
 - A "not a finding" rule, and a rule for what CI found and the local run missed, go in the
   lane's rules document (`review.rules` of `.claude/daneel.json`): the prompts `loop.md` § 5
@@ -99,6 +98,6 @@ and the files `guide-ceilings.json`, `licence-allowlist.json` (an entry added wi
   slipping past a deny rule is no finding, the list is a net under the rule (owner, 2026-10-11);
 - a source scanner (`arch-check.py`, `privacy-check.py`, `rule-homes.py`) stripping
   comments differently across its rules 🟡; local and CI running different checks for one
-  scope (`scoped-checks.sh`, `harness.sh`, the `ci-*` recipes) 🟡, 🔴 when no hook runs a check CI requires. Not counted: the tests, the coverage, `check.py`'s full run and what `just harness` leaves out. The commit format does count: a hook must check it;
+  scope (`scoped-checks.sh`, `harness.sh`, the `ci-*` recipes) 🟡, 🔴 when no hook runs a check CI requires. The 🔴 does not count the tests, the coverage, `check.py`'s full run and what `just harness` leaves out. It does count the commit format: a hook must check it;
 - a GNU-only flag or format in `scripts/` or `.githooks/` (`sed -i` with no suffix,
   `grep -P`, `date +%N`, `xargs -r`) 🟡 — a finding here, unlike the plugin's own lane (owner, 2026-10-26).
