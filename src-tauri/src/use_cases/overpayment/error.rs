@@ -80,8 +80,7 @@ pub enum OverpaymentInvalidReason {
 /// procedure vanishes mid-flight). All other BC service failures (fund,
 /// bank) collapse to `OverpaymentTask::DatabaseError`.
 ///
-/// Both arms may emit `{ "code": "DatabaseError" }` — collision intentional,
-/// see `docs/techdebt.md`.
+/// Both arms may emit `{ "code": "DatabaseError" }` — collision intentional.
 #[derive(Debug, Error, Serialize, Type)]
 #[serde(untagged)]
 pub enum OverpaymentError {

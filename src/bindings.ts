@@ -2319,8 +2319,7 @@ note: string; rows: string[] }
  * procedure vanishes mid-flight). All other BC service failures (fund,
  * bank) collapse to `OverpaymentTask::DatabaseError`.
  * 
- * Both arms may emit `{ "code": "DatabaseError" }` — collision intentional,
- * see `docs/techdebt.md`.
+ * Both arms may emit `{ "code": "DatabaseError" }` — collision intentional.
  */
 export type OverpaymentError = ProcedureError | OverpaymentTask
 /**
@@ -2785,8 +2784,7 @@ export type ProcedureInvalidReason =
  * sub-enum. Both carry their own `#[serde(tag = "code")]`, so the untagged
  * composite flattens to a single `{ "code": "...", ... }` payload on the wire.
  * 
- * Both arms emit `{ "code": "DatabaseError" }`; collision intentional — see
- * `docs/techdebt.md`.
+ * Both arms emit `{ "code": "DatabaseError" }`; collision intentional.
  */
 export type ProcedureOrchestrationError = ProcedureError | ProcedureOrchestrationTask
 /**
