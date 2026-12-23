@@ -82,7 +82,6 @@ export function formatBankManualMatchError(err: BankManualMatchError): {
     case "IdentifierAlreadyUsed":
     case "FundIdEmpty":
     case "TotalAmountNotPositive":
-    case "InvalidPaymentDateFormat":
     case "RefundGroupProtected":
     case "FundPaymentGroupIdEmpty":
     case "LineProcedureIdEmpty":

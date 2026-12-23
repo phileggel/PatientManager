@@ -1,5 +1,9 @@
 use super::*;
 
+fn payment_date() -> NaiveDate {
+    NaiveDate::from_ymd_opt(2026, 1, 15).unwrap()
+}
+
 // --- Fund ---
 
 fn reasons(result: Result<Fund, FundError>) -> Vec<FundInvalidReason> {
@@ -67,13 +71,7 @@ fn fund_new_rejects_empty_name() {
 
 #[test]
 fn fund_payment_group_new_success() {
-    let g = FundPaymentGroup::new(
-        "fund-1".to_string(),
-        "2026-01-15".to_string(),
-        10000,
-        vec![],
-    )
-    .unwrap();
+    let g = FundPaymentGroup::new("fund-1".to_string(), payment_date(), 10000, vec![]).unwrap();
     assert!(!g.id.is_empty());
     assert_eq!(g.status, FundPaymentGroupStatus::Active);
     assert!(!g.is_locked);
@@ -81,24 +79,17 @@ fn fund_payment_group_new_success() {
 
 #[test]
 fn fund_payment_group_new_rejects_empty_fund_id() {
-    assert!(
-        FundPaymentGroup::new("".to_string(), "2026-01-15".to_string(), 10000, vec![]).is_err()
-    );
+    assert!(FundPaymentGroup::new("".to_string(), payment_date(), 10000, vec![]).is_err());
 }
 
 #[test]
 fn fund_payment_group_new_rejects_zero_amount() {
-    assert!(
-        FundPaymentGroup::new("fund-1".to_string(), "2026-01-15".to_string(), 0, vec![]).is_err()
-    );
+    assert!(FundPaymentGroup::new("fund-1".to_string(), payment_date(), 0, vec![]).is_err());
 }
 
 #[test]
 fn fund_payment_group_new_rejects_negative_amount() {
-    assert!(
-        FundPaymentGroup::new("fund-1".to_string(), "2026-01-15".to_string(), -100, vec![])
-            .is_err()
-    );
+    assert!(FundPaymentGroup::new("fund-1".to_string(), payment_date(), -100, vec![]).is_err());
 }
 
 #[test]
@@ -106,7 +97,7 @@ fn fund_payment_group_restore_bank_paid_is_locked() {
     let g = FundPaymentGroup::restore(
         "id".to_string(),
         "fund-1".to_string(),
-        NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+        payment_date(),
         10000,
         vec![],
         FundPaymentGroupStatus::BankPaid,
@@ -121,7 +112,7 @@ fn fund_payment_group_restore_active_not_locked() {
     let g = FundPaymentGroup::restore(
         "id".to_string(),
         "fund-1".to_string(),
-        NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+        payment_date(),
         10000,
         vec![],
         FundPaymentGroupStatus::Active,
@@ -134,7 +125,7 @@ fn fund_payment_group_restore_active_not_locked() {
 fn debt_057_a_new_group_builds_one_line_per_procedure() {
     let g = FundPaymentGroup::new(
         "fund-1".to_string(),
-        "2026-01-15".to_string(),
+        payment_date(),
         10000,
         vec!["p1".to_string(), "p2".to_string()],
     )
@@ -148,7 +139,7 @@ fn debt_057_a_new_group_builds_one_line_per_procedure() {
 fn active_group() -> FundPaymentGroup {
     FundPaymentGroup::new(
         "fund-1".to_string(),
-        "2026-01-15".to_string(),
+        payment_date(),
         10000,
         vec!["p1".to_string()],
     )
@@ -160,7 +151,11 @@ fn todo_019_an_edit_changes_date_total_and_lines_and_keeps_the_rest() {
     let g = active_group();
 
     let edited = g
-        .edit("2026-02-01".to_string(), vec!["p2".to_string()], 20000)
+        .edit(
+            NaiveDate::from_ymd_opt(2026, 2, 1).unwrap(),
+            vec!["p2".to_string()],
+            20000,
+        )
         .unwrap();
 
     assert_eq!(edited.id, g.id);
@@ -174,13 +169,6 @@ fn todo_019_an_edit_changes_date_total_and_lines_and_keeps_the_rest() {
     assert_eq!(edited.lines.len(), 1);
     assert_eq!(edited.lines[0].procedure_id, "p2");
     assert_eq!(edited.lines[0].fund_payment_group_id, g.id);
-}
-
-#[test]
-fn todo_019_an_edit_refuses_a_malformed_date() {
-    let result = active_group().edit("15/01/2026".to_string(), vec![], 10000);
-
-    assert!(matches!(result, Err(FundError::InvalidPaymentDateFormat)));
 }
 
 #[test]
@@ -275,7 +263,7 @@ fn ref_240_a_refund_group_is_not_deletable() {
 fn ref_240_a_payment_group_is_deletable() {
     let group = FundPaymentGroup::new(
         "f1".to_string(),
-        "2026-10-17".to_string(),
+        NaiveDate::from_ymd_opt(2026, 10, 17).unwrap(),
         56_000,
         vec!["p1".to_string()],
     )
@@ -388,12 +376,12 @@ fn fpm_300b_an_edit_to_the_same_date_and_procedures_in_any_order_changes_nothing
     let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     let g = FundPaymentGroup::new(
         "fund-1".to_string(),
-        "2026-01-15".to_string(),
+        payment_date(),
         10000,
         ids(&["p1", "p2"]),
     )
     .unwrap();
-    let date = NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
+    let date = payment_date();
     assert!(g.is_unchanged_by(date, &ids(&["p2", "p1"])));
     assert!(!g.is_unchanged_by(date, &ids(&["p1"])));
     assert!(!g.is_unchanged_by(date.succ_opt().unwrap(), &ids(&["p1", "p2"])));

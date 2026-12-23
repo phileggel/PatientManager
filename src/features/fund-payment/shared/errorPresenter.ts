@@ -30,8 +30,6 @@ export function formatManualManagementError(err: FundPaymentManualManagementErro
     // --- reachable BC lookups ---
     case "PaymentGroupNotFound":
       return { key: "fund-payment:errors.group_not_found" };
-    case "InvalidPaymentDateFormat":
-      return { key: "fund-payment:errors.invalid_payment_date" };
 
     // --- shared infra catch-all (both BC enums share this code) ---
     // PRO-333 — a procedure read this feature never asks for.

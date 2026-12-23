@@ -342,7 +342,7 @@ impl BankManualMatchOrchestrator {
         let transfer = self
             .bank_transfer_service
             .prepare_transfer(
-                transfer_date.clone(),
+                transfer_date,
                 total_amount,
                 BankEntryType::FundWire,
                 bank_account_id,
@@ -351,8 +351,7 @@ impl BankManualMatchOrchestrator {
         let transfer_id = transfer.id.clone();
 
         // BSM-051 — the group as BAS-115 maps it, born Active then settled.
-        let group =
-            FundPaymentGroup::new(fund_id, transfer_date, total_amount, procedure_ids.clone())?;
+        let group = FundPaymentGroup::new(fund_id, wire_date, total_amount, procedure_ids.clone())?;
         let mut settled = group.clone();
         settled.confirm_bank_payment()?;
         let mut procedures = Vec::with_capacity(procedure_ids.len());

@@ -43,7 +43,6 @@ export function formatBankStatementError(err: BankStatementReconciliationError):
     case "FundInvalid":
     case "FundIdEmpty":
     case "TotalAmountNotPositive":
-    case "InvalidPaymentDateFormat":
     case "RefundGroupProtected":
     case "FundPaymentGroupIdEmpty":
     case "LineProcedureIdEmpty":

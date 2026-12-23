@@ -448,16 +448,12 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
     async fn create_group(
         &self,
         fund_id: String,
-        payment_date: String,
+        payment_date: chrono::NaiveDate,
         total_amount: i64,
         procedure_ids: Vec<String>,
     ) -> anyhow::Result<FundPaymentGroup> {
-        let group = FundPaymentGroup::new(
-            fund_id.clone(),
-            payment_date.clone(),
-            total_amount,
-            procedure_ids,
-        )?;
+        let group =
+            FundPaymentGroup::new(fund_id.clone(), payment_date, total_amount, procedure_ids)?;
 
         tracing::info!(
             target: BACKEND,

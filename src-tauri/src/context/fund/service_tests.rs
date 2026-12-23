@@ -156,11 +156,10 @@ fn make_payment_repo_ok() -> MockFundPaymentRepository {
                 .iter()
                 .map(|id| FundPaymentLine::new("group-id".to_string(), id.clone()).unwrap())
                 .collect();
-            let date = chrono::NaiveDate::parse_from_str(&payment_date, "%Y-%m-%d").unwrap();
             Ok(FundPaymentGroup::restore(
                 "group-id".to_string(),
                 fund_id,
-                date,
+                payment_date,
                 total_amount,
                 lines,
                 FundPaymentGroupStatus::Active,
@@ -198,7 +197,7 @@ async fn fund_payment_service_create_group_success() {
     let result = service
         .create_group(
             "fund-1".to_string(),
-            "2026-01-15".to_string(),
+            NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
             10000,
             vec![],
             false,
@@ -327,7 +326,7 @@ async fn fund_payment_service_create_group_silent_suppresses_event() {
     service
         .create_group(
             "fund-1".to_string(),
-            "2026-01-15".to_string(),
+            NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
             10000,
             vec![],
             true,
@@ -405,7 +404,13 @@ async fn create_group_repo_error_maps_to_database_error() {
     let service = FundPaymentService::new(Arc::new(mock), Arc::new(EventBus::new()));
 
     let result = service
-        .create_group("fund-1".into(), "2026-01-15".into(), 10000, vec![], true)
+        .create_group(
+            "fund-1".into(),
+            NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+            10000,
+            vec![],
+            true,
+        )
         .await;
 
     assert!(

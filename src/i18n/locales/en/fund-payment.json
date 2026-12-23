@@ -102,7 +102,6 @@
     "group_holds_refund": "This announced payment contains a procedure refunded or taken back by the fund: cancel the refund or the link first.",
     "refund_group_protected": "This announced payment is part of a refund and can only be removed by cancelling the refund.",
     "group_not_found": "This announced payment no longer exists. Please refresh and try again.",
-    "invalid_payment_date": "The payment date is invalid (expected YYYY-MM-DD).",
     "database_error": "An unexpected database error occurred. Please try again.",
     "unexpected": "An unexpected error occurred. Please try again."
   }

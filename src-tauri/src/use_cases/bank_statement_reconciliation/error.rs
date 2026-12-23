@@ -37,7 +37,7 @@ pub enum BankStatementReconciliationTask {
     #[error("Could not extract text from the bank statement PDF")]
     PdfExtractionFailed,
 
-    /// A confirmed match carried a date that does not parse as `YYYY-MM-DD`.
+    /// A statement line to settle carries a date that does not parse as `YYYY-MM-DD`.
     #[error("A confirmed match has an invalid date")]
     InvalidConfirmedMatchDate,
 

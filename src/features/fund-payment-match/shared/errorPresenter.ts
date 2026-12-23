@@ -134,7 +134,6 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     case "FundNotFound":
     case "IdentifierAlreadyUsed":
     case "FundIdEmpty":
-    case "InvalidPaymentDateFormat":
     case "RefundGroupProtected":
     case "FundPaymentGroupIdEmpty":
     case "LineProcedureIdEmpty":

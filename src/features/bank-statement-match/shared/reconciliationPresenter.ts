@@ -116,7 +116,6 @@ export function presentReconciliationError(err: BankStatementReconciliationError
     case "IdentifierAlreadyUsed":
     case "FundIdEmpty":
     case "TotalAmountNotPositive":
-    case "InvalidPaymentDateFormat":
     case "RefundGroupProtected":
     case "FundPaymentGroupIdEmpty":
     case "LineProcedureIdEmpty":
