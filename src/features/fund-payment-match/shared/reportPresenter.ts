@@ -8,7 +8,7 @@ import type {
   UnreconciledSection,
 } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { formatCurrency, formatShortDate } from "./formatters";
+import { formatCurrency, formatShortDate } from "@/ui/format/formatters";
 
 // FE-side report presenter (FPR-031 to FPR-042, ADR-006): builds Section 1 and 2 of
 // `ReportGenerationRequest`; every column, currency and date string is resolved here.

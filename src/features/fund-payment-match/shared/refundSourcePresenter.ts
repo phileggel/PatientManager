@@ -11,7 +11,7 @@ import type {
   ProcedureStatus,
   ReconciliationMatch,
 } from "@/bindings";
-import { buildRefundLinkKey } from "./utils";
+import { buildRefundLinkKey } from "./correctionPresenter";
 
 type NotFoundData = Extract<ReconciliationMatch, { type: "NotFoundIssue" }>["data"];
 

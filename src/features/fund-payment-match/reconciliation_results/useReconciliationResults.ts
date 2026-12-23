@@ -12,8 +12,8 @@ import {
   buildLinkProcedureKey,
   buildNotFoundKey,
   buildRefundLinkKey,
-  sortIssuesByPriority,
-} from "../shared/utils";
+} from "../shared/correctionPresenter";
+import { sortIssuesByPriority } from "../shared/issuePresenter";
 
 export function useReconciliationResults(
   result: ReconciliationResult,

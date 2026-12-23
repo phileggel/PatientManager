@@ -21,7 +21,6 @@ import type {
 } from "@/bindings";
 import { Button } from "@/ui/components/button";
 import { useFormatters } from "@/ui/format/formatters";
-import { chosenRefundSource } from "../../shared/refundSourcePresenter";
 import {
   buildLinkProcedureCorrection,
   buildLinkProcedureKey,
@@ -30,7 +29,8 @@ import {
   buildRefundLinkCorrection,
   buildRefundLinkKey,
   buildSplitCorrection,
-} from "../../shared/utils";
+} from "../../shared/correctionPresenter";
+import { chosenRefundSource } from "../../shared/refundSourcePresenter";
 import { CardDivider, IssueChip, PdfSummary, ResolvedBadge } from "./CardParts";
 import { ChosenRefundSource } from "./ChosenRefundSource";
 import { RefundSourceChoices } from "./RefundSourceChoices";

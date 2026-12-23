@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { refundSource, takenBackIssue, takenBackLine } from "./__fixtures__/refundSources";
-import { chosenRefundSource, hasRefundSource, offeredRefundSources } from "./refundSourcePresenter";
 import {
   buildNotFoundCorrection,
   buildRefundLinkCorrection,
   buildRefundLinkKey,
   correctionKeysForMatch,
-} from "./utils";
+} from "./correctionPresenter";
+import { chosenRefundSource, hasRefundSource, offeredRefundSources } from "./refundSourcePresenter";
 
 const source = refundSource();
 const staged = new Map([

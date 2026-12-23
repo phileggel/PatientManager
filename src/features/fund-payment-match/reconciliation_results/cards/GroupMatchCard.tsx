@@ -23,7 +23,7 @@ import {
   buildCorrectionKey,
   buildDisputeCorrection,
   buildDisputeKey,
-} from "../../shared/utils";
+} from "../../shared/correctionPresenter";
 import { IssueChip, PdfSummary, ResolvedBadge } from "./CardParts";
 
 interface GroupMatchCardProps {

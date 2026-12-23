@@ -1,7 +1,7 @@
 /** The report's Sections 3 and 4: what the import left out, or could not read. */
 
 import type { LeftOutPdfGroup, NoteSection } from "@/bindings";
-import { formatCurrency, formatShortDate } from "./formatters";
+import { formatCurrency, formatShortDate } from "@/ui/format/formatters";
 import type { ReadingWarnings } from "./readingWarningsPresenter";
 
 /**

@@ -87,6 +87,9 @@ const mockExportAndOpen = vi.mocked(gateway.exportAndOpenReportPdf);
 
 const mockReconciliationData: ReconcileAndCandidatesResponse = {
   candidates: [],
+  issue_count: 0,
+  blocking_issue_count: 0,
+  pdf_date_range: null,
   reconciliation: { matches: [] },
   already_imported: false,
   already_imported_groups: [],

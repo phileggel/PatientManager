@@ -53,6 +53,13 @@ describe("SingleMatchCard — DateMismatch comparison row", () => {
     expect(screen.queryByText("2026-01-15")).not.toBeInTheDocument();
     expect(screen.queryByText("2026-01-14")).not.toBeInTheDocument();
   });
+
+  it("writes both ends of a period, in the summary and in the row", () => {
+    const period = { ...pdfLine, procedure_end_date: "2026-01-20", is_period: true };
+    render(<SingleMatchCard {...baseProps} pdfLine={period} dbMatch={dbMatchDateMismatch} />);
+
+    expect(screen.getAllByText("15/01/2026 to 20/01/2026")).toHaveLength(2);
+  });
 });
 
 describe("SingleMatchCard — AmountMismatch comparison row", () => {

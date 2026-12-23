@@ -111,6 +111,9 @@ const mockReconciliationNoAnomalies = {
   ],
   already_imported_groups: [],
   left_out_groups: [],
+  issue_count: 0,
+  blocking_issue_count: 0,
+  pdf_date_range: { start: "2025-04-28", end: "2025-04-28" },
   reconciliation: {
     matches: [
       {
@@ -137,6 +140,9 @@ const mockReconciliationWithAnomaly = {
   ],
   already_imported_groups: [],
   left_out_groups: [],
+  issue_count: 1,
+  blocking_issue_count: 0,
+  pdf_date_range: { start: "2025-04-28", end: "2025-04-28" },
   reconciliation: {
     matches: [
       {
@@ -314,6 +320,33 @@ describe("ReconciliationModal", () => {
     });
 
     expect(mockOnClose).not.toHaveBeenCalled();
+  });
+
+  it("FPA-500: lists the unreconciled procedures and the dates they were looked for in", async () => {
+    const user = userEvent.setup();
+    (gateway.createFundPaymentWithAutoCorrections as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: [],
+    });
+    (gateway.getUnreconciledProceduresInRange as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: [
+        {
+          procedure_id: "proc-9",
+          patient_name: "DISCO TWO",
+          ssn: "2234567890123",
+          procedure_date: "2025-04-27",
+          amount: 23000,
+        },
+      ],
+    });
+    render(<ReconciliationModal filePath={mockFilePath} onClose={mockOnClose} />);
+
+    await user.click(await screen.findByRole("button", { name: "Validate" }));
+
+    const row = (await screen.findByText("DISCO TWO")).closest("tr");
+    expect(row).toHaveTextContent("27/04/2025DISCO TWO2234567890123€23.00");
+    expect(screen.getByText(/28\/04\/2025.*28\/04\/2025/)).toBeInTheDocument();
   });
 
   it("closes modal when clicking Close in unreconciled report", async () => {
@@ -500,6 +533,9 @@ describe("ReconciliationModal", () => {
       success: true,
       data: {
         candidates: [],
+        issue_count: 0,
+        blocking_issue_count: 0,
+        pdf_date_range: null,
         reconciliation: { matches: [] },
         already_imported: false,
         already_imported_groups: [],
@@ -516,10 +552,34 @@ describe("ReconciliationModal", () => {
     expect(screen.getByRole("button", { name: "Validate" })).toBeDisabled();
   });
 
+  it("FPA-410: a line with too many procedures alone keeps Validate disabled", async () => {
+    (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: {
+        ...mockReconciliationNoAnomalies,
+        issue_count: 1,
+        blocking_issue_count: 1,
+        reconciliation: {
+          matches: [
+            {
+              type: "TooManyMatchIssue",
+              data: { pdf_line: mockPdfLineForModal, candidate_ids: ["a", "b"] },
+            },
+          ],
+        },
+      },
+    });
+
+    render(<ReconciliationModal filePath={mockFilePath} onClose={mockOnClose} />);
+
+    expect(await screen.findByRole("button", { name: "Validate" })).toBeDisabled();
+  });
+
   // FPA-450 (ticket #464): auto-correct-all is hidden while manual work remains.
   it.each([
     [
       "a TooManyMatchIssue",
+      1,
       {
         type: "TooManyMatchIssue",
         data: { pdf_line: mockPdfLineForModal, candidate_ids: ["a", "b"] },
@@ -527,6 +587,7 @@ describe("ReconciliationModal", () => {
     ],
     [
       "an unresolved GroupMatchIssue",
+      0,
       {
         type: "GroupMatchIssue",
         data: {
@@ -538,11 +599,13 @@ describe("ReconciliationModal", () => {
         },
       },
     ],
-  ])("hides Auto-correct all with %s", async (_, match) => {
+  ])("hides Auto-correct all with %s", async (_, blockingIssueCount, match) => {
     (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
       success: true,
       data: {
         ...mockReconciliationWithAnomaly,
+        issue_count: 2,
+        blocking_issue_count: blockingIssueCount,
         reconciliation: {
           matches: [...mockReconciliationWithAnomaly.reconciliation.matches, match],
         },

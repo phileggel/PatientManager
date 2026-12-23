@@ -1,20 +1,17 @@
 /**
- * Shared utilities for the fund-payment-match feature.
- * Key builders, correction factories, formatting helpers, and issue sorting.
+ * The correction the user accepts on a card, and the key the screen holds it under. The
+ * backend judges each correction when the payment is validated.
  */
 
-import type { TFunction } from "i18next";
 import type {
   AutoCorrection,
   DbMatch,
   LineRefundSource,
   NormalizedPdfLine,
   NotFoundCandidate,
-  PdfParseResult,
   ReconciliationMatch,
   SplitPart,
 } from "@/bindings";
-import { formatShortDate } from "@/ui/format/formatters";
 
 // ─── Key builders ────────────────────────────────────────────────────────────
 
@@ -159,78 +156,4 @@ export function buildNotFoundCorrection(line: NormalizedPdfLine): AutoCorrection
       pdf_fund_label: line.fund_name,
     },
   };
-}
-
-// ─── Date helpers ─────────────────────────────────────────────────────────────
-
-/** Format procedure date for display. Single dates render via the locale-aware
- * short-date helper; period dates render both endpoints localized and joined
- * through the `format.date_period` i18n key. */
-export function formatProcedureDateFromLine(
-  line: NormalizedPdfLine,
-  t: TFunction<"fund-payment-match">,
-  locale: string,
-): string {
-  if (line.is_period) {
-    return t("format.date_period", {
-      start: formatShortDate(line.procedure_start_date, locale),
-      end: formatShortDate(line.procedure_end_date, locale),
-    });
-  }
-  return formatShortDate(line.procedure_start_date, locale);
-}
-
-/** Compute ISO date range (YYYY-MM-DD) from all procedure dates in a PDF parse result */
-export function computePdfDateRange(data: PdfParseResult): { start: string; end: string } | null {
-  const dates: string[] = [];
-  for (const group of data.groups) {
-    for (const line of group.lines) {
-      dates.push(line.procedure_start_date);
-      dates.push(line.procedure_end_date);
-    }
-  }
-  if (dates.length === 0) return null;
-  const sorted = dates.filter(Boolean).toSorted();
-  return { start: sorted[0] ?? "", end: sorted[sorted.length - 1] ?? "" };
-}
-
-// ─── Issue sorting ────────────────────────────────────────────────────────────
-
-function getLineIndex(match: ReconciliationMatch): number {
-  return match.data.pdf_line.line_index;
-}
-
-/**
- * Sort issues: TooManyMatchIssue first (blocking, must be seen immediately),
- * then all other issues in PDF document order (line_index ascending).
- */
-export function sortIssuesByPriority(matches: ReconciliationMatch[]): ReconciliationMatch[] {
-  const filtered = [...matches].filter(
-    (m) => m.type !== "PerfectSingleMatch" && m.type !== "PerfectGroupMatch",
-  );
-  const tooMany = filtered
-    .filter((m) => m.type === "TooManyMatchIssue")
-    .toSorted((a, b) => getLineIndex(a) - getLineIndex(b));
-  const others = filtered
-    .filter((m) => m.type !== "TooManyMatchIssue")
-    .toSorted((a, b) => getLineIndex(a) - getLineIndex(b));
-  return [...tooMany, ...others];
-}
-
-// ─── Anomaly counting ─────────────────────────────────────────────────────────
-
-/** Count the total number of actionable anomalies (issues requiring user resolution) */
-export function countTotalAnomalies(result: { matches: ReconciliationMatch[] }): number {
-  let count = 0;
-  for (const match of result.matches) {
-    if (
-      match.type === "SingleMatchIssue" ||
-      match.type === "GroupMatchIssue" ||
-      match.type === "NotFoundIssue" ||
-      match.type === "TooManyMatchIssue"
-    ) {
-      count += 1;
-    }
-  }
-  return count;
 }

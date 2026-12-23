@@ -10,8 +10,8 @@ use std::sync::Arc;
 use super::data::{FundCache, ProcedurePoolBuilder};
 use super::dto::{
     AlreadyImportedPdfGroup, DbMatch, LeftOutPdfGroup, LineRefundSources, NormalizedPdfLine,
-    PdfParseResult, PdfProcedureGroup, ReconcileAndCandidatesResponse, ReconciliationMatch,
-    ReconciliationResult,
+    PdfDateRange, PdfParseResult, PdfProcedureGroup, ReconcileAndCandidatesResponse,
+    ReconciliationMatch, ReconciliationResult,
 };
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::loggable_fund_identifier;
@@ -69,6 +69,9 @@ impl ReconciliationService {
             "Starting full reconciliation workflow"
         );
 
+        // FPA-053, FPA-070 — read before any group is set aside: their lines count too.
+        let pdf_date_range = PdfDateRange::of(&parse_result);
+
         // FPA-070 — groups that can never become a fund-payment group leave before matching.
         let (parse_result, left_out_groups) = split_out_groups_without_positive_total(parse_result);
         ensure_something_to_reconcile(&parse_result, &left_out_groups)?;
@@ -90,6 +93,9 @@ impl ReconciliationService {
 
         Ok(ReconcileAndCandidatesResponse {
             candidates,
+            issue_count: reconciliation.issue_count() as u32,
+            blocking_issue_count: reconciliation.blocking_issue_count() as u32,
+            pdf_date_range,
             reconciliation,
             // FPA-050 — nothing is left to reconcile beside them.
             already_imported: !already_imported_groups.is_empty()

@@ -9,12 +9,21 @@ import type {
 } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { formatShortDate } from "@/ui/format/formatters";
 import { exportAndOpenReportPdf } from "../gateway";
 import { formatReportPdfError } from "../shared/errorPresenter";
-import { formatLongDateTime, formatShortDate } from "../shared/formatters";
 import { buildLeftOutSection, buildReadingWarningsSection } from "../shared/noteSectionsPresenter";
 import type { ReadingWarnings } from "../shared/readingWarningsPresenter";
 import { buildCorrectionGroups, buildUnreconciledSection } from "../shared/reportPresenter";
+
+/** `7 mai 2025 à 16:42` (fr), `May 7, 2025 at 4:42 PM` (en); the ISO string on failure. */
+function formatLongDateTime(date: Date, locale: string): string {
+  try {
+    return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short" }).format(date);
+  } catch {
+    return date.toISOString();
+  }
+}
 
 interface UseReportGenerationArgs {
   filePath: string;

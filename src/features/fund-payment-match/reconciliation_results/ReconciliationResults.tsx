@@ -2,7 +2,7 @@
  * ReconciliationResults - Step-by-step anomaly review with M3 design.
  *
  * Displays one issue at a time with ← → navigation.
- * Issues are sorted by priority: TooMany → Group → NotFound → Single.
+ * Issues follow the order of FPA-400: TooMany first, then the PDF's.
  * Resolved count tracked by useReconciliationResults and reported via onReportResolvedCount.
  */
 
@@ -12,7 +12,6 @@ import { useTranslation } from "react-i18next";
 import type { AutoCorrection, ReconciliationResult } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { Tag } from "@/ui/components/tag/Tag";
-import { hasRefundSource, offeredRefundSources } from "../shared/refundSourcePresenter";
 import {
   buildAutoCorrection,
   buildCorrectionKey,
@@ -20,7 +19,8 @@ import {
   buildNotFoundCorrection,
   buildNotFoundKey,
   correctionKeysForMatch,
-} from "../shared/utils";
+} from "../shared/correctionPresenter";
+import { hasRefundSource, offeredRefundSources } from "../shared/refundSourcePresenter";
 import { GroupMatchCard } from "./cards/GroupMatchCard";
 import { NotFoundCard } from "./cards/NotFoundCard";
 import { SingleMatchCard } from "./cards/SingleMatchCard";
