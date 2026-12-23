@@ -514,7 +514,8 @@ pub trait ProcedureRepository: Send + Sync {
     ) -> anyhow::Result<Vec<(String, Procedure)>>;
 
     async fn update_batch(&self, procedures: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>>;
-    async fn find_unpaid_by_fund(&self, fund_id: &str) -> anyhow::Result<Vec<Procedure>>;
+    /// The fund's `Created` procedures, the latest first, whatever holds them.
+    async fn find_created_by_fund(&self, fund_id: &str) -> anyhow::Result<Vec<Procedure>>;
 
     /// PRO-340, PRO-341 — stores the procedure's write-off as it stands, and
     /// nothing else of it; `false` when no procedure has its id.
@@ -524,6 +525,8 @@ pub trait ProcedureRepository: Send + Sync {
     /// order.
     async fn find_written_off(&self) -> anyhow::Result<Vec<Procedure>>;
 
+    /// The `Created` procedures of a period in no fund payment line, whatever their billed
+    /// amount, by procedure date.
     async fn find_unreconciled_by_date_range(
         &self,
         start_date: NaiveDate,

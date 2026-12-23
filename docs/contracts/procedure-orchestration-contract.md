@@ -56,9 +56,9 @@ Really deletes a procedure after checking it is not in a blocking status (PRO-03
 
 ---
 
-### `get_unpaid_procedures_by_fund` — FPM-100, FPM-110
+### `get_created_procedures_by_fund` — FPM-100, FPM-110
 
-Returns procedures in `Created` status for the given fund — not the unpaid procedures of PRO-330, despite its name. Used to populate the procedure picker in the fund-payment group creation and edit flows (FPM-110 — only procedures from the chosen fund are offered).
+Returns every procedure of the given fund in `Created` status, a written-off one or one billed at 0 included. Used to populate the procedure picker in the fund-payment group creation and edit flows (FPM-110 — only procedures from the chosen fund are offered).
 
 - **Args:** `fund_id: String`
 - **Returns:** `Vec<Procedure>` — empty for an unknown fund
@@ -270,3 +270,4 @@ A creation or deletion that fails raises neither (PRO-260A, PRO-270A).
 - 2026-12-12 — #858: an imported procedure paid in part (`ImportFundPaid`, `ImportDirectlyPaid`) counts as unpaid (PRO-330): `get_unpaid_procedures` returns it, `write_off_procedure` accepts it and `update_procedure` keeps its write-off. `update_procedure` and `get_unpaid_procedures_by_fund` list the errors the code raises. No signature or type change.
 - 2026-12-19 — #927: `update_procedure` keeps the write-off of an `Overpaid` procedure (REF-261); no signature change.
 - 2026-12-23 — #426: added `read_yearly_metrics` and its types; the dashboard computed them on screen from `read_all_procedures`.
+- 2026-12-23 — #365: `get_unpaid_procedures_by_fund` is renamed `get_created_procedures_by_fund`, for what it answers; nothing else changes.

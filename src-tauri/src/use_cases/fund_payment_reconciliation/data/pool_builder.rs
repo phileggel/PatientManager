@@ -171,7 +171,7 @@ mod tests {
         async fn update_batch(&self, _: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>> {
             unimplemented!()
         }
-        async fn find_unpaid_by_fund(&self, _: &str) -> anyhow::Result<Vec<Procedure>> {
+        async fn find_created_by_fund(&self, _: &str) -> anyhow::Result<Vec<Procedure>> {
             unimplemented!()
         }
         async fn update_write_off(&self, _: &Procedure) -> anyhow::Result<bool> {

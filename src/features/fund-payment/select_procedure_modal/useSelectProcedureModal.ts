@@ -4,7 +4,7 @@ import type { Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
-import { getUnpaidProceduresByFund } from "../gateway";
+import { getCreatedProceduresByFund } from "../gateway";
 
 export interface SelectedProcedure {
   id: string;
@@ -117,7 +117,7 @@ export function useProcedureSelectionModal({
     const fetchProcedures = async () => {
       setLoading(true);
       try {
-        const result = await getUnpaidProceduresByFund(fundId);
+        const result = await getCreatedProceduresByFund(fundId);
         if (!isCurrent) return;
         if (result.success) {
           setAvailableProcedures(result.data);

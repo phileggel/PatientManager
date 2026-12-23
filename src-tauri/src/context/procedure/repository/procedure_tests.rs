@@ -686,7 +686,7 @@ async fn find_procedures_by_ssns_and_date_range_with_ssn_excludes_already_reconc
 }
 
 #[tokio::test]
-async fn find_unpaid_by_fund_returns_created_with_fund() {
+async fn find_created_by_fund_returns_created_with_fund() {
     let repo = setup().await;
     // Created with fund → should appear
     repo.create_procedure(
@@ -719,7 +719,7 @@ async fn find_unpaid_by_fund_returns_created_with_fund() {
     .await
     .unwrap();
 
-    let result = repo.find_unpaid_by_fund("fund-1").await.unwrap();
+    let result = repo.find_created_by_fund("fund-1").await.unwrap();
     assert_eq!(result.len(), 1);
     assert_eq!(result[0].patient_id, "p1");
 }
@@ -751,6 +751,67 @@ async fn find_unreconciled_by_date_range_returns_created_not_in_group() {
     assert_eq!(result.len(), 1);
     assert_eq!(result[0].procedure_id, created.id);
     assert_eq!(result[0].patient_ssn, Some("444444444444".to_string()));
+}
+
+/// #365 — both reads take a `Created` procedure in no fund payment line; only the bank's leaves
+/// out one billed at 0 (BAS-112).
+#[tokio::test]
+async fn test_365_a_procedure_held_by_a_line_or_not_created_is_in_neither_read() {
+    let repo = setup().await;
+    seed_patient(&repo.pool, "patient-1", "444444444444").await;
+    let mut ids = Vec::new();
+    for (billed, status) in [
+        (50_000, ProcedureStatus::Created),
+        (0, ProcedureStatus::Created),
+        (50_000, ProcedureStatus::Reconciled),
+        (50_000, ProcedureStatus::Created),
+    ] {
+        let stored = repo
+            .create_procedure(
+                "patient-1".into(),
+                Some("fund-1".into()),
+                "t1".into(),
+                d("2026-02-10"),
+                billed,
+                PaymentMethod::None,
+                None,
+                None,
+                None,
+                status,
+            )
+            .await
+            .unwrap();
+        ids.push(stored.id);
+    }
+    let [open, free, _reconciled, held] = ids.as_slice() else {
+        panic!("four procedures are stored");
+    };
+    sqlx::query(
+        "INSERT INTO fund_payment_group (id, fund_id, payment_date, total_amount)
+         VALUES ('group-1', 'fund-1', '2026-02-12', 50000)",
+    )
+    .execute(&repo.pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO fund_payment_line (id, fund_payment_group_id, procedure_id)
+         VALUES ('line-1', 'group-1', ?)",
+    )
+    .bind(held)
+    .execute(&repo.pool)
+    .await
+    .unwrap();
+
+    let of_period = repo
+        .find_unreconciled_by_date_range(d("2026-02-01"), d("2026-02-28"))
+        .await
+        .unwrap();
+    let of_fund = repo.find_open_by_fund_with_patient("fund-1").await.unwrap();
+
+    let listed: Vec<&str> = of_period.iter().map(|p| p.procedure_id.as_str()).collect();
+    assert_eq!(listed, [open.as_str(), free.as_str()]);
+    let offered: Vec<&str> = of_fund.iter().map(|p| p.procedure_id.as_str()).collect();
+    assert_eq!(offered, [open.as_str()]);
 }
 
 /// A `Created` procedure of `date`, billed 100,00 €, stored.
@@ -1083,8 +1144,7 @@ async fn find_open_by_fund_with_patient_matches_the_d1_predicate() {
 // D1 anti-join — a CREATED procedure of the right fund with billed > 0 is
 // still excluded once it belongs to a fund_payment_line: the
 // anti-join is mandatory because group creation and the status flip are
-// separate, non-atomic writes (same rationale as
-// find_unreconciled_by_date_range).
+// separate, non-atomic writes.
 #[tokio::test]
 async fn find_open_by_fund_with_patient_excludes_procedure_already_in_a_group_line() {
     let repo = setup().await;

@@ -701,13 +701,13 @@ async fn procedure_delete_procedure_translates_repo_failure_to_database_error() 
 }
 
 #[tokio::test]
-async fn procedure_find_unpaid_by_fund_translates_repo_failure_to_database_error() {
+async fn procedure_find_created_by_fund_translates_repo_failure_to_database_error() {
     let mut mock = MockProcedureRepository::new();
-    mock.expect_find_unpaid_by_fund()
+    mock.expect_find_created_by_fund()
         .returning(|_| Err(anyhow!("conn refused")));
     let service = ProcedureService::new(Arc::new(mock), Arc::new(EventBus::new()));
     assert!(matches!(
-        service.find_unpaid_by_fund("fund-1").await,
+        service.find_created_by_fund("fund-1").await,
         Err(ProcedureError::DatabaseError)
     ));
 }

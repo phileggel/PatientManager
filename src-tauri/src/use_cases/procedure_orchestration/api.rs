@@ -184,24 +184,24 @@ pub async fn delete_procedure(
     })
 }
 
-/// Tauri command: Get unpaid procedures by fund
+/// Tauri command: Get the `Created` procedures of a fund
 #[tauri::command]
 #[specta::specta]
-pub async fn get_unpaid_procedures_by_fund(
+pub async fn get_created_procedures_by_fund(
     fund_id: String,
     service: State<'_, Arc<ProcedureOrchestrationService>>,
 ) -> Result<Vec<Procedure>, ProcedureOrchestrationError> {
-    tracing::debug!(target: BACKEND, fund_id = %fund_id, "Processing get unpaid procedures by fund");
+    tracing::debug!(target: BACKEND, fund_id = %fund_id, "Processing get created procedures by fund");
 
     service
-        .get_unpaid_by_fund(&fund_id)
+        .get_created_by_fund(&fund_id)
         .await
         .inspect(|procedures| {
             tracing::info!(
                 target: BACKEND,
                 fund_id = %fund_id,
                 count = procedures.len(),
-                "Retrieved unpaid procedures successfully"
+                "Retrieved created procedures successfully"
             );
         })
 }

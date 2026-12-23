@@ -28,23 +28,23 @@ export async function readProceduresByIds(ids: string[]): Promise<ServiceResult<
   }
 }
 
-export async function getUnpaidProceduresByFund(
+export async function getCreatedProceduresByFund(
   fundId: string,
 ): Promise<ServiceResult<Procedure[]>> {
-  logger.debug("Fetching unpaid procedures by fund", { fundId });
+  logger.debug("Fetching created procedures by fund", { fundId });
   try {
-    const result = await commands.getUnpaidProceduresByFund(fundId);
+    const result = await commands.getCreatedProceduresByFund(fundId);
 
     if (result.status === "ok") {
-      logger.info("Unpaid procedures fetched", { fundId, count: result.data.length });
+      logger.info("Created procedures fetched", { fundId, count: result.data.length });
       return { success: true, data: result.data };
     } else {
       // Cross-feature read: keep the string envelope via the stable error code.
-      logger.error("Failed to fetch unpaid procedures", { code: result.error.code });
+      logger.error("Failed to fetch created procedures", { code: result.error.code });
       return { success: false, error: result.error.code };
     }
   } catch (error) {
-    logger.error("Exception fetching unpaid procedures", { error });
+    logger.error("Exception fetching created procedures", { error });
     return { success: false, error: String(error) };
   }
 }
