@@ -23,7 +23,7 @@ A question only the human can answer is never guessed: it goes through `AskUserQ
 
 ## Per-task discipline (in priority order)
 
-1. **Surgical** — touch only the file set the task requires; every PR tells one story.
+1. **Surgical** — touch only the file set the task requires.
 2. **Gold for new code, bit by bit for existing** — `loop.md` § 6. When in doubt, defer.
 3. **Boyscout** — small mechanical fixes inside the files already edited ship in the same PR. Known dead code is removed in the same commit.
 4. **Coverage when a real gap surfaces** — add a focused test; the floors in `coverage-gates.json` are fixed, and the owner's to move (`docs/workflow.md`).
@@ -49,7 +49,6 @@ A question only the human can answer is never guessed: it goes through `AskUserQ
 - **Vocabulary**: `docs/ubiquitous-language.md` — the domain terms only: names the code gives its types, methods and properties, which the specs' rules share; a screen label is none (its header). Confirmed before use in code, specs, comments and logs; never extend a discrepant one. Give it to every reviewer you launch, with the branch and the spec — never a description of the change.
 - **Scripts and hooks**: [`docs/agentic-setup.md`](docs/agentic-setup.md) says what each one is for and what it must never do; skills and agents, the plugins' own files.
 - **Agents**: the reviewer lanes `branch.sh files | review-lanes.sh` prints (none for documents that are not guides), again on the fixes until no 🔴 before the first push, CI's code lanes after (`loop.md` § 5, `docs/workflow.md` § Reviewers); `app:spec-reviewer` inside the spec gate; `app:contract-reviewer`, `app:adr-reviewer` when their document changes; `app:spec-checker` once, with the lanes, when the code of a branch that touches or names a spec is finished; before every batch end, the batch sweep (`loop.md` § Batch sweep), and `app:spec-checker` on the rules and scenarios named in the Spec field of the batch's issues.
-- **Task tracking**: `TaskCreate` / `TaskUpdate` for any task of more than one file or step; under `/app:run-batch`, the batch's list only.
 - **Plans** (asked in chat): exact paths, functions and components per layer, gold work with its size, the tests for each clause. Once the user says go, the plan is the authority for the batch.
 
 ## Commands
