@@ -96,13 +96,11 @@ export default function DashboardPage() {
                 title={t("payments", { year: selectedYear })}
                 table={selected?.payments}
                 columns={columns}
-                annualProcedureCount={selected?.procedure_count ?? 0}
               />
               <MonthCategoryTable
                 title={t("payments", { year: selectedYear - 1 })}
                 table={previous?.payments}
                 columns={columns}
-                annualProcedureCount={previous?.procedure_count ?? 0}
               />
             </div>
 
@@ -112,13 +110,11 @@ export default function DashboardPage() {
                 title={t("procedures", { year: selectedYear })}
                 table={selected?.procedures}
                 columns={columns}
-                annualProcedureCount={selected?.procedure_count ?? 0}
               />
               <MonthCategoryTable
                 title={t("procedures", { year: selectedYear - 1 })}
                 table={previous?.procedures}
                 columns={columns}
-                annualProcedureCount={previous?.procedure_count ?? 0}
               />
             </div>
           </div>

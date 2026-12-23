@@ -2,7 +2,7 @@
 
 > Domain: procedure-orchestration
 > Backend module: use_cases/procedure_orchestration
-> Last updated by: overpayment spec, REF-261 (#927), 2026-12-19
+> Last updated by: dashboard spec (DSH-010 to DSH-014, #1016), 2026-12-24
 
 ## Commands
 
@@ -96,9 +96,9 @@ Returns the written-off procedures, whatever their date, by procedure date ascen
 
 ---
 
-### `read_yearly_metrics` — #426, no spec rule
+### `read_yearly_metrics` — DSH-010 to DSH-014
 
-Returns the dashboard's figures of every year that has a procedure or a confirmed payment, the latest first, in one read: the screen picks the year it shows and the one before. A procedure counts in the month of its `procedure_date`, with its billed amount; a payment in the month of its `confirmed_payment_date`, with its paid amount, unless none or 0 is paid. A patient counts once a month and once a year. Backend module: `context/procedure`.
+Returns the dashboard's figures of every year that has a procedure or a confirmed payment, the latest first, in one read: the screen picks the year it shows and the one before. A procedure counts in the month of its `procedure_date`, with its billed amount; a payment in the month of its `confirmed_payment_date`, with its paid amount, unless none or 0 is paid. A negative amount lowers its month and counts neither as a procedure, nor as a payment, nor for its patient (DSH-014). A patient counts once a month and once a year. Backend module: `context/procedure`.
 
 - **Args:** —
 - **Returns:** `YearlyMetrics`
@@ -227,13 +227,15 @@ struct YearlyMetrics {
 
 struct YearMetrics {
     year: i32,
-    procedure_count: u32,     // the procedures dated in the year
     procedures: MonthlyTable, // by procedure date, billed amounts
     payments: MonthlyTable,   // by confirmed payment date, paid amounts
 }
 
 struct MonthlyTable {
     patient_count: u32,        // distinct over the year
+    procedure_count: u32,      // the sum of its months'
+    amounts: Vec<i64>,         // per category, the sum of its months'
+    total: i64,                // the sum of its months'
     months: Vec<MonthMetrics>, // twelve, January first
 }
 
@@ -241,6 +243,7 @@ struct MonthMetrics {
     patient_count: u32, // distinct over the month
     procedure_count: u32,
     amounts: Vec<i64>,  // in thousandths of a euro, one per category, in the order of `categories`
+    total: i64,         // the sum of its amounts
 }
 ```
 
@@ -271,3 +274,4 @@ A creation or deletion that fails raises neither (PRO-260A, PRO-270A).
 - 2026-12-19 — #927: `update_procedure` keeps the write-off of an `Overpaid` procedure (REF-261); no signature change.
 - 2026-12-23 — #426: added `read_yearly_metrics` and its types; the dashboard computed them on screen from `read_all_procedures`.
 - 2026-12-23 — #365: `get_unpaid_procedures_by_fund` is renamed `get_created_procedures_by_fund`, for what it answers; nothing else changes.
+- 2026-12-24 — #1016: `read_yearly_metrics` answers the total of each month and, for each `MonthlyTable`, its `procedure_count`, `amounts` and `total`, in place of the `procedure_count` of `YearMetrics`; a negative amount is no longer counted, nor its patient (DSH-014).
