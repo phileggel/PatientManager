@@ -36,11 +36,6 @@ pub enum FundError {
     #[error("Total amount must be greater than 0")]
     TotalAmountNotPositive,
 
-    /// `FundPaymentGroup::new` / `with_id` / service update path rejected
-    /// a payment date that does not parse as `YYYY-MM-DD`.
-    #[error("Invalid payment date format (expected YYYY-MM-DD)")]
-    InvalidPaymentDateFormat,
-
     /// `FundPaymentGroup::ensure_deletable` (REF-240): a refund's group is
     /// removed only by cancelling the refund, never deleted directly.
     #[error("This fund payment group is part of a refund and cannot be deleted directly")]
@@ -143,10 +138,6 @@ mod tests {
             })
             .unwrap(),
             json!({ "code": "FundPaymentGroupInvalid", "reasons": ["FundMissing", "DateInvalid"] }),
-        );
-        assert_eq!(
-            to_value(FundError::InvalidPaymentDateFormat).unwrap(),
-            json!({ "code": "InvalidPaymentDateFormat" }),
         );
         assert_eq!(
             to_value(FundError::RefundGroupProtected).unwrap(),

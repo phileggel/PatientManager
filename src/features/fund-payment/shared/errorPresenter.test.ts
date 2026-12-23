@@ -9,7 +9,6 @@ describe("formatManualManagementError", () => {
       ["GroupHoldsRefund", "fund-payment:errors.group_holds_refund"],
       ["RefundGroupProtected", "fund-payment:errors.refund_group_protected"],
       ["PaymentGroupNotFound", "fund-payment:errors.group_not_found"],
-      ["InvalidPaymentDateFormat", "fund-payment:errors.invalid_payment_date"],
       ["DatabaseError", "fund-payment:errors.database_error"],
     ];
     for (const [code, key] of cases) {

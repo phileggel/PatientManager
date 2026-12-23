@@ -1866,11 +1866,6 @@ export type FundError =
  */
 { code: "TotalAmountNotPositive" } | 
 /**
- * `FundPaymentGroup::new` / `with_id` / service update path rejected
- * a payment date that does not parse as `YYYY-MM-DD`.
- */
-{ code: "InvalidPaymentDateFormat" } | 
-/**
  * `FundPaymentGroup::ensure_deletable` (REF-240): a refund's group is
  * removed only by cancelling the refund, never deleted directly.
  */

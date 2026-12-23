@@ -152,7 +152,12 @@ async fn create_group_and_read_group() {
     let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
 
     let group = payment_repo
-        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .create_group(
+            fund.id.clone(),
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+            10000,
+            vec![],
+        )
         .await
         .unwrap();
 
@@ -179,11 +184,21 @@ async fn read_all_groups_returns_all_active() {
     let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
 
     payment_repo
-        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .create_group(
+            fund.id.clone(),
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+            10000,
+            vec![],
+        )
         .await
         .unwrap();
     payment_repo
-        .create_group(fund.id.clone(), "2026-02-15".to_string(), 20000, vec![])
+        .create_group(
+            fund.id.clone(),
+            chrono::NaiveDate::from_ymd_opt(2026, 2, 15).unwrap(),
+            20000,
+            vec![],
+        )
         .await
         .unwrap();
 
@@ -198,7 +213,7 @@ async fn update_group_in_writes_the_date_the_total_and_the_lines() {
     let group = payment_repo
         .create_group(
             fund.id.clone(),
-            "2026-01-15".to_string(),
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
             10000,
             vec!["p1".to_string()],
         )
@@ -208,7 +223,7 @@ async fn update_group_in_writes_the_date_the_total_and_the_lines() {
     let updated = FundPaymentGroup::with_id(
         group.id.clone(),
         fund.id.clone(),
-        "2026-01-20".to_string(),
+        chrono::NaiveDate::from_ymd_opt(2026, 1, 20).unwrap(),
         20000,
         vec!["p2".to_string(), "p3".to_string()],
     )
@@ -231,7 +246,13 @@ async fn update_group_in_writes_the_date_the_total_and_the_lines() {
 #[tokio::test]
 async fn update_group_in_refuses_a_group_that_is_gone() {
     let (_, payment_repo) = setup_payment_repos().await;
-    let gone = FundPaymentGroup::new("f".to_string(), "2026-01-20".to_string(), 1, vec![]).unwrap();
+    let gone = FundPaymentGroup::new(
+        "f".to_string(),
+        chrono::NaiveDate::from_ymd_opt(2026, 1, 20).unwrap(),
+        1,
+        vec![],
+    )
+    .unwrap();
     let mut conn = payment_repo.pool.acquire().await.unwrap();
 
     assert!(
@@ -246,7 +267,12 @@ async fn update_group_status_to_bank_paid() {
     let (fund_repo, payment_repo) = setup_payment_repos().await;
     let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
     let group = payment_repo
-        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .create_group(
+            fund.id.clone(),
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+            10000,
+            vec![],
+        )
         .await
         .unwrap();
 
@@ -265,7 +291,12 @@ async fn test_586_delete_group_really_deletes_it() {
     let (fund_repo, payment_repo) = setup_payment_repos().await;
     let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
     let group = payment_repo
-        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .create_group(
+            fund.id.clone(),
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+            10000,
+            vec![],
+        )
         .await
         .unwrap();
 
@@ -289,7 +320,12 @@ async fn exists_group_returns_true_when_matching() {
     let (fund_repo, payment_repo) = setup_payment_repos().await;
     let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
     payment_repo
-        .create_group(fund.id.clone(), "2026-01-15".to_string(), 10000, vec![])
+        .create_group(
+            fund.id.clone(),
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+            10000,
+            vec![],
+        )
         .await
         .unwrap();
 
@@ -344,7 +380,7 @@ async fn create_group_with_procedure_lines_reads_back() {
     let group = payment_repo
         .create_group(
             fund.id.clone(),
-            "2026-01-15".to_string(),
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
             10000,
             vec!["proc-1".to_string(), "proc-2".to_string()],
         )
@@ -370,7 +406,7 @@ async fn ref_070_a_procedure_finds_its_group_until_its_line_is_gone() {
     let group = payment_repo
         .create_group(
             fund.id.clone(),
-            "2026-01-15".to_string(),
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
             10000,
             vec!["proc-1".to_string()],
         )
@@ -398,7 +434,7 @@ async fn delete_lines_in_removes_all_lines() {
     let group = payment_repo
         .create_group(
             fund.id.clone(),
-            "2026-01-15".to_string(),
+            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
             10000,
             vec!["proc-a".to_string(), "proc-b".to_string()],
         )

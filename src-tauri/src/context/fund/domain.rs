@@ -166,7 +166,7 @@ impl FundPaymentGroup {
     /// Active (not yet bank-reconciled).
     pub fn new(
         fund_id: String,
-        payment_date: String,
+        payment_date: NaiveDate,
         total_amount: i64,
         procedure_ids: Vec<String>,
     ) -> Result<Self, FundError> {
@@ -184,12 +184,11 @@ impl FundPaymentGroup {
     pub fn with_id(
         id: String,
         fund_id: String,
-        payment_date: String,
+        payment_date: NaiveDate,
         total_amount: i64,
         procedure_ids: Vec<String>,
     ) -> Result<Self, FundError> {
-        Self::validate(&fund_id, &payment_date, total_amount)?;
-        let payment_date = Self::parse_payment_date(&payment_date)?;
+        Self::validate(&fund_id, total_amount)?;
         let lines = Self::lines_for(&id, &procedure_ids)?;
 
         Ok(Self {
@@ -209,12 +208,12 @@ impl FundPaymentGroup {
     /// kept.
     pub fn edit(
         &self,
-        payment_date: String,
+        payment_date: NaiveDate,
         procedure_ids: Vec<String>,
         total_amount: i64,
     ) -> Result<Self, FundError> {
         Ok(Self {
-            payment_date: Self::parse_payment_date(&payment_date)?,
+            payment_date,
             total_amount,
             lines: Self::lines_for(&self.id, &procedure_ids)?,
             ..self.clone()
@@ -315,15 +314,6 @@ impl FundPaymentGroup {
         self.payment_date == payment_date && stored == sent
     }
 
-    /// The constructors' own guard while they take the date as text. Every caller
-    /// passes a date already read (`read_form`, or a `NaiveDate` formatted), so it
-    /// cannot fail from a form; taking a `NaiveDate` instead, with the error only
-    /// this raises, is #845.
-    fn parse_payment_date(payment_date: &str) -> Result<NaiveDate, FundError> {
-        NaiveDate::parse_from_str(payment_date, "%Y-%m-%d")
-            .map_err(|_| FundError::InvalidPaymentDateFormat)
-    }
-
     fn lines_for(
         group_id: &str,
         procedure_ids: &[String],
@@ -367,7 +357,7 @@ impl FundPaymentGroup {
     }
 
     /// Validates fund payment group fields.
-    fn validate(fund_id: &str, _payment_date: &str, total_amount: i64) -> Result<(), FundError> {
+    fn validate(fund_id: &str, total_amount: i64) -> Result<(), FundError> {
         if fund_id.trim().is_empty() {
             return Err(FundError::FundIdEmpty);
         }
@@ -430,7 +420,7 @@ pub trait FundPaymentRepository: Send + Sync {
     async fn create_group(
         &self,
         fund_id: String,
-        payment_date: String,
+        payment_date: NaiveDate,
         total_amount: i64,
         procedure_ids: Vec<String>,
     ) -> anyhow::Result<FundPaymentGroup>;

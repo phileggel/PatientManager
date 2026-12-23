@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
-use specta::Type;
+use chrono::NaiveDate;
 
 use crate::context::bank::{
     BankAccountService, BankEntryLinkRepository, BankEntryService, BankEntryType, BankError,
@@ -28,10 +27,10 @@ use super::uow::{settle_group, GroupSettlementTransactionManager};
 pub const MAX_DATE_OFFSET_DAYS: i64 = 15;
 
 /// A confirmed match ready for bank transfer creation
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone)]
 pub(crate) struct ConfirmedMatch {
     pub group_id: String,
-    pub date: String,
+    pub date: NaiveDate,
     pub amount: i64,
 }
 
@@ -133,15 +132,11 @@ impl BankStatementOrchestrator {
         let mut created_count = 0u32;
 
         for m in confirmed_matches {
-            // Parse date once for this match
-            let confirmed_date = chrono::NaiveDate::parse_from_str(&m.date, "%Y-%m-%d")
-                .map_err(|_| BankStatementReconciliationTask::InvalidConfirmedMatchDate)?;
-
             // Step 1: Create bank transfer (the orchestrator publishes once)
             let transfer = self
                 .bank_transfer_service
                 .create_transfer(
-                    m.date.clone(),
+                    m.date.format("%Y-%m-%d").to_string(),
                     m.amount,
                     BankEntryType::FundWire,
                     bank_account_id.to_string(),
@@ -192,7 +187,7 @@ impl BankStatementOrchestrator {
 
             let updated_procedures: Vec<_> = procedures_to_update
                 .into_iter()
-                .map(|procedure| procedure.settle_by_statement(confirmed_date))
+                .map(|procedure| procedure.settle_by_statement(m.date))
                 .collect();
 
             // Step 4: Write the procedures and the group's BankPaid status in one
@@ -346,10 +341,17 @@ impl BankStatementOrchestrator {
         // service layer logs the error; propagate typed
         let groups = self.fund_payment_service.read_all_groups().await?;
         let mut confirmed_matches: Vec<ConfirmedMatch> = Vec::new();
-        for line in &reconciliation.lines {
-            if line.status != BankStatementLineStatus::Matched {
-                continue;
-            }
+        // Every date is read before the first group is created: a bad one creates none.
+        let settled_lines = (reconciliation.lines.iter())
+            .filter(|l| l.status == BankStatementLineStatus::Matched)
+            .filter(|l| !l.assigned_group_ids.is_empty() || !l.assigned_procedure_ids.is_empty())
+            .map(|l| {
+                let date = NaiveDate::parse_from_str(&l.credit_line.date, "%Y-%m-%d");
+                date.map(|date| (l, date))
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| BankStatementReconciliationTask::InvalidConfirmedMatchDate)?;
+        for (line, date) in settled_lines {
             for group_id in &line.assigned_group_ids {
                 let amount = groups
                     .iter()
@@ -360,7 +362,7 @@ impl BankStatementOrchestrator {
                     })?;
                 confirmed_matches.push(ConfirmedMatch {
                     group_id: group_id.clone(),
-                    date: line.credit_line.date.clone(),
+                    date,
                     amount,
                 });
             }
@@ -383,7 +385,7 @@ impl BankStatementOrchestrator {
                     .fund_payment_service
                     .create_group(
                         fund_id,
-                        line.credit_line.date.clone(),
+                        date,
                         line.covered_amount,
                         line.assigned_procedure_ids.clone(),
                         true,
@@ -391,7 +393,7 @@ impl BankStatementOrchestrator {
                     .await?;
                 confirmed_matches.push(ConfirmedMatch {
                     group_id: born.id,
-                    date: line.credit_line.date.clone(),
+                    date,
                     amount: born.total_amount,
                 });
             }
@@ -892,29 +894,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn create_transfers_invalid_date_returns_error() {
-        let account = BankAccount::restore("acc-1".to_string(), "My Bank".to_string(), None);
-        let orchestrator = make_orchestrator_with(vec![], vec![], Some(account), vec![]);
-        let result = orchestrator
-            .create_transfers(
-                "acc-1",
-                vec![ConfirmedMatch {
-                    group_id: "group-1".to_string(),
-                    date: "not-a-date".to_string(),
-                    amount: 100_000,
-                }],
-            )
-            .await;
-        let err = result.expect_err("invalid confirmed-match date must be rejected");
-        assert!(matches!(
-            err,
-            BankStatementReconciliationError::Task(
-                BankStatementReconciliationTask::InvalidConfirmedMatchDate
-            )
-        ));
-    }
-
-    #[tokio::test]
     async fn create_transfers_valid_match_returns_one() {
         let account = BankAccount::restore("acc-1".to_string(), "My Bank".to_string(), None);
         let group = FundPaymentGroup::restore(
@@ -932,7 +911,7 @@ mod tests {
                 "acc-1",
                 vec![ConfirmedMatch {
                     group_id: "group-1".to_string(),
-                    date: "2026-01-15".to_string(),
+                    date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
                     amount: 100_000,
                 }],
             )
@@ -2288,7 +2267,7 @@ mod tests {
         event_bus: Arc<EventBus>,
     ) -> (
         BankStatementOrchestrator,
-        Arc<std::sync::Mutex<Vec<(String, String, i64, Vec<String>)>>>,
+        Arc<std::sync::Mutex<Vec<(String, NaiveDate, i64, Vec<String>)>>>,
         Arc<std::sync::Mutex<Vec<Procedure>>>,
     ) {
         let (mapping, funds) = born_group_mapping_and_funds();
@@ -2298,8 +2277,9 @@ mod tests {
             None,
         );
 
-        let captured_create_group: Arc<std::sync::Mutex<Vec<(String, String, i64, Vec<String>)>>> =
-            Arc::new(std::sync::Mutex::new(Vec::new()));
+        let captured_create_group: Arc<
+            std::sync::Mutex<Vec<(String, NaiveDate, i64, Vec<String>)>>,
+        > = Arc::new(std::sync::Mutex::new(Vec::new()));
         let create_group_writer = captured_create_group.clone();
 
         let mut fund_payment_repo = MockFundPaymentRepository::new();
@@ -2310,7 +2290,7 @@ mod tests {
             move |fund_id, payment_date, total_amount, procedure_ids| {
                 create_group_writer.lock().unwrap().push((
                     fund_id.clone(),
-                    payment_date.clone(),
+                    payment_date,
                     total_amount,
                     procedure_ids.clone(),
                 ));
@@ -2324,11 +2304,10 @@ mod tests {
                         .unwrap()
                     })
                     .collect();
-                let date = chrono::NaiveDate::parse_from_str(&payment_date, "%Y-%m-%d").unwrap();
                 Ok(FundPaymentGroup::restore(
                     "born-group-1".to_string(),
                     fund_id,
-                    date,
+                    payment_date,
                     total_amount,
                     lines,
                     FundPaymentGroupStatus::Active,
@@ -2426,7 +2405,8 @@ mod tests {
         let (fund_id, payment_date, total_amount, procedure_ids) = &create_group_calls[0];
         assert_eq!(fund_id, "fund-1", "born group fund = line fund (BAS-115)");
         assert_eq!(
-            payment_date, "2026-01-15",
+            payment_date.to_string(),
+            "2026-01-15",
             "born group payment date = bank line date (BAS-115)"
         );
         assert_eq!(

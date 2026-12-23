@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use chrono::NaiveDate;
+
 use crate::{
     context::fund::{Fund, FundError, FundPaymentGroup, FundPaymentRepository, FundRepository},
     shared::{
@@ -172,7 +174,7 @@ impl FundPaymentService {
     pub async fn create_group(
         &self,
         fund_id: String,
-        payment_date: String,
+        payment_date: NaiveDate,
         total_amount: i64,
         procedure_ids: Vec<String>,
         is_silent: bool,

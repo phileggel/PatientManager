@@ -221,10 +221,9 @@ impl FundPaymentReconciliationOrchestrator {
         let mut groups = Vec::with_capacity(candidates.len());
         for candidate in candidates {
             let fund_id = self.plan_fund_id(plan, &candidate.fund_label).await?;
-            let iso_date = candidate.payment_date.format("%Y-%m-%d").to_string();
             groups.push(FundPaymentGroup::new(
                 fund_id,
-                iso_date,
+                candidate.payment_date,
                 candidate.total_amount,
                 candidate.procedure_ids.clone(),
             )?);

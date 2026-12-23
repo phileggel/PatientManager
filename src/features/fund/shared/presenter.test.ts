@@ -258,11 +258,6 @@ describe("formatFundError - F27 Layer 3 (pure code → key mapping)", () => {
     expect(formatFundError(err)).toEqual({ key: "fund:errors.total_amount_not_positive" });
   });
 
-  it("maps InvalidPaymentDateFormat to its key", () => {
-    const err: FundError = { code: "InvalidPaymentDateFormat" };
-    expect(formatFundError(err)).toEqual({ key: "fund:errors.invalid_payment_date_format" });
-  });
-
   it("maps RefundGroupProtected (REF-240) to its key", () => {
     const err: FundError = { code: "RefundGroupProtected" };
     expect(formatFundError(err)).toEqual({ key: "fund:errors.refund_group_protected" });

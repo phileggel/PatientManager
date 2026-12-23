@@ -82,12 +82,7 @@ impl FundPaymentManualManagementOrchestrator {
             FundPaymentGroup::read_form(Some(&fund_id), &payment_date, procedure_ids.len(), read)?;
 
         let total_amount = procedures.iter().map(|p| p.billed_amount).sum();
-        let group = FundPaymentGroup::new(
-            fund_id,
-            date.format("%Y-%m-%d").to_string(),
-            total_amount,
-            procedure_ids,
-        )?;
+        let group = FundPaymentGroup::new(fund_id, date, total_amount, procedure_ids)?;
         let reconciled: Vec<Procedure> = (procedures.into_iter())
             .map(|p| holding::reconciled(p, date))
             .collect();
@@ -157,11 +152,7 @@ impl FundPaymentManualManagementOrchestrator {
             .filter(|p| staying.contains(&p.id))
             .map(|p| p.billed_amount)
             .sum();
-        let edited = group.edit(
-            date.format("%Y-%m-%d").to_string(),
-            new_procedure_ids,
-            total_amount,
-        )?;
+        let edited = group.edit(date, new_procedure_ids, total_amount)?;
         let changed: Vec<Procedure> = (procedures.into_iter())
             .filter_map(|p| match (kept.contains(&p.id), staying.contains(&p.id)) {
                 (true, false) => Some(holding::released(p)),

@@ -618,6 +618,56 @@ async fn test_584_validate_for_a_deleted_or_technical_account_saves_nothing() {
     }
 }
 
+/// A statement line whose date cannot be read refuses the whole validation: the
+/// sound line before it creates no group either.
+#[tokio::test]
+async fn validate_reconciliation_with_an_unreadable_line_date_creates_no_group() {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    insert_bank_account(&pool, "acc-1").await;
+    insert_fund(&pool, "fund-1", "93", "CPAM 93").await;
+    insert_label_mapping(&pool, "map-1", "acc-1", "CPAM93", Some("fund-1")).await;
+    for statement in [
+        "INSERT INTO patient (id, name, is_anonymous) VALUES ('pat-1', 'Marie Exemple', 0)",
+        "INSERT INTO procedure_type (id, name, default_amount) VALUES ('type-1', 'Visite', 100000)",
+        r#"INSERT INTO "procedure" (id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount, payment_status) VALUES ('proc-1', 'pat-1', 'fund-1', 'type-1', '2026-01-05', 100000, 'CREATED'), ('proc-2', 'pat-1', 'fund-1', 'type-1', '2026-01-06', 100000, 'CREATED')"#,
+    ] {
+        sqlx::query(statement).execute(&pool).await.expect("seed");
+    }
+    let mut parse_result = parse_result_with_one_line("CPAM93", "2026-01-15", 100_000);
+    let mut unreadable = parse_result.credit_lines[0].clone();
+    unreadable.date = "not-a-date".to_string();
+    parse_result.credit_lines.push(unreadable);
+    let assign = |line: &str, procedure: &str| BankStatementCorrection::AssignProcedures {
+        line_id: line.to_string(),
+        procedure_ids: vec![procedure.to_string()],
+    };
+
+    let result = ctx
+        .orchestrator
+        .validate_reconciliation(
+            "acc-1",
+            &parse_result,
+            &[assign("line-0", "proc-1"), assign("line-1", "proc-2")],
+        )
+        .await;
+
+    assert!(
+        matches!(
+            result,
+            Err(BankStatementReconciliationError::Task(
+                BankStatementReconciliationTask::InvalidConfirmedMatchDate
+            ))
+        ),
+        "{result:?}"
+    );
+    let groups: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fund_payment_group")
+        .fetch_one(&pool)
+        .await
+        .expect("count");
+    assert_eq!(groups, 0);
+}
+
 /// BAS-071, REF-259 (#896) — A statement that brings the wire of a refunded
 /// procedure's payment again leaves that procedure `Overpaid`, what it received
 /// kept, and a linked refund's keeps its status too (REF-258, #600); the rest of

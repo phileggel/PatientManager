@@ -174,7 +174,7 @@ mod tests {
         corrected.payment_status = ProcedureStatus::Reconciled;
         let group = FundPaymentGroup::new(
             fund.id.clone(),
-            "2026-03-20".to_string(),
+            date,
             100_000,
             vec![created.id.clone(), corrected.id.clone()],
         )
