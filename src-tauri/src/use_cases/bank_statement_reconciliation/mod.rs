@@ -6,6 +6,7 @@ mod fund_suggestion;
 mod label_mapping_repo;
 mod orchestrator;
 pub mod parser;
+mod recap;
 pub mod reconciliation;
 mod sqlx_uow;
 mod uow;
@@ -19,6 +20,7 @@ pub use label_mapping_repo::{
     BankFundLabelMapping, BankFundLabelMappingRepository, SqliteBankFundLabelMappingRepository,
 };
 pub use orchestrator::*;
+pub use recap::{BankStatementPartlyPaidLine, BankStatementRecap};
 pub use reconciliation::{
     BankStatementCandidate, BankStatementCorrection, BankStatementLine, BankStatementLineStatus,
     BankStatementReconciliation, FundAssignment,
