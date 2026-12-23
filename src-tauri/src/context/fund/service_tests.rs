@@ -1,5 +1,5 @@
 use super::*;
-use crate::context::fund::{FundPaymentGroupStatus, FundPaymentLine, MockFundRepository};
+use crate::context::fund::{FundPaymentGroupStatus, MockFundRepository};
 use anyhow::anyhow;
 
 fn fund_repo_create_ok() -> MockFundRepository {
@@ -150,22 +150,6 @@ use crate::context::fund::MockFundPaymentRepository;
 fn make_payment_repo_ok() -> MockFundPaymentRepository {
     let mut mock = MockFundPaymentRepository::new();
     mock.expect_read_all_groups().returning(|| Ok(vec![]));
-    mock.expect_create_group()
-        .returning(|fund_id, payment_date, total_amount, procedure_ids| {
-            let lines = procedure_ids
-                .iter()
-                .map(|id| FundPaymentLine::new("group-id".to_string(), id.clone()).unwrap())
-                .collect();
-            Ok(FundPaymentGroup::restore(
-                "group-id".to_string(),
-                fund_id,
-                payment_date,
-                total_amount,
-                lines,
-                FundPaymentGroupStatus::Active,
-                crate::context::fund::GroupOrigin::Payment,
-            ))
-        });
     mock.expect_read_group().returning(|id| {
         Ok(Some(FundPaymentGroup::restore(
             id.to_string(),
@@ -188,23 +172,6 @@ async fn fund_payment_service_read_all_groups_returns_empty() {
         FundPaymentService::new(Arc::new(make_payment_repo_ok()), Arc::new(EventBus::new()));
     let result = service.read_all_groups().await.unwrap();
     assert!(result.is_empty());
-}
-
-#[tokio::test]
-async fn fund_payment_service_create_group_success() {
-    let service =
-        FundPaymentService::new(Arc::new(make_payment_repo_ok()), Arc::new(EventBus::new()));
-    let result = service
-        .create_group(
-            "fund-1".to_string(),
-            NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-            10000,
-            vec![],
-            false,
-        )
-        .await;
-    assert!(result.is_ok());
-    assert_eq!(result.unwrap().fund_id, "fund-1");
 }
 
 #[tokio::test]
@@ -313,33 +280,6 @@ async fn fund_payment_service_read_group_returns_some() {
     assert!(result.is_some());
 }
 
-/// The `is_silent = true` branch of `create_group` must succeed without
-/// emitting a `FundPaymentGroupUpdated` event — that suppression IS the
-/// invariant the silent flag exists for. A regression that drops the
-/// `if !is_silent` guard would still pass an "is_ok()" smoke check.
-#[tokio::test]
-async fn fund_payment_service_create_group_silent_suppresses_event() {
-    let event_bus = Arc::new(EventBus::new());
-    let mut rx = event_bus.subscribe::<FundPaymentGroupUpdated>().unwrap();
-    let service = FundPaymentService::new(Arc::new(make_payment_repo_ok()), event_bus);
-
-    service
-        .create_group(
-            "fund-1".to_string(),
-            NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-            10000,
-            vec![],
-            true,
-        )
-        .await
-        .expect("silent create_group should succeed");
-
-    assert!(
-        rx.try_recv().is_err(),
-        "is_silent=true must NOT publish FundPaymentGroupUpdated"
-    );
-}
-
 // --- DatabaseError translation arms ---
 // Each service method translates a repository failure into
 // `FundError::DatabaseError` via `.map_err(…)`. These tests exercise the
@@ -394,29 +334,6 @@ async fn fund_payment_service_read_all_groups_repository_error_translates() {
     let result = service.read_all_groups().await;
 
     assert!(matches!(result, Err(FundError::DatabaseError)));
-}
-
-#[tokio::test]
-async fn create_group_repo_error_maps_to_database_error() {
-    let mut mock = MockFundPaymentRepository::new();
-    mock.expect_create_group()
-        .returning(|_, _, _, _| Err(anyhow!("db down")));
-    let service = FundPaymentService::new(Arc::new(mock), Arc::new(EventBus::new()));
-
-    let result = service
-        .create_group(
-            "fund-1".into(),
-            NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-            10000,
-            vec![],
-            true,
-        )
-        .await;
-
-    assert!(
-        matches!(result, Err(FundError::DatabaseError)),
-        "got {result:?}"
-    );
 }
 
 #[tokio::test]

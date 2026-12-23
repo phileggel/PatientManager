@@ -1,7 +1,5 @@
 use std::sync::Arc;
 
-use chrono::NaiveDate;
-
 use crate::{
     context::fund::{Fund, FundError, FundPaymentGroup, FundPaymentRepository, FundRepository},
     shared::{
@@ -168,43 +166,6 @@ impl FundPaymentService {
             tracing::error!(target: BACKEND, err = ?e, "read_all_groups: repository failed");
             FundError::DatabaseError
         })
-    }
-
-    /// Create fund payment group with procedures
-    pub async fn create_group(
-        &self,
-        fund_id: String,
-        payment_date: NaiveDate,
-        total_amount: i64,
-        procedure_ids: Vec<String>,
-        is_silent: bool,
-    ) -> Result<FundPaymentGroup, FundError> {
-        tracing::info!(
-            target: BACKEND,
-            fund_id = %fund_id,
-            payment_date = %payment_date,
-            count = procedure_ids.len(),
-            "Creating fund payment group"
-        );
-
-        let created_group = self
-            .repository
-            .create_group(fund_id, payment_date, total_amount, procedure_ids)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, error = %e, "Failed to create fund payment group");
-                FundError::DatabaseError
-            })?;
-
-        if !is_silent {
-            let _ = self
-                .event_bus
-                .publish::<crate::shared::event_bus::FundPaymentGroupUpdated>(
-                    crate::shared::event_bus::FundPaymentGroupUpdated,
-                );
-        }
-
-        Ok(created_group)
     }
 
     /// Check if a group with matching (fund_id, payment_date, total_amount) already exists

@@ -18,6 +18,8 @@
 //!    BankEntry for 1 auto-matched line.
 //! 5. `validate_reconciliation_multi_group_n_entries` — N groups on one line
 //!    → N BankEntry records (BAS-093).
+//! 6. `bas_s1_…`, `bas_053c_…` — a validate that fails, whatever the part, records
+//!    nothing (BAS-074).
 
 use std::sync::Arc;
 
@@ -25,7 +27,7 @@ use patient_manager_app::{
     context::{
         bank::{
             BankAccountService, BankEntryService, SqliteBankAccountRepository,
-            SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
+            SqliteBankEntryRepository,
         },
         fund::{
             FundError, FundPaymentService, FundService, SqliteFundPaymentRepository,
@@ -82,16 +84,14 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
     let fp_repo = Arc::new(SqliteFundPaymentRepository::new(pool.clone()));
     let fund_payment_service = Arc::new(FundPaymentService::new(fp_repo, bus.clone()));
 
-    let bank_entry_repo = Arc::new(SqliteBankEntryRepository::new(pool.clone()));
     let bank_entry_service = Arc::new(BankEntryService::new(
-        bank_entry_repo,
+        Arc::new(SqliteBankEntryRepository::new(pool.clone())),
         bank_account_repo,
         bus.clone(),
     ));
 
-    let transfer_link_repo = Arc::new(SqliteBankEntryLinkRepository::new(pool.clone()));
     let proc_repo = Arc::new(SqliteProcedureRepository::new(pool.clone()));
-    let procedure_service = Arc::new(ProcedureService::new(proc_repo, bus.clone()));
+    let procedure_service = Arc::new(ProcedureService::new(proc_repo, bus));
 
     let label_mapping_repo = Arc::new(SqliteBankFundLabelMappingRepository::new(pool.clone()));
 
@@ -101,10 +101,8 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
             fund_service,
             fund_payment_service,
             bank_entry_service,
-            transfer_link_repo,
             procedure_service,
             label_mapping_repo,
-            bus,
             Arc::new(patient_manager_app::shared::uow::SqlxTransactionManager::new(pool.clone())),
         ),
     );
@@ -747,4 +745,151 @@ async fn bas_071_an_overpaid_procedure_and_a_linked_refund_keep_their_status() -
     .await?;
     assert_eq!(taken_back_on.as_deref(), Some("2026-01-15"));
     Ok(())
+}
+
+/// Three lines to settle: a group matched by itself, a payment born from an open
+/// procedure, and `group-last`; with a label to save.
+async fn seed_three_settlements(
+    pool: &SqlitePool,
+) -> (BankStatementParseResult, Vec<BankStatementCorrection>) {
+    insert_bank_account(pool, "acc-1").await;
+    insert_fund(pool, "fund-1", "93", "CPAM 93").await;
+    insert_fund_payment_group(pool, "group-1", "fund-1", "2026-01-15", 60_000, "ACTIVE").await;
+    insert_fund_payment_group(pool, "group-last", "fund-1", "2026-01-15", 70_000, "ACTIVE").await;
+    for statement in [
+        "INSERT INTO patient (id, name) VALUES ('pat-1', 'Marie Exemple')",
+        "INSERT INTO procedure_type (id, name, default_amount) VALUES ('type-1', 'Visite', 50000)",
+        r#"INSERT INTO "procedure" (id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount, payment_status) VALUES ('proc-1', 'pat-1', 'fund-1', 'type-1', '2026-01-05', 50000, 'CREATED')"#,
+    ] {
+        sqlx::query(statement).execute(pool).await.expect("seed");
+    }
+    let mut parse_result = parse_result_with_one_line("CPAM93", "2026-01-15", 60_000);
+    for amount in [50_000, 70_000] {
+        let mut line = parse_result.credit_lines[0].clone();
+        line.amount = amount;
+        parse_result.credit_lines.push(line);
+    }
+    let corrections = vec![
+        BankStatementCorrection::LinkFund {
+            bank_label: "CPAM93".to_string(),
+            assignment: FundAssignment::Fund {
+                fund_id: "fund-1".to_string(),
+            },
+        },
+        BankStatementCorrection::AssignProcedures {
+            line_id: "line-1".to_string(),
+            procedure_ids: vec!["proc-1".to_string()],
+        },
+    ];
+    (parse_result, corrections)
+}
+
+/// How many labels, groups, bank entries, links, settled procedures and settled groups the
+/// database holds.
+async fn recorded(pool: &SqlitePool) -> [i64; 6] {
+    let mut counts = [0; 6];
+    for (count, from) in counts.iter_mut().zip([
+        "bank_fund_label_mapping",
+        "fund_payment_group",
+        "bank_transfer",
+        "bank_transfer_fund_group_link",
+        r#""procedure" WHERE payment_status <> 'CREATED'"#,
+        "fund_payment_group WHERE status <> 'ACTIVE'",
+    ]) {
+        *count = sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {from}")))
+            .fetch_one(pool)
+            .await
+            .expect("count");
+    }
+    counts
+}
+
+/// BAS-074 — whichever part fails, nothing of the validate is recorded; once the cause is
+/// gone, validating again settles each group once.
+#[tokio::test]
+async fn bas_s1_a_failed_validate_records_nothing_and_the_next_settles_each_group_once() {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    let (parse_result, corrections) = seed_three_settlements(&pool).await;
+    let before = recorded(&pool).await;
+
+    for (part, failing) in [
+        ("label", "INSERT ON bank_fund_label_mapping"),
+        ("born group", "INSERT ON fund_payment_group"),
+        ("group line", "INSERT ON fund_payment_line"),
+        ("entry", "INSERT ON bank_transfer WHEN NEW.amount = 70000"),
+        ("procedure", r#"UPDATE ON "procedure""#),
+        (
+            "group status",
+            "UPDATE ON fund_payment_group WHEN NEW.id = 'group-last'",
+        ),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "CREATE TRIGGER fails BEFORE {failing} BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+        )))
+        .execute(&pool)
+        .await
+        .expect("trigger");
+
+        let result = ctx
+            .orchestrator
+            .validate_reconciliation("acc-1", &parse_result, &corrections)
+            .await;
+
+        assert!(
+            matches!(
+                result,
+                Err(BankStatementReconciliationError::Task(
+                    BankStatementReconciliationTask::DatabaseError
+                ))
+            ),
+            "{part}: {result:?}"
+        );
+        assert_eq!(recorded(&pool).await, before, "{part}");
+        sqlx::query("DROP TRIGGER fails")
+            .execute(&pool)
+            .await
+            .expect("drop");
+    }
+
+    let count = ctx
+        .orchestrator
+        .validate_reconciliation("acc-1", &parse_result, &corrections)
+        .await
+        .expect("validated");
+
+    assert_eq!(count, 3);
+    assert_eq!(recorded(&pool).await, [1, 3, 3, 3, 1, 3]);
+}
+
+/// BAS-053C — a group another bank entry settled, its status not read yet, answers the
+/// error of a group already settled, and nothing is recorded.
+#[tokio::test]
+async fn bas_053c_a_group_settled_meanwhile_is_refused_and_records_nothing() {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    let (parse_result, corrections) = seed_three_settlements(&pool).await;
+    for statement in [
+        "INSERT INTO bank_transfer (id, transfer_date, amount, transfer_type, bank_account_id) VALUES ('other', '2026-01-14', 70000, 'FUND', 'acc-1')",
+        "INSERT INTO bank_transfer_fund_group_link (id, bank_transfer_id, fund_payment_group_id) VALUES ('other-link', 'other', 'group-last')",
+    ] {
+        sqlx::query(statement).execute(&pool).await.expect("seed");
+    }
+    let before = recorded(&pool).await;
+
+    let result = ctx
+        .orchestrator
+        .validate_reconciliation("acc-1", &parse_result, &corrections)
+        .await;
+
+    assert!(
+        matches!(
+            result,
+            Err(BankStatementReconciliationError::Task(
+                BankStatementReconciliationTask::GroupNotEligible
+            ))
+        ),
+        "{result:?}"
+    );
+    assert_eq!(recorded(&pool).await, before);
 }

@@ -436,42 +436,6 @@ impl SqliteFundPaymentRepository {
 
 #[async_trait::async_trait]
 impl FundPaymentRepository for SqliteFundPaymentRepository {
-    async fn create_group(
-        &self,
-        fund_id: String,
-        payment_date: chrono::NaiveDate,
-        total_amount: i64,
-        procedure_ids: Vec<String>,
-    ) -> anyhow::Result<FundPaymentGroup> {
-        let group =
-            FundPaymentGroup::new(fund_id.clone(), payment_date, total_amount, procedure_ids)?;
-
-        tracing::info!(
-            target: BACKEND,
-            group_id = %group.id,
-            fund_id = %fund_id,
-            line_count = group.lines.len(),
-            "Creating fund payment group with lines (atomic)"
-        );
-
-        let mut tx = self
-            .pool
-            .begin()
-            .await
-            .context("Failed to begin transaction")?;
-        Self::insert_group_in(&mut tx, &group).await?;
-        tx.commit().await.context("Failed to commit transaction")?;
-
-        tracing::trace!(
-            target: BACKEND,
-            group_id = %group.id,
-            line_count = group.lines.len(),
-            "Fund payment group with lines created successfully"
-        );
-
-        Ok(group)
-    }
-
     async fn read_group(&self, id: &str) -> anyhow::Result<Option<FundPaymentGroup>> {
         tracing::trace!(target: BACKEND, group_id = %id, "Fetching fund payment group from database");
 

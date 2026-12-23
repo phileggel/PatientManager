@@ -1,15 +1,16 @@
 use super::*;
 use crate::context::bank::{
-    BankAccount, BankAccountRepository, MockBankAccountRepository, MockBankEntryLinkRepository,
-    MockBankEntryRepository,
+    BankAccount, BankError, MockBankAccountRepository, MockBankEntryRepository,
 };
-use crate::context::fund::FundPaymentRepository;
 use crate::context::fund::{
     Fund, FundPaymentGroup, FundPaymentGroupStatus, MockFundPaymentRepository, MockFundRepository,
 };
-use crate::context::procedure::{MockProcedureRepository, Procedure, ProcedureRepository};
-use crate::shared::event_bus::EventBus;
-use crate::use_cases::bank_statement_reconciliation::uow::RepositoryGroupSettlement;
+use crate::context::procedure::{MockProcedureRepository, Procedure};
+use crate::shared::event_bus::{
+    BankEntryUpdated, EventBus, FundPaymentGroupUpdated, ProcedureUpdated,
+};
+use crate::use_cases::bank_statement_reconciliation::uow::RecordingValidation;
+use crate::use_cases::bank_statement_reconciliation::validation::LabelAssignment;
 use crate::use_cases::bank_statement_reconciliation::{
     bank_pdf_codec::BankStatementCreditLine,
     error::BankStatementReconciliationTask,
@@ -74,24 +75,6 @@ fn bank_account_repo_returning(account: Option<BankAccount>) -> MockBankAccountR
     mock
 }
 
-fn bank_entry_repo_noop() -> MockBankEntryRepository {
-    let mut mock = MockBankEntryRepository::new();
-    mock.expect_read_transfer().returning(|_| Ok(None));
-    mock.expect_read_all_transfers().returning(|| Ok(vec![]));
-    mock.expect_persist_transfer().returning(Ok);
-    mock
-}
-
-fn bank_link_repo_noop() -> MockBankEntryLinkRepository {
-    let mut mock = MockBankEntryLinkRepository::new();
-    mock.expect_link_fund_groups().returning(|_, _| Ok(()));
-    mock.expect_get_fund_group_ids().returning(|_| Ok(vec![]));
-    mock.expect_get_transfer_for_fund_group()
-        .returning(|_| Ok(None));
-    mock.expect_get_procedure_ids().returning(|_| Ok(vec![]));
-    mock
-}
-
 fn proc_repo_noop() -> MockProcedureRepository {
     let mut mock = MockProcedureRepository::new();
     mock.expect_create_procedure().returning(
@@ -151,16 +134,83 @@ fn label_mapping_repo_returning(
     let mut mock = MockBankFundLabelMappingRepository::new();
     mock.expect_find_mappings_for_account()
         .returning(move |_| Ok(mappings.clone()));
-    mock.expect_save_mapping()
-        .returning(|bank_account_id, bank_label, fund_id| {
-            Ok(BankFundLabelMapping {
-                id: uuid::Uuid::new_v4().to_string(),
-                bank_account_id: bank_account_id.to_string(),
-                bank_label: bank_label.to_string(),
-                fund_id: Some(fund_id.to_string()),
-            })
-        });
     mock
+}
+
+/// What the orchestrator reads, and where its writes go.
+struct Doubles {
+    funds: Vec<Fund>,
+    groups: MockFundPaymentRepository,
+    procedures: MockProcedureRepository,
+    account: Option<BankAccount>,
+    mappings: Vec<BankFundLabelMapping>,
+    event_bus: Arc<EventBus>,
+    writes: RecordingValidation,
+}
+
+impl Doubles {
+    fn new(
+        funds: Vec<Fund>,
+        groups: Vec<FundPaymentGroup>,
+        account: Option<BankAccount>,
+        mappings: Vec<BankFundLabelMapping>,
+    ) -> Self {
+        Self {
+            funds,
+            groups: fund_payment_repo_returning_groups(groups),
+            procedures: proc_repo_noop(),
+            account,
+            mappings,
+            event_bus: Arc::new(EventBus::new()),
+            writes: RecordingValidation::default(),
+        }
+    }
+
+    fn orchestrator(self) -> BankStatementOrchestrator {
+        let event_bus = self.event_bus;
+        BankStatementOrchestrator::new(
+            Arc::new(BankAccountService::new(
+                Arc::new(bank_account_repo_returning(self.account)),
+                event_bus.clone(),
+            )),
+            Arc::new(FundService::new(
+                Arc::new(fund_repo_returning(self.funds)),
+                event_bus.clone(),
+            )),
+            Arc::new(FundPaymentService::new(
+                Arc::new(self.groups),
+                event_bus.clone(),
+            )),
+            Arc::new(BankEntryService::new(
+                Arc::new(MockBankEntryRepository::new()),
+                Arc::new(MockBankAccountRepository::new()),
+                event_bus.clone(),
+            )),
+            Arc::new(ProcedureService::new(Arc::new(self.procedures), event_bus)),
+            Arc::new(label_mapping_repo_returning(self.mappings)),
+            Arc::new(self.writes),
+        )
+    }
+}
+
+/// How many events of each kind a validate raised: groups, procedures, bank entries.
+fn events_of(event_bus: &EventBus) -> impl FnMut() -> [usize; 3] {
+    let mut groups = event_bus
+        .subscribe::<FundPaymentGroupUpdated>()
+        .expect("the topic");
+    let mut procedures = event_bus
+        .subscribe::<ProcedureUpdated>()
+        .expect("the topic");
+    let mut entries = event_bus
+        .subscribe::<BankEntryUpdated>()
+        .expect("the topic");
+    move || {
+        [
+            std::iter::from_fn(|| groups.try_recv().ok()).count(),
+            std::iter::from_fn(|| procedures.try_recv().ok()).count(),
+            std::iter::from_fn(|| entries.try_recv().ok()).count(),
+        ]
+    }
 }
 
 fn make_orchestrator_with(
@@ -169,42 +219,7 @@ fn make_orchestrator_with(
     account: Option<BankAccount>,
     mappings: Vec<BankFundLabelMapping>,
 ) -> BankStatementOrchestrator {
-    let event_bus = Arc::new(EventBus::new());
-    let bank_account_repo: Arc<dyn BankAccountRepository> =
-        Arc::new(bank_account_repo_returning(account));
-    let settlement_groups: Arc<dyn FundPaymentRepository> =
-        Arc::new(fund_payment_repo_returning_groups(groups));
-    let settlement_procedures: Arc<dyn ProcedureRepository> = Arc::new(proc_repo_noop());
-    BankStatementOrchestrator::new(
-        Arc::new(BankAccountService::new(
-            bank_account_repo.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(FundService::new(
-            Arc::new(fund_repo_returning(funds)),
-            event_bus.clone(),
-        )),
-        Arc::new(FundPaymentService::new(
-            settlement_groups.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(BankEntryService::new(
-            Arc::new(bank_entry_repo_noop()),
-            bank_account_repo,
-            event_bus.clone(),
-        )),
-        Arc::new(bank_link_repo_noop()),
-        Arc::new(ProcedureService::new(
-            settlement_procedures.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(label_mapping_repo_returning(mappings)),
-        event_bus,
-        Arc::new(RepositoryGroupSettlement {
-            procedures: settlement_procedures,
-            groups: settlement_groups,
-        }),
-    )
+    Doubles::new(funds, groups, account, mappings).orchestrator()
 }
 
 // --- resolve_bank_account_from_iban ---
@@ -217,8 +232,7 @@ async fn resolve_bank_account_from_iban_returns_account_when_found() {
         .resolve_bank_account_from_iban("FR76...")
         .await
         .unwrap();
-    assert!(result.is_some());
-    assert_eq!(result.unwrap().id, "acc-1");
+    assert_eq!(result.map(|account| account.id).as_deref(), Some("acc-1"));
 }
 
 #[tokio::test]
@@ -295,55 +309,15 @@ async fn validate_reconciliation_moves_procedures_to_terminal_statuses() {
         ProcedureStatus::PartiallyReconciled,
     );
 
-    let captured: Arc<std::sync::Mutex<Vec<Procedure>>> =
-        Arc::new(std::sync::Mutex::new(Vec::new()));
-    let captured_writer = captured.clone();
-    let mut proc_repo = MockProcedureRepository::new();
+    let mut doubles = Doubles::new(vec![], vec![group], Some(account), vec![mapping]);
     let seeded = vec![proc_full, proc_partial];
-    proc_repo
+    doubles.procedures = MockProcedureRepository::new();
+    doubles
+        .procedures
         .expect_read_procedures_by_ids()
         .returning(move |_| Ok(seeded.clone()));
-    proc_repo.expect_update_batch().returning(move |procs| {
-        captured_writer.lock().unwrap().extend(procs.clone());
-        Ok(procs)
-    });
-
-    let event_bus = Arc::new(EventBus::new());
-    let bank_account_repo: Arc<dyn BankAccountRepository> =
-        Arc::new(bank_account_repo_returning(Some(account)));
-    let settlement_groups: Arc<dyn FundPaymentRepository> =
-        Arc::new(fund_payment_repo_returning_groups(vec![group]));
-    let settlement_procedures: Arc<dyn ProcedureRepository> = Arc::new(proc_repo);
-    let orchestrator = BankStatementOrchestrator::new(
-        Arc::new(BankAccountService::new(
-            bank_account_repo.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(FundService::new(
-            Arc::new(fund_repo_returning(vec![])),
-            event_bus.clone(),
-        )),
-        Arc::new(FundPaymentService::new(
-            settlement_groups.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(BankEntryService::new(
-            Arc::new(bank_entry_repo_noop()),
-            bank_account_repo,
-            event_bus.clone(),
-        )),
-        Arc::new(bank_link_repo_noop()),
-        Arc::new(ProcedureService::new(
-            settlement_procedures.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(label_mapping_repo_returning(vec![mapping])),
-        event_bus,
-        Arc::new(RepositoryGroupSettlement {
-            procedures: settlement_procedures,
-            groups: settlement_groups,
-        }),
-    );
+    let writes = doubles.writes.clone();
+    let orchestrator = doubles.orchestrator();
 
     let parse_result = BankStatementParseResult {
         iban: None,
@@ -363,7 +337,7 @@ async fn validate_reconciliation_moves_procedures_to_terminal_statuses() {
         .unwrap();
     assert_eq!(count, 1);
 
-    let updated = captured.lock().unwrap();
+    let updated = writes.recorded().procedures;
     assert_eq!(updated.len(), 2);
     let transfer_date = NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
 
@@ -382,46 +356,6 @@ async fn validate_reconciliation_moves_procedures_to_terminal_statuses() {
     );
     assert_eq!(partial.confirmed_payment_date, Some(transfer_date));
     assert_eq!(partial.payment_method, PaymentMethod::BankTransfer);
-}
-
-// --- create_transfers ---
-
-#[tokio::test]
-async fn create_transfers_empty_input_returns_zero() {
-    let account = BankAccount::restore("acc-1".to_string(), "My Bank".to_string(), None);
-    let orchestrator = make_orchestrator_with(vec![], vec![], Some(account), vec![]);
-    let count = orchestrator
-        .create_transfers("acc-1", vec![])
-        .await
-        .unwrap();
-    assert_eq!(count, 0);
-}
-
-#[tokio::test]
-async fn create_transfers_valid_match_returns_one() {
-    let account = BankAccount::restore("acc-1".to_string(), "My Bank".to_string(), None);
-    let group = FundPaymentGroup::restore(
-        "group-1".to_string(),
-        "fund-1".to_string(),
-        NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-        100_000,
-        vec![],
-        FundPaymentGroupStatus::Active,
-        crate::context::fund::GroupOrigin::Payment,
-    );
-    let orchestrator = make_orchestrator_with(vec![], vec![group], Some(account), vec![]);
-    let count = orchestrator
-        .create_transfers(
-            "acc-1",
-            vec![ConfirmedMatch {
-                group_id: "group-1".to_string(),
-                date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-                amount: 100_000,
-            }],
-        )
-        .await
-        .unwrap();
-    assert_eq!(count, 1);
 }
 
 // --- ensure_credit_lines (R26) ---
@@ -1344,7 +1278,7 @@ async fn validate_reconciliation_all_unresolved_creates_zero_entries() {
 // unlocked group would be re-matched by the next import and produce a
 // duplicate transfer.
 #[tokio::test]
-async fn validate_reconciliation_fails_when_group_lock_write_fails() {
+async fn bas_074_a_failed_write_fails_the_validate_and_raises_no_event() {
     let mapping = BankFundLabelMapping {
         id: "m1".to_string(),
         bank_account_id: "acc-1".to_string(),
@@ -1366,54 +1300,10 @@ async fn validate_reconciliation_fails_when_group_lock_write_fails() {
         None,
     );
 
-    let mut fund_payment_repo = MockFundPaymentRepository::new();
-    let groups = vec![group];
-    let groups_for_read_one = groups.clone();
-    fund_payment_repo
-        .expect_read_all_groups()
-        .returning(move || Ok(groups.clone()));
-    fund_payment_repo
-        .expect_read_group()
-        .returning(move |id| Ok(groups_for_read_one.iter().find(|g| g.id == id).cloned()));
-    fund_payment_repo
-        .expect_update_group_status()
-        .returning(|_, _| Err(anyhow::anyhow!("disk full")));
-
-    let event_bus = Arc::new(EventBus::new());
-    let bank_account_repo: Arc<dyn BankAccountRepository> =
-        Arc::new(bank_account_repo_returning(Some(account)));
-    let settlement_groups: Arc<dyn FundPaymentRepository> = Arc::new(fund_payment_repo);
-    let settlement_procedures: Arc<dyn ProcedureRepository> = Arc::new(proc_repo_noop());
-    let orchestrator = BankStatementOrchestrator::new(
-        Arc::new(BankAccountService::new(
-            bank_account_repo.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(FundService::new(
-            Arc::new(fund_repo_returning(vec![])),
-            event_bus.clone(),
-        )),
-        Arc::new(FundPaymentService::new(
-            settlement_groups.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(BankEntryService::new(
-            Arc::new(bank_entry_repo_noop()),
-            bank_account_repo,
-            event_bus.clone(),
-        )),
-        Arc::new(bank_link_repo_noop()),
-        Arc::new(ProcedureService::new(
-            settlement_procedures.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(label_mapping_repo_returning(vec![mapping])),
-        event_bus,
-        Arc::new(RepositoryGroupSettlement {
-            procedures: settlement_procedures,
-            groups: settlement_groups,
-        }),
-    );
+    let mut doubles = Doubles::new(vec![], vec![group], Some(account), vec![mapping]);
+    doubles.writes.fails = true;
+    let mut raised = events_of(&doubles.event_bus);
+    let orchestrator = doubles.orchestrator();
 
     let parse_result = BankStatementParseResult {
         iban: None,
@@ -1432,9 +1322,15 @@ async fn validate_reconciliation_fails_when_group_lock_write_fails() {
         .await;
 
     assert!(
-        result.is_err(),
-        "a swallowed lock failure must not report success"
+        matches!(
+            result,
+            Err(BankStatementReconciliationError::Task(
+                BankStatementReconciliationTask::DatabaseError
+            ))
+        ),
+        "{result:?}"
     );
+    assert_eq!(raised(), [0, 0, 0], "nothing was written");
 }
 
 // BAS-093: validate with a matched line that has N assigned groups creates
@@ -1558,11 +1454,7 @@ async fn validate_reconciliation_acknowledged_remainder_creates_no_extra_entry()
     );
 }
 
-// BAS-035: validate upserts a label mapping for each LinkFund correction.
-// The mock repo's `save_mapping` will be called once per distinct label.
-// We can't easily assert the mock call count without adjusting the existing
-// mock helper, so we assert the overall return value + that no error is
-// raised — wiring correctness is covered by the integration test.
+// BAS-035: validate saves the label each LinkFund correction implies.
 #[tokio::test]
 async fn validate_reconciliation_link_fund_correction_persists_mapping() {
     // Auto-matched line (saved mapping + matching group) — validate must
@@ -1592,7 +1484,9 @@ async fn validate_reconciliation_link_fund_correction_persists_mapping() {
         "93".into(),
         "CPAM 93".into(),
     )];
-    let orchestrator = make_orchestrator_with(funds, vec![group], Some(account), vec![mapping]);
+    let doubles = Doubles::new(funds, vec![group], Some(account), vec![mapping]);
+    let writes = doubles.writes.clone();
+    let orchestrator = doubles.orchestrator();
 
     let parse_result = BankStatementParseResult {
         iban: None,
@@ -1614,13 +1508,17 @@ async fn validate_reconciliation_link_fund_correction_persists_mapping() {
         },
     }];
 
-    let result = orchestrator
+    orchestrator
         .validate_reconciliation("acc-1", &parse_result, &corrections)
-        .await;
+        .await
+        .expect("validated");
 
-    assert!(
-        result.is_ok(),
-        "validate with a LinkFund correction must succeed"
+    assert_eq!(
+        writes.recorded().labels,
+        [LabelAssignment {
+            bank_label: "CPAM93".to_string(),
+            fund_id: Some("fund-1".to_string()),
+        }]
     );
 }
 
@@ -1632,7 +1530,9 @@ async fn validate_reconciliation_rejected_link_fund_persists_rejection() {
         "My Bank".to_string(),
         None,
     );
-    let orchestrator = make_orchestrator_with(vec![], vec![], Some(account), vec![]);
+    let doubles = Doubles::new(vec![], vec![], Some(account), vec![]);
+    let writes = doubles.writes.clone();
+    let orchestrator = doubles.orchestrator();
 
     let parse_result = BankStatementParseResult {
         iban: None,
@@ -1655,8 +1555,14 @@ async fn validate_reconciliation_rejected_link_fund_persists_rejection() {
         .await
         .unwrap();
 
-    // Rejected line produces no entry, but validate must not error.
-    assert_eq!(count, 0);
+    assert_eq!(count, 0, "a rejected line produces no entry");
+    assert_eq!(
+        writes.recorded().labels,
+        [LabelAssignment {
+            bank_label: "SALAIRES".to_string(),
+            fund_id: None,
+        }]
+    );
 }
 
 // =========================================================================
@@ -1669,8 +1575,6 @@ async fn validate_reconciliation_rejected_link_fund_persists_rejection() {
 // orchestrator calls (per known fund) to build `compute_reconciliation`'s
 // `open_procedures` map.
 // =========================================================================
-
-use crate::shared::event_bus::FundPaymentGroupUpdated;
 
 fn born_group_mapping_and_funds() -> (BankFundLabelMapping, Vec<Fund>) {
     (
@@ -1708,15 +1612,27 @@ fn born_group_parse_result_and_corrections(
     (parse_result, corrections)
 }
 
-fn proc_repo_with_open_procedure_and_capture() -> (
-    MockProcedureRepository,
-    Arc<std::sync::Mutex<Vec<Procedure>>>,
-) {
-    use crate::context::procedure::{OpenProcedureCandidate, PaymentMethod, ProcedureStatus};
+fn open_procedure() -> Procedure {
+    use crate::context::procedure::{PaymentMethod, ProcedureStatus};
 
-    let captured: Arc<std::sync::Mutex<Vec<Procedure>>> =
-        Arc::new(std::sync::Mutex::new(Vec::new()));
-    let update_writer = captured.clone();
+    Procedure::restore(
+        "proc-1".to_string(),
+        "patient-1".to_string(),
+        Some("fund-1".to_string()),
+        "type-1".to_string(),
+        NaiveDate::from_ymd_opt(2025, 12, 1).unwrap(),
+        100_000,
+        PaymentMethod::default(),
+        None,
+        None,
+        None,
+        ProcedureStatus::Created,
+    )
+}
+
+/// `proc-1` is open in `fund-1`, and a read by ids answers `read`.
+fn proc_repo_with_open_procedure(read: Vec<Procedure>) -> MockProcedureRepository {
+    use crate::context::procedure::OpenProcedureCandidate;
 
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
@@ -1733,164 +1649,33 @@ fn proc_repo_with_open_procedure_and_capture() -> (
                 Ok(vec![])
             }
         });
-    let seed_proc = Procedure::restore(
-        "proc-1".to_string(),
-        "patient-1".to_string(),
-        Some("fund-1".to_string()),
-        "type-1".to_string(),
-        NaiveDate::from_ymd_opt(2025, 12, 1).unwrap(),
-        100_000,
-        PaymentMethod::default(),
-        None,
-        None,
-        None,
-        ProcedureStatus::Created,
-    );
     proc_repo
         .expect_read_procedures_by_ids()
-        .returning(move |_| Ok(vec![seed_proc.clone()]));
-    proc_repo.expect_update_batch().returning(move |procs| {
-        update_writer.lock().unwrap().extend(procs.clone());
-        Ok(procs)
-    });
-
-    (proc_repo, captured)
+        .returning(move |_| Ok(read.clone()));
+    proc_repo
 }
 
-/// Builds an orchestrator wired for the born-group happy path: `fund-1` has
-/// exactly one open procedure (`proc-1`, billed 100_000), which
-/// `create_group` is expected to birth into a new `BankPaid` + locked group.
-/// Returns the orchestrator plus spies for `create_group`'s captured args
-/// and the procedures ultimately batch-updated.
-// Test spy tuple: returning by value avoids a throwaway struct for 3 call sites.
-#[allow(clippy::type_complexity)]
-fn build_born_group_orchestrator(
-    event_bus: Arc<EventBus>,
-) -> (
-    BankStatementOrchestrator,
-    Arc<std::sync::Mutex<Vec<(String, NaiveDate, i64, Vec<String>)>>>,
-    Arc<std::sync::Mutex<Vec<Procedure>>>,
-) {
+/// `fund-1` has exactly one open procedure (`proc-1`, billed 100_000), and no group.
+fn born_group_doubles() -> Doubles {
     let (mapping, funds) = born_group_mapping_and_funds();
-    let account = crate::context::bank::BankAccount::restore(
-        "acc-1".to_string(),
-        "My Bank".to_string(),
-        None,
-    );
-
-    let captured_create_group: Arc<std::sync::Mutex<Vec<(String, NaiveDate, i64, Vec<String>)>>> =
-        Arc::new(std::sync::Mutex::new(Vec::new()));
-    let create_group_writer = captured_create_group.clone();
-
-    let mut fund_payment_repo = MockFundPaymentRepository::new();
-    fund_payment_repo
-        .expect_read_all_groups()
-        .returning(|| Ok(vec![]));
-    fund_payment_repo.expect_create_group().returning(
-        move |fund_id, payment_date, total_amount, procedure_ids| {
-            create_group_writer.lock().unwrap().push((
-                fund_id.clone(),
-                payment_date,
-                total_amount,
-                procedure_ids.clone(),
-            ));
-            let lines: Vec<crate::context::fund::FundPaymentLine> = procedure_ids
-                .iter()
-                .map(|id| {
-                    crate::context::fund::FundPaymentLine::new(
-                        "born-group-1".to_string(),
-                        id.clone(),
-                    )
-                    .unwrap()
-                })
-                .collect();
-            Ok(FundPaymentGroup::restore(
-                "born-group-1".to_string(),
-                fund_id,
-                payment_date,
-                total_amount,
-                lines,
-                FundPaymentGroupStatus::Active,
-                crate::context::fund::GroupOrigin::Payment,
-            ))
-        },
-    );
-    fund_payment_repo.expect_read_group().returning(|id| {
-        if id == "born-group-1" {
-            let line = crate::context::fund::FundPaymentLine::new(
-                "born-group-1".to_string(),
-                "proc-1".to_string(),
-            )
-            .unwrap();
-            Ok(Some(FundPaymentGroup::restore(
-                "born-group-1".to_string(),
-                "fund-1".to_string(),
-                NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-                100_000,
-                vec![line],
-                FundPaymentGroupStatus::Active,
-                crate::context::fund::GroupOrigin::Payment,
-            )))
-        } else {
-            Ok(None)
-        }
-    });
-    fund_payment_repo
-        .expect_update_group_status()
-        .returning(|_, _| Ok(()));
-
-    let (proc_repo, captured_procs) = proc_repo_with_open_procedure_and_capture();
-
-    let bank_account_repo: Arc<dyn BankAccountRepository> =
-        Arc::new(bank_account_repo_returning(Some(account)));
-    let settlement_groups: Arc<dyn FundPaymentRepository> = Arc::new(fund_payment_repo);
-    let settlement_procedures: Arc<dyn ProcedureRepository> = Arc::new(proc_repo);
-    let orchestrator = BankStatementOrchestrator::new(
-        Arc::new(BankAccountService::new(
-            bank_account_repo.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(FundService::new(
-            Arc::new(fund_repo_returning(funds)),
-            event_bus.clone(),
-        )),
-        Arc::new(FundPaymentService::new(
-            settlement_groups.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(BankEntryService::new(
-            Arc::new(bank_entry_repo_noop()),
-            bank_account_repo,
-            event_bus.clone(),
-        )),
-        Arc::new(bank_link_repo_noop()),
-        Arc::new(ProcedureService::new(
-            settlement_procedures.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(label_mapping_repo_returning(vec![mapping])),
-        event_bus,
-        Arc::new(RepositoryGroupSettlement {
-            procedures: settlement_procedures,
-            groups: settlement_groups,
-        }),
-    );
-
-    (orchestrator, captured_create_group, captured_procs)
+    Doubles {
+        procedures: proc_repo_with_open_procedure(vec![open_procedure()]),
+        ..Doubles::new(funds, vec![], Some(account_acc_1()), vec![mapping])
+    }
 }
 
 // BAS-115 — validate births the FundPaymentGroup per the field-mapping
 // table: fund = line fund, payment date = bank line date, total = Σ billed,
-// one group line per procedure, born BankPaid + locked; then settles it
+// one group line per procedure, born Active; then settles it
 // through the standard BAS-070–073 path (procedure Created → FundPaid,
 // paid_amount = billed, confirmed_payment_date = line date, PLUS
 // fund_reconciliation_date = line date — the born path has no earlier
 // fund-payment-match step to have set it).
 #[tokio::test]
 async fn validate_reconciliation_births_group_from_assigned_procedures_per_bas115() {
-    let event_bus = Arc::new(EventBus::new());
-    let (orchestrator, captured_create_group, captured_procs) =
-        build_born_group_orchestrator(event_bus);
+    let doubles = born_group_doubles();
+    let writes = doubles.writes.clone();
+    let orchestrator = doubles.orchestrator();
     let (parse_result, corrections) = born_group_parse_result_and_corrections();
 
     let count = orchestrator
@@ -1900,22 +1685,29 @@ async fn validate_reconciliation_births_group_from_assigned_procedures_per_bas11
 
     assert_eq!(count, 1, "exactly one BankEntry for a born group (BAS-115)");
 
-    let create_group_calls = captured_create_group.lock().unwrap();
-    assert_eq!(create_group_calls.len(), 1);
-    let (fund_id, payment_date, total_amount, procedure_ids) = &create_group_calls[0];
-    assert_eq!(fund_id, "fund-1", "born group fund = line fund (BAS-115)");
+    let recorded = writes.recorded();
+    assert_eq!(recorded.groups.len(), 1);
+    let born = &recorded.groups[0];
+    assert_eq!(born.status, FundPaymentGroupStatus::Active);
+    assert_eq!(born.fund_id, "fund-1", "the line's fund");
     assert_eq!(
-        payment_date.to_string(),
+        born.payment_date.to_string(),
         "2026-01-15",
-        "born group payment date = bank line date (BAS-115)"
+        "the line's date"
+    );
+    assert_eq!(born.total_amount, 100_000, "the procedures' billed total");
+    let grouped: Vec<_> = born.lines.iter().map(|l| l.procedure_id.as_str()).collect();
+    assert_eq!(grouped, ["proc-1"]);
+    assert_eq!(
+        recorded.links,
+        [(recorded.entries[0].id.clone(), born.id.clone())]
     );
     assert_eq!(
-        *total_amount, 100_000,
-        "born group total = Σ billed (BAS-115)"
+        recorded.statuses,
+        [(born.id.clone(), FundPaymentGroupStatus::BankPaid)]
     );
-    assert_eq!(procedure_ids, &vec!["proc-1".to_string()]);
 
-    let updated = captured_procs.lock().unwrap();
+    let updated = recorded.procedures;
     assert_eq!(updated.len(), 1);
     let proc = &updated[0];
     let line_date = NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
@@ -1942,59 +1734,13 @@ async fn validate_reconciliation_births_group_from_assigned_procedures_per_bas11
 // rejected, never silently birth an invalid group.
 #[tokio::test]
 async fn validate_reconciliation_stale_procedure_since_draft_returns_procedure_not_eligible() {
-    let (mapping, funds) = born_group_mapping_and_funds();
-    let account = crate::context::bank::BankAccount::restore(
-        "acc-1".to_string(),
-        "My Bank".to_string(),
-        None,
-    );
-
-    let mut proc_repo = MockProcedureRepository::new();
-    // The procedure is no longer open by the time validate recomputes
-    // server-side (e.g. consumed by a concurrent write since the draft was
-    // shown) — validate must re-derive eligibility, never trust the stale
-    // client-side draft.
-    proc_repo
-        .expect_find_open_by_fund_with_patient()
-        .returning(|_| Ok(vec![]));
-
-    let event_bus = Arc::new(EventBus::new());
-    let bank_account_repo: Arc<dyn BankAccountRepository> =
-        Arc::new(bank_account_repo_returning(Some(account)));
-    let settlement_groups: Arc<dyn FundPaymentRepository> =
-        Arc::new(fund_payment_repo_returning_groups(vec![]));
-    let settlement_procedures: Arc<dyn ProcedureRepository> = Arc::new(proc_repo);
-    let orchestrator = BankStatementOrchestrator::new(
-        Arc::new(BankAccountService::new(
-            bank_account_repo.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(FundService::new(
-            Arc::new(fund_repo_returning(funds)),
-            event_bus.clone(),
-        )),
-        Arc::new(FundPaymentService::new(
-            settlement_groups.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(BankEntryService::new(
-            Arc::new(bank_entry_repo_noop()),
-            bank_account_repo,
-            event_bus.clone(),
-        )),
-        Arc::new(bank_link_repo_noop()),
-        Arc::new(ProcedureService::new(
-            settlement_procedures.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(label_mapping_repo_returning(vec![mapping])),
-        event_bus,
-        Arc::new(RepositoryGroupSettlement {
-            procedures: settlement_procedures,
-            groups: settlement_groups,
-        }),
-    );
-
+    // The procedure is no longer open by the time validate recomputes server-side, e.g.
+    // consumed by a concurrent write since the draft was shown.
+    let doubles = Doubles {
+        procedures: proc_repo_noop(),
+        ..born_group_doubles()
+    };
+    let orchestrator = doubles.orchestrator();
     let (parse_result, corrections) = born_group_parse_result_and_corrections();
 
     let result = orchestrator
@@ -2010,76 +1756,6 @@ async fn validate_reconciliation_stale_procedure_since_draft_returns_procedure_n
         ),
         "validate must recompute server-side and reject a procedure that went \
              stale since the draft (BAS-115)"
-    );
-}
-
-// ADR-003 — a failed born-group creation must fail the whole validate
-// loudly. A swallowed failure here would leave no group at all while the
-// procedures stay Created — silent data loss, not merely an unlocked group.
-#[tokio::test]
-async fn validate_reconciliation_propagates_error_when_born_group_creation_fails() {
-    let (mapping, funds) = born_group_mapping_and_funds();
-    let account = crate::context::bank::BankAccount::restore(
-        "acc-1".to_string(),
-        "My Bank".to_string(),
-        None,
-    );
-
-    let (proc_repo, _captured) = proc_repo_with_open_procedure_and_capture();
-
-    let mut fund_payment_repo = MockFundPaymentRepository::new();
-    fund_payment_repo
-        .expect_read_all_groups()
-        .returning(|| Ok(vec![]));
-    fund_payment_repo
-        .expect_create_group()
-        .returning(|_, _, _, _| Err(anyhow::anyhow!("disk full")));
-
-    let event_bus = Arc::new(EventBus::new());
-    let bank_account_repo: Arc<dyn BankAccountRepository> =
-        Arc::new(bank_account_repo_returning(Some(account)));
-    let settlement_groups: Arc<dyn FundPaymentRepository> = Arc::new(fund_payment_repo);
-    let settlement_procedures: Arc<dyn ProcedureRepository> = Arc::new(proc_repo);
-    let orchestrator = BankStatementOrchestrator::new(
-        Arc::new(BankAccountService::new(
-            bank_account_repo.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(FundService::new(
-            Arc::new(fund_repo_returning(funds)),
-            event_bus.clone(),
-        )),
-        Arc::new(FundPaymentService::new(
-            settlement_groups.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(BankEntryService::new(
-            Arc::new(bank_entry_repo_noop()),
-            bank_account_repo,
-            event_bus.clone(),
-        )),
-        Arc::new(bank_link_repo_noop()),
-        Arc::new(ProcedureService::new(
-            settlement_procedures.clone(),
-            event_bus.clone(),
-        )),
-        Arc::new(label_mapping_repo_returning(vec![mapping])),
-        event_bus,
-        Arc::new(RepositoryGroupSettlement {
-            procedures: settlement_procedures,
-            groups: settlement_groups,
-        }),
-    );
-
-    let (parse_result, corrections) = born_group_parse_result_and_corrections();
-
-    let result = orchestrator
-        .validate_reconciliation("acc-1", &parse_result, &corrections)
-        .await;
-
-    assert!(
-        result.is_err(),
-        "a swallowed born-group creation failure must not report success (ADR-003)"
     );
 }
 
@@ -2121,8 +1797,7 @@ async fn test_584_validate_reconciliation_for_an_unknown_account_is_refused() {
 
 // BAS-123C — a left-aside line (Matched with zero settlement items and an
 // acknowledged remainder) writes NOTHING at validate: no BankEntry and no
-// born group. The mocks carry no `create_group`/`create_transfer`
-// expectations, so any write here would panic the test.
+// born group.
 #[tokio::test]
 async fn validate_reconciliation_left_aside_line_creates_nothing() {
     let mapping = BankFundLabelMapping {
@@ -2226,16 +1901,12 @@ async fn validate_reconciliation_removed_transfer_stays_removed_after_another_li
     assert_eq!(count, 0);
 }
 
-// BAS-115 — `create_group` is called `is_silent=true` (no new publish); the
-// born group's single `FundPaymentGroupUpdated` event comes from the
-// `notify_group_updated` call that follows the settle step. Exactly one
-// event per settled group, not two.
+// BAS-115 — one event for the group born and settled, not two.
 #[tokio::test]
-async fn validate_reconciliation_born_group_emits_fund_payment_group_updated_once() {
-    let event_bus = Arc::new(EventBus::new());
-    let mut rx = event_bus.subscribe::<FundPaymentGroupUpdated>().unwrap();
-    let (orchestrator, _captured_create_group, _captured_procs) =
-        build_born_group_orchestrator(event_bus);
+async fn bas_070_a_validate_raises_each_event_once() {
+    let doubles = born_group_doubles();
+    let mut raised = events_of(&doubles.event_bus);
+    let orchestrator = doubles.orchestrator();
     let (parse_result, corrections) = born_group_parse_result_and_corrections();
 
     let count = orchestrator
@@ -2244,14 +1915,73 @@ async fn validate_reconciliation_born_group_emits_fund_payment_group_updated_onc
         .unwrap();
     assert_eq!(count, 1);
 
+    assert_eq!(raised(), [1, 1, 1], "one event of each kind");
+}
+
+/// A group is never settled without one of its procedures.
+#[tokio::test]
+async fn bas_074_a_procedure_missing_from_its_group_refuses_the_validate() {
+    let (parse_result, corrections) = born_group_parse_result_and_corrections();
+    let mut doubles = born_group_doubles();
+    doubles.procedures = proc_repo_with_open_procedure(vec![]);
+    let writes = doubles.writes.clone();
+
+    let result = doubles
+        .orchestrator()
+        .validate_reconciliation("acc-1", &parse_result, &corrections)
+        .await;
+
     assert!(
-        rx.try_recv().is_ok(),
-        "the born group's settle step must publish FundPaymentGroupUpdated \
-             (via notify_group_updated)"
+        matches!(
+            result,
+            Err(BankStatementReconciliationError::Task(
+                BankStatementReconciliationTask::DatabaseError
+            ))
+        ),
+        "{result:?}"
     );
-    assert!(
-        rx.try_recv().is_err(),
-        "create_group(is_silent=true) must not ALSO publish — exactly one \
-             event per settled group (BAS-115)"
+    assert!(writes.recorded().entries.is_empty());
+}
+
+/// The group is refused where it is linked, with the error of a group already settled: no
+/// other read of it, settled meanwhile, answers another one.
+#[tokio::test]
+async fn bas_053c_a_group_settled_after_it_is_read_goes_to_its_link() {
+    let (mapping, funds) = born_group_mapping_and_funds();
+    let (parse_result, _) = born_group_parse_result_and_corrections();
+    let group = |status| {
+        FundPaymentGroup::restore(
+            "group-1".to_string(),
+            "fund-1".to_string(),
+            NaiveDate::from_ymd_opt(2026, 1, 15).expect("a date"),
+            100_000,
+            vec![],
+            status,
+            crate::context::fund::GroupOrigin::Payment,
+        )
+    };
+    let mut doubles = Doubles::new(funds, vec![], Some(account_acc_1()), vec![mapping]);
+    let mut reads = vec![
+        group(FundPaymentGroupStatus::BankPaid),
+        group(FundPaymentGroupStatus::Active),
+    ];
+    doubles.groups = MockFundPaymentRepository::new();
+    doubles
+        .groups
+        .expect_read_all_groups()
+        .returning(move || Ok(reads.pop().into_iter().collect()));
+    let writes = doubles.writes.clone();
+
+    let count = doubles
+        .orchestrator()
+        .validate_reconciliation("acc-1", &parse_result, &[])
+        .await
+        .expect("the link decides");
+
+    let recorded = writes.recorded();
+    assert_eq!(count, 1);
+    assert_eq!(
+        recorded.links,
+        [(recorded.entries[0].id.clone(), "group-1".to_string())]
     );
 }

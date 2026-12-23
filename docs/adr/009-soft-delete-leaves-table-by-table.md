@@ -18,7 +18,7 @@ The owner decided on 2026-11-01 that soft delete causes more problems than it so
 The two other choices of ADR-001 hold, and are kept here:
 
 - **A rejected label has no fund** (`fund_id` is NULL), with no separate boolean, which could contradict the fund, and no stored sentinel, which the foreign key on the fund would refuse.
-- **A save looks the label up, then updates or inserts**, which keeps the row's identifier across saves, unlike `INSERT OR REPLACE`.
+- **A save updates the label's row in place**, so its identifier survives, unlike `INSERT OR REPLACE`.
 
 **Alternatives considered:** keeping soft delete and fixing each dead end it causes, which leaves the flag and its filters in every query; a retired state with a date, which no screen would use.
 

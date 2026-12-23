@@ -92,15 +92,6 @@ impl SqliteBankEntryLinkRepository {
 
 #[async_trait::async_trait]
 impl BankEntryLinkRepository for SqliteBankEntryLinkRepository {
-    async fn link_fund_groups(
-        &self,
-        bank_transfer_id: &str,
-        group_ids: &[String],
-    ) -> anyhow::Result<()> {
-        let mut conn = self.pool.acquire().await?;
-        Self::link_fund_groups_in(&mut conn, bank_transfer_id, group_ids).await
-    }
-
     async fn count_fund_groups_per_transfer(&self) -> anyhow::Result<Vec<(String, u32)>> {
         let rows = sqlx::query!(
             r#"

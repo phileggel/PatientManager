@@ -9,6 +9,7 @@ pub mod parser;
 pub mod reconciliation;
 mod sqlx_uow;
 mod uow;
+mod validation;
 
 #[cfg(feature = "app")]
 pub use api::*;
@@ -23,5 +24,7 @@ pub use reconciliation::{
     BankStatementReconciliation, FundAssignment,
 };
 pub use uow::{
-    GroupSettlementOperation, GroupSettlementTransactionManager, GroupSettlementUnitOfWork,
+    StatementValidationOperation, StatementValidationTransactionManager,
+    StatementValidationUnitOfWork,
 };
+pub use validation::LabelAssignment;

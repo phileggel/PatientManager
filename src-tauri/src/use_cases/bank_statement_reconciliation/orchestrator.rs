@@ -1,14 +1,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use chrono::NaiveDate;
-
-use crate::context::bank::{
-    BankAccountService, BankEntryLinkRepository, BankEntryService, BankEntryType, BankError,
-};
-use crate::context::fund::{FundError, FundPaymentService, FundService};
+use crate::context::bank::{BankAccountService, BankEntryService};
+use crate::context::fund::{FundError, FundPaymentGroup, FundPaymentService, FundService};
 use crate::context::procedure::ProcedureService;
-use crate::shared::event_bus::{BankEntryUpdated, EventBus, ProcedureUpdated};
 use crate::shared::logger::BACKEND;
 use crate::shared::pdf_extractor;
 use crate::shared::secure_path::{self, PathPolicy};
@@ -18,7 +13,8 @@ use super::error::{BankStatementReconciliationError, BankStatementReconciliation
 use super::label_mapping_repo::{BankFundLabelMapping, BankFundLabelMappingRepository};
 use super::parser;
 use super::reconciliation::FundAssignment;
-use super::uow::{settle_group, GroupSettlementTransactionManager};
+use super::uow::{self, StatementValidationTransactionManager};
+use super::validation::{self, StatementValidation};
 
 /// Maximum number of days between a fund payment group date and the bank
 /// statement credit line date for AUTO-match: a group dated on D may appear on
@@ -26,25 +22,15 @@ use super::uow::{settle_group, GroupSettlementTransactionManager};
 /// assignment are not date-bounded.
 pub const MAX_DATE_OFFSET_DAYS: i64 = 15;
 
-/// A confirmed match ready for bank transfer creation
-#[derive(Debug, Clone)]
-pub(crate) struct ConfirmedMatch {
-    pub group_id: String,
-    pub date: NaiveDate,
-    pub amount: i64,
-}
-
 /// Orchestrator for bank statement reconciliation workflow
 pub struct BankStatementOrchestrator {
     bank_account_service: Arc<BankAccountService>,
     fund_service: Arc<FundService>,
     fund_payment_service: Arc<FundPaymentService>,
-    bank_transfer_service: Arc<BankEntryService>,
-    transfer_link_repo: Arc<dyn BankEntryLinkRepository>,
+    bank_entry_service: Arc<BankEntryService>,
     procedure_service: Arc<ProcedureService>,
     label_mapping_repo: Arc<dyn BankFundLabelMappingRepository>,
-    event_bus: Arc<EventBus>,
-    group_settlement: Arc<dyn GroupSettlementTransactionManager>,
+    validation_writes: Arc<dyn StatementValidationTransactionManager>,
 }
 
 impl BankStatementOrchestrator {
@@ -53,23 +39,19 @@ impl BankStatementOrchestrator {
         bank_account_service: Arc<BankAccountService>,
         fund_service: Arc<FundService>,
         fund_payment_service: Arc<FundPaymentService>,
-        bank_transfer_service: Arc<BankEntryService>,
-        transfer_link_repo: Arc<dyn BankEntryLinkRepository>,
+        bank_entry_service: Arc<BankEntryService>,
         procedure_service: Arc<ProcedureService>,
         label_mapping_repo: Arc<dyn BankFundLabelMappingRepository>,
-        event_bus: Arc<EventBus>,
-        group_settlement: Arc<dyn GroupSettlementTransactionManager>,
+        validation_writes: Arc<dyn StatementValidationTransactionManager>,
     ) -> Self {
         Self {
             bank_account_service,
             fund_service,
             fund_payment_service,
-            bank_transfer_service,
-            transfer_link_repo,
+            bank_entry_service,
             procedure_service,
             label_mapping_repo,
-            event_bus,
-            group_settlement,
+            validation_writes,
         }
     }
 
@@ -112,122 +94,28 @@ impl BankStatementOrchestrator {
         Ok(result)
     }
 
-    /// Create BankTransfers for confirmed matches and update associated procedures.
-    ///
-    /// This method orchestrates the batch creation of bank transfers and procedure updates.
-    /// Events are suppressed during processing and published once at the end for efficiency.
-    ///
-    /// For each confirmed match:
-    /// 1. Create a bank transfer linked to the fund payment group
-    /// 2. Update all procedures in the group to Payed status
-    /// 3. Update confirmed_payment_date to the bank transfer date
-    ///
-    /// Internal helper reused by `validate_reconciliation` (BAS-093) to commit
-    /// the per-group bank entries once the draft is recomputed server-side.
-    async fn create_transfers(
+    /// BAS-074 — write a whole validation, then tell the listeners. A failure leaves nothing
+    /// written and raises no event.
+    async fn record(
         &self,
-        bank_account_id: &str,
-        confirmed_matches: Vec<ConfirmedMatch>,
-    ) -> Result<u32, BankStatementReconciliationError> {
-        let mut created_count = 0u32;
-
-        for m in confirmed_matches {
-            // Step 1: Create bank transfer (the orchestrator publishes once)
-            let transfer = self
-                .bank_transfer_service
-                .create_transfer(
-                    m.date.format("%Y-%m-%d").to_string(),
-                    m.amount,
-                    BankEntryType::FundWire,
-                    bank_account_id.to_string(),
-                )
-                .await?;
-
-            // Step 2: Link transfer to fund payment group
-            self.transfer_link_repo
-                .link_fund_groups(&transfer.id, std::slice::from_ref(&m.group_id))
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, err = ?e, "create_transfers: link_fund_groups failed");
-                    BankError::DatabaseError
-                })?;
-
-            tracing::info!(
-                target: BACKEND,
-                group_id = %m.group_id,
-                transfer_date = %m.date,
-                "Bank transfer created"
-            );
-
-            // Step 3: Load the group's procedures and compute their paid state.
-            let mut group = self
-                .fund_payment_service
-                .read_group(&m.group_id)
-                .await?
-                .ok_or_else(|| {
-                    tracing::error!(
-                        target: BACKEND,
-                        group_id = %m.group_id,
-                        "Fund payment group vanished while updating procedures for bank transfer"
-                    );
-                    BankStatementReconciliationTask::DatabaseError
-                })?;
-
-            let procedure_ids: Vec<String> =
-                group.lines.iter().map(|l| l.procedure_id.clone()).collect();
-
-            let procedures_to_update = self
-                .procedure_service
-                .read_procedures_by_ids(procedure_ids)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, group_id = %m.group_id, error = %e, "Failed to read procedures for batch update");
-                    BankStatementReconciliationTask::DatabaseError
-                })?;
-
-            let updated_procedures: Vec<_> = procedures_to_update
-                .into_iter()
-                .map(|procedure| procedure.settle_by_statement(m.date))
-                .collect();
-
-            // Step 4: Write the procedures and the group's BankPaid status in one
-            // transaction (ADR-003). A failure leaves neither written and fails
-            // the whole validate loudly: a group left unlocked after its
-            // transfer exists would be re-matched by the next statement import
-            // and get a duplicate transfer. ProcedureUpdated is published once
-            // at the end; the group event goes out per group, as before.
-            group.confirm_bank_payment()?;
-            settle_group(
-                self.group_settlement.as_ref(),
-                updated_procedures,
-                &m.group_id,
-                group.status,
-            )
+        validation: StatementValidation,
+    ) -> Result<(), BankStatementReconciliationError> {
+        let settles = !validation.settlements.is_empty();
+        uow::record(self.validation_writes.as_ref(), validation)
             .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, group_id = %m.group_id, err = ?e, "Failed to settle group for bank transfer");
-                BankStatementReconciliationTask::DatabaseError
+            .map_err(|e| match e.downcast::<BankStatementReconciliationTask>() {
+                Ok(refusal) => refusal,
+                Err(e) => {
+                    tracing::error!(target: BACKEND, err = ?e, "validate_reconciliation: unit of work failed");
+                    BankStatementReconciliationTask::DatabaseError
+                }
             })?;
+        if settles {
             self.fund_payment_service.notify_group_updated();
-
-            tracing::info!(
-                target: BACKEND,
-                group_id = %m.group_id,
-                procedure_count = group.lines.len(),
-                transfer_date = %m.date,
-                "Updated procedures to Payed status with bank transfer date (batch)"
-            );
-
-            created_count += 1;
+            self.procedure_service.notify_procedures_updated();
+            self.bank_entry_service.notify_transfers_updated();
         }
-
-        // Publish events once after all transfers are created
-        if created_count > 0 {
-            let _ = self.event_bus.publish::<ProcedureUpdated>(ProcedureUpdated);
-            let _ = self.event_bus.publish::<BankEntryUpdated>(BankEntryUpdated);
-        }
-
-        Ok(created_count)
+        Ok(())
     }
 
     /// Resolve IBAN to bank account
@@ -254,9 +142,22 @@ impl BankStatementOrchestrator {
         corrections: &[super::reconciliation::BankStatementCorrection],
     ) -> Result<super::reconciliation::BankStatementReconciliation, BankStatementReconciliationError>
     {
-        let mappings = self.load_mappings(bank_account_id).await?;
         // service layer logs the error; propagate typed
         let groups = self.fund_payment_service.read_all_groups().await?;
+        self.compute_with(bank_account_id, parse_result, corrections, &groups)
+            .await
+    }
+
+    /// [`Self::compute_reconciliation`] on groups already read.
+    async fn compute_with(
+        &self,
+        bank_account_id: &str,
+        parse_result: &super::bank_pdf_codec::BankStatementParseResult,
+        corrections: &[super::reconciliation::BankStatementCorrection],
+        groups: &[FundPaymentGroup],
+    ) -> Result<super::reconciliation::BankStatementReconciliation, BankStatementReconciliationError>
+    {
+        let mappings = self.load_mappings(bank_account_id).await?;
         let funds = self.fund_service.read_all_funds().await?;
         // BAS-112 (D2) — one fund-scoped open-procedure read per known fund;
         // the engine filters per line, mirroring how funds/groups are supplied.
@@ -274,24 +175,17 @@ impl BankStatementOrchestrator {
         }
         let repos = super::reconciliation::BankStatementReconciliationRepos {
             mappings: &mappings,
-            groups: &groups,
+            groups,
             funds: &funds,
             open_procedures: &open_procedures,
         };
         super::reconciliation::compute_reconciliation(parse_result, &repos, corrections)
     }
 
-    /// BAS-063/035/070–073/093 — commit the reconciliation.
+    /// BAS-063/035/070–074/093 — commit the reconciliation.
     ///
-    /// Recomputes the reconciliation server-side from `corrections` (never trusts
-    /// FE-supplied state), then in one pass:
-    /// - Upserts label mappings implied by `LinkFund` corrections (BAS-035).
-    /// - For every resolved (Matched/Rejected-exempt) line, creates N
-    ///   `BankEntry` records — one per assigned group (BAS-093).
-    /// - Moves each group's procedures to `FundPaid` / `PartiallyFundPaid`
-    ///   (BAS-071) and locks the group to `BankPaid` (BAS-072–073).
-    /// - Unresolved and needs-* lines are skipped (BAS-063).
-    /// - Acknowledged remainders create nothing (BAS-092).
+    /// Recomputes it server-side from `corrections` (never trusts FE-supplied state),
+    /// prepares all it writes (`validation`), then records everything or nothing (BAS-074).
     ///
     /// Returns the count of `BankEntry` records created.
     pub async fn validate_reconciliation(
@@ -300,107 +194,41 @@ impl BankStatementOrchestrator {
         parse_result: &super::bank_pdf_codec::BankStatementParseResult,
         corrections: &[super::reconciliation::BankStatementCorrection],
     ) -> Result<u32, BankStatementReconciliationError> {
-        use super::reconciliation::{BankStatementCorrection, BankStatementLineStatus};
-
         // BAS-063A — labels and entries go only to an account that exists: a deleted
         // one is gone, and its id answers `BankAccountNotFound` before anything is saved.
-        self.bank_account_service
+        let account = self
+            .bank_account_service
             .read_account(bank_account_id)
             .await?;
 
+        // Read once: a group settled after this is refused at its link (BAS-053C).
+        let groups = self.fund_payment_service.read_all_groups().await?;
         // Recompute server-side — never trust FE-supplied reconciliation state (BAS-064).
         let reconciliation = self
-            .compute_reconciliation(bank_account_id, parse_result, corrections)
+            .compute_with(bank_account_id, parse_result, corrections, &groups)
             .await?;
-
-        // BAS-035 — upsert the label mapping implied by each LinkFund correction.
-        for correction in corrections {
-            if let BankStatementCorrection::LinkFund {
-                bank_label,
-                assignment,
-            } = correction
-            {
-                let fund_id = match assignment {
-                    FundAssignment::Fund { fund_id } => fund_id.clone(),
-                    FundAssignment::Rejected => "REJECTED".to_string(),
-                };
-                self.label_mapping_repo
-                    .save_mapping(bank_account_id, bank_label, &fund_id)
-                    .await
-                    .map_err(|e| {
-                        tracing::error!(target: BACKEND, err = ?e, "validate_reconciliation: save_mapping failed");
-                        BankStatementReconciliationTask::DatabaseError
-                    })?;
-            }
-        }
-
-        // BAS-093 — one BankEntry per assigned group on every resolved (Matched)
-        // line, each sized to its group's total amount (not the line amount).
-        // Unresolved / needs-* lines are skipped (BAS-063); an acknowledged
-        // remainder contributes no transfer (BAS-092).
-        // service layer logs the error; propagate typed
-        let groups = self.fund_payment_service.read_all_groups().await?;
-        let mut confirmed_matches: Vec<ConfirmedMatch> = Vec::new();
-        // Every date is read before the first group is created: a bad one creates none.
-        let settled_lines = (reconciliation.lines.iter())
-            .filter(|l| l.status == BankStatementLineStatus::Matched)
-            .filter(|l| !l.assigned_group_ids.is_empty() || !l.assigned_procedure_ids.is_empty())
-            .map(|l| {
-                let date = NaiveDate::parse_from_str(&l.credit_line.date, "%Y-%m-%d");
-                date.map(|date| (l, date))
-            })
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|_| BankStatementReconciliationTask::InvalidConfirmedMatchDate)?;
-        for (line, date) in settled_lines {
-            for group_id in &line.assigned_group_ids {
-                let amount = groups
-                    .iter()
-                    .find(|g| &g.id == group_id)
-                    .map(|g| g.total_amount)
-                    .ok_or_else(|| crate::context::fund::FundError::PaymentGroupNotFound {
-                        fund_payment_group_id: group_id.clone(),
-                    })?;
-                confirmed_matches.push(ConfirmedMatch {
-                    group_id: group_id.clone(),
-                    date,
-                    amount,
-                });
-            }
-
-            // BAS-115 — a line resolved via procedures births its missing
-            // FundPaymentGroup here (fund = line fund, payment date = bank
-            // line date, total = Σ billed = covered_amount, one group line per
-            // procedure), then settles it through the standard BAS-070–073
-            // path below — write order: group first, then transfer + link,
-            // then lock, procedures last. Created silent: the single
-            // FundPaymentGroupUpdated per settled group comes from the
-            // notify_group_updated call that follows the settle step.
-            if !line.assigned_procedure_ids.is_empty() {
-                // Engine invariant: an assignment requires a linked fund.
-                let fund_id = line.fund_id.clone().ok_or_else(|| {
-                    tracing::error!(target: BACKEND, line_id = %line.line_id, "validate_reconciliation: procedure-resolved line without a linked fund");
-                    BankStatementReconciliationTask::ProcedureNotEligible
-                })?;
-                let born = self
-                    .fund_payment_service
-                    .create_group(
-                        fund_id,
-                        date,
-                        line.covered_amount,
-                        line.assigned_procedure_ids.clone(),
-                        true,
-                    )
-                    .await?;
-                confirmed_matches.push(ConfirmedMatch {
-                    group_id: born.id,
-                    date,
-                    amount: born.total_amount,
-                });
-            }
-        }
-
-        self.create_transfers(bank_account_id, confirmed_matches)
+        let to_settle = validation::groups_to_settle(&reconciliation.lines, &groups)?;
+        let procedures = self
+            .procedure_service
+            .read_procedures_by_ids(to_settle.procedure_ids())
             .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, error = %e, "validate_reconciliation: read_procedures_by_ids failed");
+                BankStatementReconciliationTask::DatabaseError
+            })?;
+        let settlements = validation::settlements(&account, to_settle.dated, procedures)?;
+        let entry_count = settlements.len();
+
+        self.record(StatementValidation {
+            bank_account_id: bank_account_id.to_string(),
+            labels: validation::label_assignments(corrections),
+            born_groups: to_settle.born,
+            settlements,
+        })
+        .await?;
+
+        tracing::info!(target: BACKEND, entry_count, "Bank statement validated");
+        Ok(u32::try_from(entry_count).unwrap_or(u32::MAX))
     }
 
     /// BAS-041 — every saved label mapping, all accounts.

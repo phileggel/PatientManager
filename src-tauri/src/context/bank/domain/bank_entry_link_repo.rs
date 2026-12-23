@@ -3,13 +3,6 @@
 #[cfg_attr(test, mockall::automock)]
 #[async_trait::async_trait]
 pub trait BankEntryLinkRepository: Send + Sync {
-    /// Link a bank transfer to one or more fund payment groups
-    async fn link_fund_groups(
-        &self,
-        bank_transfer_id: &str,
-        group_ids: &[String],
-    ) -> anyhow::Result<()>;
-
     /// Get fund payment group IDs linked to a bank transfer
     async fn get_fund_group_ids(&self, bank_transfer_id: &str) -> anyhow::Result<Vec<String>>;
 

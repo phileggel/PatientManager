@@ -112,7 +112,6 @@ fn bank_entry_repo_persist_ok() -> MockBankEntryRepository {
         )))
     });
     mock.expect_read_all_transfers().returning(|| Ok(vec![]));
-    mock.expect_persist_transfer().returning(Ok);
     mock
 }
 

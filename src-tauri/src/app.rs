@@ -238,18 +238,16 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     let label_mapping_repo = Arc::new(SqliteBankFundLabelMappingRepository::new(
         db.get_pool().clone(),
     ));
-    // One transaction for a group's procedures and its status (ADR-003)
-    let group_settlement = Arc::new(SqlxTransactionManager::new(db.get_pool().clone()));
+    // One transaction for all a statement's validation writes (ADR-003, BAS-074)
+    let validation_writes = Arc::new(SqlxTransactionManager::new(db.get_pool().clone()));
     let bank_statement_orchestrator = Arc::new(BankStatementOrchestrator::new(
         bank_account_service.clone(),
         fund_service.clone(),
         fund_payment_service.clone(),
         bank_transfer_service.clone(),
-        transfer_link_repo.clone(),
         context_procedure_service.clone(),
         label_mapping_repo,
-        event_bus.clone(),
-        group_settlement,
+        validation_writes,
     ));
     tracing::info!(target: BACKEND, "Bank statement orchestrator created");
 

@@ -15,6 +15,22 @@ async fn make_pool() -> sqlx::SqlitePool {
     pool
 }
 
+impl SqliteFundPaymentRepository {
+    /// Seeds a group and its lines, as a unit of work writes them.
+    async fn create_group(
+        &self,
+        fund_id: String,
+        payment_date: chrono::NaiveDate,
+        total_amount: i64,
+        procedure_ids: Vec<String>,
+    ) -> anyhow::Result<FundPaymentGroup> {
+        let group = FundPaymentGroup::new(fund_id, payment_date, total_amount, procedure_ids)?;
+        let mut conn = self.pool.acquire().await?;
+        Self::insert_group_in(&mut conn, &group).await?;
+        Ok(group)
+    }
+}
+
 async fn setup_fund_repo() -> SqliteFundRepository {
     SqliteFundRepository {
         pool: make_pool().await,
