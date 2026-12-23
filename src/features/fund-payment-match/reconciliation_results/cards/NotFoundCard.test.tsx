@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AutoCorrection, NormalizedPdfLine } from "@/bindings";
 import { NO_SOURCES } from "../../shared/__fixtures__/refundSources";
-import { buildNotFoundKey } from "../../shared/utils";
+import { buildNotFoundKey } from "../../shared/correctionPresenter";
 import { NotFoundCard } from "./NotFoundCard";
 
 vi.mock("../../gateway", () => ({ checkSplitIntoProcedures: vi.fn() }));

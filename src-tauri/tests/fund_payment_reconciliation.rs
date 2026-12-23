@@ -798,6 +798,10 @@ async fn test_fpa_070_a_group_taken_back_by_the_fund_is_left_out_and_named() {
         lines_total: total_amount,
         lines,
     };
+    let taken_back_date = chrono::NaiveDate::from_ymd_opt(2026, 7, 3).unwrap();
+    let mut taken_back = refund_statement_line(1, "CPAM n° 951", -23_000);
+    taken_back.procedure_start_date = taken_back_date;
+    taken_back.procedure_end_date = taken_back_date;
 
     let response = reconcile_and_create_candidates_fn(
         PdfParseResult {
@@ -810,10 +814,7 @@ async fn test_fpa_070_a_group_taken_back_by_the_fund_is_left_out_and_named() {
                 group(
                     "CPAM n° 951",
                     -26_500,
-                    vec![
-                        refund_statement_line(1, "CPAM n° 951", -23_000),
-                        refund_statement_line(2, "CPAM n° 951", -3_500),
-                    ],
+                    vec![taken_back, refund_statement_line(2, "CPAM n° 951", -3_500)],
                 ),
             ],
             unparsed_line_count: 0,
@@ -831,6 +832,9 @@ async fn test_fpa_070_a_group_taken_back_by_the_fund_is_left_out_and_named() {
     assert_eq!(response.candidates[0].fund_label, "CPAM n° 941");
     // Only the line of the kept group is matched: nothing of the refund group asks for a correction.
     assert_eq!(response.reconciliation.matches.len(), 1);
+    // The dates of the report still count its lines.
+    let range = response.pdf_date_range.expect("the statement has lines");
+    assert_eq!((range.start, range.end), (taken_back_date, payment_date));
 }
 
 #[tokio::test]

@@ -8,7 +8,6 @@ import type {
   ReconciliationResult,
 } from "@/bindings";
 import { NO_SOURCES, takenBackIssue } from "../shared/__fixtures__/refundSources";
-import { countTotalAnomalies } from "../shared/utils";
 import { ReconciliationResultsView } from "./ReconciliationResults";
 
 // Mock logger
@@ -424,86 +423,6 @@ describe("FPA-460 — un-handle a resolved anomaly", () => {
     render(<ReconciliationResultsView result={result} {...defaultProps} />);
 
     expect(screen.queryByText("Modify")).toBeNull();
-  });
-});
-
-describe("countTotalAnomalies", () => {
-  it("counts anomalies from all issue types", () => {
-    const pdfLine: NormalizedPdfLine = {
-      line_index: 0,
-      payment_date: "2025-02-10",
-      invoice_number: "123",
-      fund_name: "CPAM n° 931",
-      patient_name: "Test",
-      ssn: "1234567890123",
-      nature: "SF",
-      procedure_start_date: "2025-02-05",
-      procedure_end_date: "2025-02-05",
-      is_period: false,
-      amount: 100.0,
-    };
-
-    const dbMatchWithAnomalies: DbMatch = {
-      procedure_id: "proc-1",
-      procedure_date: "2025-02-05",
-      fund_id: "fund-1",
-      amount: 100.0,
-      anomalies: ["AmountMismatch", "DateMismatch"],
-    };
-
-    const result: ReconciliationResult = {
-      matches: [
-        {
-          type: "SingleMatchIssue",
-          data: { pdf_line: pdfLine, db_match: dbMatchWithAnomalies },
-        } as ReconciliationMatch,
-        {
-          type: "NotFoundIssue",
-          data: { pdf_line: pdfLine, nearby_candidates: [], refund_sources: NO_SOURCES },
-        } as ReconciliationMatch,
-        {
-          type: "TooManyMatchIssue",
-          data: { pdf_line: pdfLine, candidate_ids: ["id1", "id2"] },
-        } as ReconciliationMatch,
-      ],
-    };
-
-    expect(countTotalAnomalies(result)).toBe(3);
-  });
-
-  it("returns 0 when only perfect matches", () => {
-    const pdfLine: NormalizedPdfLine = {
-      line_index: 0,
-      payment_date: "2025-02-10",
-      invoice_number: "123",
-      fund_name: "CPAM n° 931",
-      patient_name: "Test",
-      ssn: "1234567890123",
-      nature: "SF",
-      procedure_start_date: "2025-02-05",
-      procedure_end_date: "2025-02-05",
-      is_period: false,
-      amount: 100.0,
-    };
-
-    const dbMatch: DbMatch = {
-      procedure_id: "proc-1",
-      procedure_date: "2025-02-05",
-      fund_id: "fund-1",
-      amount: 100.0,
-      anomalies: [],
-    };
-
-    const result: ReconciliationResult = {
-      matches: [
-        {
-          type: "PerfectSingleMatch",
-          data: { pdf_line: pdfLine, db_match: dbMatch },
-        } as ReconciliationMatch,
-      ],
-    };
-
-    expect(countTotalAnomalies(result)).toBe(0);
   });
 });
 

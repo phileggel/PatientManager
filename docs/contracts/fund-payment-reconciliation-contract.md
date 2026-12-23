@@ -2,7 +2,7 @@
 
 > Domain: fund-payment-reconciliation
 > Backend module: use_cases/fund_payment_reconciliation
-> Last updated by: procedure-orchestration spec (PRO-342A, PRO-343, PRO-343B, #857), 2026-12-19
+> Last updated by: #430, 2026-12-23
 
 ## Commands
 
@@ -31,7 +31,7 @@ Parses raw PDF text into structured procedure groups. Groups are keyed on (fund,
 Runs the 8-pass matching algorithm and groups results into `FundPaymentGroupCandidate`s for user review. Combines reconciliation and candidate creation in a single call. A negative-amount line is a `PerfectSingleMatch` with the waiting procedure it takes (FPA-041), else a `NotFoundIssue` (R29), with the procedures it may take back in `refund_sources` in place of `nearby_candidates` (FPA-160, REF-251, REF-252). A group already imported — a recorded fund-payment group has its fund, `payment_date` and `total_amount` — is set aside before the matching and named in `already_imported_groups` (FPA-051); `already_imported` is `true` when nothing else is left to reconcile (FPA-050).
 
 - **Args:** `parse_result: PdfParseResult`
-- **Returns:** `ReconcileAndCandidatesResponse` — includes `already_imported: bool`, `already_imported_groups` and `left_out_groups`, the PDF groups left out because their stated total is not positive (FPA-070): none of their lines is matched. A PDF whose every group is left out is answered, not rejected (FPA-072): `candidates` and `matches` are empty and `already_imported` is `false`
+- **Returns:** `ReconcileAndCandidatesResponse` — includes `issue_count`, `blocking_issue_count`, `pdf_date_range` (what `get_unreconciled_procedures_in_range` is asked after the validation), `already_imported: bool`, `already_imported_groups` and `left_out_groups`, the PDF groups left out because their stated total is not positive (FPA-070): none of their lines is matched. A PDF whose every group is left out is answered, not rejected (FPA-072): `candidates` and `matches` are empty and `already_imported` is `false`
 - **Errors:** `PdfHasNoLine` (the PDF's text yields no PDF line, FPA-065), `DatabaseError`
 
 ---
@@ -207,9 +207,19 @@ struct FundPaymentGroupCandidate {
 struct ReconcileAndCandidatesResponse {
     candidates: Vec<FundPaymentGroupCandidate>,
     reconciliation: ReconciliationResult,
+    issue_count: u32,              // matches that wait for the user (every *Issue)
+    blocking_issue_count: u32,     // FPA-410 — of which TooManyMatchIssue, which no correction resolves
+    pdf_date_range: Option<PdfDateRange>, // FPA-500 — null when no group has a line
     already_imported: bool,        // FPA-050 — nothing else is left to reconcile
     already_imported_groups: Vec<AlreadyImportedPdfGroup>, // FPA-051 — in PDF order
     left_out_groups: Vec<LeftOutPdfGroup>, // FPA-070 — left out of the import, in PDF order
+}
+
+// FPA-053, FPA-070 — first and last procedure dates of the PDF, both included, the lines
+// of a group already imported or left out counted
+struct PdfDateRange {
+    start: String, // ISO date YYYY-MM-DD
+    end: String,
 }
 
 // FPA-051 — a PDF group already imported: a recorded group has its fund, date and total
@@ -348,3 +358,4 @@ struct FundPaymentGroupEditData {
 - 2026-12-18 — #925: records what #908 changed in the errors of `create_fund_payment_with_auto_corrections`: `ProcedureAlreadyLinked` and `FundResolutionFailed` removed, `NoValidCandidatesAfterCorrections` listed (it was already returned); no signature change.
 - 2026-12-19 — #548: `get_fund_payment_group_edit_data` takes no `fund_id`: it offers the group's own fund's procedures (FPM-110); its errors listed as sent: `PaymentGroupNotFound`, `DatabaseError` (it never sent `GroupNotFound` or `GroupLocked`).
 - 2026-12-19 — #857: `create_fund_payment_with_auto_corrections` cites PRO-342A, PRO-343 and PRO-343B, the write-off it clears or keeps; no signature change.
+- 2026-12-23 — #430: `reconcile_and_create_candidates` answers `issue_count`, `blocking_issue_count` and `pdf_date_range`, which the screen worked out.

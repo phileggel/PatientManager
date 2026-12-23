@@ -1,6 +1,6 @@
 /**
  * Shared rendering primitives used across all reconciliation issue cards.
- * PdfSummary, IssueChip, ResolvedBadge, CardDivider.
+ * PdfLineDate, PdfSummary, IssueChip, ResolvedBadge, CardDivider.
  */
 
 import type { ReactNode } from "react";
@@ -8,13 +8,25 @@ import { useTranslation } from "react-i18next";
 import type { NormalizedPdfLine } from "@/bindings";
 import { Tag } from "@/ui/components/tag/Tag";
 import { useFormatters } from "@/ui/format/formatters";
-import { formatProcedureDateFromLine } from "../../shared/utils";
+
+// ─── Procedure date of a PDF line ─────────────────────────────────────────────
+
+/** One date, or both ends of a period. */
+export function PdfLineDate({ line }: { line: NormalizedPdfLine }) {
+  const { t } = useTranslation("fund-payment-match");
+  const { formatDate } = useFormatters();
+  if (!line.is_period) return formatDate(line.procedure_start_date);
+  return t("format.date_period", {
+    start: formatDate(line.procedure_start_date),
+    end: formatDate(line.procedure_end_date),
+  });
+}
 
 // ─── PDF summary row ──────────────────────────────────────────────────────────
 
 export function PdfSummary({ line }: { line: NormalizedPdfLine }) {
   const { t } = useTranslation("fund-payment-match");
-  const { formatCurrency, locale } = useFormatters();
+  const { formatCurrency } = useFormatters();
   return (
     <div className="rounded-lg bg-m3-surface-container-low px-4 py-3 space-y-1">
       <p className="text-[11px] font-semibold text-m3-primary uppercase tracking-wide">
@@ -31,7 +43,9 @@ export function PdfSummary({ line }: { line: NormalizedPdfLine }) {
         </span>
         <span>
           <span className="text-m3-on-surface-variant text-xs">{t("results.pdf.date")} </span>
-          <span className="font-medium">{formatProcedureDateFromLine(line, t, locale)}</span>
+          <span className="font-medium">
+            <PdfLineDate line={line} />
+          </span>
         </span>
         <span>
           <span className="text-m3-on-surface-variant text-xs">{t("results.pdf.amount")} </span>

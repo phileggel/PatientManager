@@ -75,15 +75,10 @@ export async function reconcileAndCreateCandidates(
     return { success: false, error: result.error };
   }
 
-  const issueCount = result.data.reconciliation.matches.filter((m) =>
-    ["SingleMatchIssue", "GroupMatchIssue", "TooManyMatchIssue", "NotFoundIssue"].includes(
-      m.type as string,
-    ),
-  ).length;
   logger.info(TAG, "Created fund payment candidates", {
     candidates: result.data.candidates.length,
     matches: result.data.reconciliation.matches.length,
-    issues: issueCount,
+    issues: result.data.issue_count,
   });
   return { success: true, data: result.data };
 }

@@ -309,6 +309,25 @@ async fn fpa_s9_a_statement_imported_in_part_creates_only_the_new_payment() -> a
     Ok(())
 }
 
+/// FPA-053 — The dates of the report count the lines of the payment already imported, and
+/// the number of issues counts only what is left to resolve.
+#[tokio::test]
+async fn fpa_053_a_payment_already_imported_counts_in_the_dates_not_in_the_issues(
+) -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    import(&ctx, vec![first_payment()]).await?;
+    let mut new = second_payment();
+    new.lines[0].procedure_start_date = day(11, 15);
+    new.lines[0].procedure_end_date = day(11, 15);
+
+    let read = read(&ctx, vec![first_payment(), new]).await?;
+
+    let range = read.pdf_date_range.expect("the statement has lines");
+    assert_eq!((range.start, range.end), (day(9, 14), day(11, 15)));
+    assert_eq!((read.issue_count, read.blocking_issue_count), (1, 0));
+    Ok(())
+}
+
 /// FPA-050 — With nothing new in it, the statement is refused entirely.
 #[tokio::test]
 async fn fpa_050_a_statement_whose_every_payment_is_imported_has_nothing_to_match(

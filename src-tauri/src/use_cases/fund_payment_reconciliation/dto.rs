@@ -148,6 +148,39 @@ impl ReconciliationResult {
     pub fn issue_count(&self) -> usize {
         self.matches.iter().filter(|m| m.is_issue()).count()
     }
+
+    /// How many issues no correction resolves (FPA-410): they block the validation.
+    pub(crate) fn blocking_issue_count(&self) -> usize {
+        self.matches
+            .iter()
+            .filter(|m| matches!(m, ReconciliationMatch::TooManyMatchIssue { .. }))
+            .count()
+    }
+}
+
+/// The first and last procedure dates of a PDF, both included.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct PdfDateRange {
+    #[specta(type = String)]
+    pub start: NaiveDate,
+    #[specta(type = String)]
+    pub end: NaiveDate,
+}
+
+impl PdfDateRange {
+    /// The dates every line of the PDF covers, those of a group left out or already
+    /// imported included (FPA-053, FPA-070); `None` when no group has a line.
+    pub(crate) fn of(parse_result: &PdfParseResult) -> Option<Self> {
+        let dates = parse_result
+            .groups
+            .iter()
+            .flat_map(|group| &group.lines)
+            .flat_map(|line| [line.procedure_start_date, line.procedure_end_date]);
+        Some(Self {
+            start: dates.clone().min()?,
+            end: dates.max()?,
+        })
+    }
 }
 
 // ============ Fund Payment Reconciliation DTOs ============
@@ -189,6 +222,12 @@ pub struct ReconcileAndCandidatesResponse {
     pub candidates: Vec<FundPaymentCandidateFromPdf>,
     /// Raw reconciliation details for reference
     pub reconciliation: ReconciliationResult,
+    /// How many issues wait for the user, the blocking ones included.
+    pub issue_count: u32,
+    /// How many of them no correction resolves (FPA-410).
+    pub blocking_issue_count: u32,
+    /// The dates of the unreconciled-procedures report (FPA-500).
+    pub pdf_date_range: Option<PdfDateRange>,
     /// `true` when every group left to reconcile is already imported (FPA-050): the
     /// frontend shows an "already imported" empty state, with nothing to validate.
     pub already_imported: bool,
@@ -268,3 +307,7 @@ pub struct CreateFundPaymentWithAutoCorrectionsRequest {
     /// Auto-corrections to apply
     pub auto_corrections: Vec<AutoCorrection>,
 }
+
+#[cfg(test)]
+#[path = "dto_tests.rs"]
+mod tests;

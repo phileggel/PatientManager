@@ -2587,6 +2587,10 @@ procedure_count: number; latest_procedure_date: string | null }
  */
 export type PaymentMethod = "NONE" | "CASH" | "CHECK" | "BANK_CARD" | "BANK_TRANSFER"
 /**
+ * The first and last procedure dates of a PDF, both included.
+ */
+export type PdfDateRange = { start: string; end: string }
+/**
  * Complete parse result for a PDF statement
  */
 export type PdfParseResult = { 
@@ -2988,6 +2992,18 @@ candidates: FundPaymentGroupCandidate[];
  * Raw reconciliation details for reference
  */
 reconciliation: ReconciliationResult; 
+/**
+ * How many issues wait for the user, the blocking ones included.
+ */
+issue_count: number; 
+/**
+ * How many of them no correction resolves (FPA-410).
+ */
+blocking_issue_count: number; 
+/**
+ * The dates of the unreconciled-procedures report (FPA-500).
+ */
+pdf_date_range: PdfDateRange | null; 
 /**
  * `true` when every group left to reconcile is already imported (FPA-050): the
  * frontend shows an "already imported" empty state, with nothing to validate.

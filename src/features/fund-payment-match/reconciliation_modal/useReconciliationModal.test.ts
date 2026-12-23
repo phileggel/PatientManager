@@ -18,7 +18,7 @@ const mockExtract = vi.mocked(gateway.extractPdfText);
 const mockParse = vi.mocked(gateway.parsePdfText);
 const mockReconcile = vi.mocked(gateway.reconcileAndCreateCandidates);
 
-// A PDF with 1 group and 1 line — computePdfDateRange returns a valid range
+// A PDF with 1 group and 1 line
 const PDF_WITH_LINE = {
   groups: [
     {
@@ -49,7 +49,7 @@ const PDF_WITH_LINE = {
   unparsed_lines: [],
 };
 
-// A PDF with no groups — computePdfDateRange returns null → handleValidate calls onClose
+// A PDF with no groups: it covers no date
 const PDF_NO_LINES = { groups: [], unparsed_line_count: 0, unparsed_lines: [] };
 
 // reconciliationData with a FundMismatch anomaly — totalAnomalies=1, canValidate=false initially
@@ -66,6 +66,9 @@ const RECONCILE_WITH_ANOMALY = {
   ],
   already_imported_groups: [],
   left_out_groups: [],
+  issue_count: 1,
+  blocking_issue_count: 0,
+  pdf_date_range: { start: "2026-02-28", end: "2026-02-28" },
   reconciliation: {
     matches: [
       {
@@ -111,6 +114,9 @@ const RECONCILE_NO_ANOMALIES = {
   ],
   already_imported_groups: [],
   left_out_groups: [],
+  issue_count: 0,
+  blocking_issue_count: 0,
+  pdf_date_range: { start: "2026-02-28", end: "2026-02-28" },
   reconciliation: { matches: [] },
 };
 
@@ -179,8 +185,8 @@ describe("useReconciliationModal — direct state setters", () => {
   });
 });
 
-describe("useReconciliationModal — handleValidate null dateRange calls onClose", () => {
-  it("calls onClose when parsedData has no groups (computePdfDateRange returns null)", async () => {
+describe("useReconciliationModal — validating a PDF that covers no date closes the window", () => {
+  it("calls onClose when the backend answers no date range", async () => {
     const onClose = vi.fn();
     vi.mocked(gateway.extractPdfText).mockResolvedValue({ success: true, data: "text" });
     // biome-ignore lint/suspicious/noExplicitAny: test fixture
@@ -188,7 +194,7 @@ describe("useReconciliationModal — handleValidate null dateRange calls onClose
     // biome-ignore lint/suspicious/noExplicitAny: test fixture cast
     vi.mocked(gateway.reconcileAndCreateCandidates).mockResolvedValue({
       success: true,
-      data: RECONCILE_NO_ANOMALIES,
+      data: { ...RECONCILE_NO_ANOMALIES, pdf_date_range: null },
     } as any);
     vi.mocked(gateway.createFundPaymentWithAutoCorrections).mockResolvedValue({
       success: true,
@@ -211,7 +217,7 @@ describe("useReconciliationModal — handleValidate null dateRange calls onClose
 });
 
 describe("useReconciliationModal — a statement imported in part", () => {
-  it("counts the lines of the payment already imported in the report and its warnings (FPA-053)", async () => {
+  it("asks the report for the dates the backend answers, and warns of the payment already imported (FPA-053)", async () => {
     const imported = PDF_WITH_LINE.groups.map((group) => ({
       ...group,
       payment_date: "2026-01-20",
@@ -234,6 +240,7 @@ describe("useReconciliationModal — a statement imported in part", () => {
       data: {
         ...RECONCILE_NO_ANOMALIES,
         already_imported: false,
+        pdf_date_range: { start: "2026-01-12", end: "2026-02-28" },
         already_imported_groups: [
           { fund_label: "CPAM", payment_date: "2026-01-20", total_amount: 50000 },
         ],
@@ -303,6 +310,9 @@ describe("useReconciliationModal — handleAutoCorrectAll with two shared-candid
     candidates: [],
     already_imported_groups: [],
     left_out_groups: [],
+    issue_count: 2,
+    blocking_issue_count: 0,
+    pdf_date_range: { start: "2026-02-28", end: "2026-02-28" },
     reconciliation: { matches: [makeNotFound(0, 23000), makeNotFound(1, 3500)] },
   };
 
@@ -347,7 +357,12 @@ describe("useReconciliationModal — the automatic correction of negative lines 
     mockParse.mockResolvedValue(PDF_WITH_LINE);
     mockReconcile.mockResolvedValue({
       success: true,
-      data: { ...RECONCILE_NO_ANOMALIES, already_imported: false, reconciliation: { matches } },
+      data: {
+        ...RECONCILE_NO_ANOMALIES,
+        already_imported: false,
+        issue_count: matches.length,
+        reconciliation: { matches },
+      },
     });
     const { result } = renderHook(() => useReconciliationModal("/test.pdf", vi.fn()));
     await waitFor(() => expect(result.current.isLoading).toBe(false));

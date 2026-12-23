@@ -27,9 +27,6 @@ import {
   parsePdfText,
   reconcileAndCreateCandidates,
 } from "../gateway";
-import type { ReconciliationErrorState } from "../shared/errorPresenter";
-import { toReadingWarnings } from "../shared/readingWarningsPresenter";
-import { hasRefundSource } from "../shared/refundSourcePresenter";
 import {
   buildCorrectionKey,
   buildDisputeKey,
@@ -37,9 +34,10 @@ import {
   buildNotFoundCorrection,
   buildNotFoundKey,
   buildRefundLinkKey,
-  computePdfDateRange,
-  countTotalAnomalies,
-} from "../shared/utils";
+} from "../shared/correctionPresenter";
+import type { ReconciliationErrorState } from "../shared/errorPresenter";
+import { toReadingWarnings } from "../shared/readingWarningsPresenter";
+import { hasRefundSource } from "../shared/refundSourcePresenter";
 
 export function useReconciliationModal(filePath: string, onClose: () => void) {
   const { t } = useTranslation("fund-payment-match");
@@ -98,19 +96,8 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
     loadAndReconcilePdf();
   }, [filePath]);
 
-  const totalAnomalies = useMemo(
-    () => (reconciliationData ? countTotalAnomalies(reconciliationData.reconciliation) : 0),
-    [reconciliationData],
-  );
-
-  const blockingCount = useMemo(
-    () =>
-      reconciliationData
-        ? reconciliationData.reconciliation.matches.filter((m) => m.type === "TooManyMatchIssue")
-            .length
-        : 0,
-    [reconciliationData],
-  );
+  const totalAnomalies = reconciliationData?.issue_count ?? 0;
+  const blockingCount = reconciliationData?.blocking_issue_count ?? 0;
 
   // FPA-070 — a statement whose every group was left out has nothing to validate.
   const canValidate =
@@ -221,7 +208,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
   }, [reconciliationData, acceptedKeys, autoCorrections]);
 
   const handleValidate = useCallback(async () => {
-    if (!reconciliationData || !parsedData) return;
+    if (!reconciliationData) return;
     try {
       setIsValidating(true);
       const createResult = await createFundPaymentWithAutoCorrections({
@@ -233,7 +220,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
         return;
       }
       toastService.show("success", t("modal.footer.validate_success"));
-      const dateRange = computePdfDateRange(parsedData);
+      const dateRange = reconciliationData.pdf_date_range;
       if (dateRange) {
         setReportDateRange(dateRange);
         const proceduresResult = await getUnreconciledProceduresInRange(
@@ -254,7 +241,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
     } finally {
       setIsValidating(false);
     }
-  }, [reconciliationData, parsedData, autoCorrections, onClose, t]);
+  }, [reconciliationData, autoCorrections, onClose, t]);
 
   // FPA-020, FPA-030 — what of the statement could not be read (#662).
   const readingWarnings = useMemo(() => toReadingWarnings(parsedData), [parsedData]);

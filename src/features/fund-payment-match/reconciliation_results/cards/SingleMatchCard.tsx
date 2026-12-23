@@ -19,9 +19,8 @@ import {
   buildCorrectionKey,
   buildDisputeCorrection,
   buildDisputeKey,
-  formatProcedureDateFromLine,
-} from "../../shared/utils";
-import { IssueChip, PdfSummary, ResolvedBadge } from "./CardParts";
+} from "../../shared/correctionPresenter";
+import { IssueChip, PdfLineDate, PdfSummary, ResolvedBadge } from "./CardParts";
 
 interface SingleMatchCardProps {
   pdfLine: NormalizedPdfLine;
@@ -45,7 +44,7 @@ export function SingleMatchCard({
   onAcceptCorrection,
 }: SingleMatchCardProps) {
   const { t } = useTranslation("fund-payment-match");
-  const { formatCurrency, formatDate, locale } = useFormatters();
+  const { formatCurrency, formatDate } = useFormatters();
   const funds = useCacheStore((s) => s.funds);
 
   const formatFundLabel = (fundId: string | null): string => {
@@ -103,11 +102,13 @@ export function SingleMatchCard({
           const key = buildCorrectionKey(anomaly, dbMatch.procedure_id);
           const accepted = acceptedKeys.has(key);
           const pdfValue =
-            anomaly === "AmountMismatch"
-              ? formatCurrency(pdfLine.amount)
-              : anomaly === "FundMismatch"
-                ? pdfLine.fund_name
-                : formatProcedureDateFromLine(pdfLine, t, locale);
+            anomaly === "AmountMismatch" ? (
+              formatCurrency(pdfLine.amount)
+            ) : anomaly === "FundMismatch" ? (
+              pdfLine.fund_name
+            ) : (
+              <PdfLineDate line={pdfLine} />
+            );
           const dbValue =
             anomaly === "AmountMismatch"
               ? formatCurrency(dbMatch.amount || 0)

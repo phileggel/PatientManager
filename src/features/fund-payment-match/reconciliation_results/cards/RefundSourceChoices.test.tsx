@@ -7,7 +7,7 @@ import {
   buildNotFoundKey,
   buildRefundLinkCorrection,
   buildRefundLinkKey,
-} from "../../shared/utils";
+} from "../../shared/correctionPresenter";
 import { NotFoundCard } from "./NotFoundCard";
 
 vi.mock("../../gateway", () => ({ checkSplitIntoProcedures: vi.fn() }));
