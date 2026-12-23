@@ -89,6 +89,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             procedure::update_procedure_type,
             use_cases_procedure::delete_procedure_type,
             excel_import::parse_excel_file,
+            excel_import::read_excel_amounts_to_map,
             excel_import::execute_excel_import,
             excel_import::get_excel_amount_mappings,
             excel_import::save_excel_amount_mappings,

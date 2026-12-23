@@ -7,7 +7,6 @@ import { ErrorNotice, FormModal } from "@/ui/components";
 import { Button } from "@/ui/components/button";
 import { useFormatters } from "@/ui/format/formatters";
 import { executeExcelImport, parseExcelFile } from "../api/gateway";
-import { deriveProcedureMappings } from "../shared/mappings";
 import { formatExcelImportError, formatImportFailure } from "../shared/presenter";
 import { ImportErrorBanner } from "./components/ImportErrorBanner";
 import { ImportResultBanner } from "./components/ImportResultBanner";
@@ -15,6 +14,7 @@ import { ParsingReportModal } from "./components/ParsingReportModal";
 import { ProcedureTypeMappingStep } from "./components/ProcedureTypeMappingStep";
 import { ProgressIndicator } from "./components/ProgressIndicator";
 import { SheetSelectionStep } from "./components/SheetSelectionStep";
+import { useAmountsToMap } from "./useAmountsToMap";
 
 interface ImportExcelPageProps {
   filePath: string;
@@ -45,91 +45,100 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
   // Parsed data from Excel (held in state so the mapping step can use it)
   const [parsed, setParsed] = useState<ParseExcelResponse | null>(null);
 
-  // Sheets selected by the user for import (canonical names: "Jan", "Fév", ...)
-  const [selectedSheets, setSelectedSheets] = useState<string[]>([]);
+  const { selectedSheets, amountsToMap, readAmounts } = useAmountsToMap();
 
   // Final import result
   const [importResult, setImportResult] = useState<ImportExecutionResult | null>(null);
 
-  const handleFileSelect = useCallback(
-    async (fileData: { name: string; path: string }) => {
-      setError(null);
-      setImportError(null);
-      setCurrentStep("parsing");
-      setIsLoading(true);
-      setLoadingStatus(t("status.parsing"));
+  const handleFileSelect = useCallback(async () => {
+    setError(null);
+    setImportError(null);
+    setCurrentStep("parsing");
+    setIsLoading(true);
+    setLoadingStatus(t("status.parsing"));
 
-      try {
-        logger.info("[ImportExcelPage] Starting import workflow", {
-          fileName: fileData.name,
-          filePath: fileData.path,
-        });
+    try {
+      logger.info("[ImportExcelPage] Starting import workflow", { filePath });
 
-        const parseResult = await parseExcelFile(fileData.path);
-        if (!parseResult.success) {
-          // reviewer-frontend FP: storing only the translated string is the
-          // terminal render form for this single-banner workflow (see PR #59).
-          const { key, params } = formatExcelImportError(parseResult.error);
-          throw new Error(t(key, params));
-        }
+      const parseResult = await parseExcelFile(filePath);
+      if (!parseResult.success) {
+        // reviewer-frontend FP: storing only the translated string is the
+        // terminal render form for this single-banner workflow (see PR #59).
+        const { key, params } = formatExcelImportError(parseResult.error);
+        throw new Error(t(key, params));
+      }
 
-        setParsed(parseResult.data);
-        logger.info("[ImportExcelPage] Excel parsed successfully", {
-          patients: parseResult.data.patients.length,
-          funds: parseResult.data.funds.length,
-          procedures: parseResult.data.procedures.length,
-        });
+      setParsed(parseResult.data);
+      logger.info("[ImportExcelPage] Excel parsed successfully", {
+        patients: parseResult.data.patients.length,
+        funds: parseResult.data.funds.length,
+        procedures: parseResult.data.procedures.length,
+      });
 
-        // If no procedures, skip sheet selection and mapping steps
-        if (parseResult.data.procedures.length === 0) {
-          logger.info(
-            "[ImportExcelPage] No procedures to import, skipping sheet selection and mapping steps",
-          );
-          setIsLoading(false);
-          setLoadingStatus("");
-
-          setCurrentStep("importing");
-          setIsLoading(true);
-
-          const result = await executeExcelImport(parseResult.data, {}, []);
-          if (!result.success) {
-            const { key, params } = formatExcelImportError(result.error);
-            throw new Error(t(key, params));
-          }
-          setImportResult(result.data);
-          setCurrentStep("complete");
-          return;
-        }
-
-        // Show sheet selection UI
-        setCurrentStep("sheet_selection");
-        setIsLoading(false);
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : String(err);
-        setError(errorMessage);
-        logger.error("[ImportExcelPage] Import workflow failed", { error: errorMessage });
-        setCurrentStep("parsing");
-      } finally {
+      // If no procedures, skip sheet selection and mapping steps
+      if (parseResult.data.procedures.length === 0) {
+        logger.info(
+          "[ImportExcelPage] No procedures to import, skipping sheet selection and mapping steps",
+        );
         setIsLoading(false);
         setLoadingStatus("");
+
+        setCurrentStep("importing");
+        setIsLoading(true);
+
+        const result = await executeExcelImport(parseResult.data, {}, []);
+        if (!result.success) {
+          const { key, params } = formatExcelImportError(result.error);
+          throw new Error(t(key, params));
+        }
+        setImportResult(result.data);
+        setCurrentStep("complete");
+        return;
       }
-    },
-    [t],
-  );
+
+      // Show sheet selection UI
+      setCurrentStep("sheet_selection");
+      setIsLoading(false);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : String(err);
+      setError(errorMessage);
+      logger.error("[ImportExcelPage] Import workflow failed", { error: errorMessage });
+      setCurrentStep("parsing");
+    } finally {
+      setIsLoading(false);
+      setLoadingStatus("");
+    }
+  }, [filePath, t]);
 
   const hasParsedRef = useRef(false);
   useEffect(() => {
     if (hasParsedRef.current) return;
     hasParsedRef.current = true;
-    const name = filePath.split(/[\\/]/).pop() ?? filePath;
-    logger.info("[ImportExcelPage] Starting parse", { filePath });
-    void handleFileSelect({ name, path: filePath });
-  }, [filePath, handleFileSelect]);
+    void handleFileSelect();
+  }, [handleFileSelect]);
 
-  const handleSheetSelectionConfirm = useCallback((sheets: string[]) => {
-    setSelectedSheets(sheets);
-    setCurrentStep("mapping_procedure_types");
-  }, []);
+  const handleSheetSelectionConfirm = useCallback(
+    async (sheets: string[]) => {
+      if (!parsed) return;
+      setError(null);
+      setIsLoading(true);
+      try {
+        const result = await readAmounts(parsed, sheets);
+        if (!result.success) {
+          const { key, params } = formatExcelImportError(result.error);
+          throw new Error(t(key, params));
+        }
+        setCurrentStep("mapping_procedure_types");
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : String(err);
+        setError(errorMessage);
+        logger.error("[ImportExcelPage] Reading the amounts failed", { error: errorMessage });
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [parsed, readAmounts, t],
+  );
 
   const handleMappingComplete = useCallback(
     async (mapping: Record<string, string>) => {
@@ -152,7 +161,7 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
           // EXI-151 — a gone type is named, with the amounts mapped to it.
           const message = formatImportFailure(result.error, {
             mapping,
-            rows: deriveProcedureMappings(parsed.procedures, selectedSheets),
+            rows: amountsToMap,
             types: procedureTypes,
             formatAmount: formatCurrency,
           });
@@ -174,13 +183,8 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
         setLoadingStatus("");
       }
     },
-    [parsed, t, selectedSheets, procedureTypes, formatCurrency],
+    [parsed, t, selectedSheets, amountsToMap, procedureTypes, formatCurrency],
   );
-
-  const handleRetry = useCallback(() => {
-    const name = filePath.split(/[\\/]/).pop() ?? filePath;
-    void handleFileSelect({ name, path: filePath });
-  }, [filePath, handleFileSelect]);
 
   const handleMappingModalClose = useCallback(() => {
     if (!isLoading) {
@@ -203,20 +207,20 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
         {error && (
           <ImportErrorBanner
             message={error}
-            onRetry={handleRetry}
-            onDismiss={() => {
-              setError(null);
-              setCurrentStep("parsing");
-            }}
+            onRetry={() =>
+              void (currentStep === "sheet_selection"
+                ? handleSheetSelectionConfirm(selectedSheets)
+                : handleFileSelect())
+            }
+            // The step stays: a failed parse is on "parsing" already.
+            onDismiss={() => setError(null)}
           />
         )}
 
-        {parsed && (
+        {importResult && (
           <ParsingReportModal
             isOpen={showParsingReport}
-            parsingIssues={parsed.parsing_issues}
-            executeSkippedRows={importResult?.skipped_procedures}
-            blockedMonths={importResult?.blocked_months}
+            report={importResult}
             onClose={() => setShowParsingReport(false)}
           />
         )}
@@ -224,7 +228,7 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
         {/* Sheet Selection Step */}
         {currentStep === "sheet_selection" && parsed !== null && (
           <SheetSelectionStep
-            parsedData={parsed}
+            sheets={parsed.sheets}
             onConfirm={handleSheetSelectionConfirm}
             isLoading={isLoading}
           />
@@ -256,7 +260,7 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
           )}
           {parsed && (
             <ProcedureTypeMappingStep
-              procedureMappings={deriveProcedureMappings(parsed.procedures, selectedSheets)}
+              procedureMappings={amountsToMap}
               procedureTypes={procedureTypes}
               onMappingComplete={handleMappingComplete}
               isLoading={isLoading}
@@ -268,17 +272,15 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
           <div className="space-y-4">
             <ImportResultBanner result={importResult} />
 
-            {parsed && (
-              <div className="flex gap-2">
-                <Button
-                  id="excel-import-view-report"
-                  variant="secondary"
-                  onClick={() => setShowParsingReport(true)}
-                >
-                  {t("result.view_report")}
-                </Button>
-              </div>
-            )}
+            <div className="flex gap-2">
+              <Button
+                id="excel-import-view-report"
+                variant="secondary"
+                onClick={() => setShowParsingReport(true)}
+              >
+                {t("result.view_report")}
+              </Button>
+            </div>
           </div>
         )}
 

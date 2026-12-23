@@ -5,6 +5,7 @@
 /// this is an application use case that spans multiple bounded contexts,
 /// not a domain-specific context.
 mod amount_mapping_repo;
+mod amounts_to_map;
 #[cfg(feature = "app")]
 mod api;
 mod blocked_months;
@@ -16,6 +17,7 @@ mod monthly_row;
 mod orchestrator;
 mod parser;
 mod procedure_batch;
+mod report;
 mod row_gates;
 mod sqlx_uow;
 mod uow;
@@ -25,6 +27,7 @@ pub use amount_mapping_repo::{
     ExcelAmountMapping, ExcelAmountMappingRepository, SaveExcelAmountMappingRequest,
     SqliteExcelAmountMappingRepository,
 };
+pub use amounts_to_map::amounts_to_map;
 #[cfg(feature = "app")]
 pub use api::*;
 pub use blocked_months::BlockedMonthReader;

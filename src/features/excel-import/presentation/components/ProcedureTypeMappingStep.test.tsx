@@ -7,7 +7,7 @@ import { ProcedureTypeMappingStep } from "./ProcedureTypeMappingStep";
 vi.mock("../../api/gateway");
 vi.mock("./CreateProcedureTypeModal", () => ({ CreateProcedureTypeModal: () => null }));
 
-const procedureMappings = [{ tmp_id: "tmp-1", amount: 50000 }];
+const procedureMappings = [{ procedure_type_tmp_id: "tmp-1", amount: 50000 }];
 const procedureTypes = [
   { id: "type-1", name: "Consultation", default_amount: 50000, category: null },
 ];

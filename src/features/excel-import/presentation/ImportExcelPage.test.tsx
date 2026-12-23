@@ -22,6 +22,7 @@ vi.mock("@/infra/cache/store", () => ({
 
 const mockParseExcelFile = vi.fn();
 const mockExecuteExcelImport = vi.fn();
+const mockReadAmountsToMap = vi.fn();
 
 const parsedDataWithProcedures = {
   patients: [
@@ -47,13 +48,14 @@ const parsedDataWithProcedures = {
       procedure_type_tmp_id: "temp_proc_type_1",
       amount: 100.5,
       procedure_date: "2025-02-25",
-      sheet_month: "2025-02",
+      sheet_month: "Fév",
       payment_method: null,
       confirmed_payment_date: null,
       paid_amount: null,
       awaited_amount: null,
     },
   ],
+  sheets: ["Fév"],
   total_records: 3,
   parsing_issues: {
     skipped_rows: [],
@@ -64,6 +66,7 @@ const parsedDataWithProcedures = {
 const parsedDataNoProcedures = {
   ...parsedDataWithProcedures,
   procedures: [],
+  sheets: [],
 };
 
 const importExecutionResult = {
@@ -77,6 +80,8 @@ const importExecutionResult = {
   months_imported: 1,
   refused_sheets: [],
   blocked_months: [],
+  missing_sheets: [],
+  skipped_rows: [],
 };
 
 const defaultProps = { filePath: "/tmp/data.xlsx", onClose: vi.fn() };
@@ -97,6 +102,11 @@ beforeEach(() => {
   const serviceModule = excelImportService as Record<string, unknown>;
   serviceModule.parseExcelFile = mockParseExcelFile;
   serviceModule.executeExcelImport = mockExecuteExcelImport;
+  mockReadAmountsToMap.mockResolvedValue({
+    success: true,
+    data: [{ procedure_type_tmp_id: "temp_proc_type_1", amount: 100.5 }],
+  });
+  serviceModule.readExcelAmountsToMap = mockReadAmountsToMap;
   // ProcedureTypeMappingStep calls these on mount — keep them resolved-empty
   // so its useEffect doesn't blow up when the test transitions into the
   // mapping step.
@@ -277,6 +287,50 @@ describe("ImportExcelPage", () => {
     expect(mockExecuteExcelImport).not.toHaveBeenCalled();
   });
 
+  it("asks to map the amounts of the selected sheets", async () => {
+    render(<ImportExcelPage {...defaultProps} />);
+    await userEvent.click(await screen.findByRole("button", { name: /continue/i }));
+
+    expect(await screen.findByText("Map Procedure Types")).toBeInTheDocument();
+    expect(mockReadAmountsToMap).toHaveBeenCalledWith(parsedDataWithProcedures, ["Fév"]);
+    expect(
+      document.getElementById("excel-import-mapping-type-temp_proc_type_1"),
+    ).toBeInTheDocument();
+  });
+
+  it("stays on the sheets and says so when their amounts cannot be read", async () => {
+    mockReadAmountsToMap.mockResolvedValue({ success: false, error: { code: "ImportFailed" } });
+    render(<ImportExcelPage {...defaultProps} />);
+    await userEvent.click(await screen.findByRole("button", { name: /continue/i }));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(document.getElementById("sheet-selection-sheet-Fév")).toBeInTheDocument();
+    expect(screen.queryByText("Map Procedure Types")).not.toBeInTheDocument();
+  });
+
+  it("retries the reading of the amounts on the same sheets, without a new parse", async () => {
+    mockParseExcelFile.mockResolvedValue({
+      success: true,
+      data: { ...parsedDataWithProcedures, sheets: ["Fév", "Mars"] },
+    });
+    mockReadAmountsToMap.mockResolvedValueOnce({
+      success: false,
+      error: { code: "ImportFailed" },
+    });
+    render(<ImportExcelPage {...defaultProps} />);
+    await waitFor(() =>
+      expect(document.getElementById("sheet-selection-sheet-Mars")).toBeInTheDocument(),
+    );
+    await userEvent.click(document.getElementById("sheet-selection-sheet-Mars") as HTMLElement);
+    await userEvent.click(screen.getByRole("button", { name: /continue/i }));
+
+    await userEvent.click(await screen.findByRole("button", { name: /retry/i }));
+
+    expect(await screen.findByText("Map Procedure Types")).toBeInTheDocument();
+    expect(mockReadAmountsToMap.mock.calls.map((call) => call[1])).toEqual([["Fév"], ["Fév"]]);
+    expect(mockParseExcelFile).toHaveBeenCalledOnce();
+  });
+
   // -------------------------------------------------------------------------
   // handleMappingComplete — EXI-270 (plan §9, [unit-test-needed])
   //
@@ -285,14 +339,6 @@ describe("ImportExcelPage", () => {
   // -------------------------------------------------------------------------
 
   it("handleMappingComplete calls executeExcelImport with selectedSheets as the third arg", async () => {
-    // The parsedData fixture has sheet_month: "2025-02" (old format).  For the
-    // rename test what matters is that the page feeds whatever sheets were selected
-    // through to the gateway call.  We verify the arg position and that the page
-    // no longer references selectedMonths.
-    //
-    // Implementation note: this test will fail until ImportExcelPage renames
-    // selectedMonths→selectedSheets and handleMonthSelectionConfirm→handleSheetSelectionConfirm.
-
     render(<ImportExcelPage {...defaultProps} />);
 
     // Wait for sheet-selection step

@@ -8,6 +8,7 @@ use crate::context::bank::BankEntryType;
 use crate::context::procedure::ProcedureStatus;
 use crate::use_cases::excel_import::excel_codec::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, SkippedRow,
+    CANONICAL_SHEET_MONTH,
 };
 
 /// Parsed Excel file with metadata (total record count)
@@ -17,6 +18,8 @@ pub struct ParseExcelResponse {
     pub patients: Vec<ExcelPatient>,
     pub funds: Vec<ExcelFund>,
     pub procedures: Vec<ExcelProcedure>,
+    /// The sheets with a row to import, in month order: what the user selects from (EXI-270).
+    pub sheets: Vec<String>,
     pub total_records: u32,
     pub parsing_issues: ParsingIssues,
 }
@@ -24,7 +27,14 @@ pub struct ParseExcelResponse {
 impl From<ParsedExcelData> for ParseExcelResponse {
     fn from(data: ParsedExcelData) -> Self {
         let total_records = (data.patients.len() + data.funds.len() + data.procedures.len()) as u32;
+        let sheets = CANONICAL_SHEET_MONTH
+            .iter()
+            .map(|(sheet, _)| *sheet)
+            .filter(|sheet| data.procedures.iter().any(|row| row.sheet_month == *sheet))
+            .map(str::to_string)
+            .collect();
         ParseExcelResponse {
+            sheets,
             patients: data.patients,
             funds: data.funds,
             procedures: data.procedures,
@@ -32,6 +42,14 @@ impl From<ParsedExcelData> for ParseExcelResponse {
             parsing_issues: data.parsing_issues,
         }
     }
+}
+
+/// One amount of the selected sheets, with the id the mapping names it by.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct AmountToMap {
+    pub procedure_type_tmp_id: String,
+    /// In thousandths of a euro.
+    pub amount: i64,
 }
 
 /// Why the month of a selected sheet was not imported (EXI-210).
@@ -122,7 +140,7 @@ pub struct ImportExecutionResult {
     pub procedures_created: u32,
     /// Counter of the rows the import skipped (EXI-210): a row of an
     /// unselected sheet is only counted; every other one is also itemised in
-    /// `skipped_procedures` below.
+    /// `skipped_rows` below.
     pub procedures_skipped: u32,
     pub procedures_deleted: u32,
     /// EXI-210 — the selected sheets whose month was imported.
@@ -132,7 +150,13 @@ pub struct ImportExecutionResult {
     pub refused_sheets: Vec<RefusedSheet>,
     /// EXI-220 — the blocked months among them, in month order.
     pub blocked_months: Vec<BlockedMonth>,
-    /// EXI-290 — every skipped row of a selected sheet (the EXI-220 `SkippedRow`
-    /// shape): source sheet name, 1-based row number and a typed reason.
-    pub skipped_procedures: Vec<SkippedRow>,
+    /// EXI-220 — the monthly sheets the workbook does not list, as the parse found.
+    pub missing_sheets: Vec<String>,
+    /// EXI-220 — the lines the parse skipped, and every row of a selected sheet the import
+    /// left out (EXI-290), by sheet in month order, then by row.
+    pub skipped_rows: Vec<SkippedRow>,
 }
+
+#[cfg(test)]
+#[path = "dto_tests.rs"]
+mod tests;

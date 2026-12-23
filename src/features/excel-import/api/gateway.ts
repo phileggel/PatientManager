@@ -17,6 +17,7 @@
  */
 
 import type {
+  AmountToMap,
   ExcelAmountMapping,
   ExcelImportError,
   ImportExecutionResult,
@@ -54,6 +55,19 @@ export async function parseExcelFile(
     return { success: true, data: result.data };
   }
   logger.error("Failed to parse Excel file", { code: result.error.code });
+  return { success: false, error: result.error };
+}
+
+/** The amounts of the selected sheets to map to a procedure type (EXI-110). */
+export async function readExcelAmountsToMap(
+  parsedData: ParseExcelResponse,
+  selectedSheets: string[],
+): Promise<ServiceResult<AmountToMap[], ExcelImportError>> {
+  const result = await commands.readExcelAmountsToMap(parsedData, selectedSheets);
+  if (result.status === "ok") {
+    return { success: true, data: result.data };
+  }
+  logger.error("Failed to read the amounts to map", { code: result.error.code });
   return { success: false, error: result.error };
 }
 
