@@ -188,7 +188,7 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     });
   });
 
-  it("turns a rejected label back to « À associer » until a fund is picked, sending nothing", async () => {
+  it("turns a rejected label back to one to link until a fund is picked, sending nothing", async () => {
     const user = userEvent.setup();
     const onApplyCorrection = vi.fn().mockResolvedValue(true);
     renderScreen({ lines: [KNOWN, REJECTED], initial: [KNOWN, REJECTED], onApplyCorrection });

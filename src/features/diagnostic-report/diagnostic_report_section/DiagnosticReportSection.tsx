@@ -10,7 +10,7 @@ interface DiagnosticReportSectionProps {
 }
 
 /**
- * DGR-010 to DGR-014 — the « Rapport de diagnostic » section of the database
+ * DGR-010 to DGR-014 — the diagnostic report section of the database
  * backup dialog: one button, then the saved file's name and its support code.
  */
 export function DiagnosticReportSection({ disabled }: DiagnosticReportSectionProps) {

@@ -6,7 +6,7 @@ interface ErrorNoticeProps {
   /** `page`: in place of a page's content. `box`: a coloured block. `text`: a line of text. */
   variant?: "page" | "box" | "text";
   title?: string;
-  /** The buttons shown before `Signaler`. */
+  /** The buttons shown before the report action. */
   actions?: ReactNode;
   className?: string;
   /** The message. */
@@ -20,7 +20,7 @@ const variantClass = {
 };
 
 /**
- * #349 — an error or a refusal shown in a page or a window, with its `Signaler` action.
+ * #349 — an error or a refusal shown in a page or a window, with its report action.
  * A message under a field is none: the field shows it, with no action.
  */
 export function ErrorNotice({

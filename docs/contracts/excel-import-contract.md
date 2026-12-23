@@ -11,7 +11,7 @@ Parses the Excel file at the given path, which must be an existing `.xlsx` file 
 
 - **Args:** `file_path: String`
 - **Returns:** `ParseExcelResponse`
-- **Errors:** `PathRejected` (missing, outside the home directory, inside the app's data or log folder, wrong extension or not a regular file), `InvalidFormat` (unreadable as xlsx, above 50 MB, or above 1 GB once decompressed (EXI-011)), `ParseError`
+- **Errors:** `PathRejected` (missing, outside the home directory, inside the app's data or log folder, wrong extension or not a regular file, or the home directory itself cannot be found), `InvalidFormat` (unreadable as xlsx, above 50 MB, or above 1 GB once decompressed (EXI-011)), `ParseError` (never returned today: a sheet that cannot be read counts as missing)
 
 ---
 
@@ -249,3 +249,4 @@ Each is raised after the commit, at most once per import; a failed import raises
 - 2026-10-24 — `parse_excel_file`: a path inside the app's data or log folder is `PathRejected`, a file above 50 MB `InvalidFormat` (#512).
 - 2026-11-01 — `execute_excel_import`: every write is one transaction, so on any error nothing was written (EXI-175, #580); its events are raised after the commit; `PatientInvalid` and `FundInvalid` added (EXI-179).
 - 2026-12-22 — `parse_excel_file`: a workbook above 1 GB once decompressed is `InvalidFormat` (EXI-011, #547).
+- 2026-12-23 — #964: `parse_excel_file` says that `ParseError` is never returned today, and that `PathRejected` covers a home directory that cannot be found. No signature, type or error change.

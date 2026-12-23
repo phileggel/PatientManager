@@ -7,7 +7,7 @@ interface ReportProblemLinkProps {
   onOpened?: () => void;
 }
 
-/** #349 — the `Signaler` action of an error message, in the message's own colour. */
+/** #349 — the report action of an error message, in the message's own colour. */
 export function ReportProblemLink({ id, onOpened }: ReportProblemLinkProps) {
   const { t } = useTranslation("common");
   return (

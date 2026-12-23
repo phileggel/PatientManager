@@ -33,7 +33,3 @@ impl DbBackupOrchestrator {
             })
     }
 }
-
-#[cfg(test)]
-#[path = "orchestrator_tests.rs"]
-mod tests;

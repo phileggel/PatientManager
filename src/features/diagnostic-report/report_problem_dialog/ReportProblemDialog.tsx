@@ -3,7 +3,7 @@ import { Button, Dialog } from "@/ui/components";
 import { SavedReport } from "../shared/SavedReport";
 import { useReportProblemDialog, useReportProblemWindow } from "./useReportProblemDialog";
 
-/** #349 — the `Signaler un problème` window, opened by the action of any error message. */
+/** #349 — the window that reports a problem, opened by the action of any error message. */
 export function ReportProblemDialog() {
   const { isOpen, close } = useReportProblemDialog();
 
@@ -65,7 +65,7 @@ function ReportProblemWindow({ onClose }: { onClose: () => void }) {
             items={[t("window.leaves_out.data"), t("window.leaves_out.document")]}
           />
           {errorKey && (
-            // No `Signaler` here: the window is the report's own.
+            // No report action here: the window is the report's own.
             <p id="report-problem-error" role="alert" className="text-m3-error">
               {t(errorKey)}
             </p>

@@ -44,14 +44,14 @@ stat: (_used "stat")
     cloc . --vcs=git
 
 # CI's merge gate, locally, scoped to what the branch changed (scripts/harness.sh):
-# privacy + script tests always; lint, build and tests for the touched layers; --coverage measures them against the floors
+# privacy, licences, architecture, doc map and script tests always; lint, build and tests for the touched layers; --coverage measures them against the floors
 harness *ARGS:
-    bash scripts/harness.sh {{ARGS}}
+    bash scripts/harness.sh "$@"
 
 # Doc map and rule homes: every Markdown file in a location of docs/README.md, every rule ID defined once,
 # every guide within its ceiling (guide-ceilings.json); --lower-ceilings follows the guides that shrank
 rule-homes *ARGS:
-    python3 scripts/rule-homes.py {{ARGS}}
+    python3 scripts/rule-homes.py "$@"
 
 # Patient data check over every tracked file (SSN, IBAN, names in logs, real data files)
 privacy-check:
@@ -67,7 +67,7 @@ _used RECIPE:
 
 # Architecture rule A8, the project's own (scripts/arch-check.py); --write-allowlist only lowers the frozen debt
 arch-check *ARGS:
-    python3 scripts/arch-check.py {{ARGS}}
+    python3 scripts/arch-check.py "$@"
 
 # Unit tests of the repository's own scripts
 test-scripts: (_used "test-scripts")
@@ -106,7 +106,7 @@ clean-db: (_used "clean-db")
 
 # Start the application with hot reload
 dev *ARGS:
-    ./scripts/start-app.sh {{ARGS}}
+    ./scripts/start-app.sh "$@"
 
 # Regenerate Specta bindings: the project uses a dedicated binary for binding generation.
 # The binary lives at `src-tauri/dev/generate_bindings.rs` (out of src/bin/ per
@@ -138,7 +138,7 @@ coverage-be: (_used "coverage-be")
 
 # Check the coverage reports against the floors in coverage-gates.json (run coverage-fe / coverage-be first); --frontend or --backend for one layer
 coverage-gate *ARGS:
-    python3 scripts/coverage-gate.py {{ARGS}}
+    python3 scripts/coverage-gate.py "$@"
 
 # Generate both coverage reports
 coverage: coverage-fe coverage-be
