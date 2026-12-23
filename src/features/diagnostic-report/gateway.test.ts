@@ -18,11 +18,15 @@ describe("diagnostic-report/gateway", () => {
 
   it("test_dgr_011_calls_save_with_the_txt_filter_and_the_default_name", async () => {
     mockSave.mockResolvedValue("/home/u/diagnostic.txt");
-    const result = await pickDiagnosticReportPath("Save the report", "diagnostic-20260101.txt");
+    const result = await pickDiagnosticReportPath(
+      "Save the report",
+      "diagnostic-20260101.txt",
+      "Reports",
+    );
     expect(mockSave).toHaveBeenCalledWith({
       title: "Save the report",
       defaultPath: "diagnostic-20260101.txt",
-      filters: [{ name: "Diagnostic report", extensions: ["txt"] }],
+      filters: [{ name: "Reports", extensions: ["txt"] }],
     });
     expect(result).toBe("/home/u/diagnostic.txt");
   });
@@ -30,7 +34,7 @@ describe("diagnostic-report/gateway", () => {
   // E12: e2e override
   it("returns the override and skips save() when window.__e2e.pickDiagnosticReportPath is set", async () => {
     window.__e2e = { pickDiagnosticReportPath: "/fixture/diagnostic.txt" };
-    expect(await pickDiagnosticReportPath("t", "d.txt")).toBe("/fixture/diagnostic.txt");
+    expect(await pickDiagnosticReportPath("t", "d.txt", "f")).toBe("/fixture/diagnostic.txt");
     expect(mockSave).not.toHaveBeenCalled();
   });
 

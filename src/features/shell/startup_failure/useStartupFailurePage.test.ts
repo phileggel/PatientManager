@@ -25,7 +25,9 @@ describe("useStartupFailurePage", () => {
     const { result } = renderHook(() => useStartupFailurePage());
     await act(() => result.current.exportReport());
 
-    const [, defaultPath] = vi.mocked(gateway.pickStartupFailureReportPath).mock.calls[0] ?? [];
+    const [, defaultPath, filter] =
+      vi.mocked(gateway.pickStartupFailureReportPath).mock.calls[0] ?? [];
+    expect(filter).toBe("startup_failure.dialog_filter");
     expect(defaultPath).toMatch(/^startup-failure-\d{8}\.txt$/);
     expect(gateway.generateStartupFailureReport).not.toHaveBeenCalled();
     expect(result.current.saved).toBeNull();

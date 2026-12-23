@@ -315,3 +315,28 @@ fn exi_020b_an_empty_or_whitespace_only_patiente_name_is_reported_as_missing() {
         ]
     );
 }
+
+/// The one blocking thread is held: a parse that needs it waits, and leaves the runtime free.
+#[test]
+fn a_workbook_is_read_off_the_runtime_threads() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let holder = tokio::task::spawn_blocking(move || held.recv());
+        let mut parse = std::pin::pin!(ExcelParserService::parse_excel(Path::new("missing.xlsx")));
+
+        let answered_at_once = tokio::select! {
+            biased;
+            _ = &mut parse => true,
+            () = std::future::ready(()) => false,
+        };
+        release.send(()).unwrap();
+        holder.await.unwrap().unwrap();
+
+        assert!(!answered_at_once, "the parse ran on the runtime's thread");
+        assert_eq!(parse.await.err(), Some(ExcelImportError::InvalidFormat));
+    });
+}

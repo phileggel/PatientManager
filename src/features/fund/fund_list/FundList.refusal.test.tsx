@@ -32,6 +32,7 @@ it("DGR-S4 — a refused deletion offers the report", async () => {
   await userEvent.click(document.getElementById("fund-delete-f1") as HTMLElement);
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
 
-  expect(await screen.findByText(/Failed to delete fund/)).toBeInTheDocument();
+  const message = await screen.findByText(/Failed to delete fund/);
+  expect(message).not.toHaveTextContent("Error:");
   expect(screen.getByRole("button", { name: "Report" })).toBeInTheDocument();
 });

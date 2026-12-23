@@ -32,8 +32,8 @@ pub enum ExcelImportError {
     #[error("A sheet of the workbook is too large")]
     SheetTooLarge { sheet: String, last_cell: String },
 
-    /// `parse_excel_file` — never returned today: a sheet that cannot be read
-    /// counts as missing.
+    /// `parse_excel_file` — the reading of the workbook crashed before its
+    /// end. A sheet that cannot be read counts as missing.
     #[error("The Excel file could not be parsed")]
     ParseError,
 

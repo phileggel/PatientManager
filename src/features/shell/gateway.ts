@@ -18,7 +18,8 @@ function toPathOrNull(result: string | string[] | null): string | null {
 
 export async function pickExcelFilePath(
   title: string,
-  defaultPath?: string,
+  defaultPath: string | undefined,
+  filterName: string,
 ): Promise<string | null> {
   return e2eOverride("pickExcelFilePath", async () =>
     toPathOrNull(
@@ -26,20 +27,24 @@ export async function pickExcelFilePath(
         title,
         multiple: false,
         defaultPath,
-        filters: [{ name: "Excel Files", extensions: ["xlsx"] }],
+        filters: [{ name: filterName, extensions: ["xlsx"] }],
       }),
     ),
   );
 }
 
-export async function pickPdfFilePath(title: string, defaultPath?: string): Promise<string | null> {
+export async function pickPdfFilePath(
+  title: string,
+  defaultPath: string | undefined,
+  filterName: string,
+): Promise<string | null> {
   return e2eOverride("pickPdfFilePath", async () =>
     toPathOrNull(
       await open({
         title,
         multiple: false,
         defaultPath,
-        filters: [{ name: "PDF", extensions: ["pdf"] }],
+        filters: [{ name: filterName, extensions: ["pdf"] }],
       }),
     ),
   );
@@ -56,12 +61,13 @@ export async function getStartupFailure(): Promise<StartupFailure | null> {
 export async function pickStartupFailureReportPath(
   title: string,
   defaultPath: string,
+  filterName: string,
 ): Promise<string | null> {
   return e2eOverride("pickStartupFailureReportPath", async () =>
     save({
       title,
       defaultPath,
-      filters: [{ name: "Report", extensions: ["txt"] }],
+      filters: [{ name: filterName, extensions: ["txt"] }],
     }),
   );
 }

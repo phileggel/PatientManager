@@ -82,7 +82,8 @@ describe("useDbBackupPanel — export flow (R2, R3)", () => {
     const { result } = renderHook(() => useDbBackupPanel());
     await act(() => result.current.handleExport());
 
-    const [, defaultPath] = vi.mocked(gateway.pickExportPath).mock.calls[0]!;
+    const [, defaultPath, filter] = vi.mocked(gateway.pickExportPath).mock.calls[0]!;
+    expect(filter).toBe("dialog_filter");
     expect(defaultPath).toMatch(/^\/saved\/folder\/backup_\d{8}_\d{6}\.db\.gz$/);
   });
 
@@ -195,7 +196,11 @@ describe("useDbBackupPanel — import flow (R4, R5, R6)", () => {
     const { result } = renderHook(() => useDbBackupPanel());
     await act(() => result.current.handleImportRequest());
 
-    expect(gateway.pickImportPath).toHaveBeenCalledWith(expect.any(String), "/saved/folder");
+    expect(gateway.pickImportPath).toHaveBeenCalledWith(
+      expect.any(String),
+      "/saved/folder",
+      "dialog_filter",
+    );
   });
 
   it("persists the parent of the chosen import path to db-backup memory (shared with export)", async () => {

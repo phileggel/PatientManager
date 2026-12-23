@@ -113,6 +113,7 @@
     "export": "Exporter le rapport",
     "close": "Fermer l'application",
     "dialog_title": "Enregistrer le rapport d'échec",
+    "dialog_filter": "Rapport d'échec",
     "saved": "Rapport enregistré :",
     "send": "Envoyez ce fichier au support et indiquez le code",
     "errors": {

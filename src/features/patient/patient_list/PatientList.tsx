@@ -180,7 +180,12 @@ export function PatientList({ searchTerm }: PatientListProps) {
               toastService.show("success", t("action.delete.success", { name: deleteData.name }));
             } catch (error) {
               logger.error("Delete patient failed", { error, patientId: deleteData.id });
-              toastService.show("error", t("action.delete.error", { error: String(error) }));
+              toastService.show(
+                "error",
+                t("action.delete.error", {
+                  error: error instanceof Error ? error.message : String(error),
+                }),
+              );
             }
           }
         }}

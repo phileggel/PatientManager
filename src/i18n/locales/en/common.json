@@ -113,6 +113,7 @@
     "export": "Export the report",
     "close": "Close the application",
     "dialog_title": "Save the failure report",
+    "dialog_filter": "Failure report",
     "saved": "Report saved:",
     "send": "Send this file to support and quote the code",
     "errors": {

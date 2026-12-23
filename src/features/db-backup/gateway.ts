@@ -6,23 +6,31 @@ import type { ServiceResult } from "@/types/api";
 
 // ── Native file-picker dialogs ────────────────────────────────────────────────
 
-export async function pickExportPath(title: string, defaultPath: string): Promise<string | null> {
+export async function pickExportPath(
+  title: string,
+  defaultPath: string,
+  filterName: string,
+): Promise<string | null> {
   return e2eOverride("pickExportPath", async () =>
     save({
       title,
       defaultPath,
-      filters: [{ name: "Database backup", extensions: ["gz"] }],
+      filters: [{ name: filterName, extensions: ["gz"] }],
     }),
   );
 }
 
-export async function pickImportPath(title: string, defaultPath?: string): Promise<string | null> {
+export async function pickImportPath(
+  title: string,
+  defaultPath: string | undefined,
+  filterName: string,
+): Promise<string | null> {
   return e2eOverride("pickImportPath", async () => {
     const result = await open({
       title,
       multiple: false,
       defaultPath,
-      filters: [{ name: "Database backup", extensions: ["gz"] }],
+      filters: [{ name: filterName, extensions: ["gz"] }],
     });
     if (typeof result !== "string") return null;
     return result;

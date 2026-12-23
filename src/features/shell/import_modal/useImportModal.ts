@@ -45,7 +45,11 @@ export function useImportModal({
   const handleExcelImport = useCallback(async () => {
     setIsPicking(true);
     try {
-      const path = await pickExcelFilePath(t("excel.dialog_title"), getLastFolder("excel"));
+      const path = await pickExcelFilePath(
+        t("excel.dialog_title"),
+        getLastFolder("excel"),
+        t("excel.dialog_filter"),
+      );
       if (!path) return;
       rememberParentFolder("excel", path);
       onFileSelected("excel-import", path);
@@ -67,6 +71,7 @@ export function useImportModal({
       const path = await pickPdfFilePath(
         t("fund_reconciliation.dialog_title"),
         getLastFolder("fund-pdf"),
+        t("pdf_filter"),
       );
       if (!path) return;
       rememberParentFolder("fund-pdf", path);
@@ -84,6 +89,7 @@ export function useImportModal({
       const path = await pickPdfFilePath(
         t("bank_reconciliation.dialog_title"),
         getLastFolder("bank-pdf"),
+        t("pdf_filter"),
       );
       if (!path) return;
       rememberParentFolder("bank-pdf", path);

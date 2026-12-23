@@ -8,12 +8,13 @@ import type { ServiceResult } from "@/types/api";
 export async function pickDiagnosticReportPath(
   title: string,
   defaultPath: string,
+  filterName: string,
 ): Promise<string | null> {
   return e2eOverride("pickDiagnosticReportPath", async () =>
     save({
       title,
       defaultPath,
-      filters: [{ name: "Diagnostic report", extensions: ["txt"] }],
+      filters: [{ name: filterName, extensions: ["txt"] }],
     }),
   );
 }

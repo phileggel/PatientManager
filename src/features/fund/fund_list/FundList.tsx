@@ -159,7 +159,12 @@ export function FundList({ searchTerm }: FundListProps) {
               toastService.show("success", t("action.delete.success", { name: deleteData.name }));
             } catch (error) {
               logger.error("Delete fund failed", { error, fundId: deleteData.id });
-              toastService.show("error", t("action.delete.error", { error: String(error) }));
+              toastService.show(
+                "error",
+                t("action.delete.error", {
+                  error: error instanceof Error ? error.message : String(error),
+                }),
+              );
             }
           }
         }}
