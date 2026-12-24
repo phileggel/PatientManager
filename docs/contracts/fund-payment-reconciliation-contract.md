@@ -2,7 +2,7 @@
 
 > Domain: fund-payment-reconciliation
 > Backend module: use_cases/fund_payment_reconciliation
-> Last updated by: #1028, 2026-12-24
+> Last updated by: #368, 2026-12-24
 
 ## Commands
 
@@ -48,7 +48,7 @@ Checks a split of a `NotFoundIssue` line into procedures before the card accepts
 
 ### `create_fund_payment_with_auto_corrections` — FPA-052, R3, R11, R12, R13, R14, R15, R16, R17, R18, R19, R29, FPA-075, FPA-076, FPA-210B, FPA-211, FPA-212, FPA-241, FPA-242, FPA-243, FPA-257, FPA-258, PRO-342A, PRO-343, PRO-343B
 
-Creates fund-payment groups and applies user-validated auto-corrections atomically. A written-off procedure is matched as any other (PRO-342A): paid in full it loses its write-off (PRO-343), left unpaid and still awaiting it keeps it (PRO-343B). Correction variants: `AmountMismatch` (R11), `DisputeAmount` (R12), `FundMismatch` (R13), `DateMismatch` (R14), `LinkProcedure` (R15), `CreateProcedure` (R16), `SplitIntoProcedures` (FPA-257, checked again by FPA-258), `LinkRefund` (FPA-241: the line's procedure is created and recorded as the source's linked refund, REF-253; its patient follows FPA-242). Unknown funds are resolved and created automatically (R17). Negative-amount procedures via `CreateProcedure` receive `Reconciliated` status directly (R29). Rejects the batch when one of its payments is already imported (FPA-052).
+Creates fund-payment groups and applies user-validated auto-corrections atomically. A written-off procedure is matched as any other (PRO-342A): paid in full it loses its write-off (PRO-343), left unpaid and still awaiting it keeps it (PRO-343B). Correction variants: `AmountMismatch` (R11), `DisputeAmount` (R12), `FundMismatch` (R13), `DateMismatch` (R14), `LinkProcedure` (R15), `CreateProcedure` (R16), `SplitIntoProcedures` (FPA-257, checked again by FPA-258), `LinkRefund` (FPA-241: the line's procedure is created and recorded as the source's linked refund, REF-253; its patient follows FPA-242). Unknown funds are resolved and created automatically (R17). Negative-amount procedures via `CreateProcedure` receive `Reconciled` status directly (R29). Rejects the batch when one of its payments is already imported (FPA-052).
 
 - **Args:** `candidates: Vec<FundPaymentGroupCandidate>, auto_corrections: Vec<AutoCorrection>`
 - **Returns:** `Vec<FundPaymentGroup>`
@@ -63,16 +63,6 @@ Returns procedures with no fund payment in the given date range, none written of
 - **Args:** `start_date: String, end_date: String`
 - **Returns:** `Vec<UnreconciledProcedure>`
 - **Errors:** `InvalidDateRange`, `DatabaseError`
-
----
-
-### `get_fund_payment_group_edit_data` — FPM R1, R2, R6
-
-Returns both the procedures currently in the group (`Reconciliated` / `PartiallyReconciled`, removable) and the available procedures of the group's own fund (`Created`, addable, FPM-110). Used to populate the two-section picker in the edit modal.
-
-- **Args:** `group_id: String`
-- **Returns:** `FundPaymentGroupEditData`
-- **Errors:** `PaymentGroupNotFound { fund_payment_group_id }`, `DatabaseError`
 
 ---
 
@@ -96,7 +86,7 @@ Renders the report, writes it to the platform Downloads directory under the call
 
 ## Shared Types
 
-`FundPaymentGroup` and `FundInvalidReason` are defined in `fund-contract.md`, `Procedure` and `ProcedureStatus` in `procedure-orchestration-contract.md`.
+`FundPaymentGroup` and `FundInvalidReason` are defined in `fund-contract.md`, `ProcedureStatus` in `procedure-orchestration-contract.md`.
 
 ```rust
 // R2, R28 — structured parse result from a PDF statement
@@ -330,19 +320,16 @@ struct CorrectionGroup {
     title: String,        // pre-translated, e.g. "Corrections de montant"
     rows: Vec<String>,    // each row is a pre-joined line
 }
-
-// FPM R1, R6 — data for the two-section edit picker
-struct FundPaymentGroupEditData {
-    current_procedures: Vec<Procedure>,    // Reconciliated / PartiallyReconciled — removable
-    available_procedures: Vec<Procedure>,  // Created, same fund — addable
-}
 ```
 
 ## Events
 
-| Event              | Trigger                                                                                                                                                                                       |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ProcedureUpdated` | After `create_fund_payment_with_auto_corrections` — procedures move to `Reconciliated` / `PartiallyReconciled`, a linked line's to `OverpaymentRefund` and its source to `Overpaid` (FPA-241) |
+| Event                     | Trigger                                                                                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ProcedureUpdated`        | After `create_fund_payment_with_auto_corrections` — procedures move to `Reconciled` / `PartiallyReconciled`, a linked line's to `OverpaymentRefund` and its source to `Overpaid` (FPA-241) |
+| `FundPaymentGroupUpdated` | After `create_fund_payment_with_auto_corrections`                                                                                                                                          |
+| `FundUpdated`             | After the same command, when it created a fund (R17)                                                                                                                                       |
+| `PatientUpdated`          | After the same command, when it created or changed a patient                                                                                                                               |
 
 ## Changelog
 
@@ -370,3 +357,4 @@ struct FundPaymentGroupEditData {
 - 2026-12-19 — #857: `create_fund_payment_with_auto_corrections` cites PRO-342A, PRO-343 and PRO-343B, the write-off it clears or keeps; no signature change.
 - 2026-12-23 — #430: `reconcile_and_create_candidates` answers `issue_count`, `blocking_issue_count` and `pdf_date_range`, which the screen worked out.
 - 2026-12-24 — #1028, FPA-032 to FPA-034, FPA-054, FPA-072 to FPA-074, FPA-077, FPR-063: `reconcile_and_create_candidates` returns `unread_groups` (new type `UnreadPdfGroup`) and `PdfProcedureGroup` gains `is_read`; Section 4 of the report lists the unread groups first; `create_fund_payment_with_auto_corrections` lists `NameEmpty`, `InvalidSsn`, `FundInvalid` and `LineProcedureIdEmpty`, which it already returned.
+- 2026-12-24 — #368: `get_fund_payment_group_edit_data` and `FundPaymentGroupEditData` moved to `fund-contract.md`, with the other commands of a fund payment; `Reconciliated` corrected to `Reconciled`, as the wire sends `RECONCILED`; the three other events are listed; no signature change.

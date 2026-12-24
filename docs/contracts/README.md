@@ -1,7 +1,7 @@
 # Contracts — format and rules
 
-A contract (`docs/contracts/{domain}-contract.md`) is the wire record of one bounded
-context's commands: what the frontend calls, with which arguments, what comes back and how
+A contract (`docs/contracts/{domain}-contract.md`) is the wire record of one facade's
+commands: what the frontend calls, with which arguments, what comes back and how
 it fails, so both sides build the same shape. It is only the interface between the two, not
 tied to the spec (owner, 2026-12-23): a command, an error or an event needs no spec rule, and
 names one where that helps. The agent writes or amends it, and `contract-reviewer` checks it
@@ -9,10 +9,9 @@ before anything is built from it (owner, 2026-10-18).
 
 ## Rules
 
-- **One contract per bounded context** — the `context/{domain}/` aggregate root that owns
-  the commands, never a use-case folder, a page or a UI concern. Commands from `use_cases/`
-  belong to the contract of the aggregate they mainly mutate; a gateway calling several
-  contracts is expected; one command in two contracts is not.
+- **One contract per facade** — the commands one screen or one flow works with, whatever
+  bounded contexts they write and wherever their code lives (owner, 2026-10-24). A command
+  is in exactly one contract; a gateway calling several contracts is expected.
 - **Frontend-callable commands only**: what the UI calls, a read included. Internal logic
   (background jobs, startup tasks, schedulers) is no command. One unclear on who triggers it
   is asked, never classified internal silently.

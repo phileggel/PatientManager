@@ -1,8 +1,8 @@
 # Contract — Fund
 
 > Domain: fund
-> Backend module: context/fund; `delete_fund` in use_cases/procedure_orchestration; the group commands in use_cases/fund_payment_manual_management
-> Last updated by: `procedure-orchestration` spec, PRO-342A, PRO-343, PRO-343B (#857), 2026-12-19
+> Backend module: context/fund; `delete_fund`, `get_created_procedures_by_fund` and `read_procedures_by_ids` in use_cases/procedure_orchestration; the group commands in use_cases/fund_payment_manual_management
+> Last updated by: #368, 2026-12-24
 
 ## Commands
 
@@ -52,11 +52,41 @@ Deletes a fund (PRO-292); its identifier can be used again. Refuses a fund proce
 
 ### `read_all_fund_payment_groups` — FPM R10
 
-Returns all fund-payment groups with their lines and derived `is_locked` state. `is_locked` is recomputed from the procedures' statuses on every read to guarantee consistency (FPM R10).
+Returns all fund-payment groups with their lines and derived `is_locked` state. `is_locked` follows the group's stored status (FPM R10).
 
 - **Args:** —
 - **Returns:** `Vec<FundPaymentGroup>`
-- **Errors:** —
+- **Errors:** `DatabaseError`
+
+---
+
+### `get_created_procedures_by_fund` — FPM-100, FPM-110
+
+Returns every procedure of the given fund in `Created` status, a written-off one or one billed at 0 included. Fills the picker of a new fund payment (FPM-110 — only procedures of the chosen fund are offered); an edit's come from `get_fund_payment_group_edit_data`. Handled by the `procedure_orchestration` use case.
+
+- **Args:** `fund_id: String`
+- **Returns:** `Vec<Procedure>` — empty for an unknown fund
+- **Errors:** `DatabaseError`
+
+---
+
+### `read_procedures_by_ids`
+
+Returns procedures by a list of IDs. Gives the fund payment list its procedures' details. Handled by the `procedure_orchestration` use case.
+
+- **Args:** `ids: Vec<String>`
+- **Returns:** `Vec<Procedure>`
+- **Errors:** `DatabaseError`
+
+---
+
+### `get_fund_payment_group_edit_data` — FPM-100, FPM-110, FPM-550
+
+Returns the two lists of the edit window: the procedures the group holds, whatever their status, and the ones it can add, the group's own fund's `Created` procedures (FPM-110) dated up to its payment date (FPM-550).
+
+- **Args:** `group_id: String`
+- **Returns:** `FundPaymentGroupEditData`
+- **Errors:** `PaymentGroupNotFound { fund_payment_group_id }`, `DatabaseError`
 
 ---
 
@@ -91,6 +121,8 @@ Really deletes the group and its lines, and resets all linked procedures to `Cre
 ---
 
 ## Shared Types
+
+`Procedure` is defined in `procedure-orchestration-contract.md`.
 
 ```rust
 struct Fund {
@@ -131,6 +163,12 @@ struct FundPaymentGroup {
     origin: GroupOrigin,    // set once at creation (REF-240)
 }
 
+// FPM-100 — the two lists of the edit window
+struct FundPaymentGroupEditData {
+    current_procedures: Vec<Procedure>,    // held by the group
+    available_procedures: Vec<Procedure>,  // Created, of the same fund, not in the group
+}
+
 // REF-240 — where a group comes from
 enum GroupOrigin { Payment, Refund }  // wire: "PAYMENT" | "REFUND"
 
@@ -158,6 +196,7 @@ enum FundPaymentGroupStatus {
 
 ## Changelog
 
+- 2026-12-24 — #368: `get_fund_payment_group_edit_data` and `FundPaymentGroupEditData` moved here from `fund-payment-reconciliation-contract.md`, `get_created_procedures_by_fund` and `read_procedures_by_ids` from `procedure-orchestration-contract.md`; `read_all_fund_payment_groups` lists `DatabaseError`; no signature change.
 - 2026-12-19 — #548: `create_fund_payment_group` and `update_fund_payment_group_with_procedures` refuse a procedure the group cannot hold (`ProcedureRefused`, FPM-120) and, on creation, an unknown fund (`FundMissing`); `LineProcedureIdEmpty` is no longer answered; the three writes are one transaction each; the order of the refusals is fixed.
 - 2026-12-13 — #600: `GroupHoldsRefund` also for a group that holds a linked refund's procedure (REF-257).
 - 2026-12-13 — #896: `GroupHoldsRefund` on `update_fund_payment_group_with_procedures` and `delete_fund_payment_group` (REF-257).
