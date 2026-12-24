@@ -389,7 +389,7 @@ describe("ProcedureFormModal — refund mode (Cancel Refund / F27 typed-error pi
     await clickCancelRefund();
 
     await waitFor(() => {
-      expect(mockToast).toHaveBeenCalledWith("error", "network down");
+      expect(mockToast).toHaveBeenCalledWith("error", "An unexpected error occurred.");
     });
   });
 });

@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCacheStore } from "@/infra/cache/store";
+import { logger } from "@/infra/logger";
 import { deleteProcedureType, reloadProcedureTypes } from "../gateway";
 import {
   formatProcedureError,
@@ -56,7 +57,13 @@ export function useProcedureTypeList() {
 
   const deleteProcedureTypeHandler = useCallback(
     async (id: string) => {
-      const result = await deleteProcedureType(id);
+      let result: Awaited<ReturnType<typeof deleteProcedureType>>;
+      try {
+        result = await deleteProcedureType(id);
+      } catch (error) {
+        logger.error("[useProcedureTypeList] deleteProcedureType threw", { error });
+        throw new Error(t("common:error.unknown"));
+      }
       if (!result.success) {
         const { key, params } = formatProcedureTypeDeletionError(result.error);
         throw new Error(t(key, params) || t("action.delete.failed_fallback"));

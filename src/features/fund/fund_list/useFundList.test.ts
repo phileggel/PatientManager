@@ -45,4 +45,12 @@ describe("useFundList", () => {
       await expect(result.current.deleteFund("f1")).rejects.toThrow(/database error/i);
     });
   });
+
+  it("ticket #1062: a call that throws gives a translated message, not its own text", async () => {
+    mockDelete.mockRejectedValue(new Error("ipc down"));
+
+    const { result } = renderHook(() => useFundList());
+
+    await expect(result.current.deleteFund("f1")).rejects.toThrow("An unexpected error occurred.");
+  });
 });

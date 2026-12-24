@@ -99,7 +99,7 @@ export function useProcedureRefund({ mode, procedure, isOpen, onDone }: UseProce
       }
     } catch (error) {
       logger.error(`${TAG} Exception resolving the source procedure`, { error });
-      toastService.show("error", error instanceof Error ? error.message : tc("error.unknown"));
+      toastService.show("error", tc("error.unknown"));
     }
   };
 

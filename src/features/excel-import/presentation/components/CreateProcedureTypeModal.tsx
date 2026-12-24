@@ -86,9 +86,8 @@ export function CreateProcedureTypeModal({
         logger.error("Failed to create procedure type", { code: result.error.code });
       }
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
-      setError(errorMsg);
-      logger.error("Exception creating procedure type", { error: errorMsg });
+      setError(tc("error.unknown"));
+      logger.error("Exception creating procedure type", { error: err });
     } finally {
       setIsCreatingType(false);
     }

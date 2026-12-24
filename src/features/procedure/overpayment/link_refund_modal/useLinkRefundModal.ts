@@ -59,7 +59,7 @@ export function useLinkRefundModal({ refundProcedureId, onSuccess }: UseLinkRefu
         }
       } catch (error) {
         logger.error(`${TAG} Exception linking`, { error });
-        toastService.show("error", error instanceof Error ? error.message : tc("error.unknown"));
+        toastService.show("error", tc("error.unknown"));
       } finally {
         setLinkingId(null);
       }

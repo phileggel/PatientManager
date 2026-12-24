@@ -76,4 +76,15 @@ describe("CreateProcedureTypeModal — a type created during an import", () => {
     expect(await screen.findByText("Default amount cannot be negative")).toBeInTheDocument();
     expect(document.getElementById("create-type-error")).toBeNull();
   });
+
+  it("ticket #1062: a call that throws shows a translated message, not its own text", async () => {
+    const user = userEvent.setup();
+    vi.mocked(procedureTypeGateway.addProcedureType).mockRejectedValue(new Error("ipc down"));
+    await openAndName(user);
+    await user.type(amountField(), "5");
+    await user.click(create());
+
+    expect(await screen.findByText("An unexpected error occurred.")).toBeInTheDocument();
+    expect(screen.queryByText(/ipc down/)).not.toBeInTheDocument();
+  });
 });

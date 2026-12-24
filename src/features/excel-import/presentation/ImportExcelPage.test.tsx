@@ -436,3 +436,37 @@ describe("ImportExcelPage — a failed import (#621)", () => {
     );
   });
 });
+
+describe("ImportExcelPage — a call that throws shows a translated message (ticket #1062)", () => {
+  const UNKNOWN = "An unexpected error occurred.";
+  const toContinue = async () =>
+    userEvent.click(await screen.findByRole("button", { name: /^continue$/i }));
+
+  it("on reading the file", async () => {
+    mockParseExcelFile.mockRejectedValue(new Error("ipc down"));
+    render(<ImportExcelPage {...defaultProps} />);
+
+    expect(await screen.findByText(UNKNOWN)).toBeInTheDocument();
+    expect(screen.queryByText(/ipc down/)).not.toBeInTheDocument();
+  });
+
+  it("on reading the amounts", async () => {
+    mockReadAmountsToMap.mockRejectedValue(new Error("ipc down"));
+    render(<ImportExcelPage {...defaultProps} />);
+    await toContinue();
+
+    expect(await screen.findByText(UNKNOWN)).toBeInTheDocument();
+    expect(screen.queryByText(/ipc down/)).not.toBeInTheDocument();
+  });
+
+  it("on importing", async () => {
+    mockExecuteExcelImport.mockRejectedValue(new Error("ipc down"));
+    render(<ImportExcelPage {...defaultProps} />);
+    await toContinue();
+    await screen.findByText("Map Procedure Types");
+    await toContinue();
+
+    expect(await screen.findByText(UNKNOWN)).toBeInTheDocument();
+    expect(screen.queryByText(/ipc down/)).not.toBeInTheDocument();
+  });
+});

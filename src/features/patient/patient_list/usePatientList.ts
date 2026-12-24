@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCacheStore } from "@/infra/cache/store";
+import { logger } from "@/infra/logger";
 import { deletePatient } from "../gateway";
 import { formatPatientDeletionError, PatientPresenter } from "../shared/presenter";
 
@@ -24,7 +25,13 @@ export function usePatientList() {
   );
 
   const deletePatientHandler = async (id: string) => {
-    const result = await deletePatient(id);
+    let result: Awaited<ReturnType<typeof deletePatient>>;
+    try {
+      result = await deletePatient(id);
+    } catch (error) {
+      logger.error("[usePatientList] deletePatient threw", { error });
+      throw new Error(t("common:error.unknown"));
+    }
     if (!result.success) {
       const { key, params } = formatPatientDeletionError(result.error);
       throw new Error(t(key, params) || t("action.delete.failed_fallback"));

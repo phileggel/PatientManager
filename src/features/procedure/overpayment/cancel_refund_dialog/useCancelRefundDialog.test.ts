@@ -76,7 +76,7 @@ describe("useCancelRefundDialog", () => {
     });
 
     expect(onSuccess).not.toHaveBeenCalled();
-    expect(mockToast).toHaveBeenCalledWith("error", expect.any(String));
+    expect(mockToast).toHaveBeenCalledWith("error", "An unexpected error occurred.");
     expect(result.current.loading).toBe(false);
   });
 
