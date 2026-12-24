@@ -52,7 +52,8 @@ impl UnpaidPeriod {
     }
 }
 
-/// PRO-330 — the unpaid procedures of an already valid period, oldest first.
+/// PRO-330 — the unpaid procedures of an already valid period, oldest first, from
+/// `procedures` in the order they were recorded.
 pub fn unpaid_in(procedures: Vec<Procedure>, period: UnpaidPeriod) -> Vec<UnpaidProcedure> {
     let UnpaidPeriod { from, to } = period;
     let in_period = |date: NaiveDate| {
@@ -68,10 +69,8 @@ pub fn unpaid_in(procedures: Vec<Procedure>, period: UnpaidPeriod) -> Vec<Unpaid
             procedure,
         })
         .collect();
-    unpaid.sort_by(|a, b| {
-        (a.procedure.procedure_date, &a.procedure.id)
-            .cmp(&(b.procedure.procedure_date, &b.procedure.id))
-    });
+    // A stable sort: those of one date keep the order they were recorded in (PRO-170).
+    unpaid.sort_by_key(|unpaid| unpaid.procedure.procedure_date);
     unpaid
 }
 
@@ -232,6 +231,23 @@ mod tests {
         let ids: Vec<&str> = unpaid.iter().map(|u| u.procedure.id.as_str()).collect();
         assert_eq!(ids, vec!["early", "reconciled", "late"]);
         assert_eq!(unpaid[1].awaited_amount, 20_000);
+    }
+
+    #[test]
+    fn pro_170_the_unpaid_procedures_of_one_date_keep_the_order_they_were_recorded_in() {
+        let unpaid = |id, date| procedure(id, date, None, 50_000, None, ProcedureStatus::Created);
+        let recorded = vec![
+            unpaid("z", "2026-03-02"),
+            unpaid("a", "2026-03-02"),
+            unpaid("m", "2026-03-01"),
+            unpaid("k", "2026-03-02"),
+        ];
+
+        let period = UnpaidPeriod::read("2026-03", "2026-03").expect("a period");
+        let listed = unpaid_in(recorded, period);
+
+        let ids: Vec<&str> = listed.iter().map(|u| u.procedure.id.as_str()).collect();
+        assert_eq!(ids, vec!["m", "z", "a", "k"]);
     }
 
     #[test]

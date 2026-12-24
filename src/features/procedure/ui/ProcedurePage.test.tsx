@@ -417,3 +417,38 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
     });
   });
 });
+
+describe("ProcedurePage — the figures of the rows shown", () => {
+  afterEach(() => sessionStorage.clear());
+
+  test("pro_s7 the figures follow the search and the filters", async () => {
+    sessionStorage.setItem("procedureSelectedMonth", "12");
+    sessionStorage.setItem("procedureSelectedYear", "2026");
+    const december = { ...makeRow("CREATED"), procedureDate: "2026-12-14" };
+    const claire = { ...december, rowId: "r1", id: "claire", patientName: "Claire" };
+    const emma = { ...december, rowId: "r2", id: "emma", patientName: "Emma" };
+    vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
+      ...defaultHookValue,
+      initialRows: [claire, emma],
+    });
+    const awaited: Record<string, number> = { claire: 40_000, emma: 60_000 };
+    vi.mocked(gateway.getProcedureStatistics).mockImplementation(async (ids) => ({
+      success: true,
+      data: {
+        ...NO_STATISTICS,
+        awaited_total: ids.reduce((sum, id) => sum + (awaited[id] ?? 0), 0),
+      },
+    }));
+    const figure = () => document.getElementById("procedure-summary-awaited");
+    const control = (id: string) => document.getElementById(id) as HTMLElement;
+
+    render(<ProcedurePage />);
+    await waitFor(() => expect(figure()).toHaveTextContent("100.00"));
+
+    fireEvent.change(control("procedure-search"), { target: { value: "Claire" } });
+    await waitFor(() => expect(figure()).toHaveTextContent("40.00"));
+
+    fireEvent.change(control("status-filter"), { target: { value: "RECONCILED" } });
+    await waitFor(() => expect(figure()).toHaveTextContent(/\D0\.00/));
+  });
+});
