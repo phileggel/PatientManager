@@ -40,12 +40,13 @@ impl Fund {
         })
     }
 
-    /// Creates a new Fund from batch import with temporary ID.
+    /// Creates a new Fund from batch import with temporary ID, both values trimmed.
     pub fn new_with_temp_id(
         fund_identifier: String,
         name: String,
         temp_id: String,
     ) -> Result<Self, FundError> {
+        let (fund_identifier, name) = Self::read_input(fund_identifier, name);
         Self::validate(&fund_identifier, &name)?;
 
         Ok(Self {
