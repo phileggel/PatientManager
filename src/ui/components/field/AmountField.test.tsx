@@ -79,4 +79,28 @@ describe("AmountField", () => {
 
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  test.each(["{Enter}", " "])("the clear button answers the key '%s' (#1063)", async (key) => {
+    render(<Form recorded={42.5} />);
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Clear" })).toHaveFocus();
+
+    await userEvent.keyboard(key);
+
+    expect(screen.getByLabelText("Amount")).toHaveValue("");
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    // The button is gone: the focus goes to the field, not out of the window.
+    expect(screen.getByLabelText("Amount")).toHaveFocus();
+  });
+
+  test("the clear button clicked leaves the focus in the field", async () => {
+    render(<Form recorded={42.5} />);
+    await userEvent.click(screen.getByLabelText("Amount"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(screen.getByLabelText("Amount")).toHaveValue("");
+    expect(screen.getByLabelText("Amount")).toHaveFocus();
+  });
 });
