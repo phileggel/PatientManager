@@ -27,7 +27,7 @@ describe("buildLeftOutSection (FPR-050, FPR-051)", () => {
   });
 });
 
-describe("buildReadingWarningsSection (FPR-060 to FPR-062)", () => {
+describe("buildReadingWarningsSection (FPR-060 to FPR-063)", () => {
   const t = (key: string, params?: Record<string, unknown>) =>
     params ? `${key}:${JSON.stringify(params)}` : key;
 
@@ -45,6 +45,7 @@ describe("buildReadingWarningsSection (FPR-060 to FPR-062)", () => {
         unparsedCount: 2,
         samples: ["14/11/26 931 ACTE\u0007", "x".repeat(2000), "NEL\u0085"],
       },
+      [],
       "fr",
       t,
     );
@@ -63,10 +64,34 @@ describe("buildReadingWarningsSection (FPR-060 to FPR-062)", () => {
   it("test_662_fpr_061_only_the_parts_with_something_to_list", () => {
     const onlyUnparsed = buildReadingWarningsSection(
       { mismatched: [], unparsedCount: 1, samples: ["l"] },
+      [],
       "fr",
       t,
     );
     expect(onlyUnparsed?.rows).toEqual(['print.section4.unparsed:{"count":1}', "l"]);
-    expect(buildReadingWarningsSection(null, "fr", t)).toBeNull();
+    expect(buildReadingWarningsSection(null, [], "fr", t)).toBeNull();
+  });
+
+  it("FPR-063: the groups that could not be read come first, each with its values", () => {
+    const unread = [
+      { fund_label: "Mutuelle générale", payment_date: "2026-05-02", total_amount: 60000 },
+      { fund_label: "MGEN PARIS", payment_date: "2026-05-04", total_amount: 1000 },
+    ];
+    const unreadRows = [
+      'print.section4.unread:{"count":2}',
+      'print.section4.unread_row:{"fund":"Mutuelle générale","date":"02/05/2026","stated":"60,00 €"}',
+      'print.section4.unread_row:{"fund":"MGEN PARIS","date":"04/05/2026","stated":"1,00 €"}',
+    ];
+    const rows = (warnings: Parameters<typeof buildReadingWarningsSection>[0]) =>
+      buildReadingWarningsSection(warnings, unread, "fr", t)?.rows.map((row) =>
+        row.replace(/\s/g, " "),
+      );
+
+    expect(rows(null)).toEqual(unreadRows);
+    expect(rows({ mismatched: [], unparsedCount: 1, samples: ["l"] })).toEqual([
+      ...unreadRows,
+      'print.section4.unparsed:{"count":1}',
+      "l",
+    ]);
   });
 });

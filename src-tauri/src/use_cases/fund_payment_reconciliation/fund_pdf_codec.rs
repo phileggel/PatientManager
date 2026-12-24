@@ -86,7 +86,8 @@ pub struct NormalizedPdfLine {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct PdfProcedureGroup {
-    /// Fund short label from data lines (e.g., "CPAM n° 931")
+    /// Fund short label from data lines (e.g., "CPAM n° 931"); the total line's fund name
+    /// when the group could not be read (FPA-074)
     pub fund_label: String,
     /// Full fund description from the total line
     pub fund_full_name: String,
@@ -95,7 +96,11 @@ pub struct PdfProcedureGroup {
     pub payment_date: NaiveDate,
     /// Total amount stated in the PDF (thousandths of a euro)
     pub total_amount: i64,
-    /// Whether the sum of line amounts matches the stated total
+    /// Whether the fund and the patient of every line were told apart (FPA-073). When not,
+    /// its lines hold both in `fund_name`, and no patient.
+    pub is_read: bool,
+    /// Whether the sum of line amounts matches the stated total; `true` for a group whose
+    /// total is not compared (FPA-073)
     pub is_total_valid: bool,
     /// FPA-020 — the sum of the group's line amounts (thousandths of a euro).
     pub lines_total: i64,

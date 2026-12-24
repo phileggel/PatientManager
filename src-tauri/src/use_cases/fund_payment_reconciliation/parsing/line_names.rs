@@ -1,0 +1,67 @@
+//! Tells the fund and the patient of a PDF line apart (FPA-032 to FPA-034). The line
+//! writes both names in a row, with no mark between them.
+
+use super::super::dto::NormalizedPdfLine;
+use super::super::fund_label::{end_of_fund_number, fund_number};
+use crate::shared::domain::folded_text::fold;
+
+struct LineNames {
+    fund: String,
+    patient: String,
+}
+
+/// Writes on each line of a group its own patient and the group's fund, which it returns.
+/// `None`, the lines left as they were, when the group cannot be read (FPA-073): a line
+/// whose names cannot be told apart, or one with another fund than the first.
+pub(super) fn read_group_names(
+    lines: &mut [NormalizedPdfLine],
+    total_fund_name: &str,
+) -> Option<String> {
+    let names: Vec<LineNames> = lines
+        .iter()
+        .map(|line| tell_apart(&line.fund_name, total_fund_name))
+        .collect::<Option<_>>()?;
+    let fund = names.first()?.fund.clone();
+    if !names.iter().all(|line| is_same_fund(&line.fund, &fund)) {
+        return None;
+    }
+    for (line, read) in lines.iter_mut().zip(names) {
+        line.fund_name.clone_from(&fund);
+        line.patient_name = read.patient;
+    }
+    Some(fund)
+}
+
+/// The fund ends after its number (FPA-032), else it is the total line's whole fund name
+/// (FPA-033); what follows is the patient, and there is one (FPA-034).
+fn tell_apart(names: &str, total_fund_name: &str) -> Option<LineNames> {
+    let (fund, patient) = match end_of_fund_number(names) {
+        Some(end) => {
+            let (fund, patient) = names.split_at_checked(end)?;
+            (fund.trim().to_string(), patient.trim().to_string())
+        }
+        None => {
+            let fund: Vec<&str> = total_fund_name.split_whitespace().collect();
+            let words: Vec<&str> = names.split_whitespace().collect();
+            let (start, patient) = words.split_at_checked(fund.len())?;
+            let is_whole_name = start.iter().zip(&fund).all(|(a, b)| fold(a) == fold(b));
+            if fund.is_empty() || !is_whole_name {
+                return None;
+            }
+            (fund.join(" "), patient.join(" "))
+        }
+    };
+    (!patient.is_empty()).then_some(LineNames { fund, patient })
+}
+
+/// Two funds are compared by their numbers, else by their names.
+fn is_same_fund(a: &str, b: &str) -> bool {
+    match (fund_number(a), fund_number(b)) {
+        (Some(a), Some(b)) => a == b,
+        _ => fold(a) == fold(b),
+    }
+}
+
+#[cfg(test)]
+#[path = "line_names_tests.rs"]
+mod tests;

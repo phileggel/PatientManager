@@ -192,6 +192,7 @@ async fn read_statement(ctx: &Ctx, lines: Vec<NormalizedPdfLine>) -> anyhow::Res
                 fund_full_name: FUND.to_string(),
                 payment_date: day(11, 20),
                 total_amount: TOTAL,
+                is_read: true,
                 is_total_valid: true,
                 lines_total: TOTAL,
                 lines,

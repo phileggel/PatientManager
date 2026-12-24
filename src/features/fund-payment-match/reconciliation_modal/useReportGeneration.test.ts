@@ -94,6 +94,7 @@ const mockReconciliationData: ReconcileAndCandidatesResponse = {
   already_imported: false,
   already_imported_groups: [],
   left_out_groups: [],
+  unread_groups: [],
 };
 
 const baseArgs = {
@@ -247,6 +248,28 @@ describe("useReportGeneration", () => {
     expect(request.left_out_section?.rows[0]).toContain("CPAM 75");
     const [requestWithout] = mockExportAndOpen.mock.calls[1]!;
     expect(requestWithout.left_out_section).toBeNull();
+  });
+
+  it("FPR-063: the groups that could not be read reach the request in Section 4", async () => {
+    mockExportAndOpen.mockResolvedValue({ success: true, data: "/home/phil/Downloads/x.pdf" });
+    const withUnread = {
+      ...baseArgs,
+      reconciliationData: {
+        ...mockReconciliationData,
+        unread_groups: [
+          { fund_label: "Mutuelle générale", payment_date: "2026-05-02", total_amount: 60000 },
+        ],
+      },
+    };
+
+    const { result } = renderHook(() => useReportGeneration(withUnread));
+    await act(async () => {
+      await result.current.handleReport();
+    });
+
+    const [request] = mockExportAndOpen.mock.calls[0]!;
+    expect(request.reading_warnings_section?.rows).toHaveLength(2);
+    expect(request.left_out_section).toBeNull();
   });
 
   it("test_662_fpr_060_the_reading_warnings_reach_the_request_as_section_4", async () => {

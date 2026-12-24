@@ -5,6 +5,7 @@
       "fund_full_name": "la Caisse",
       "payment_date": "2025-05-02",
       "total_amount": 75000,
+      "is_read": true,
       "is_total_valid": true,
       "lines_total": 75000,
       "lines": [
@@ -41,6 +42,7 @@
       "fund_full_name": "MGEN",
       "payment_date": "2025-05-03",
       "total_amount": 30000,
+      "is_read": true,
       "is_total_valid": true,
       "lines_total": 30000,
       "lines": [

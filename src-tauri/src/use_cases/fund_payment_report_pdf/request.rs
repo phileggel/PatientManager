@@ -36,7 +36,7 @@ pub struct ReportGenerationRequest {
     pub correction_groups: Vec<CorrectionGroup>,
     /// Section 3 — the groups the import left out (FPR-050); `None` omits it (FPR-051).
     pub left_out_section: Option<NoteSection>,
-    /// Section 4 (FPR-060 to FPR-062): what of the fund's PDF statement could not be read; `None` omits it (FPR-061).
+    /// Section 4 (FPR-060 to FPR-063): what of the fund's PDF statement could not be read; `None` omits it (FPR-061).
     pub reading_warnings_section: Option<NoteSection>,
     /// Footer page-number label, e.g. "Page" — rendered as `"{label} {n} / {total}"` (FPR-022).
     pub page_label: String,
@@ -94,7 +94,7 @@ pub struct CorrectionGroup {
 }
 
 /// A section of pre-joined rows under a heading, then a note: Section 3, the groups
-/// left out (FPR-050, FPA-070), and Section 4, the reading warnings (FPR-060 to FPR-062).
+/// left out (FPR-050, FPA-070), and Section 4, the reading warnings (FPR-060 to FPR-063).
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct NoteSection {

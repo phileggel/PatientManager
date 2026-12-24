@@ -2,7 +2,7 @@
 
 > Domain: fund-payment-reconciliation
 > Backend module: use_cases/fund_payment_reconciliation
-> Last updated by: #430, 2026-12-23
+> Last updated by: #1028, 2026-12-24
 
 ## Commands
 
@@ -16,9 +16,9 @@ Extracts raw text from a PDF at the given file path. The extracted text is passe
 
 ---
 
-### `parse_pdf_text` — R2, R3, R28
+### `parse_pdf_text` — R2, R3, R28, FPA-032 to FPA-034, FPA-073, FPA-077
 
-Parses raw PDF text into structured procedure groups. Groups are keyed on (fund, payment date). Validates that the sum of line amounts matches the stated total per group (`is_total_valid`, R2). Lines that cannot be parsed are counted and sampled (R28).
+Parses raw PDF text into structured procedure groups. Groups are keyed on (fund, payment date). Tells the fund and the patient of each line apart (FPA-032 to FPA-034); a group with a line where it cannot, or with lines of several funds, has `is_read` `false` (FPA-073). Validates that the sum of line amounts matches the stated total per group (`is_total_valid`, R2), a group that could not be read aside, unless its total is not positive (FPA-077). Lines that cannot be parsed are counted and sampled (R28).
 
 - **Args:** `text: String`
 - **Returns:** `PdfParseResult`
@@ -26,12 +26,12 @@ Parses raw PDF text into structured procedure groups. Groups are keyed on (fund,
 
 ---
 
-### `reconcile_and_create_candidates` — FPA-040 to FPA-042, FPA-050, FPA-051, FPA-160, FPA-244, R1, R3, R4, R5, R6, R7, R8, R9, R10, R29, FPA-065, FPA-070, FPA-072
+### `reconcile_and_create_candidates` — FPA-040 to FPA-042, FPA-050, FPA-051, FPA-160, FPA-244, R1, R3, R4, R5, R6, R7, R8, R9, R10, R29, FPA-054, FPA-065, FPA-070, FPA-072 to FPA-074, FPA-077
 
-Runs the 8-pass matching algorithm and groups results into `FundPaymentGroupCandidate`s for user review. Combines reconciliation and candidate creation in a single call. A negative-amount line is a `PerfectSingleMatch` with the waiting procedure it takes (FPA-041), else a `NotFoundIssue` (R29), with the procedures it may take back in `refund_sources` in place of `nearby_candidates` (FPA-160, REF-251, REF-252). A group already imported — a recorded fund-payment group has its fund, `payment_date` and `total_amount` — is set aside before the matching and named in `already_imported_groups` (FPA-051); `already_imported` is `true` when nothing else is left to reconcile (FPA-050).
+Runs the 8-pass matching algorithm and groups results into `FundPaymentGroupCandidate`s for user review. Combines reconciliation and candidate creation in a single call. A negative-amount line is a `PerfectSingleMatch` with the waiting procedure it takes (FPA-041), else a `NotFoundIssue` (R29), with the procedures it may take back in `refund_sources` in place of `nearby_candidates` (FPA-160, REF-251, REF-252). A group already imported — a recorded fund-payment group has its fund, `payment_date` and `total_amount` — is set aside before the matching and named in `already_imported_groups` (FPA-051); `already_imported` is `true` when nothing else is left to reconcile (FPA-050) and `unread_groups` is empty (FPA-054).
 
 - **Args:** `parse_result: PdfParseResult`
-- **Returns:** `ReconcileAndCandidatesResponse` — includes `issue_count`, `blocking_issue_count`, `pdf_date_range` (what `get_unreconciled_procedures_in_range` is asked after the validation), `already_imported: bool`, `already_imported_groups` and `left_out_groups`, the PDF groups left out because their stated total is not positive (FPA-070): none of their lines is matched. A PDF whose every group is left out is answered, not rejected (FPA-072): `candidates` and `matches` are empty and `already_imported` is `false`
+- **Returns:** `ReconcileAndCandidatesResponse` — includes `issue_count`, `blocking_issue_count`, `pdf_date_range` (what `get_unreconciled_procedures_in_range` is asked after the validation), `already_imported: bool`, `already_imported_groups` and `left_out_groups`, the PDF groups left out because their stated total is not positive (FPA-070), and `unread_groups`, those that could not be read (FPA-073, FPA-074): none of their lines is matched. A group that could not be read and whose total is not positive is in `left_out_groups` alone (FPA-077). A PDF whose every group is left out or could not be read is answered, not rejected (FPA-072): `candidates` and `matches` are empty and `already_imported` is `false`
 - **Errors:** `PdfHasNoLine` (the PDF's text yields no PDF line, FPA-065), `DatabaseError`
 
 ---
@@ -52,7 +52,7 @@ Creates fund-payment groups and applies user-validated auto-corrections atomical
 
 - **Args:** `candidates: Vec<FundPaymentGroupCandidate>, auto_corrections: Vec<AutoCorrection>`
 - **Returns:** `Vec<FundPaymentGroup>`
-- **Errors:** `TotalAmountNotPositive` (FPA-075, answered before any write), `DisputedAmountCorrected { procedure_id }` (FPA-211, `DisputeAmount` and `AmountMismatch` on one procedure, answered before any read), `DisputedAmountOutOfRange { procedure_id }` (FPA-212, a paid amount below zero or not below the billed amount, nothing written), `SplitInvalid` (FPA-258, nothing written), and for a `LinkRefund` (FPA-243, nothing written) `RefundSourceLinkedTwice { procedure_id }`, `RefundSourceNotEligible { procedure_id }` (unknown, or REF-010), `LinkedLineNotNegative`; `PaymentAlreadyImported` (FPA-052, whatever the other candidates, or a `LinkRefund` whose payment is not among them; nothing written), `NoValidCandidatesAfterCorrections`, `ProcedureNotFound { procedure_id }` (a candidate's procedure, or a `LinkProcedure`'s, was deleted since the statement was read; nothing written, FPA-076), `DatabaseError` (FPA-076, a write failed, nothing kept)
+- **Errors:** `TotalAmountNotPositive` (FPA-075, answered before any write), `DisputedAmountCorrected { procedure_id }` (FPA-211, `DisputeAmount` and `AmountMismatch` on one procedure, answered before any read), `DisputedAmountOutOfRange { procedure_id }` (FPA-212, a paid amount below zero or not below the billed amount, nothing written), `SplitInvalid` (FPA-258, nothing written), and for a `LinkRefund` (FPA-243, nothing written) `RefundSourceLinkedTwice { procedure_id }`, `RefundSourceNotEligible { procedure_id }` (unknown, or REF-010), `LinkedLineNotNegative`; `PaymentAlreadyImported` (FPA-052, whatever the other candidates, or a `LinkRefund` whose payment is not among them; nothing written), `NoValidCandidatesAfterCorrections`, `ProcedureNotFound { procedure_id }` (a candidate's procedure, or a `LinkProcedure`'s, was deleted since the statement was read; nothing written, FPA-076), `NameEmpty` and `InvalidSsn` (a patient to create, nothing written), `FundInvalid { reasons: Vec<FundInvalidReason> }` (a fund to create, nothing written), `LineProcedureIdEmpty` (a candidate names an empty procedure, nothing written), `DatabaseError` (FPA-076, a write failed, nothing kept)
 
 ---
 
@@ -76,7 +76,7 @@ Returns both the procedures currently in the group (`Reconciliated` / `Partially
 
 ---
 
-### `export_and_open_fund_reconciliation_report_pdf` — FPR-011, FPR-013, FPR-015, FPR-016, FPR-020, FPR-021, FPR-022, FPR-030 to FPR-042, FPR-050, FPR-051, FPR-060 to FPR-062
+### `export_and_open_fund_reconciliation_report_pdf` — FPR-011, FPR-013, FPR-015, FPR-016, FPR-020, FPR-021, FPR-022, FPR-030 to FPR-042, FPR-050, FPR-051, FPR-060 to FPR-063
 
 The request carries every pre-resolved string the renderer places — translated labels, formatted dates, formatted currency values, and per-correction joined row strings: the backend does no translation, no formatting and no database lookup (FPR-013, FPR-021).
 
@@ -87,7 +87,7 @@ Renders the report, writes it to the platform Downloads directory under the call
 - **Args:** `request: ReportGenerationRequest, filename: String`
 - **Returns:** `String` — absolute path of the saved file
 - **Errors:**
-  - `InvalidRequest` — payload is structurally invalid: a required string is empty, exceeds the length cap, contains control characters, or a collection (header lines, unreconciled rows, correction groups, correction rows) exceeds its DoS-guard cap, or Section 3 or Section 4 holds no row or more than 1,000 (FPR-050, FPR-051, FPR-060 to FPR-062); or filename rejected by the leaf-name validator
+  - `InvalidRequest` — payload is structurally invalid: a required string is empty, exceeds the length cap, contains control characters, or a collection (header lines, unreconciled rows, correction groups, correction rows) exceeds its DoS-guard cap, or Section 3 or Section 4 holds no row or more than 1,000 (FPR-050, FPR-051, FPR-060 to FPR-063); or filename rejected by the leaf-name validator
   - `PdfGenerationFailed` — rendering failed downstream of validation (e.g. font load, internal renderer error)
   - `WriteFailed` — filesystem write failed (permission, disk full, missing Downloads dir, …)
   - `OpenFailed` — saved file could not be handed to the system PDF launcher (no associated app, launcher refused)
@@ -96,7 +96,7 @@ Renders the report, writes it to the platform Downloads directory under the call
 
 ## Shared Types
 
-`FundPaymentGroup` is defined in `fund-contract.md`, `Procedure` and `ProcedureStatus` in `procedure-orchestration-contract.md`.
+`FundPaymentGroup` and `FundInvalidReason` are defined in `fund-contract.md`, `Procedure` and `ProcedureStatus` in `procedure-orchestration-contract.md`.
 
 ```rust
 // R2, R28 — structured parse result from a PDF statement
@@ -107,11 +107,12 @@ struct PdfParseResult {
 }
 
 struct PdfProcedureGroup {
-    fund_label: String,
+    fund_label: String,        // the total line's fund name when not read (FPA-074)
     fund_full_name: String,
     payment_date: String,      // ISO date YYYY-MM-DD
     total_amount: i64,
-    is_total_valid: bool,      // FPA-020 (R2)
+    is_read: bool,             // FPA-073 — every line's fund and patient told apart, and one fund for all
+    is_total_valid: bool,      // FPA-020 (R2) — true when the total is not compared (FPA-073)
     lines_total: i64,          // FPA-020 — the sum of its lines' amounts
     lines: Vec<NormalizedPdfLine>,
 }
@@ -210,13 +211,14 @@ struct ReconcileAndCandidatesResponse {
     issue_count: u32,              // matches that wait for the user (every *Issue)
     blocking_issue_count: u32,     // FPA-410 — of which TooManyMatchIssue, which no correction resolves
     pdf_date_range: Option<PdfDateRange>, // FPA-500 — null when no group has a line
-    already_imported: bool,        // FPA-050 — nothing else is left to reconcile
+    already_imported: bool,        // FPA-050, FPA-054 — nothing else is left to reconcile, unread_groups empty
     already_imported_groups: Vec<AlreadyImportedPdfGroup>, // FPA-051 — in PDF order
     left_out_groups: Vec<LeftOutPdfGroup>, // FPA-070 — left out of the import, in PDF order
+    unread_groups: Vec<UnreadPdfGroup>, // FPA-074 — could not be read, in PDF order
 }
 
-// FPA-053, FPA-070 — first and last procedure dates of the PDF, both included, the lines
-// of a group already imported or left out counted
+// FPA-053, FPA-070, FPA-074 — first and last procedure dates of the PDF, both included, the lines
+// of a group already imported, left out or not read counted
 struct PdfDateRange {
     start: String, // ISO date YYYY-MM-DD
     end: String,
@@ -231,7 +233,14 @@ struct AlreadyImportedPdfGroup {
 
 // FPA-070 — a PDF group left out of the import: its stated total is zero or negative
 struct LeftOutPdfGroup {
-    fund_label: String,
+    fund_label: String,       // the total line's fund name when not read (FPA-077)
+    payment_date: String,     // ISO date YYYY-MM-DD
+    total_amount: i64,
+}
+
+// FPA-074 — a PDF group that could not be read (FPA-073), to be entered by hand
+struct UnreadPdfGroup {
+    fund_label: String,       // the total line's fund name
     payment_date: String,     // ISO date YYYY-MM-DD
     total_amount: i64,
 }
@@ -260,13 +269,14 @@ struct ReportGenerationRequest {
     correction_section_heading: String,       // FPR-040 — only used if groups non-empty
     correction_groups: Vec<CorrectionGroup>,  // FPR-040 to FPR-042 — empty list omits the section
     left_out_section: Option<NoteSection>,         // FPR-050, FPR-051 — None omits Section 3
-    reading_warnings_section: Option<NoteSection>, // FPR-060 to FPR-062 — None omits Section 4
+    reading_warnings_section: Option<NoteSection>, // FPR-060 to FPR-063 — None omits Section 4
     page_label: String,                       // FPR-022 — e.g. "Page"
 }
 
 // FPR-050, FPR-060 — a section of pre-formatted rows under a heading, then a note.
 // Section 3: each group the import left out (FPA-070), "fund | payment date | stated total".
-// Section 4: one pre-formatted row per group whose total does not match (FPA-020): fund, payment
+// Section 4: when a group could not be read (FPA-074), a row giving their number and one per
+// group: fund, payment date, stated total; then one pre-formatted row per group whose total does not match (FPA-020): fund, payment
 // date, stated total, sum of lines; then, when a line was not read, a row giving their number and
 // up to five of them (FPA-030), each cut by the frontend to 90 characters, a report line's width, control characters
 // made spaces.
@@ -359,3 +369,4 @@ struct FundPaymentGroupEditData {
 - 2026-12-19 — #548: `get_fund_payment_group_edit_data` takes no `fund_id`: it offers the group's own fund's procedures (FPM-110); its errors listed as sent: `PaymentGroupNotFound`, `DatabaseError` (it never sent `GroupNotFound` or `GroupLocked`).
 - 2026-12-19 — #857: `create_fund_payment_with_auto_corrections` cites PRO-342A, PRO-343 and PRO-343B, the write-off it clears or keeps; no signature change.
 - 2026-12-23 — #430: `reconcile_and_create_candidates` answers `issue_count`, `blocking_issue_count` and `pdf_date_range`, which the screen worked out.
+- 2026-12-24 — #1028, FPA-032 to FPA-034, FPA-054, FPA-072 to FPA-074, FPA-077, FPR-063: `reconcile_and_create_candidates` returns `unread_groups` (new type `UnreadPdfGroup`) and `PdfProcedureGroup` gains `is_read`; Section 4 of the report lists the unread groups first; `create_fund_payment_with_auto_corrections` lists `NameEmpty`, `InvalidSsn`, `FundInvalid` and `LineProcedureIdEmpty`, which it already returned.

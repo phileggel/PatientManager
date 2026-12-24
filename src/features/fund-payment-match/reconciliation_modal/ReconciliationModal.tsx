@@ -77,6 +77,8 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
 
   const leftOutCount = reconciliationData?.left_out_groups.length ?? 0;
   const importedCount = reconciliationData?.already_imported_groups.length ?? 0;
+  const unreadCount = reconciliationData?.unread_groups.length ?? 0;
+  const hasLinesToReview = (reconciliationData?.candidates.length ?? 0) > 0;
 
   const funds = useCacheStore((state) => state.funds);
   const fundIdToLabel = useMemo(() => buildFundIdToLabel(funds), [funds]);
@@ -173,6 +175,12 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
               <>
                 <ReadingWarningsNotice warnings={readingWarnings} />
                 <PdfGroupsNotice
+                  id="reconciliation-modal-unread-groups"
+                  title={t("modal.unread_groups.title", { count: unreadCount })}
+                  body={t("modal.unread_groups.body", { count: unreadCount })}
+                  groups={reconciliationData.unread_groups}
+                />
+                <PdfGroupsNotice
                   id="reconciliation-modal-left-out-groups"
                   title={t("modal.left_out_groups.title", { count: leftOutCount })}
                   body={t("modal.left_out_groups.body", { count: leftOutCount })}
@@ -181,11 +189,16 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
                 <PdfGroupsNotice
                   id="reconciliation-modal-already-imported-groups"
                   title={t("modal.already_imported_groups.title", { count: importedCount })}
-                  body={t("modal.already_imported_groups.body", { count: importedCount })}
+                  body={t(
+                    hasLinesToReview
+                      ? "modal.already_imported_groups.body"
+                      : "modal.already_imported_groups.body_alone",
+                    { count: importedCount },
+                  )}
                   groups={reconciliationData.already_imported_groups}
                 />
-                {/* FPA-070 — with every group left out there is nothing to review or validate. */}
-                {reconciliationData.candidates.length > 0 && (
+                {/* FPA-054, FPA-072 — the notices alone: nothing to review or validate. */}
+                {hasLinesToReview && (
                   <ReconciliationResultsView
                     result={reconciliationData.reconciliation}
                     acceptedKeys={acceptedKeys}

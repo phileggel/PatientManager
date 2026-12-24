@@ -1,6 +1,6 @@
 /** The report's Sections 3 and 4: what the import left out, or could not read. */
 
-import type { LeftOutPdfGroup, NoteSection } from "@/bindings";
+import type { LeftOutPdfGroup, NoteSection, UnreadPdfGroup } from "@/bindings";
 import { formatCurrency, formatShortDate } from "@/ui/format/formatters";
 import type { ReadingWarnings } from "./readingWarningsPresenter";
 
@@ -24,14 +24,33 @@ export function buildLeftOutSection(
   };
 }
 
-/** FPR-060 to FPR-062 — Section 4 of the report; `null` omits it (FPR-061). */
+/** FPR-060 to FPR-063 — Section 4 of the report; `null` omits it (FPR-061). */
 export function buildReadingWarningsSection(
   warnings: ReadingWarnings | null,
+  unreadGroups: readonly UnreadPdfGroup[],
   locale: string,
   t: (k: string, params?: Record<string, unknown>) => string,
 ): NoteSection | null {
-  if (!warnings) return null;
-  const groups = warnings.mismatched.map((g) =>
+  if (!warnings && unreadGroups.length === 0) return null;
+  const { mismatched, unparsedCount, samples } = warnings ?? {
+    mismatched: [],
+    unparsedCount: 0,
+    samples: [],
+  };
+  const unread =
+    unreadGroups.length > 0
+      ? [
+          t("print.section4.unread", { count: unreadGroups.length }),
+          ...unreadGroups.map((g) =>
+            t("print.section4.unread_row", {
+              fund: g.fund_label,
+              date: formatShortDate(g.payment_date, locale),
+              stated: formatCurrency(g.total_amount, locale),
+            }),
+          ),
+        ]
+      : [];
+  const groups = mismatched.map((g) =>
     t("print.section4.mismatched_row", {
       fund: g.fundLabel,
       date: formatShortDate(g.paymentDate, locale),
@@ -40,16 +59,13 @@ export function buildReadingWarningsSection(
     }),
   );
   const unparsed =
-    warnings.unparsedCount > 0
-      ? [
-          t("print.section4.unparsed", { count: warnings.unparsedCount }),
-          ...warnings.samples.map(asReportText),
-        ]
+    unparsedCount > 0
+      ? [t("print.section4.unparsed", { count: unparsedCount }), ...samples.map(asReportText)]
       : [];
   return {
     heading: t("print.section4.heading"),
     note: t("print.section4.note"),
-    rows: [...groups, ...unparsed],
+    rows: [...unread, ...groups, ...unparsed],
   };
 }
 

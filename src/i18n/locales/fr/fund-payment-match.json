@@ -28,6 +28,9 @@
     },
     "section4": {
       "heading": "Lecture incomplète du relevé de paiements",
+      "unread_one": "{{count}} paiement annoncé n'a pas pu être lu : à saisir à la main",
+      "unread_other": "{{count}} paiements annoncés n'ont pas pu être lus : à saisir à la main",
+      "unread_row": "{{fund}} · {{date}} · {{stated}}",
       "mismatched_row": "{{fund}} · {{date}} · total indiqué {{stated}} · somme des lignes {{sum}}",
       "unparsed_one": "{{count}} ligne non lue :",
       "unparsed_other": "{{count}} lignes non lues :",
@@ -60,6 +63,12 @@
     "blocking": {
       "banner": "{{count}} anomalie(s) bloquante(s) — la validation est impossible tant qu'elles ne sont pas résolues manuellement."
     },
+    "unread_groups": {
+      "title_one": "{{count}} paiement annoncé de ce relevé n'a pas pu être lu",
+      "title_other": "{{count}} paiements annoncés de ce relevé n'ont pas pu être lus",
+      "body_one": "L'application n'a pas pu y reconnaître la caisse et le patient de chaque ligne : il ne sera pas importé. Saisissez-le à la main, dans « Paiements de caisse annoncés », s'il n'y est pas déjà.",
+      "body_other": "L'application n'a pas pu y reconnaître la caisse et le patient de chaque ligne : ils ne seront pas importés. Saisissez-les à la main, dans « Paiements de caisse annoncés », s'ils n'y sont pas déjà."
+    },
     "left_out_groups": {
       "title_one": "{{count}} paiement annoncé de ce relevé ne sera pas importé",
       "title_other": "{{count}} paiements annoncés de ce relevé ne seront pas importés",
@@ -70,7 +79,9 @@
       "title_one": "{{count}} paiement annoncé de ce relevé est déjà importé",
       "title_other": "{{count}} paiements annoncés de ce relevé sont déjà importés",
       "body_one": "Ses lignes ne sont pas proposées ci-dessous : la validation n'importe que le reste du relevé.",
-      "body_other": "Leurs lignes ne sont pas proposées ci-dessous : la validation n'importe que le reste du relevé."
+      "body_other": "Leurs lignes ne sont pas proposées ci-dessous : la validation n'importe que le reste du relevé.",
+      "body_alone_one": "Il ne sera pas importé une seconde fois.",
+      "body_alone_other": "Ils ne seront pas importés une seconde fois."
     },
     "already_imported": {
       "title": "PDF déjà importé",

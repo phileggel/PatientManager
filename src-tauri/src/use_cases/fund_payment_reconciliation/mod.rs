@@ -41,6 +41,8 @@ pub mod service;
 mod split;
 /// The validation's unit of work over SQLite (ADR-003, B26).
 mod sqlx_uow;
+/// The groups of the PDF that could not be read (FPA-073).
+mod unread_groups;
 /// The validation's unit of work, as the orchestrator sees it (FPA-076).
 mod uow;
 /// What a validation will write, decided before the first write (FPA-076).

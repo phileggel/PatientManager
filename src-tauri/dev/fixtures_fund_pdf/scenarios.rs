@@ -48,6 +48,7 @@ pub fn happy_path_multi_fund() -> PdfParseResult {
         fund_full_name: "la Caisse".to_string(),
         payment_date: date(2025, 5, 2),
         total_amount: 75_000,
+        is_read: true,
         is_total_valid: true,
         lines_total: 75_000,
         lines: vec![
@@ -85,6 +86,7 @@ pub fn happy_path_multi_fund() -> PdfParseResult {
         fund_full_name: "MGEN".to_string(),
         payment_date: date(2025, 5, 3),
         total_amount: 30_000,
+        is_read: true,
         is_total_valid: true,
         lines_total: 30_000,
         lines: vec![NormalizedPdfLine {
@@ -134,6 +136,7 @@ pub fn unparsed_line_present() -> PdfParseResult {
         fund_full_name: "la Caisse".to_string(),
         payment_date: date(2025, 5, 2),
         total_amount: 25_000,
+        is_read: true,
         is_total_valid: true,
         lines_total: 25_000,
         lines: vec![NormalizedPdfLine {

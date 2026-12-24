@@ -9,6 +9,7 @@ const group = (overrides: Partial<PdfProcedureGroup>): PdfProcedureGroup =>
     fund_full_name: "CPAM",
     payment_date: "2026-11-12",
     total_amount: 46000,
+    is_read: true,
     is_total_valid: true,
     lines: [line(46000)],
     lines_total: 46000,
@@ -34,6 +35,7 @@ describe("toReadingWarnings (FPA-020, FPA-030)", () => {
           group({
             fund_label: "MGEN n° 075",
             total_amount: 184500,
+            is_read: true,
             is_total_valid: false,
             lines_total: 161500,
           }),
@@ -42,6 +44,7 @@ describe("toReadingWarnings (FPA-020, FPA-030)", () => {
             fund_label: "MSA",
             payment_date: "2026-11-14",
             total_amount: 3000,
+            is_read: true,
             is_total_valid: false,
             lines_total: 2000,
           }),
