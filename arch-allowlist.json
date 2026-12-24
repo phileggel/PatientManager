@@ -1,7 +1,3 @@
 {
-  "frontend_logic_files": [
-    "src/features/procedure/model/date.logic.ts",
-    "src/features/procedure/model/overdue.logic.ts",
-    "src/features/procedure/model/procedure-row.mapper.ts"
-  ]
+  "frontend_logic_files": []
 }

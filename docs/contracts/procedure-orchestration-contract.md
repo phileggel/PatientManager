@@ -2,16 +2,26 @@
 
 > Domain: procedure-orchestration
 > Backend module: use_cases/procedure_orchestration
-> Last updated by: #368, 2026-12-24
+> Last updated by: #427, 2026-12-24
 
 ## Commands
 
-### `read_all_procedures` — PRO-170
+### `read_all_procedures` — PRO-170, PRO-310
 
-Returns all procedures, by procedure date ascending (PRO-170; today unordered, the screen sorts them — #427). PRO-060's statistics and PRO-310's overdue are owed by #427, which sets their shape (owner, 2026-11-14), their write-off rules included (PRO-342; the screen applies them meanwhile from `written_off_on`). The screen filters them by period and status.
+Returns all procedures, by procedure date ascending (PRO-170), those of one day in the order they were recorded, each with whether it is overdue (PRO-310), judged over all of them. The screen filters them by period, search and status.
 
 - **Args:** —
-- **Returns:** `Vec<Procedure>`
+- **Returns:** `Vec<ListedProcedure>`
+- **Errors:** `DatabaseError`
+
+---
+
+### `get_procedure_statistics` — PRO-060, PRO-342
+
+Returns the statistics of the procedures given, the ones the screen shows after its filters. An unknown id counts for nothing, one given twice counts once.
+
+- **Args:** `ids: Vec<String>`
+- **Returns:** `ProcedureStatistics` — all 0 for no id
 - **Errors:** `DatabaseError`
 
 ---
@@ -99,6 +109,26 @@ Returns the dashboard's figures of every year that has a procedure or a confirme
 ## Shared Types
 
 ```rust
+// PRO-310 — a procedure of the list, with whether it is overdue.
+struct ListedProcedure {
+    procedure: Procedure,
+    is_overdue: bool,
+}
+
+// PRO-060 — amounts in thousandths of a euro.
+struct ProcedureStatistics {
+    patient_count: u32,    // distinct patients
+    procedure_count: u32,
+    billed_total: i64,
+    // A missing paid amount counts as the billed one in `Reconciled`, `FundPaid`,
+    // `DirectlyPaid`, `ImportDirectlyPaid` and `ImportFundPaid`, else as 0: what the
+    // screen did, open with the owner in #379.
+    received_total: i64,
+    // Billed minus received as above, never below 0 per procedure; 0 for a
+    // written-off one (PRO-342).
+    awaited_total: i64,
+}
+
 // PRO-330 to PRO-332 — an unpaid procedure, read with what is awaited and from whom.
 struct UnpaidProcedure {
     procedure: Procedure,
@@ -256,3 +286,4 @@ A creation or deletion that fails raises neither (PRO-260A, PRO-270A).
 - 2026-12-23 — #365: `get_unpaid_procedures_by_fund` is renamed `get_created_procedures_by_fund`, for what it answers; nothing else changes.
 - 2026-12-24 — #1016: `read_yearly_metrics` answers the total of each month and, for each `MonthlyTable`, its `procedure_count`, `amounts` and `total`, in place of the `procedure_count` of `YearMetrics`; a negative amount is no longer counted, nor its patient (DSH-014).
 - 2026-12-24 — #368: `get_created_procedures_by_fund` and `read_procedures_by_ids` moved to `fund-contract.md`, with the commands of a fund payment; no signature change.
+- 2026-12-24 — #427: `read_all_procedures` answers `ListedProcedure`, in the order of PRO-170, in place of `Procedure`; `get_procedure_statistics` and `ProcedureStatistics` are new. The screen no longer computes either.

@@ -31,8 +31,10 @@ export const commands = {
 	deletePatient: (id: string, options?: InvokeOptions) => typedError<null, ProcedureOrchestrationError>(__TAURI_INVOKE("delete_patient", { id }, options)),
 	/** Tauri command: Add a new healthcare procedure */
 	addProcedure: (patientId: string, fundId: string | null, procedureTypeId: string, procedureDate: string, billedAmount: number, options?: InvokeOptions) => typedError<Procedure, ProcedureOrchestrationError>(__TAURI_INVOKE("add_procedure", { patientId, fundId, procedureTypeId, procedureDate, billedAmount }, options)),
-	/** Tauri command: Read all procedures */
-	readAllProcedures: (options?: InvokeOptions) => typedError<Procedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("read_all_procedures", undefined, options)),
+	/** PRO-170, PRO-310 — every procedure as the list shows it. */
+	readAllProcedures: (options?: InvokeOptions) => typedError<ListedProcedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("read_all_procedures", undefined, options)),
+	/** PRO-060, PRO-342 — the statistics of the procedures the screen shows. */
+	getProcedureStatistics: (ids: string[], options?: InvokeOptions) => typedError<ProcedureStatistics, ProcedureOrchestrationError>(__TAURI_INVOKE("get_procedure_statistics", { ids }, options)),
 	/** PRO-330 to PRO-333 — the unpaid procedures from one `YYYY-MM` month to another. */
 	getUnpaidProcedures: (fromMonth: string, toMonth: string, options?: InvokeOptions) => typedError<UnpaidProcedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("get_unpaid_procedures", { fromMonth, toMonth }, options)),
 	/** Tauri command: Update an existing procedure */
@@ -1541,6 +1543,12 @@ export type LinkedRefund = {
 	payment_date: string,
 };
 
+/**  PRO-310 — a procedure of the list, with whether it is overdue. Derived, never stored. */
+export type ListedProcedure = {
+	procedure: Procedure,
+	is_overdue: boolean,
+};
+
 /**  One month's figures. */
 export type MonthMetrics = {
 	/**  Distinct patients. */
@@ -2084,6 +2092,17 @@ export type ProcedureRefundInfo = {
 	refund_date: string,
 	reason: string | null,
 	previous_payment_status: ProcedureStatus,
+};
+
+/**  PRO-060 — the statistics of a set of procedures, amounts in thousandths of a euro. */
+export type ProcedureStatistics = {
+	/**  Distinct patients. */
+	patient_count: number,
+	procedure_count: number,
+	billed_total: number,
+	received_total: number,
+	/**  PRO-342 — a written-off procedure adds 0. */
+	awaited_total: number,
 };
 
 /**

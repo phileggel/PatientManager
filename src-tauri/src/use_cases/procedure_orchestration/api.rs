@@ -1,5 +1,6 @@
 use crate::context::procedure::{
-    PaymentMethod, Procedure, ProcedureError, ProcedureStatus, UnpaidProcedure,
+    ListedProcedure, PaymentMethod, Procedure, ProcedureError, ProcedureStatistics,
+    ProcedureStatus, UnpaidProcedure,
 };
 use crate::shared::logger::BACKEND;
 use crate::use_cases::procedure_orchestration::{
@@ -100,20 +101,29 @@ pub async fn add_procedure(
         })
 }
 
-/// Tauri command: Read all procedures
+/// PRO-170, PRO-310 — every procedure as the list shows it.
 #[tauri::command]
 pub async fn read_all_procedures(
     service: State<'_, Arc<ProcedureOrchestrationService>>,
-) -> Result<Vec<Procedure>, ProcedureOrchestrationError> {
+) -> Result<Vec<ListedProcedure>, ProcedureOrchestrationError> {
     tracing::info!(target: BACKEND, "Processing read all procedures request");
 
-    service.get_all_procedures().await.inspect(|procedures| {
+    service.list_procedures().await.inspect(|procedures| {
         tracing::info!(
             target: BACKEND,
             count = procedures.len(),
             "Retrieved procedures successfully"
         );
     })
+}
+
+/// PRO-060, PRO-342 — the statistics of the procedures the screen shows.
+#[tauri::command]
+pub async fn get_procedure_statistics(
+    ids: Vec<String>,
+    service: State<'_, Arc<ProcedureOrchestrationService>>,
+) -> Result<ProcedureStatistics, ProcedureOrchestrationError> {
+    service.read_procedure_statistics(ids).await
 }
 
 /// PRO-330 to PRO-333 — the unpaid procedures from one `YYYY-MM` month to another.

@@ -1,5 +1,4 @@
 import type { PatientError, ProcedureInvalidReason, ProcedureOrchestrationError } from "@/bindings";
-import { isPaidStatus, type ProcedureRow } from "../model/procedure-row.types";
 
 /** The procedure form's fields a refusal can name (PRO-120, PRO-125). */
 export type ProcedureFormField = "patientId" | "procedureTypeId" | "procedureDate";
@@ -90,48 +89,4 @@ export function formatProcedureOrchestrationError(err: ProcedureOrchestrationErr
     case "DatabaseError":
       return { key: "procedure:errors.database_error" };
   }
-}
-
-/** All amount fields are in thousandths, matching the `formatCurrency` input contract. */
-export interface SummaryStatsViewModel {
-  uniquePatients: number;
-  procedureCount: number;
-  totalAmountThousandths: number;
-  totalReceivedThousandths: number;
-  totalAwaitedThousandths: number;
-}
-
-export function summarizeProcedureRows(rows: ProcedureRow[]): SummaryStatsViewModel {
-  const nonDraft = rows.filter((r) => !r.isDraft);
-
-  const uniquePatients = new Set(nonDraft.filter((r) => r.patientId).map((r) => r.patientId)).size;
-
-  const procedureCount = nonDraft.length;
-
-  const totalAmount = nonDraft.reduce((sum, r) => sum + r.billedAmount, 0);
-
-  // Falls back to billedAmount for paid-status procedures whose paid_amount is null.
-  const totalReceived = nonDraft.reduce((sum, r) => {
-    if (r.paidAmount != null) return sum + r.paidAmount;
-    if (isPaidStatus(r.status)) return sum + r.billedAmount;
-    return sum;
-  }, 0);
-
-  // Outstanding balance = billed − received, floored at 0.
-  // Uses the same paid-status fallback so reconciled procedures don't appear as still awaited.
-  // PRO-060 — a written-off procedure counts 0.
-  const totalAwaited = nonDraft.reduce((sum, r) => {
-    if (r.writtenOffOn != null) return sum;
-    const received = r.paidAmount ?? (isPaidStatus(r.status) ? r.billedAmount : null);
-    const diff = r.billedAmount - (received ?? 0);
-    return sum + (diff > 0 ? diff : 0);
-  }, 0);
-
-  return {
-    uniquePatients,
-    procedureCount,
-    totalAmountThousandths: Math.round(totalAmount * 1000),
-    totalReceivedThousandths: Math.round(totalReceived * 1000),
-    totalAwaitedThousandths: Math.round(totalAwaited * 1000),
-  };
 }

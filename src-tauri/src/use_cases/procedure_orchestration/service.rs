@@ -5,9 +5,9 @@ use std::sync::Arc;
 use crate::context::fund::FundRepository;
 use crate::context::patient::{LatestProcedure, Patient, PatientRepository, PatientService};
 use crate::context::procedure::{
-    PaymentMethod, Procedure, ProcedureError, ProcedureRefundRepository,
-    ProcedureService as ContextProcedureService, ProcedureStatus, ProcedureTypeRepository,
-    UnpaidProcedure,
+    ListedProcedure, PaymentMethod, Procedure, ProcedureError, ProcedureRefundRepository,
+    ProcedureService as ContextProcedureService, ProcedureStatistics, ProcedureStatus,
+    ProcedureTypeRepository, UnpaidProcedure,
 };
 use crate::shared::logger::BACKEND;
 
@@ -66,9 +66,22 @@ impl ProcedureOrchestrationService {
             .await?)
     }
 
-    /// Get all healthcare procedures (delegates to context service)
-    pub async fn get_all_procedures(&self) -> Result<Vec<Procedure>, ProcedureOrchestrationError> {
-        Ok(self.context_procedure_service.read_all_procedures().await?)
+    /// PRO-170, PRO-310 — every procedure as the list shows it.
+    pub async fn list_procedures(
+        &self,
+    ) -> Result<Vec<ListedProcedure>, ProcedureOrchestrationError> {
+        Ok(self.context_procedure_service.list_procedures().await?)
+    }
+
+    /// PRO-060 — the statistics of the procedures `ids` names.
+    pub async fn read_procedure_statistics(
+        &self,
+        ids: Vec<String>,
+    ) -> Result<ProcedureStatistics, ProcedureOrchestrationError> {
+        Ok(self
+            .context_procedure_service
+            .read_procedure_statistics(ids)
+            .await?)
     }
 
     /// PRO-330 to PRO-333 — the unpaid procedures of a period.

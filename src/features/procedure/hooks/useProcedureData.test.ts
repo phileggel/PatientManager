@@ -2,7 +2,8 @@
 
 import { renderHook, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
-import type { Patient, Procedure } from "@/bindings";
+import type { Patient } from "@/bindings";
+import { makeProcedure } from "@/tests/procedure.factory";
 import * as gateway from "../api/gateway";
 import { useProcedureData } from "./useProcedureData";
 
@@ -37,20 +38,9 @@ describe("useProcedureData", () => {
       success: true,
       data: [
         {
-          id: "proc1",
-          patient_id: "p1",
-          fund_id: null,
-          procedure_type_id: "type1",
-          procedure_date: "2026-01-15",
-          billed_amount: 50000,
-          payment_method: "NONE",
-          fund_reconciliation_date: "",
-
-          confirmed_payment_date: "",
-          paid_amount: null,
-          payment_status: "CREATED",
-          written_off_on: null,
-        } satisfies Procedure,
+          procedure: makeProcedure({ id: "proc1", patient_id: "p1", billed_amount: 50000 }),
+          is_overdue: true,
+        },
       ],
     });
 
@@ -61,6 +51,7 @@ describe("useProcedureData", () => {
     expect(result.current.initialRows).toHaveLength(1);
     expect(result.current.initialRows[0]?.patientName).toBe("John");
     expect(result.current.initialRows[0]?.billedAmount).toBe(50); // 50000 / 1000
+    expect(result.current.initialRows[0]?.isOverdue).toBe(true);
   });
 
   test("deleteRow calls gateway.deleteProcedure with the given id", async () => {

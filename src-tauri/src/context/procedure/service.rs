@@ -3,8 +3,8 @@ use std::sync::Arc;
 use chrono::NaiveDate;
 
 use super::domain::{
-    unpaid_in, Procedure, ProcedureRepository, ProcedureType, ProcedureTypeRepository,
-    UnpaidPeriod, UnpaidProcedure, YearlyMetrics,
+    listed, unpaid_in, ListedProcedure, Procedure, ProcedureRepository, ProcedureStatistics,
+    ProcedureType, ProcedureTypeRepository, UnpaidPeriod, UnpaidProcedure, YearlyMetrics,
 };
 use super::dto::RawProcedureType;
 use super::error::ProcedureError;
@@ -156,6 +156,21 @@ impl ProcedureService {
             tracing::error!(target: BACKEND, err = ?e, "read_all_procedures: repository failed");
             ProcedureError::DatabaseError
         })
+    }
+
+    /// PRO-170, PRO-310 — every procedure as the list shows it.
+    pub async fn list_procedures(&self) -> Result<Vec<ListedProcedure>, ProcedureError> {
+        Ok(listed(self.read_all_procedures().await?))
+    }
+
+    /// PRO-060 — the statistics of the procedures `ids` names.
+    pub async fn read_procedure_statistics(
+        &self,
+        ids: Vec<String>,
+    ) -> Result<ProcedureStatistics, ProcedureError> {
+        Ok(ProcedureStatistics::of(
+            &self.read_procedures_by_ids(ids).await?,
+        ))
     }
 
     /// PRO-330 to PRO-333 — the unpaid procedures from one `YYYY-MM` month to another.

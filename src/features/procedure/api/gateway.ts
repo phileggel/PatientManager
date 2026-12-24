@@ -13,12 +13,14 @@
 
 import {
   commands,
+  type ListedProcedure,
   type Patient,
   type PatientError,
   type Procedure,
   type ProcedureEdit,
   type ProcedureError,
   type ProcedureOrchestrationError,
+  type ProcedureStatistics,
   type RawProcedure,
   type UnpaidProcedure,
 } from "@/bindings";
@@ -32,13 +34,20 @@ import type { ServiceResult } from "@/types/api";
 // shape into the `ServiceResult` envelope. No throwing — callers branch on
 // `result.success` and translate via `formatProcedureOrchestrationError`.
 
-/**
- * Fetch all procedures
- */
+/** PRO-170, PRO-310 — every procedure, by date, each with its overdue mark. */
 export async function readAllProcedures(): Promise<
-  ServiceResult<Procedure[], ProcedureOrchestrationError>
+  ServiceResult<ListedProcedure[], ProcedureOrchestrationError>
 > {
   const result = await commands.readAllProcedures();
+  if (result.status === "ok") return { success: true, data: result.data };
+  return { success: false, error: result.error };
+}
+
+/** PRO-060 — the statistics of the procedures given. */
+export async function getProcedureStatistics(
+  ids: string[],
+): Promise<ServiceResult<ProcedureStatistics, ProcedureOrchestrationError>> {
+  const result = await commands.getProcedureStatistics(ids);
   if (result.status === "ok") return { success: true, data: result.data };
   return { success: false, error: result.error };
 }

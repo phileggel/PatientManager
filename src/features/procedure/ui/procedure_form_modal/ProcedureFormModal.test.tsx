@@ -86,7 +86,7 @@ beforeEach(() => {
   });
   vi.mocked(procedureGateway.readAllProcedures).mockResolvedValue({
     success: true,
-    data: [MOCK_PROCEDURE],
+    data: [{ procedure: MOCK_PROCEDURE, is_overdue: false }],
   });
 });
 

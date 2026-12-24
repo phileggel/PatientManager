@@ -8,6 +8,7 @@ import type { Patient, Procedure, RawProcedure } from "@/bindings";
 vi.mock("@/bindings", () => ({
   commands: {
     readAllProcedures: vi.fn(),
+    getProcedureStatistics: vi.fn(),
     addProcedure: vi.fn(),
     updateProcedure: vi.fn(),
     deleteProcedure: vi.fn(),
@@ -27,6 +28,7 @@ import {
   addProcedure,
   createNewPatient,
   deleteProcedure,
+  getProcedureStatistics,
   getWrittenOffProcedures,
   readAllProcedures,
   undoProcedureWriteOff,
@@ -94,10 +96,13 @@ describe("readAllProcedures", () => {
   it("returns success result with data on ok", async () => {
     vi.mocked(commands.readAllProcedures).mockResolvedValue({
       status: "ok",
-      data: [SAMPLE_PROCEDURE],
+      data: [{ procedure: SAMPLE_PROCEDURE, is_overdue: true }],
     });
     const result = await readAllProcedures();
-    expect(result).toEqual({ success: true, data: [SAMPLE_PROCEDURE] });
+    expect(result).toEqual({
+      success: true,
+      data: [{ procedure: SAMPLE_PROCEDURE, is_overdue: true }],
+    });
   });
 
   it("returns failure result with error on error", async () => {
@@ -107,6 +112,28 @@ describe("readAllProcedures", () => {
     });
     const result = await readAllProcedures();
     expect(result).toEqual({ success: false, error: { code: "DatabaseError" } });
+  });
+});
+
+describe("getProcedureStatistics", () => {
+  it("sends the ids and answers the statistics or the typed error", async () => {
+    const statistics = {
+      patient_count: 1,
+      procedure_count: 2,
+      billed_total: 90000,
+      received_total: 45000,
+      awaited_total: 45000,
+    };
+    vi.mocked(commands.getProcedureStatistics)
+      .mockResolvedValueOnce({ status: "ok", data: statistics })
+      .mockResolvedValueOnce({ status: "error", error: { code: "DatabaseError" } });
+
+    expect(await getProcedureStatistics(["a", "b"])).toEqual({ success: true, data: statistics });
+    expect(commands.getProcedureStatistics).toHaveBeenCalledWith(["a", "b"]);
+    expect(await getProcedureStatistics(["a"])).toEqual({
+      success: false,
+      error: { code: "DatabaseError" },
+    });
   });
 });
 

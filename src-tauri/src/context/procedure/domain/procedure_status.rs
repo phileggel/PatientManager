@@ -198,6 +198,31 @@ impl ProcedureStatus {
         )
     }
 
+    /// PRO-310 — a fund's payment covers it, in full or in part: what sets the
+    /// reconciliation high-water mark. A direct payment and a refund do not.
+    pub(crate) fn is_fund_reconciled(self) -> bool {
+        matches!(
+            self,
+            ProcedureStatus::Reconciled
+                | ProcedureStatus::PartiallyReconciled
+                | ProcedureStatus::FundPaid
+                | ProcedureStatus::PartiallyFundPaid
+                | ProcedureStatus::ImportFundPaid
+        )
+    }
+
+    /// PRO-060 — paid in full: with no paid amount recorded, the billed one was received.
+    pub(crate) fn is_paid_in_full(self) -> bool {
+        matches!(
+            self,
+            ProcedureStatus::Reconciled
+                | ProcedureStatus::FundPaid
+                | ProcedureStatus::DirectlyPaid
+                | ProcedureStatus::ImportDirectlyPaid
+                | ProcedureStatus::ImportFundPaid
+        )
+    }
+
     /// REF-257 — overpaid, or a refund: that refund is cancelled before its group
     /// changes.
     pub fn holds_its_group(self) -> bool {

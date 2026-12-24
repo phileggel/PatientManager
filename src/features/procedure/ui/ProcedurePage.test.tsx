@@ -82,6 +82,21 @@ const defaultHookValue = {
   deleteRow: vi.fn(),
 };
 
+const NO_STATISTICS = {
+  patient_count: 0,
+  procedure_count: 0,
+  billed_total: 0,
+  received_total: 0,
+  awaited_total: 0,
+};
+
+beforeEach(() => {
+  vi.mocked(gateway.getProcedureStatistics).mockResolvedValue({
+    success: true,
+    data: NO_STATISTICS,
+  });
+});
+
 describe("ProcedurePage", () => {
   test("renders procedure list with rows from useProcedureData", async () => {
     vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
@@ -228,12 +243,12 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
     vi.mocked(gateway.readAllProcedures).mockResolvedValue({
       success: true,
       data: [
-        procedure("late", "2026-01-10", "CREATED"),
-        procedure("done", "2026-02-10", "RECONCILED"),
+        { procedure: procedure("late", "2026-01-10", "CREATED"), is_overdue: true },
+        { procedure: procedure("done", "2026-02-10", "RECONCILED"), is_overdue: false },
       ],
     });
 
-    // January 2026 shows the late procedure; February's reconciled one sets the mark.
+    // January 2026 shows the late procedure.
     sessionStorage.setItem("procedureSelectedMonth", "1");
     sessionStorage.setItem("procedureSelectedYear", "2026");
     render(<ProcedurePage />);

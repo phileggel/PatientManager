@@ -107,6 +107,21 @@ async fn read_all_procedures_returns_created_records() {
     assert_eq!(all.len(), 2);
 }
 
+/// PRO-170 — the list's order within a day rests on it.
+#[tokio::test]
+async fn read_all_procedures_reads_a_day_in_the_order_it_was_recorded() {
+    let repo = setup().await;
+    let mut recorded = Vec::new();
+    for _ in 0..6 {
+        recorded.push(created_procedure(&repo).await.id);
+    }
+
+    let all = repo.read_all_procedures().await.unwrap();
+
+    let read: Vec<String> = all.into_iter().map(|p| p.id).collect();
+    assert_eq!(read, recorded);
+}
+
 async fn created_procedure(repo: &SqliteProcedureRepository) -> Procedure {
     repo.create_procedure(
         "p1".to_string(),
