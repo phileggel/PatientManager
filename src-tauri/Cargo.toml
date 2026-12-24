@@ -4,7 +4,7 @@ version = "0.37.0"
 description = "PatientManager - Patient and service management system"
 authors = ["you"]
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.95"
 default-run = "patient_manager_app"
 
 [lib]
@@ -33,9 +33,10 @@ tauri-build = { version = "2", features = [], optional = true }
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [], optional = true }
-tauri-specta = { version = "2.0.0-rc.21", features = ["javascript", "typescript", "derive"], optional = true }
-specta = { version = "2.0.0-rc.22", features = ["derive"] }
-specta-typescript = { version = "0.0.9", optional = true }
+# Release candidates: any of them may break the next, so the three are pinned together.
+tauri-specta = { version = "=2.0.0-rc.30", features = ["typescript"], optional = true }
+specta = { version = "=2.0.0-rc.29", features = ["derive"] }
+specta-typescript = { version = "=0.0.16", optional = true }
 tokio = { version = "1", features = ["full"] }
 sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "chrono"] }
 unicode-normalization = "0.1"

@@ -18,7 +18,6 @@ use super::startup_failure::{held_or_refused, StartupFailure, StartupFailureRepo
 /// home, never a symbolic link (DGR-023), so a crafted IPC call cannot write
 /// elsewhere.
 #[tauri::command]
-#[specta::specta]
 pub async fn generate_diagnostic_report(
     dest_path: String,
     orchestrator: State<'_, Arc<DiagnosticReportOrchestrator>>,
@@ -50,7 +49,6 @@ fn validate_destination(dest_path: &str) -> Result<PathBuf, DiagnosticReportErro
 
 /// DGR-040, DGR-041, DGR-044 — what failed at start-up, or `None`.
 #[tauri::command]
-#[specta::specta]
 pub fn get_startup_failure(app: tauri::AppHandle) -> Option<StartupFailure> {
     app.try_state::<Arc<StartupFailureReport>>()
         .map(|report| report.failure().clone())
@@ -59,7 +57,6 @@ pub fn get_startup_failure(app: tauri::AppHandle) -> Option<StartupFailure> {
 /// DGR-043, DGR-044A — write the failure report; refused first when the start-up
 /// did not fail.
 #[tauri::command]
-#[specta::specta]
 pub async fn generate_startup_failure_report(
     dest_path: String,
     app: tauri::AppHandle,

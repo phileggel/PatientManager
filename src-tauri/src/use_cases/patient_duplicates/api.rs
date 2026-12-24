@@ -10,7 +10,6 @@ use super::pairs::DuplicatePair;
 
 /// PDU-010 to PDU-013 — the candidate pairs, in order.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_patient_duplicates(
     orchestrator: State<'_, Arc<PatientDuplicatesOrchestrator>>,
 ) -> Result<Vec<DuplicatePair>, PatientDuplicatesError> {
@@ -20,7 +19,6 @@ pub async fn list_patient_duplicates(
 
 /// PDU-021 to PDU-026 — merge `other_patient_id` into `kept_patient_id`.
 #[tauri::command]
-#[specta::specta]
 pub async fn merge_patients(
     kept_patient_id: String,
     other_patient_id: String,
@@ -34,7 +32,6 @@ pub async fn merge_patients(
 
 /// PDU-030 to PDU-032 — record that two patients are different people.
 #[tauri::command]
-#[specta::specta]
 pub async fn dismiss_patient_duplicate(
     first_patient_id: String,
     second_patient_id: String,

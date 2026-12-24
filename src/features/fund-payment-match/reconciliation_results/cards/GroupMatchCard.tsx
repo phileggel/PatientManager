@@ -55,9 +55,9 @@ export function GroupMatchCard({
   // FPA-141D: a disputed procedure counts with its paid amount.
   const getAmount = (m: DbMatch): number => {
     const dispute = autoCorrections.get(buildDisputeKey(m.procedure_id));
-    if (dispute && "DisputeAmount" in dispute) return dispute.DisputeAmount.paid_amount;
+    if (dispute?.DisputeAmount) return dispute.DisputeAmount.paid_amount;
     const corr = autoCorrections.get(amountKey(m));
-    return corr && "AmountMismatch" in corr ? corr.AmountMismatch.pdf_amount : billed(m);
+    return corr?.AmountMismatch ? corr.AmountMismatch.pdf_amount : billed(m);
   };
 
   const paidLess = (m: DbMatch) => getAmount(m) < billed(m);

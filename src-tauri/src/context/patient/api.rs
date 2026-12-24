@@ -9,7 +9,6 @@ use crate::context::patient::{Patient, PatientError, PatientService};
 
 /// Tauri command: Add a new patient
 #[tauri::command]
-#[specta::specta]
 pub async fn add_patient(
     name: Option<String>,
     ssn: Option<String>,
@@ -24,7 +23,6 @@ pub async fn add_patient(
 
 /// Tauri command: Read all patients
 #[tauri::command]
-#[specta::specta]
 pub async fn read_all_patients(
     service: State<'_, Arc<PatientService>>,
 ) -> Result<Vec<Patient>, PatientError> {
@@ -37,7 +35,6 @@ pub async fn read_all_patients(
 
 /// Tauri command: Update an existing patient
 #[tauri::command]
-#[specta::specta]
 pub async fn update_patient(
     patient: Patient,
     service: State<'_, Arc<PatientService>>,

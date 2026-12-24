@@ -43,10 +43,14 @@ describe("bank-statement-match gateway — createBankAccount re-export (BAS-014 
     if (result.success) {
       expect(result.data).toEqual(created);
     }
-    expect(mockInvoke).toHaveBeenCalledWith("create_bank_account", {
-      name: "Main Practice",
-      iban: "FR7612345678901234567890189",
-    });
+    expect(mockInvoke).toHaveBeenCalledWith(
+      "create_bank_account",
+      {
+        name: "Main Practice",
+        iban: "FR7612345678901234567890189",
+      },
+      undefined,
+    );
   });
 
   it("returns ServiceResult failure with IbanAlreadyUsed when backend rejects (BAS-013)", async () => {
@@ -64,10 +68,14 @@ describe("bank-statement-match gateway — createBankAccount re-export (BAS-014 
     if (!result.success) {
       expect(result.error).toEqual({ code: "IbanAlreadyUsed" });
     }
-    expect(mockInvoke).toHaveBeenCalledWith("create_bank_account", {
-      name: "Duplicate",
-      iban: "FR7612345678901234567890189",
-    });
+    expect(mockInvoke).toHaveBeenCalledWith(
+      "create_bank_account",
+      {
+        name: "Duplicate",
+        iban: "FR7612345678901234567890189",
+      },
+      undefined,
+    );
   });
 });
 
@@ -198,6 +206,7 @@ describe("bank-statement-match gateway — computeBankStatementReconciliation (B
         parseResult: PARSE_RESULT_FIXTURE,
         corrections: CORRECTIONS_FIXTURE,
       }),
+      undefined,
     );
   });
 
@@ -284,6 +293,7 @@ describe("bank-statement-match gateway — validateBankStatementReconciliation (
         parseResult: PARSE_RESULT_FIXTURE,
         corrections: CORRECTIONS_FIXTURE,
       }),
+      undefined,
     );
   });
 

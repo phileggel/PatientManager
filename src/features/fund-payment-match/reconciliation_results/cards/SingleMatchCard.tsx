@@ -65,10 +65,9 @@ export function SingleMatchCard({
   const corrAmount = autoCorrections.get(
     buildCorrectionKey("AmountMismatch", dbMatch.procedure_id),
   );
-  const effectiveAmount =
-    corrAmount && "AmountMismatch" in corrAmount
-      ? corrAmount.AmountMismatch.pdf_amount
-      : dbMatch.amount || 0;
+  const effectiveAmount = corrAmount?.AmountMismatch
+    ? corrAmount.AmountMismatch.pdf_amount
+    : dbMatch.amount || 0;
   const amountOk = disputed || pdfLine.amount === effectiveAmount;
   // FPA-210: a dispute records that the fund paid less than billed.
   const disputable = pdfLine.amount < (dbMatch.amount || 0);

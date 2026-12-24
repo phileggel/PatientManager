@@ -13,7 +13,6 @@ use super::reconciliation::{BankStatementCorrection, BankStatementReconciliation
 
 /// Parse a bank statement PDF and return structured data
 #[tauri::command]
-#[specta::specta]
 pub async fn parse_bank_statement(
     file_path: String,
     orchestrator: State<'_, Arc<BankStatementOrchestrator>>,
@@ -24,7 +23,6 @@ pub async fn parse_bank_statement(
 
 /// Resolve a bank account from IBAN
 #[tauri::command]
-#[specta::specta]
 pub async fn resolve_bank_account_from_iban(
     iban: String,
     orchestrator: State<'_, Arc<BankStatementOrchestrator>>,
@@ -38,7 +36,6 @@ pub async fn resolve_bank_account_from_iban(
 /// frontend re-calls it with the corrections made so far; the engine drops the
 /// superseded ones (BAS-064A).
 #[tauri::command]
-#[specta::specta]
 pub async fn compute_bank_statement_reconciliation(
     bank_account_id: String,
     parse_result: BankStatementParseResult,
@@ -56,7 +53,6 @@ pub async fn compute_bank_statement_reconciliation(
 /// entries per multi-group line, and locks settled groups. Returns the count of
 /// `BankEntry` records created.
 #[tauri::command]
-#[specta::specta]
 pub async fn validate_bank_statement_reconciliation(
     bank_account_id: String,
     parse_result: BankStatementParseResult,
@@ -70,7 +66,6 @@ pub async fn validate_bank_statement_reconciliation(
 
 /// BAS-041 — every saved bank label → fund mapping, all accounts.
 #[tauri::command]
-#[specta::specta]
 pub async fn list_bank_label_mappings(
     orchestrator: State<'_, Arc<BankStatementOrchestrator>>,
 ) -> Result<Vec<BankFundLabelMapping>, BankStatementReconciliationError> {
@@ -79,7 +74,6 @@ pub async fn list_bank_label_mappings(
 
 /// BAS-042 — reassign a saved mapping to another fund or to rejected.
 #[tauri::command]
-#[specta::specta]
 pub async fn reassign_bank_label_mapping(
     id: String,
     assignment: FundAssignment,
@@ -91,7 +85,6 @@ pub async fn reassign_bank_label_mapping(
 
 /// BAS-043 — delete a saved mapping; the label is unknown at the next import.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_bank_label_mapping(
     id: String,
     orchestrator: State<'_, Arc<BankStatementOrchestrator>>,

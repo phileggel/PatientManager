@@ -54,7 +54,6 @@ pub async fn get_unreconciled_procedures_in_range_fn(
 
 /// Handler for PDF text extraction from file path
 #[tauri::command]
-#[specta::specta]
 pub async fn extract_pdf_text(file_path: String) -> Result<String, FundPaymentReconciliationError> {
     tracing::info!(target: BACKEND, "Extracting text from PDF");
 
@@ -92,7 +91,6 @@ pub async fn extract_pdf_text(file_path: String) -> Result<String, FundPaymentRe
 /// Normalization (French date parsing) happens here — lines with unparseable
 /// dates are counted as unparsed rather than propagating errors.
 #[tauri::command]
-#[specta::specta]
 pub async fn parse_pdf_text(text: String) -> PdfParseResult {
     tracing::info!(target: BACKEND, chars = text.len(), "Parsing PDF text");
 
@@ -111,7 +109,6 @@ pub async fn parse_pdf_text(text: String) -> PdfParseResult {
 /// Checks a split of a PDF line into procedures before the card accepts it
 /// (FPA-258): every refusal at once, the split's own and each part's.
 #[tauri::command]
-#[specta::specta]
 pub fn check_split_into_procedures(
     line: NormalizedPdfLine,
     parts: Vec<SplitPart>,
@@ -123,7 +120,6 @@ pub fn check_split_into_procedures(
 
 /// Handler for complete reconciliation workflow: reconcile PDF and group into candidates
 #[tauri::command]
-#[specta::specta]
 pub async fn reconcile_and_create_candidates(
     parse_result: PdfParseResult,
     service: State<'_, Arc<ReconciliationService>>,
@@ -148,7 +144,6 @@ pub async fn reconcile_and_create_candidates(
 
 /// Handler for creating fund payment groups with auto-corrections for anomalies
 #[tauri::command]
-#[specta::specta]
 pub async fn create_fund_payment_with_auto_corrections(
     request: CreateFundPaymentWithAutoCorrectionsRequest,
     patient_service: tauri::State<'_, std::sync::Arc<crate::context::patient::PatientService>>,
@@ -167,7 +162,6 @@ pub async fn create_fund_payment_with_auto_corrections(
 
 /// Handler for getting all unreconciled procedures in a date range (for post-reconciliation report)
 #[tauri::command]
-#[specta::specta]
 pub async fn get_unreconciled_procedures_in_range(
     start_date: String,
     end_date: String,

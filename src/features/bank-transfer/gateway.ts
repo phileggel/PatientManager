@@ -9,7 +9,6 @@ import type {
   FundGroupCandidate,
   FundWireProcedureCandidate,
   FundWireSettlement,
-  Result,
 } from "@/bindings";
 import { commands } from "@/bindings";
 import { logger } from "@/infra/logger";
@@ -21,13 +20,16 @@ import type { ServiceResult } from "@/types/api";
 // the shared infra catch-all the presenter already maps.
 const INFRA_FAILURE: BankManualMatchError = { code: "DatabaseError" };
 
+/** What a command of the bindings answers. */
+type CommandResult<T, E> = { status: "ok"; data: T } | { status: "error"; error: E };
+
 /**
  * A command's Result, unchanged (FE-8); a thrown failure is `INFRA_FAILURE`.
  * The log names the command under `kind`, a key the logger writes as it is.
  */
 async function call<T>(
   name: keyof typeof commands,
-  run: () => Promise<Result<T, BankManualMatchError>>,
+  run: () => Promise<CommandResult<T, BankManualMatchError>>,
 ): Promise<ServiceResult<T, BankManualMatchError>> {
   try {
     const result = await run();

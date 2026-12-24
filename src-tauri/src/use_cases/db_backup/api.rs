@@ -16,7 +16,6 @@ use super::orchestrator::DbBackupOrchestrator;
 /// call that bypasses the save dialog cannot reach the filesystem layer with
 /// an unrestricted path.
 #[tauri::command]
-#[specta::specta]
 pub async fn export_database(
     dest_path: String,
     orchestrator: State<'_, Arc<DbBackupOrchestrator>>,
@@ -49,7 +48,6 @@ pub async fn export_database(
 /// file under the user's home with a `.gz` extension — a crafted IPC call
 /// cannot trick the importer into reading arbitrary files.
 #[tauri::command]
-#[specta::specta]
 pub async fn import_database(
     source_path: String,
     orchestrator: State<'_, Arc<DbBackupOrchestrator>>,

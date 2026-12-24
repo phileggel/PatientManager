@@ -50,7 +50,6 @@ fn log_report_pdf_error(e: &ReportPdfError) {
 /// so re-exporting never overwrites a prior one; after 1000 taken names the
 /// export fails (`no_free_name`).
 #[tauri::command]
-#[specta::specta]
 pub async fn export_and_open_fund_reconciliation_report_pdf(
     app: AppHandle,
     request: ReportGenerationRequest,

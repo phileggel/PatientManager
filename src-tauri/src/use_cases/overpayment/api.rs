@@ -13,7 +13,6 @@ use super::orchestrator::OverpaymentOrchestrator;
 
 /// REF-050/REF-090-REF-160 — Create an overpayment refund for the given source procedure.
 #[tauri::command]
-#[specta::specta]
 pub async fn create_overpayment(
     request: CreateOverpaymentRequest,
     orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
@@ -28,7 +27,6 @@ pub async fn create_overpayment(
 
 /// REF-046 — Check a refund without recording it: every REF-045 refusal at once.
 #[tauri::command]
-#[specta::specta]
 pub async fn check_overpayment(
     request: CreateOverpaymentRequest,
     orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
@@ -43,7 +41,6 @@ pub async fn check_overpayment(
 
 /// REF-210 — Cancel an overpayment refund (reverse creation cascade).
 #[tauri::command]
-#[specta::specta]
 pub async fn cancel_overpayment(
     request: CancelOverpaymentRequest,
     orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
@@ -62,7 +59,6 @@ pub async fn cancel_overpayment(
 /// Used by the OverpaymentRefund modal to resolve source_procedure_id before cancel
 /// (the modal only holds the refund procedure's own ID).
 #[tauri::command]
-#[specta::specta]
 pub async fn get_procedure_refund_by_refund_procedure(
     refund_procedure_id: String,
     orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
@@ -80,7 +76,6 @@ pub async fn get_procedure_refund_by_refund_procedure(
 /// REF-020, REF-075 — what a refund of the procedure takes back, and the account
 /// the refund form pre-fills.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_refund_source(
     source_procedure_id: String,
     orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
@@ -95,7 +90,6 @@ pub async fn get_refund_source(
 
 /// REF-251, REF-252 — the procedures a validated negative line may take back.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_refund_sources(
     refund_procedure_id: String,
     orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
@@ -110,7 +104,6 @@ pub async fn get_refund_sources(
 
 /// REF-253 — link a negative line to the procedure it takes back.
 #[tauri::command]
-#[specta::specta]
 pub async fn link_refund(
     request: LinkRefundRequest,
     orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
@@ -126,7 +119,6 @@ pub async fn link_refund(
 
 /// The linked refund a procedure is the source or the line of, if any (REF-250).
 #[tauri::command]
-#[specta::specta]
 pub async fn get_linked_refund(
     procedure_id: String,
     orchestrator: State<'_, Arc<OverpaymentOrchestrator>>,
