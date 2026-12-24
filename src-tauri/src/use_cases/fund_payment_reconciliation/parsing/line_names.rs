@@ -3,6 +3,7 @@
 
 use super::super::dto::NormalizedPdfLine;
 use super::super::fund_label::{end_of_fund_number, fund_number};
+use crate::context::fund::is_same_identifier;
 use crate::shared::domain::folded_text::fold;
 
 struct LineNames {
@@ -58,7 +59,7 @@ fn tell_apart(names: &str, total_fund_name: &str) -> Option<LineNames> {
 fn is_same_fund(a: &str, b: &str) -> bool {
     match (fund_number(a), fund_number(b)) {
         (Some(a), Some(b)) => a == b,
-        _ => fold(a) == fold(b),
+        _ => is_same_identifier(a, b),
     }
 }
 

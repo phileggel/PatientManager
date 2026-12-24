@@ -1,7 +1,7 @@
 # Contract — Overpayment
 
 > Domain: overpayment
-> Last updated by: overpayment spec, REF-261 (#927), 2026-12-19
+> Last updated by: #1039, 2026-12-24
 
 ## Commands
 
@@ -56,7 +56,7 @@ What the refund form shows of its source, read when it opens: the amount a refun
 
 ### `get_refund_sources` — REF-251, REF-252
 
-The procedures a validated negative line may take back, named by the line's procedure: the exact ones, the most recent first, then the nearby ones, the line's patient's first, then the closest date. Each comes with its gap. Empty lists when nothing matches.
+The procedures a validated negative line may take back, named by the line's procedure: the exact ones, the most recent first, then the nearby ones, the line's patient's first, then the closest date. Each comes with its gap. The line's fund is any recorded fund whose identifier holds the same words, case and accents ignored (FPA-055). Empty lists when nothing matches.
 
 - **Args:** `refund_procedure_id: String`
 - **Returns:** `RefundSourceList`
@@ -187,6 +187,7 @@ Each is published once the command's transaction is committed; none after a refu
 
 ## Changelog
 
+- 2026-12-24 — #1039, REF-251: a source of a fund recorded twice is exact under either spelling; no signature change.
 - 2026-12-19 — #927: `create_overpayment`, `link_refund` and `cancel_overpayment` keep a written-off source's write-off and its date (REF-261); no signature change.
 - 2026-12-13 — #871: removed `get_procedure_refund_by_source`, which no rule backed and nothing called.
 - 2026-12-13 — #600, REF-250 to REF-254, REF-256: added `get_refund_sources`, `link_refund` and `get_linked_refund`; `cancel_overpayment` cancels a linked refund too.

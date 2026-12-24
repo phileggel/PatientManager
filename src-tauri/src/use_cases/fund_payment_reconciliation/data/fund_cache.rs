@@ -1,15 +1,15 @@
 /// Fund caching to eliminate N+1 queries
-use crate::context::fund::{Fund, FundRepository};
+use crate::context::fund::{same_funds, Fund, FundRepository};
 use crate::context::procedure::Procedure;
+use crate::shared::domain::folded_text::fold_words;
 use crate::shared::logger::BACKEND;
 use crate::use_cases::fund_payment_reconciliation::dto::{AnomalyType, NormalizedPdfLine};
 use crate::use_cases::fund_payment_reconciliation::fund_label::fund_identifier_of;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Cache of all funds loaded at reconciliation start
 pub(crate) struct FundCache {
-    cache: HashMap<String, Fund>,
+    funds: Vec<Fund>,
 }
 
 impl FundCache {
@@ -18,30 +18,25 @@ impl FundCache {
     pub(crate) async fn build(fund_repository: Arc<dyn FundRepository>) -> anyhow::Result<Self> {
         tracing::debug!(target: BACKEND, "Building fund cache (single query instead of N lookups)");
 
-        let all_funds = fund_repository.read_all_funds().await?;
-        let mut cache = HashMap::new();
-
-        for fund in all_funds {
-            cache.insert(fund.id.clone(), fund);
-        }
+        let funds = fund_repository.read_all_funds().await?;
 
         tracing::info!(
             target: BACKEND,
-            fund_count = cache.len(),
+            fund_count = funds.len(),
             "Fund cache built with {} funds",
-            cache.len()
+            funds.len()
         );
 
-        Ok(Self { cache })
+        Ok(Self { funds })
     }
 
-    /// The fund a statement's label names, when it is known.
-    pub(crate) fn fund_id_of(&self, label: &str) -> Option<String> {
-        let identifier = fund_identifier_of(label);
-        self.cache
-            .values()
-            .find(|fund| fund.fund_identifier == identifier)
+    /// The recorded funds a statement's label names (FPA-055): none when it is
+    /// unknown, several when one is recorded twice.
+    pub(crate) fn fund_ids_of(&self, label: &str) -> Vec<String> {
+        same_funds(&self.funds, &fund_identifier_of(label))
+            .into_iter()
             .map(|fund| fund.id.clone())
+            .collect()
     }
 
     /// Check fund anomaly using pre-loaded cache instead of DB lookup
@@ -52,9 +47,11 @@ impl FundCache {
         procedure: &Procedure,
     ) -> Option<AnomalyType> {
         if let Some(db_fund_id) = &procedure.fund_id {
-            if let Some(fund) = self.cache.get(db_fund_id) {
-                let fund_matches = pdf_line.fund_name.contains(&fund.name)
-                    || pdf_line.fund_name.contains(&fund.fund_identifier);
+            if let Some(fund) = self.funds.iter().find(|fund| fund.id == *db_fund_id) {
+                // FPA-110 — case and accents ignored.
+                let label = fold_words(&pdf_line.fund_name);
+                let fund_matches = label.contains(&fold_words(&fund.name))
+                    || label.contains(&fold_words(&fund.fund_identifier));
                 if !fund_matches {
                     return Some(AnomalyType::FundMismatch);
                 }
@@ -68,11 +65,7 @@ impl FundCache {
 impl FundCache {
     /// Helper for creating test fixtures with predefined funds
     pub fn for_test(funds: Vec<Fund>) -> Self {
-        let mut cache = HashMap::new();
-        for fund in funds {
-            cache.insert(fund.id.clone(), fund);
-        }
-        Self { cache }
+        Self { funds }
     }
 }
 
@@ -98,9 +91,6 @@ mod tests {
             Ok(self.funds.clone())
         }
         async fn update_fund(&self, _: Fund) -> anyhow::Result<Fund> {
-            unimplemented!()
-        }
-        async fn find_fund_by_identifier(&self, _: &str) -> anyhow::Result<Option<Fund>> {
             unimplemented!()
         }
     }
@@ -167,6 +157,18 @@ mod tests {
 
         let anomaly = cache.check_fund_anomaly(&pdf_line, &proc);
         assert_eq!(anomaly, None); // Matching fund = no anomaly
+    }
+
+    #[test]
+    fn fpa_110_a_label_is_compared_with_the_name_and_the_identifier_case_and_accents_ignored() {
+        for (identifier, name) in [("mutuelle GENERALE", "Autre"), ("12", "MUTUELLE GENERALE")] {
+            let fund = Fund::new(identifier.to_string(), name.to_string()).expect("a fund");
+            let proc = create_procedure(Some(&fund.id));
+            let cache = FundCache::for_test(vec![fund]);
+
+            let anomaly = cache.check_fund_anomaly(&create_pdf_line("Mutuelle générale"), &proc);
+            assert_eq!(anomaly, None, "{identifier}, {name}");
+        }
     }
 
     #[test]

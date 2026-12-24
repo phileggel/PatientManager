@@ -23,7 +23,7 @@ impl ReconciliationService {
             .map_err(db_error("negative_line_patient"))?;
         let negative = NegativeLine {
             patient_id: patient.map(|patient| patient.id),
-            fund_id: funds.fund_id_of(&line.fund_name),
+            fund_ids: funds.fund_ids_of(&line.fund_name),
             first_day: line.procedure_start_date,
             last_day: line.procedure_end_date,
             amount: line.amount,

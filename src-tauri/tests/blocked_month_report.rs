@@ -119,6 +119,7 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
         ),
         refunds: OverpaymentOrchestrator::new(
             procedures.clone(),
+            funds.clone(),
             fund_payments.clone(),
             entries.clone(),
             accounts,

@@ -126,25 +126,6 @@ async fn update_fund_persists_name_change() {
 }
 
 #[tokio::test]
-async fn find_fund_by_identifier_returns_match() {
-    let repo = setup_fund_repo().await;
-    repo.create_fund("75", "CPAM 75").await.unwrap();
-
-    let found = repo.find_fund_by_identifier("75").await.unwrap().unwrap();
-    assert_eq!(found.name, "CPAM 75");
-}
-
-#[tokio::test]
-async fn find_fund_by_identifier_returns_none_when_absent() {
-    let repo = setup_fund_repo().await;
-    assert!(repo
-        .find_fund_by_identifier("no-such")
-        .await
-        .unwrap()
-        .is_none());
-}
-
-#[tokio::test]
 async fn test_590_delete_fund_really_deletes_and_frees_the_identifier() {
     let repo = setup_fund_repo().await;
     let fund = repo.create_fund("75", "CPAM 75").await.unwrap();

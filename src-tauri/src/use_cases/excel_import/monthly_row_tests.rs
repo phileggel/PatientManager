@@ -44,12 +44,11 @@ fn parse_row_full(
     .map(|h| s(h))
     .collect();
     let idx = ColIdx::from_header_row(&header).expect("header");
-    let funds = HashMap::new();
     let lookups = RowLookups {
         patient_by_ssn: by_ssn,
         patient_by_name: by_name,
         patient_without_ssn_by_name: without_ssn,
-        fund_by_identifier: &funds,
+        funds: &[],
     };
     let mut issues = ParsingIssues {
         skipped_rows: vec![],

@@ -3,7 +3,7 @@ use crate::context::bank::{
     BankAccount, BankAccountRepository, BankAccountType, BankEntry, MockBankAccountRepository,
     MockBankEntryLinkRepository, MockBankEntryRepository,
 };
-use crate::context::fund::MockFundPaymentRepository;
+use crate::context::fund::{MockFundPaymentRepository, MockFundRepository};
 use crate::context::procedure::{
     MockProcedureRefundRepository, MockProcedureRepository, ProcedureRefund, ProcedureStatus,
 };
@@ -17,6 +17,14 @@ use std::sync::Arc;
 
 /// The transactions of a test that must write nothing: any write fails it.
 struct NothingWritten;
+
+/// Only the search for a source reads the funds (REF-251): any read here fails.
+fn no_fund_read() -> Arc<FundService> {
+    Arc::new(FundService::new(
+        Arc::new(MockFundRepository::new()),
+        Arc::new(EventBus::new()),
+    ))
+}
 
 #[async_trait::async_trait]
 impl OverpaymentTransactionManager for NothingWritten {
@@ -174,6 +182,7 @@ fn make_orchestrator_with(
     ));
     OverpaymentOrchestrator::new(
         procedure_service,
+        no_fund_read(),
         fund_payment_service,
         bank_transfer_service,
         bank_account_service,
@@ -329,6 +338,7 @@ fn source_account_orchestrator(
             Arc::new(MockProcedureRepository::new()),
             event_bus.clone(),
         )),
+        no_fund_read(),
         Arc::new(FundPaymentService::new(
             Arc::new(fund_repo),
             event_bus.clone(),
@@ -382,6 +392,7 @@ fn source_lookup_orchestrator(
             Arc::new(MockProcedureRepository::new()),
             event_bus.clone(),
         )),
+        no_fund_read(),
         Arc::new(FundPaymentService::new(
             Arc::new(fund_repo),
             event_bus.clone(),
@@ -600,6 +611,7 @@ async fn create_overpayment_bank_account_not_found_returns_error() {
     ));
     let orchestrator = OverpaymentOrchestrator::new(
         procedure_service,
+        no_fund_read(),
         fund_payment_service,
         bank_transfer_service,
         bank_account_service,

@@ -119,6 +119,7 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
     Ok(Ctx {
         refunds: OverpaymentOrchestrator::new(
             procedures.clone(),
+            funds.clone(),
             fund_payments.clone(),
             entries.clone(),
             accounts,
@@ -340,6 +341,32 @@ async fn ref_s1_a_line_is_linked_after_the_validation() -> anyhow::Result<()> {
         shown.source_status_once_cancelled,
         ProcedureStatus::FundPaid
     );
+    Ok(())
+}
+
+/// FPA-055, REF-251 — the fund is recorded twice: a source paid under its other
+/// spelling is exact too.
+#[tokio::test]
+async fn fpa_055_ref_251_a_source_of_the_funds_other_spelling_is_exact() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let source = paid(&ctx, day(9, 14), -TAKEN_BACK).await?;
+    let payment = payment_with_a_line_for(&ctx, &ctx.claire).await?;
+    sqlx::query("UPDATE fund SET fund_identifier = 'MUTUELLE GENERALE' WHERE id = ?")
+        .bind(&ctx.fund_id)
+        .execute(&ctx.pool)
+        .await?;
+    sqlx::query("INSERT INTO fund (id, fund_identifier, name) VALUES ('again', 'Mutuelle générale', 'Again')")
+        .execute(&ctx.pool)
+        .await?;
+    sqlx::query("UPDATE \"procedure\" SET fund_id = 'again' WHERE id = ?")
+        .bind(&source)
+        .execute(&ctx.pool)
+        .await?;
+
+    let offered = ctx.refunds.get_refund_sources(&payment.line).await?;
+
+    assert_eq!(offered.exact.len(), 1);
+    assert_eq!(offered.exact[0].procedure_id, source);
     Ok(())
 }
 

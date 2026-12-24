@@ -2,11 +2,12 @@
 
 use std::collections::HashMap;
 
+use crate::context::fund::is_same_identifier;
 use crate::shared::logger::BACKEND;
 use crate::use_cases::excel_import::excel_codec as codec;
 use crate::use_cases::excel_import::excel_codec::{
-    convert_excel_date_to_iso, parse_text_date_to_iso, ExcelProcedure, ParsingIssues, SkipReason,
-    SkippedRow,
+    convert_excel_date_to_iso, parse_text_date_to_iso, ExcelFund, ExcelProcedure, ParsingIssues,
+    SkipReason, SkippedRow,
 };
 
 /// The cells of a monthly-sheet row the parse reads, as typed unless said.
@@ -162,7 +163,16 @@ pub(super) struct RowLookups<'a> {
     pub(super) patient_by_name: &'a HashMap<String, String>,
     /// EXI-032 — the patients without an SSN, by lowercased name.
     pub(super) patient_without_ssn_by_name: &'a HashMap<String, String>,
-    pub(super) fund_by_identifier: &'a HashMap<String, String>,
+    pub(super) funds: &'a [ExcelFund],
+}
+
+impl RowLookups<'_> {
+    /// EXI-090 — the fund spelled as the row spells it, else the first that is the same.
+    fn fund_of(&self, identifier: &str) -> Option<&ExcelFund> {
+        let is_spelled_so = |fund: &&ExcelFund| fund.fund_identifier == identifier;
+        let is_same = |fund: &&ExcelFund| is_same_identifier(&fund.fund_identifier, identifier);
+        (self.funds.iter().find(is_spelled_so)).or_else(|| self.funds.iter().find(is_same))
+    }
 }
 
 /// A date cell in ISO: an Excel serial number first, then a text date.
@@ -322,7 +332,9 @@ pub(super) fn procedure_from_row(
 
     let row_ssn = row.first().map(|c| c.to_string()).unwrap_or_default();
     let patient_temp_id = patient_temp_id(row_ssn.trim(), &patient_name, lookups);
-    let fund_temp_id = lookups.fund_by_identifier.get(&fund_identifier).cloned();
+    let fund_temp_id = lookups
+        .fund_of(&fund_identifier)
+        .map(|fund| fund.temp_id.clone());
 
     // Validate patient exists; EXI-020A — an empty or Excel-error name is missing.
     let name_missing = patient_name.is_empty() || is_excel_error(&patient_name);

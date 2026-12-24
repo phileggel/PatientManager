@@ -84,9 +84,7 @@ fn link(line_index: u32, source: &str) -> AutoCorrection {
 #[tokio::test]
 async fn two_linked_lines_read_their_sources_patients_and_ssns_once() -> anyhow::Result<()> {
     let mut funds = MockFundRepository::new();
-    funds
-        .expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
+    funds.expect_read_all_funds().returning(|| Ok(vec![]));
     let mut procedures = MockProcedureRepository::new();
     procedures
         .expect_read_procedures_by_ids()

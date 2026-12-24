@@ -19,7 +19,8 @@ use std::sync::Arc;
 use patient_manager_app::{
     context::{
         fund::{
-            FundPaymentService, FundService, SqliteFundPaymentRepository, SqliteFundRepository,
+            Fund, FundPaymentService, FundService, SqliteFundPaymentRepository,
+            SqliteFundRepository,
         },
         patient::{PatientService, SqlitePatientRepository},
         procedure::{
@@ -106,6 +107,11 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
         procedure_type_service,
         fund_service,
     }
+}
+
+async fn fund_spelled(ctx: &Ctx, identifier: &str) -> Option<Fund> {
+    let funds = ctx.fund_service.read_all_funds().await.expect("funds");
+    funds.into_iter().find(|f| f.fund_identifier == identifier)
 }
 
 // ---------------------------------------------------------------------------
@@ -331,18 +337,8 @@ async fn test_full_chain_via_reconciliation_service() {
         .unwrap();
 
     // We also need the fund IDs to seed procedures
-    let cpam = ctx
-        .fund_service
-        .find_fund_by_identifier("931")
-        .await
-        .unwrap()
-        .unwrap();
-    let mgen = ctx
-        .fund_service
-        .find_fund_by_identifier("MGEN")
-        .await
-        .unwrap()
-        .unwrap();
+    let cpam = fund_spelled(&ctx, "931").await.unwrap();
+    let mgen = fund_spelled(&ctx, "MGEN").await.unwrap();
 
     // ---- Seed: procedures ---------------------------------------------
     // p1: Alice, CPAM, 2025-04-01, 38 400 — will be PerfectSingleMatch
@@ -617,11 +613,7 @@ async fn create_multiple_with_auto_corrections_auto_creates_unknown_fund() {
     assert_eq!(group.lines.len(), 1);
     assert_eq!(group.lines[0].procedure_id, proc.id);
 
-    let created_fund = ctx
-        .fund_service
-        .find_fund_by_identifier("75")
-        .await
-        .unwrap();
+    let created_fund = fund_spelled(&ctx, "75").await;
     assert!(
         created_fund.is_some(),
         "fund with identifier `75` should have been auto-created"
@@ -1121,11 +1113,8 @@ async fn test_fpa_250_a_created_procedure_is_committed_with_its_patient_fund_and
     ));
     assert_eq!(created.paid_amount, Some(38_400));
     assert_eq!(created.fund_reconciliation_date, Some(payment_date));
-    let fund = ctx
-        .fund_service
-        .find_fund_by_identifier("941")
+    let fund = fund_spelled(&ctx, "941")
         .await
-        .unwrap()
         .expect("the fund of the statement");
     assert_eq!(created.fund_id.as_deref(), Some(fund.id.as_str()));
     assert_eq!(groups[0].fund_id, fund.id);

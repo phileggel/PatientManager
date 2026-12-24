@@ -6,7 +6,7 @@ use crate::context::bank::{
     BankAccount, BankAccountService, BankEntry, BankEntryLinkRepository, BankEntryService,
     BankEntryType, BankError,
 };
-use crate::context::fund::{FundPaymentGroup, FundPaymentService};
+use crate::context::fund::{FundPaymentGroup, FundPaymentService, FundService};
 use crate::context::procedure::{
     PaymentMethod, Procedure, ProcedureRefund, ProcedureRefundRepository, ProcedureService,
 };
@@ -22,6 +22,7 @@ use super::uow::{
 /// Cross-context: coordinates Procedure, Fund, and Bank bounded contexts.
 pub struct OverpaymentOrchestrator {
     pub(super) procedure_service: Arc<ProcedureService>,
+    pub(super) fund_service: Arc<FundService>,
     pub(super) fund_payment_service: Arc<FundPaymentService>,
     bank_transfer_service: Arc<BankEntryService>,
     bank_account_service: Arc<BankAccountService>,
@@ -31,8 +32,10 @@ pub struct OverpaymentOrchestrator {
 }
 
 impl OverpaymentOrchestrator {
+    #[allow(clippy::too_many_arguments, reason = "one argument per service")]
     pub fn new(
         procedure_service: Arc<ProcedureService>,
+        fund_service: Arc<FundService>,
         fund_payment_service: Arc<FundPaymentService>,
         bank_transfer_service: Arc<BankEntryService>,
         bank_account_service: Arc<BankAccountService>,
@@ -42,6 +45,7 @@ impl OverpaymentOrchestrator {
     ) -> Self {
         Self {
             procedure_service,
+            fund_service,
             fund_payment_service,
             bank_transfer_service,
             bank_account_service,

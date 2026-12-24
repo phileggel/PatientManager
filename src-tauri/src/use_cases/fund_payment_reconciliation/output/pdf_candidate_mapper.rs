@@ -7,7 +7,8 @@ use std::collections::HashMap;
 pub(crate) struct PdfCandidateMapper;
 
 impl PdfCandidateMapper {
-    /// Map reconciliation results and PDF groups into fund payment candidates.
+    /// Map reconciliation results and PDF groups into fund payment candidates, in the
+    /// order of the groups in the statement (FPA-260).
     pub(crate) fn map(
         reconciliation: &ReconciliationResult,
         groups: &[PdfProcedureGroup],
@@ -102,6 +103,14 @@ impl PdfCandidateMapper {
             });
         }
 
+        let position = |candidate: &FundPaymentCandidateFromPdf| {
+            groups.iter().position(|group| {
+                group.fund_label == candidate.fund_label
+                    && group.payment_date == candidate.payment_date
+            })
+        };
+        candidates.sort_by_key(position);
+
         Ok(candidates)
     }
 }
@@ -162,6 +171,28 @@ mod tests {
         let result = ReconciliationResult { matches: vec![] };
         let candidates = PdfCandidateMapper::map(&result, &[]).unwrap();
         assert_eq!(candidates.len(), 0);
+    }
+
+    #[test]
+    fn fpa_260_the_candidates_are_in_the_order_of_the_statement() {
+        let labels: Vec<String> = (0..12).rev().map(|n| format!("Fund {n}")).collect();
+        let groups: Vec<_> = labels
+            .iter()
+            .map(|label| make_group(label, make_line(label, 1).payment_date, 1))
+            .collect();
+        let not_found = |label: &String| ReconciliationMatch::NotFoundIssue {
+            pdf_line: make_line(label, 1),
+            nearby_candidates: vec![],
+            refund_sources: Default::default(),
+        };
+        let result = ReconciliationResult {
+            matches: labels.iter().rev().map(not_found).collect(),
+        };
+
+        let candidates = PdfCandidateMapper::map(&result, &groups).unwrap();
+
+        let order: Vec<_> = candidates.into_iter().map(|c| c.fund_label).collect();
+        assert_eq!(order, labels);
     }
 
     #[test]

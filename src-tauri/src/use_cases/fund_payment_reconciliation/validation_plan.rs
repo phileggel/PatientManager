@@ -13,6 +13,10 @@ use crate::shared::logger::BACKEND;
 /// it is written on one transaction (FPA-076).
 #[derive(Default)]
 pub(super) struct ValidationPlan {
+    /// Every fund recorded when the validation starts, read once (BE-28).
+    pub(super) recorded_funds: Vec<Fund>,
+    /// The label of each group, in the statement's order (FPA-260).
+    pub(super) statement_labels: Vec<String>,
     pub(super) new_funds: Vec<Fund>,
     pub(super) new_patients: Vec<Patient>,
     pub(super) patients_to_update: Vec<Patient>,

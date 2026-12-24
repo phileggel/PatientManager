@@ -99,10 +99,6 @@ impl ExcelParserService {
             .filter(|p| p.ssn.is_empty())
             .map(|p| (p.name.to_lowercase(), p.temp_id.clone()))
             .collect();
-        let fund_identifier_to_temp_id: HashMap<String, String> = funds
-            .iter()
-            .map(|f| (f.fund_identifier.clone(), f.temp_id.clone()))
-            .collect();
 
         // Parse monthly sheets (uses temp_ids from patients/funds)
         let mut procedures = Self::parse_procedures_sheets(
@@ -111,7 +107,7 @@ impl ExcelParserService {
             &patient_ssn_to_temp_id,
             &patient_name_to_temp_id,
             &patient_without_ssn_name_to_temp_id,
-            &fund_identifier_to_temp_id,
+            &funds,
         );
         tracing::debug!(target: BACKEND, "Parsed {} procedures", procedures.len());
 
@@ -367,7 +363,8 @@ impl ExcelParserService {
             // EXI-040 — a blank cell is a reported skip, not a fund the import
             // then refuses.
             if !fund_identifier.trim().is_empty() && !fund_name.trim().is_empty() {
-                // EXI-090 — a repeated identifier is the first row's fund.
+                // EXI-090 — a very same identifier is the first row's fund; another
+                // spelling is resolved when the import runs.
                 if !seen.insert(fund_identifier.clone()) {
                     continue;
                 }
@@ -401,14 +398,14 @@ impl ExcelParserService {
         patient_ssn_to_temp_id: &HashMap<String, String>,
         patient_name_to_temp_id: &HashMap<String, String>,
         patient_without_ssn_name_to_temp_id: &HashMap<String, String>,
-        fund_identifier_to_temp_id: &HashMap<String, String>,
+        funds: &[ExcelFund],
     ) -> Vec<ExcelProcedure> {
         let mut procedures = Vec::new();
         let lookups = RowLookups {
             patient_by_ssn: patient_ssn_to_temp_id,
             patient_by_name: patient_name_to_temp_id,
             patient_without_ssn_by_name: patient_without_ssn_name_to_temp_id,
-            fund_by_identifier: fund_identifier_to_temp_id,
+            funds,
         };
 
         for &(canonical_month, variations) in codec::MONTHLY_SHEET_VARIATIONS {
