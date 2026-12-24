@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""commit-message-check.py — the commit rules of docs/commit-rules.md, for the hook and for CI.
+"""commit-message-check.py — the commit rules of docs/commit-rules.md, for the hook, `just harness` and CI.
 
   format   `type: description`, `type(scope): description`, `!` for a breaking change
   title    at most 72 characters, no trailing period
@@ -14,7 +14,7 @@ hold the data it is refused for.
 
 Use:
   python3 scripts/commit-message-check.py --message FILE   # one message (commit-msg)
-  python3 scripts/commit-message-check.py --range A..B     # each commit of a range (CI)
+  python3 scripts/commit-message-check.py --range A..B     # each commit of a range (harness, CI)
 """
 
 import argparse

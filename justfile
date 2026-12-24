@@ -38,7 +38,7 @@ stat: (_used "stat")
     cloc . --vcs=git
 
 # CI's merge gate, locally, scoped to what the branch changed (scripts/harness.sh):
-# privacy, licences, architecture, doc map and script tests always; lint, build and tests for the touched layers; --coverage measures them against the floors
+# commit messages, privacy, licences, architecture, doc map and script tests always; lint, build and tests for the touched layers; --coverage measures them against the floors
 harness *ARGS:
     bash scripts/harness.sh "$@"
 

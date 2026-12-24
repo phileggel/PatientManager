@@ -4,8 +4,9 @@
 # The branch diff against main (committed, staged, unstaged and untracked
 # files) is classified by scripts/changed-scope.sh: a layer runs its lint, build
 # and tests only when the change touched it, where CI runs both on any change of
-# code; tooling changes alone run both; docs-only runs none. The privacy
-# check, the licences, the architecture rules, the doc map and the script unit tests always run.
+# code; tooling changes alone run both; docs-only runs none. The branch's
+# commit messages, the privacy check, the licences, the architecture rules, the doc map and
+# the script unit tests always run.
 # Coverage is CI's gate; `--coverage` measures it here too, against the floors in
 # coverage-gates.json, before a first push. What it leaves out: docs/workflow.md
 # § The harness.
@@ -43,6 +44,7 @@ changed=$(
 scope=$(printf '%s\n' "$changed" | bash scripts/changed-scope.sh)
 echo -e "${BLUE}🔍 Harness scope: ${scope}${NC}"
 
+python3 scripts/commit-message-check.py --range "$base..HEAD"
 python3 scripts/privacy-check.py
 python3 scripts/licence-check.py
 python3 scripts/arch-check.py
@@ -51,7 +53,7 @@ USAGE_LOG=off python3 -m unittest discover -s scripts/tests -p "test_*.py"
 
 case "$scope" in
     docs)
-        echo -e "${GREEN}✅ Docs only — privacy, licences, architecture, doc map and script tests are the whole gate.${NC}"
+        echo -e "${GREEN}✅ Docs only — commit messages, privacy, licences, architecture, doc map and script tests are the whole gate.${NC}"
         exit 0
         ;;
     frontend) layer=(--frontend) ;;
