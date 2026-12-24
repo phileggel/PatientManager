@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import type { AutoCorrection, DbMatch, NormalizedPdfLine } from "@/bindings";
 import { Button } from "@/ui/components/button";
 import { AmountField } from "@/ui/components/field";
+import { toEuros, toThousandths } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
 import {
   buildAutoCorrection,
@@ -144,9 +145,9 @@ export function GroupMatchCard({
                   <AmountField
                     id={`amount-${m.procedure_id}`}
                     label=""
-                    value={getAmount(m) / 1000}
+                    value={toEuros(getAmount(m))}
                     onChange={(val) => {
-                      if (val !== null) setAmount(m, Math.round(val * 1000));
+                      if (val !== null) setAmount(m, toThousandths(val));
                     }}
                   />
                 </div>

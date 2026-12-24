@@ -16,6 +16,7 @@ import { formatPatientError } from "@/features/patient/shared/presenter";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { toEuros, toThousandths } from "@/ui/format/amount";
 import { todayIsoDate } from "@/ui/format/formatters";
 import * as gateway from "../../api/gateway";
 import { formatPatientLabel } from "../../model";
@@ -56,9 +57,7 @@ export function useProcedureFormModal({
   const [fundId, setFundId] = useState(procedure?.fund_id ?? "");
   const [procedureTypeId, setProcedureTypeId] = useState(procedure?.procedure_type_id ?? "");
   const [procedureDate, setProcedureDate] = useState(procedure?.procedure_date ?? "");
-  const [billedAmount, setBilledAmount] = useState<number | null>(
-    procedure?.billed_amount != null ? procedure.billed_amount / 1000 : null,
-  );
+  const [billedAmount, setBilledAmount] = useState(toEuros(procedure?.billed_amount ?? null));
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
@@ -78,7 +77,7 @@ export function useProcedureFormModal({
     setFundId(initFundId);
     setProcedureTypeId(initProcedureTypeId);
     setProcedureDate(initProcedureDate);
-    setBilledAmount(initBilledAmount != null ? initBilledAmount / 1000 : null);
+    setBilledAmount(toEuros(initBilledAmount));
     setFieldErrors({});
   }, [initPatientId, initFundId, initProcedureTypeId, initProcedureDate, initBilledAmount]);
 
@@ -121,7 +120,7 @@ export function useProcedureFormModal({
       }
       if (!procedureDate) changeProcedureDate(todayIsoDate());
       if (billedAmount == null && patient.latest_procedure_amount != null)
-        setBilledAmount(patient.latest_procedure_amount / 1000);
+        setBilledAmount(toEuros(patient.latest_procedure_amount));
     },
     [
       patients,
@@ -145,7 +144,7 @@ export function useProcedureFormModal({
       if (!id || mode !== "create") return;
       if (billedAmount != null) return;
       const procedureType = procedureTypes.find((pt) => pt.id === id);
-      if (procedureType) setBilledAmount(procedureType.default_amount / 1000);
+      if (procedureType) setBilledAmount(toEuros(procedureType.default_amount));
     },
     [procedureTypes, billedAmount, mode, clearFieldError],
   );
@@ -240,7 +239,7 @@ export function useProcedureFormModal({
             fundId || null,
             procedureTypeId,
             procedureDate,
-            Math.round((billedAmount ?? 0) * 1000),
+            toThousandths(billedAmount ?? 0),
           ),
         );
         if (!result) return;
@@ -265,7 +264,7 @@ export function useProcedureFormModal({
           fund_id: fundId || null,
           procedure_type_id: procedureTypeId,
           procedure_date: procedureDate,
-          billed_amount: Math.round((billedAmount ?? 0) * 1000),
+          billed_amount: toThousandths(billedAmount ?? 0),
           payment_method: procedure.payment_method,
           fund_reconciliation_date: procedure.fund_reconciliation_date || null,
           confirmed_payment_date: procedure.confirmed_payment_date || null,

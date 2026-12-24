@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { toEuros, toThousandths } from "./amount";
 
 const LOCALE_MAP: Record<string, string> = {
   fr: "fr-FR",
@@ -50,7 +51,7 @@ export function formatCurrency(thousandths: number, locale: string): string {
     currency: "EUR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(thousandths / 1000);
+  }).format(toEuros(thousandths));
 }
 
 /**
@@ -85,6 +86,7 @@ export function useFormatters() {
 
   return {
     formatCurrency: (thousandths: number) => formatCurrency(thousandths, intlLocale),
+    formatEuros: (euros: number) => formatCurrency(toThousandths(euros), intlLocale),
     formatDate: (isoDate: string) => (isoDate ? formatShortDate(isoDate, intlLocale) : ""),
     formatNumber: (n: number) => new Intl.NumberFormat(intlLocale).format(n),
     formatMonth: (isoMonth: string) => formatMonth(isoMonth, intlLocale),

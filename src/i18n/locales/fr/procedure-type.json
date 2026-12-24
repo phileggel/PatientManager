@@ -8,11 +8,9 @@
     "name_placeholder": "ex. : Consultation",
     "amount": "Montant par défaut (€)",
     "category": "Catégorie",
-    "amount_placeholder": "0,00",
     "category_placeholder": "ex. : Médical",
     "name_required": "Le nom est obligatoire",
-    "amount_required": "Le montant par défaut est obligatoire",
-    "amount_invalid": "Le montant par défaut doit être un nombre valide"
+    "amount_required": "Saisissez le montant par défaut en chiffres"
   },
   "list": {
     "name": "Nom",

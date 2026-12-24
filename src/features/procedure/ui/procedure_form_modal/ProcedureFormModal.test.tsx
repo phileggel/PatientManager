@@ -155,6 +155,50 @@ describe("ProcedureFormModal — create mode (ComboboxField wiring)", () => {
     });
   });
 
+  it("num_s1 a third decimal is rounded: the field shows what is recorded", async () => {
+    const user = userEvent.setup();
+    renderCreate();
+    await pick("Patient", "Marie", "Marie Dupont (1234567890123)");
+    await user.selectOptions(screen.getByLabelText("Procedure Type"), "pt1");
+    enterDate("01/05/2026");
+
+    await user.clear(screen.getByLabelText("Amount"));
+    await user.type(screen.getByLabelText("Amount"), "42,505");
+    await user.tab();
+    expect(screen.getByLabelText("Amount")).toHaveValue("42,51");
+    await user.click(screen.getByRole("button", { name: "Add Procedure" }));
+
+    await waitFor(() => {
+      expect(procedureGateway.addProcedure).toHaveBeenCalledWith(
+        "p1",
+        null,
+        "pt1",
+        "2026-05-01",
+        42510,
+      );
+    });
+  });
+
+  it("NUM-010: an edit that leaves the amount alone sends it as it was recorded", async () => {
+    const user = userEvent.setup();
+    vi.mocked(procedureGateway.updateProcedure).mockResolvedValue({
+      success: true,
+      data: { outcome: "Unchanged" },
+    });
+    const procedure = { ...MOCK_PROCEDURE, billed_amount: 42505 };
+    render(<ProcedureFormModal mode="edit" procedure={procedure} isOpen onClose={vi.fn()} />);
+
+    await user.click(screen.getByLabelText("Amount"));
+    await user.tab();
+    await user.click(screen.getByRole("button", { name: "Update" }));
+
+    await waitFor(() => {
+      expect(procedureGateway.updateProcedure).toHaveBeenCalledWith(
+        expect.objectContaining({ billed_amount: 42505 }),
+      );
+    });
+  });
+
   it("selecting a fund includes fundId in addProcedure call", async () => {
     const user = userEvent.setup();
     renderCreate();

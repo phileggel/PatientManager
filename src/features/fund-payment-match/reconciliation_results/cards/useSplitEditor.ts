@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import type { NormalizedPdfLine, SplitPart } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { toThousandths } from "@/ui/format/amount";
 import * as gateway from "../../gateway";
 import {
   formatReconciliationError,
@@ -76,14 +77,14 @@ export function useSplitEditor(line: NormalizedPdfLine, onAccept: (parts: SplitP
 
   // Display only (FPA-252, FPA-253): the backend judges whether it adds up.
   const total = useMemo(
-    () => rows.reduce((sum, row) => sum + Math.round((row.amount ?? 0) * 1000), 0),
+    () => rows.reduce((sum, row) => sum + toThousandths(row.amount ?? 0), 0),
     [rows],
   );
 
   const validate = useCallback(async () => {
     const parts: SplitPart[] = rows.map((row) => ({
       procedure_date: row.date,
-      billed_amount: row.amount == null ? null : Math.round(row.amount * 1000),
+      billed_amount: toThousandths(row.amount),
     }));
     setErrors(NO_ERRORS);
     setChecking(true);

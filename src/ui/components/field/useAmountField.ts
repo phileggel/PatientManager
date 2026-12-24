@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { roundToCent } from "@/ui/format/amount";
 
 /**
  * useAmountField - Logic for the AmountField component.
@@ -6,7 +7,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * Manages locale-aware formatting (number → display string) and parsing
  * (display string → number) using Intl.NumberFormat.
  * Syncs display value when the value prop changes from outside (controlled).
- * Normalizes display on blur (e.g., "42,5" → "42,50").
+ * Hands over what is typed rounded to the cent (NUM-010), and shows it on blur
+ * ("42,5" → "42,50", "42,505" → "42,51").
  */
 export function useAmountField(
   value: number | null,
@@ -46,11 +48,9 @@ export function useAmountField(
   const handleBlur = useCallback(() => {
     if (!displayValue) return;
     const parsed = parseAmount(displayValue, locale);
-    if (parsed != null) {
-      setDisplayValue(formatAmount(parsed, locale));
-      onChange(parsed);
-    }
-  }, [displayValue, onChange, locale]);
+    // Typing already handed the amount over; one only passed through is left as it is.
+    if (parsed != null) setDisplayValue(formatAmount(parsed, locale));
+  }, [displayValue, locale]);
 
   const clearAmount = useCallback(() => {
     setDisplayValue("");
@@ -69,13 +69,16 @@ function formatAmount(value: number, locale: string): string {
   }).format(value);
 }
 
+const IS_NUMBER = /^-?(\d+\.?\d*|\.\d+)$/;
+
 function parseAmount(raw: string, locale: string): number | null {
   const parts = new Intl.NumberFormat(locale).formatToParts(1234.5);
   const group = parts.find((p) => p.type === "group")?.value ?? "";
   const decimal = parts.find((p) => p.type === "decimal")?.value ?? ".";
 
-  const normalized = raw.replace(new RegExp(`\\${group}`, "g"), "").replace(decimal, ".");
+  // NUM-011 — any space between digits is ignored, the locale's own mark or not.
+  const normalized = raw.replace(/\s/g, "").replaceAll(group, "").replace(decimal, ".");
 
-  const result = parseFloat(normalized);
-  return Number.isNaN(result) ? null : result;
+  // The whole text is a number, or there is none: "12abc" is not 12.
+  return IS_NUMBER.test(normalized) ? roundToCent(Number(normalized)) : null;
 }

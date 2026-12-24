@@ -50,7 +50,7 @@ export function EditProcedureTypeModal({
 
   if (!isOpen || !procedureType) return null;
 
-  const { formData, errors, loading, handleChange, handleSubmit } = hookResult;
+  const { formData, errors, loading, handleChange, handleAmountChange, handleSubmit } = hookResult;
 
   const actions = (
     <>
@@ -90,6 +90,7 @@ export function EditProcedureTypeModal({
             formData={formData}
             errors={errors}
             handleChange={handleChange}
+            handleAmountChange={handleAmountChange}
             idPrefix="edit-procedure-type"
           />
         </fieldset>

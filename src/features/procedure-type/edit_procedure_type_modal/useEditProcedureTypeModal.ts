@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ProcedureType } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { toThousandths } from "@/ui/format/amount";
 import { updateProcedureType } from "../gateway";
 import { formatProcedureError, isNameMissing, ProcedureTypePresenter } from "../shared/presenter";
 import type { FormErrors, ProcedureTypeFormData } from "../shared/types";
@@ -17,7 +18,7 @@ export function useEditProcedureTypeModal(
   const [formData, setFormData] = useState<ProcedureTypeFormData>(
     procedureType
       ? ProcedureTypePresenter.toFormData(procedureType)
-      : { name: "", defaultAmount: "", category: "" },
+      : { name: "", defaultAmount: null, category: "" },
   );
   const [errors, setErrors] = useState<FormErrors>({});
   const [loading, setLoading] = useState(false);
@@ -45,6 +46,11 @@ export function useEditProcedureTypeModal(
     }
   };
 
+  const handleAmountChange = (defaultAmount: number | null) => {
+    setFormData((prev) => ({ ...prev, defaultAmount }));
+    setErrors((prev) => ({ ...prev, defaultAmount: undefined }));
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
@@ -52,9 +58,9 @@ export function useEditProcedureTypeModal(
       return;
     }
 
-    const amount = ProcedureTypePresenter.toDefaultAmount(formData.defaultAmount);
-    if ("errorKey" in amount) {
-      setErrors({ defaultAmount: t(amount.errorKey) });
+    const defaultAmount = toThousandths(formData.defaultAmount);
+    if (defaultAmount === null) {
+      setErrors({ defaultAmount: t("form.amount_required") });
       return;
     }
 
@@ -65,7 +71,7 @@ export function useEditProcedureTypeModal(
       const result = await updateProcedureType({
         ...procedureType,
         name: formData.name,
-        default_amount: amount.thousandths,
+        default_amount: defaultAmount,
         category: formData.category,
       });
 
@@ -93,6 +99,7 @@ export function useEditProcedureTypeModal(
     errors,
     loading,
     handleChange,
+    handleAmountChange,
     handleSubmit,
   };
 }

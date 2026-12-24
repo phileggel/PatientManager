@@ -8,11 +8,9 @@
     "name_placeholder": "e.g., Consultation",
     "amount": "Default Amount (€)",
     "category": "Category",
-    "amount_placeholder": "0.00",
     "category_placeholder": "e.g., Medical",
     "name_required": "Name is required",
-    "amount_required": "Default amount is required",
-    "amount_invalid": "Default amount must be a valid number"
+    "amount_required": "Enter the default amount in figures"
   },
   "list": {
     "name": "Name",

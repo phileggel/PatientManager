@@ -39,9 +39,7 @@ describe("useCreateProcedureTypeModal", () => {
     const { result } = renderHook(() => useCreateProcedureTypeModal(true, onClose));
 
     act(() => {
-      result.current.handleChange({
-        target: { name: "defaultAmount", value: "50" },
-      } as React.ChangeEvent<HTMLInputElement>);
+      result.current.handleAmountChange(50);
     });
     await act(async () => {
       result.current.handleSubmit({
@@ -76,9 +74,7 @@ describe("useCreateProcedureTypeModal", () => {
       result.current.handleChange({
         target: { name: "name", value: "Consultation" },
       } as React.ChangeEvent<HTMLInputElement>);
-      result.current.handleChange({
-        target: { name: "defaultAmount", value: "50" },
-      } as React.ChangeEvent<HTMLInputElement>);
+      result.current.handleAmountChange(50);
     });
 
     await act(async () => {
@@ -104,9 +100,7 @@ describe("useCreateProcedureTypeModal", () => {
       result.current.handleChange({
         target: { name: "name", value: "Consultation" },
       } as React.ChangeEvent<HTMLInputElement>);
-      result.current.handleChange({
-        target: { name: "defaultAmount", value: "50" },
-      } as React.ChangeEvent<HTMLInputElement>);
+      result.current.handleAmountChange(50);
     });
 
     await act(async () => {

@@ -34,12 +34,12 @@ describe("ProcedureTypePresenter", () => {
 
       expect(result).toEqual({
         name: "X-Ray",
-        defaultAmount: "150.5",
+        defaultAmount: 150.5,
         category: "Radiology",
       });
     });
 
-    it("converts numeric defaultAmount to string correctly", () => {
+    it("gives the default amount in euros", () => {
       const procedureType: ProcedureType = {
         id: "proc-1",
         name: "Test",
@@ -49,8 +49,7 @@ describe("ProcedureTypePresenter", () => {
 
       const result = ProcedureTypePresenter.toFormData(procedureType);
 
-      expect(result.defaultAmount).toBe("99.99");
-      expect(typeof result.defaultAmount).toBe("string");
+      expect(result.defaultAmount).toBe(99.99);
     });
   });
 
@@ -66,8 +65,7 @@ describe("ProcedureTypePresenter", () => {
       // This used to crash with: "TypeError: undefined is not an object"
       const result = ProcedureTypePresenter.toFormData(procedureType);
 
-      expect(result.defaultAmount).toBe("0");
-      expect(typeof result.defaultAmount).toBe("string");
+      expect(result.defaultAmount).toBe(0);
     });
 
     it("handles null defaultAmount without crashing", () => {
@@ -80,8 +78,7 @@ describe("ProcedureTypePresenter", () => {
 
       const result = ProcedureTypePresenter.toFormData(procedureType);
 
-      expect(result.defaultAmount).toBe("0");
-      expect(typeof result.defaultAmount).toBe("string");
+      expect(result.defaultAmount).toBe(0);
     });
 
     it("handles zero as valid defaultAmount", () => {
@@ -94,7 +91,7 @@ describe("ProcedureTypePresenter", () => {
 
       const result = ProcedureTypePresenter.toFormData(procedureType);
 
-      expect(result.defaultAmount).toBe("0");
+      expect(result.defaultAmount).toBe(0);
     });
 
     it("handles empty string name by using fallback", () => {
@@ -149,7 +146,7 @@ describe("ProcedureTypePresenter", () => {
 
       expect(result).toEqual({
         name: "",
-        defaultAmount: "0",
+        defaultAmount: 0,
         category: "",
       });
     });
@@ -177,21 +174,7 @@ describe("ProcedureTypePresenter", () => {
     });
   });
 
-  describe("reading the form", () => {
-    it("reads the amount field in thousandths", () => {
-      expect(ProcedureTypePresenter.toDefaultAmount("50")).toEqual({ thousandths: 50000 });
-      expect(ProcedureTypePresenter.toDefaultAmount("12.345")).toEqual({ thousandths: 12345 });
-    });
-
-    it("answers the key of the message for an empty or non-numeric amount", () => {
-      expect(ProcedureTypePresenter.toDefaultAmount("  ")).toEqual({
-        errorKey: "procedure-type:form.amount_required",
-      });
-      expect(ProcedureTypePresenter.toDefaultAmount("abc")).toEqual({
-        errorKey: "procedure-type:form.amount_invalid",
-      });
-    });
-
+  describe("the backend's refusals", () => {
     it("reads only the name refusal as a missing name", () => {
       expect(isNameMissing({ code: "ProcedureTypeNameEmpty" })).toBe(true);
       expect(isNameMissing({ code: "ProcedureTypeNameDuplicate" })).toBe(false);
