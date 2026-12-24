@@ -2,9 +2,8 @@
 
 What each piece of the setup that this repository holds is for, in one line, and what it must never do.
 
-`scripts/rule-homes.py` fails when a script or a hook
-exists without a line here, or when a line names a path that is gone. `/flow:flow-audit`
-reads each generic piece against its line. A piece is a list item opened by its path.
+`/flow:flow-audit` reads each generic piece against its line. A piece is a list item
+opened by its path.
 
 ## Generic — written to read the same in every repository
 
@@ -72,6 +71,7 @@ reads each generic piece against its line. A piece is a list item opened by its 
 - `.claude/hooks/session-start.sh` — installs a web session's toolchain. Never: the app's data.
 - `scripts/start-app.sh` — starts the application in development mode. Never: touches the installed application's data.
 - `scripts/publish-release.sh` — the owner publishes the newest draft, its tag and run checked, on a yes. Never: run by the agent, or without a terminal.
+- `scripts/prune-caches.py` — keeps the newest generation of each Actions cache of `main`, for `cache-prune.yml`. Never: deletes a cache nothing replaced.
 - `scripts/core-without-tauri.sh` — proves the core builds without the desktop shell
   (B47). Never: builds the shell.
 - `scripts/fixture-drift.sh` — fails when the regenerated codec fixtures are not the committed ones. Never: regenerates or commits one.

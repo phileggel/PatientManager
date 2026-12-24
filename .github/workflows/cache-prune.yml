@@ -1,0 +1,35 @@
+name: Cache prune
+
+# Each lockfile or toolchain change saves a new generation of the Rust and npm caches beside
+# the last, and GitHub's limit is 10 GB (#1065). Once a day, scripts/prune-caches.py deletes
+# the generations a later one replaces; until then the total can pass it. Not after each run
+# of `main`: `workflow_run` would give a write token to a run others can trigger.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: cache-prune
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  prune:
+    name: Keep the newest caches
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write # deletes the caches
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Delete the caches a later generation replaces
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 scripts/prune-caches.py
