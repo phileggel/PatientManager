@@ -64,6 +64,15 @@ class DescriptionCheck(unittest.TestCase):
 
 
 class CodecGate(unittest.TestCase):
+    def test_ifc_042_the_drift_is_checked_after_the_regeneration_and_before_the_tests(self):
+        text = (WORKFLOWS / "codec-gate.yml").read_text(encoding="utf-8")
+        steps = [f"--bin generate_fixtures -- {surface}\n" for surface in ("excel", "fund-pdf", "bank-pdf")]
+        steps += ["run: bash scripts/fixture-drift.sh\n", "run: cargo test --features dev-fixtures"]
+        for step in steps:
+            self.assertIn(step, text)
+        places = [text.index(step) for step in steps]
+        self.assertEqual(places, sorted(places))
+
     def test_1040_both_events_watch_the_same_files_the_toolchain_included(self):
         text = (WORKFLOWS / "codec-gate.yml").read_text(encoding="utf-8")
         lists = [re.findall(r'- "(.+)"', block) for block in re.findall(r'paths:\n((?:\s+- ".+"\n)+)', text)]
