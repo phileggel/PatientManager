@@ -150,6 +150,7 @@ mod tests {
             fund_full_name: fund_label.to_string(),
             payment_date,
             total_amount,
+            is_read: true,
             is_total_valid: true,
             lines_total: total_amount,
             lines: vec![],

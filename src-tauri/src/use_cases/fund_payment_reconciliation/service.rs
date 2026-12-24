@@ -11,12 +11,13 @@ use super::data::{FundCache, ProcedurePoolBuilder};
 use super::dto::{
     AlreadyImportedPdfGroup, DbMatch, LeftOutPdfGroup, LineRefundSources, NormalizedPdfLine,
     PdfDateRange, PdfParseResult, PdfProcedureGroup, ReconcileAndCandidatesResponse,
-    ReconciliationMatch, ReconciliationResult,
+    ReconciliationMatch, ReconciliationResult, UnreadPdfGroup,
 };
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::loggable_fund_identifier;
 use super::output::PdfCandidateMapper;
 use super::reconciliation::ReconciliationPass;
+use super::unread_groups::split_out_unread_groups;
 
 /// Translate an infra/repository failure held directly by the reconciliation
 /// service into the use-case catch-all. The underlying error is logged here;
@@ -69,12 +70,14 @@ impl ReconciliationService {
             "Starting full reconciliation workflow"
         );
 
-        // FPA-053, FPA-070 — read before any group is set aside: their lines count too.
+        // FPA-053, FPA-070, FPA-074 — read before any group is set aside: their lines count too.
         let pdf_date_range = PdfDateRange::of(&parse_result);
 
         // FPA-070 — groups that can never become a fund-payment group leave before matching.
         let (parse_result, left_out_groups) = split_out_groups_without_positive_total(parse_result);
-        ensure_something_to_reconcile(&parse_result, &left_out_groups)?;
+        // FPA-073 — nor do the groups that could not be read reach the matching.
+        let (parse_result, unread_groups) = split_out_unread_groups(parse_result);
+        ensure_something_to_reconcile(&parse_result, &left_out_groups, &unread_groups)?;
 
         // FPA-051 — nor do the groups already imported reach the matching.
         let fund_cache = FundCache::build(self.fund_repository.clone())
@@ -97,11 +100,13 @@ impl ReconciliationService {
             blocking_issue_count: reconciliation.blocking_issue_count() as u32,
             pdf_date_range,
             reconciliation,
-            // FPA-050 — nothing is left to reconcile beside them.
-            already_imported: !already_imported_groups.is_empty()
+            // FPA-050 — nothing is left to reconcile beside them, nor to enter by hand (FPA-054).
+            already_imported: unread_groups.is_empty()
+                && !already_imported_groups.is_empty()
                 && groups.iter().all(|group| group.lines.is_empty()),
             already_imported_groups,
             left_out_groups,
+            unread_groups,
         })
     }
 
@@ -382,12 +387,16 @@ fn log_outcome(matches: &[ReconciliationMatch]) {
 
 /// A PDF whose text yields no PDF line gives nothing to review and nothing to
 /// validate: it is refused before the matching pass, where an empty result would
-/// otherwise read as "no anomaly" (FPA-065). Groups left out are answered (FPA-072).
+/// otherwise read as "no anomaly" (FPA-065). Groups left out or not read are answered (FPA-072).
 fn ensure_something_to_reconcile(
     parse_result: &PdfParseResult,
     left_out_groups: &[LeftOutPdfGroup],
+    unread_groups: &[UnreadPdfGroup],
 ) -> Result<(), FundPaymentReconciliationError> {
-    if left_out_groups.is_empty() && parse_result.groups.iter().all(|g| g.lines.is_empty()) {
+    if left_out_groups.is_empty()
+        && unread_groups.is_empty()
+        && parse_result.groups.iter().all(|g| g.lines.is_empty())
+    {
         tracing::warn!(target: BACKEND, "PDF text yields no PDF line");
         return Err(FundPaymentReconciliationTask::PdfHasNoLine.into());
     }

@@ -139,6 +139,7 @@ fn payment(on: NaiveDate, mut lines: Vec<NormalizedPdfLine>) -> PdfProcedureGrou
         fund_full_name: FUND.to_string(),
         payment_date: on,
         total_amount: total,
+        is_read: true,
         is_total_valid: true,
         lines_total: total,
         lines,

@@ -1,8 +1,8 @@
 //! What may be said of a fund label read from a statement.
 //!
-//! On a group where the fund takes money back from one person, the label the
-//! parser reads is the fund followed by that person's name. A label is therefore
-//! never written to a log (B44): a log call names the fund by its identifier.
+//! On a line whose names could not be told apart (FPA-073), the label is the fund
+//! followed by the patient's name. A label is therefore never written to a log
+//! (B44): a log call names the fund by its identifier.
 
 use regex::Regex;
 use std::sync::OnceLock;
@@ -22,11 +22,16 @@ fn fund_number_regex() -> Option<&'static Regex> {
 }
 
 /// The fund number a label carries ("CPAM n° 931" → "931"), if any.
-fn fund_number(fund_label: &str) -> Option<&str> {
+pub(super) fn fund_number(fund_label: &str) -> Option<&str> {
     fund_number_regex()
         .and_then(|re| re.captures(fund_label))
         .and_then(|caps| caps.get(1))
         .map(|number| number.as_str())
+}
+
+/// Where the fund number of a text ends, in bytes (FPA-032), if it carries one.
+pub(super) fn end_of_fund_number(text: &str) -> Option<usize> {
+    fund_number_regex()?.find(text).map(|number| number.end())
 }
 
 /// The fund identifier a label resolves to: its number, or the whole label when
@@ -65,7 +70,7 @@ mod tests {
 
     /// The log calls of this use case, read as source: none writes a label read
     /// from a statement as a field value. A guard with two limits: it reads the
-    /// five files listed, and a field (`name = %value`), not a label put into
+    /// seven files listed, and a field (`name = %value`), not a label put into
     /// the message text.
     #[test]
     fn test_debt_051_no_log_call_of_the_use_case_writes_a_fund_label() {
@@ -81,6 +86,11 @@ mod tests {
                 "parsing/pdf_parser.rs",
                 include_str!("parsing/pdf_parser.rs"),
             ),
+            (
+                "parsing/line_names.rs",
+                include_str!("parsing/line_names.rs"),
+            ),
+            ("unread_groups.rs", include_str!("unread_groups.rs")),
         ];
         let Ok(label_field) = Regex::new(
             r"\b(fund_label|pdf_fund_label|pdf_fund|fund_name|fund_identifier)\s*=\s*[%?]",

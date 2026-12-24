@@ -28,6 +28,9 @@
     },
     "section4": {
       "heading": "Payment statement not read in full",
+      "unread_one": "{{count}} announced payment could not be read: to be entered by hand",
+      "unread_other": "{{count}} announced payments could not be read: to be entered by hand",
+      "unread_row": "{{fund}} · {{date}} · {{stated}}",
       "mismatched_row": "{{fund}} · {{date}} · stated total {{stated}} · sum of lines {{sum}}",
       "unparsed_one": "{{count}} line not read:",
       "unparsed_other": "{{count}} lines not read:",
@@ -60,6 +63,12 @@
     "blocking": {
       "banner": "{{count}} blocking issue(s) — validation is impossible until they are resolved manually."
     },
+    "unread_groups": {
+      "title_one": "{{count}} announced payment of this statement could not be read",
+      "title_other": "{{count}} announced payments of this statement could not be read",
+      "body_one": "The application could not recognise the fund and the patient of each line: it will not be imported. Enter it by hand, in “Announced Fund Payments”, unless it is already there.",
+      "body_other": "The application could not recognise the fund and the patient of each line: they will not be imported. Enter them by hand, in “Announced Fund Payments”, unless they are already there."
+    },
     "left_out_groups": {
       "title_one": "{{count}} announced payment of this statement will not be imported",
       "title_other": "{{count}} announced payments of this statement will not be imported",
@@ -70,7 +79,9 @@
       "title_one": "{{count}} announced payment of this statement is already imported",
       "title_other": "{{count}} announced payments of this statement are already imported",
       "body_one": "Its lines are not offered below: validating imports only the rest of the statement.",
-      "body_other": "Their lines are not offered below: validating imports only the rest of the statement."
+      "body_other": "Their lines are not offered below: validating imports only the rest of the statement.",
+      "body_alone_one": "It will not be imported a second time.",
+      "body_alone_other": "They will not be imported a second time."
     },
     "already_imported": {
       "title": "PDF already imported",

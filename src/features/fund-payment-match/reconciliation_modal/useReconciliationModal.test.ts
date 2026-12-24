@@ -26,6 +26,7 @@ const PDF_WITH_LINE = {
       fund_full_name: "CPAM France",
       payment_date: "2026-03-10",
       total_amount: 50000,
+      is_read: true,
       is_total_valid: true,
       lines_total: 50000,
       lines: [
@@ -66,6 +67,7 @@ const RECONCILE_WITH_ANOMALY = {
   ],
   already_imported_groups: [],
   left_out_groups: [],
+  unread_groups: [],
   issue_count: 1,
   blocking_issue_count: 0,
   pdf_date_range: { start: "2026-02-28", end: "2026-02-28" },
@@ -114,6 +116,7 @@ const RECONCILE_NO_ANOMALIES = {
   ],
   already_imported_groups: [],
   left_out_groups: [],
+  unread_groups: [],
   issue_count: 0,
   blocking_issue_count: 0,
   pdf_date_range: { start: "2026-02-28", end: "2026-02-28" },
@@ -221,6 +224,7 @@ describe("useReconciliationModal — a statement imported in part", () => {
     const imported = PDF_WITH_LINE.groups.map((group) => ({
       ...group,
       payment_date: "2026-01-20",
+      is_read: true,
       is_total_valid: false,
       lines_total: 49000,
       lines: group.lines.map((line) => ({
@@ -310,6 +314,7 @@ describe("useReconciliationModal — handleAutoCorrectAll with two shared-candid
     candidates: [],
     already_imported_groups: [],
     left_out_groups: [],
+    unread_groups: [],
     issue_count: 2,
     blocking_issue_count: 0,
     pdf_date_range: { start: "2026-02-28", end: "2026-02-28" },

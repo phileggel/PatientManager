@@ -1,12 +1,14 @@
 use chrono::NaiveDate;
 use regex::Regex;
 
+use crate::context::fund::FundPaymentGroup;
 use crate::use_cases::fund_payment_reconciliation::dto::{
     NormalizedPdfLine, PdfParseResult, PdfProcedureGroup,
 };
 use crate::use_cases::fund_payment_reconciliation::parsing::dates::{
     convert_french_date_to_naive_date, parse_date_range,
 };
+use crate::use_cases::fund_payment_reconciliation::parsing::line_names::read_group_names;
 
 /// Parse a French date string (DD/MM/YYYY) into NaiveDate.
 /// Returns None on failure so callers can treat the line as unparsed.
@@ -54,9 +56,10 @@ fn parse_raw_data_line(line: &str, line_index: u32) -> Option<RawDataLine> {
     })
 }
 
-/// Normalize a RawDataLine into a NormalizedPdfLine.
+/// Normalize a RawDataLine into a NormalizedPdfLine, its fund and patient still together
+/// in `fund_name`: `read_group_names` tells them apart.
 /// Returns None if date parsing fails (line counted as unparsed).
-fn normalize_data_line(raw: RawDataLine, patient_name: String) -> Option<NormalizedPdfLine> {
+fn normalize_data_line(raw: RawDataLine) -> Option<NormalizedPdfLine> {
     let payment_date = parse_french_date(&raw.payment_date_raw)?;
     let (procedure_start_date, procedure_end_date) =
         parse_date_range(&raw.procedure_date_raw).ok()?;
@@ -67,7 +70,7 @@ fn normalize_data_line(raw: RawDataLine, patient_name: String) -> Option<Normali
         payment_date,
         invoice_number: raw.invoice_number,
         fund_name: raw.fund_name,
-        patient_name,
+        patient_name: String::new(),
         ssn: raw.ssn,
         nature: raw.nature,
         procedure_start_date,
@@ -81,12 +84,11 @@ fn normalize_data_line(raw: RawDataLine, patient_name: String) -> Option<Normali
 
 /// The amount is signed: the total is negative when the fund takes money back
 /// (FPA-070), exactly as a data line's amount can be.
-const TOTAL_LINE_PATTERN: &str = r"^Total réglé le (\d{2}/\d{2}/\d{4})\s+par\s+(.+?)\s*(?:\(n°\s*(\d+)\s*\))?\s+(-?[\d\s]+,\d{2})\s*€?\s*$";
+const TOTAL_LINE_PATTERN: &str = r"^Total réglé le (\d{2}/\d{2}/\d{4})\s+par\s+(.+?)\s*(?:\(n°\s*\d+\s*\))?\s+(-?[\d\s]+,\d{2})\s*€?\s*$";
 
 struct ParsedTotal {
     payment_date: NaiveDate,
     fund_full_name: String,
-    fund_number: Option<String>,
     amount: i64,
 }
 
@@ -94,49 +96,37 @@ fn parse_total_line(line: &str) -> Option<ParsedTotal> {
     let re = Regex::new(TOTAL_LINE_PATTERN).ok()?;
     let line = line.trim();
     let caps = re.captures(line)?;
-    let amount = parse_amount(caps.get(4)?.as_str())?;
+    let amount = parse_amount(caps.get(3)?.as_str())?;
     let payment_date = parse_french_date(caps.get(1)?.as_str())?;
     Some(ParsedTotal {
         payment_date,
         fund_full_name: caps.get(2)?.as_str().trim().to_string(),
-        fund_number: caps.get(3).map(|m| m.as_str().to_string()),
         amount,
     })
 }
 
-fn derive_fund_label(total: &ParsedTotal, raw_lines: &[&RawDataLine]) -> String {
-    let first_raw = match raw_lines.first() {
-        Some(line) => &line.fund_name,
-        None => return total.fund_full_name.clone(),
-    };
-
-    if let Some(ref fund_num) = total.fund_number {
-        let pattern = format!("n° {fund_num}");
-        if let Some(pos) = first_raw.find(&pattern) {
-            let end = pos + pattern.len();
-            return first_raw[..end].trim().to_string();
-        }
+/// The group a total line closes, its names read; `None` when no line of it is left.
+fn read_group(total: ParsedTotal, mut lines: Vec<NormalizedPdfLine>) -> Option<PdfProcedureGroup> {
+    if lines.is_empty() {
+        return None;
     }
+    let read_fund = read_group_names(&mut lines, &total.fund_full_name);
+    let is_read = read_fund.is_some();
+    let lines_total: i64 = lines.iter().map(|l| l.amount).sum();
+    // FPA-073 — an unread group is set aside, its total not compared; one whose total is
+    // not positive is left out, read or not, and compared (FPA-077, FPA-020A).
+    let is_compared = is_read || !FundPaymentGroup::accepts_total(total.amount);
 
-    let fund_words: Vec<&str> = total.fund_full_name.split_whitespace().collect();
-    for i in (1..=fund_words.len()).rev() {
-        if let Some(slice) = fund_words.get(..i) {
-            let candidate = slice.join(" ");
-            if first_raw.starts_with(&candidate) {
-                return candidate;
-            }
-        }
-    }
-
-    first_raw.clone()
-}
-
-fn split_fund_and_patient(raw: &str, fund_label: &str) -> (String, String) {
-    if let Some(stripped) = raw.strip_prefix(fund_label) {
-        (fund_label.to_string(), stripped.trim().to_string())
-    } else {
-        (raw.to_string(), String::new())
-    }
+    Some(PdfProcedureGroup {
+        fund_label: read_fund.unwrap_or_else(|| total.fund_full_name.clone()),
+        fund_full_name: total.fund_full_name,
+        payment_date: total.payment_date,
+        total_amount: total.amount,
+        is_read,
+        is_total_valid: !is_compared || lines_total == total.amount,
+        lines_total,
+        lines,
+    })
 }
 
 /// Parse PDF text into a normalized PdfParseResult.
@@ -172,64 +162,17 @@ pub fn parse_pdf_text(text: &str) -> PdfParseResult {
     }
 
     let mut groups = Vec::new();
-    let mut data_cursor = 0;
+    let mut raw_data_lines = raw_data_lines.into_iter().peekable();
 
     for (total_idx, total) in total_lines {
-        let group_start = data_cursor;
-        while let Some((line_idx, _)) = raw_data_lines.get(data_cursor) {
-            if *line_idx >= total_idx {
-                break;
-            }
-            data_cursor += 1;
-        }
-
-        if group_start == data_cursor {
-            continue;
-        }
-
-        let group_slice = raw_data_lines
-            .get(group_start..data_cursor)
-            .unwrap_or_default();
-        let group_refs: Vec<&RawDataLine> = group_slice.iter().map(|(_, r)| r).collect();
-
-        let fund_label = derive_fund_label(&total, &group_refs);
-
-        let mut normalized_lines = Vec::new();
-        for (_, raw) in group_slice {
-            let (fund, patient) = split_fund_and_patient(&raw.fund_name, &fund_label);
-            let resolved = RawDataLine {
-                line_index: raw.line_index,
-                payment_date_raw: raw.payment_date_raw.clone(),
-                invoice_number: raw.invoice_number.clone(),
-                fund_name: fund,
-                ssn: raw.ssn.clone(),
-                nature: raw.nature.clone(),
-                procedure_date_raw: raw.procedure_date_raw.clone(),
-                amount: raw.amount,
-            };
-            if let Some(normalized) = normalize_data_line(resolved, patient) {
-                normalized_lines.push(normalized);
-            } else {
-                unparsed_line_count += 1;
+        let mut lines = Vec::new();
+        while let Some((_, raw)) = raw_data_lines.next_if(|(line_idx, _)| *line_idx < total_idx) {
+            match normalize_data_line(raw) {
+                Some(line) => lines.push(line),
+                None => unparsed_line_count += 1,
             }
         }
-
-        if normalized_lines.is_empty() {
-            continue;
-        }
-
-        let sum: i64 = normalized_lines.iter().map(|l| l.amount).sum();
-        let is_total_valid = sum == total.amount;
-
-        groups.push(PdfProcedureGroup {
-            fund_label,
-            fund_full_name: total.fund_full_name,
-            payment_date: total.payment_date,
-            total_amount: total.amount,
-            is_total_valid,
-            lines_total: sum,
-            lines: normalized_lines,
-        });
+        groups.extend(read_group(total, lines));
     }
 
     PdfParseResult {
@@ -300,7 +243,7 @@ Total réglé le 02/05/2025 par la Caisse (n° 931) 38,40 €"#;
         let line = "02/05/2025 012345678 CPAM n° 931 PATIENT TEST 1234567890123 SF 28/04/2025 au 30/04/2025 76,80 €";
         let raw = parse_raw_data_line(line, 0).unwrap();
         assert!(raw.procedure_date_raw.contains(" au "));
-        let normalized = normalize_data_line(raw, "PATIENT TEST".to_string()).unwrap();
+        let normalized = normalize_data_line(raw).unwrap();
         assert!(normalized.is_period);
         assert_eq!(
             normalized.procedure_start_date,
@@ -426,5 +369,71 @@ Total réglé le 02/05/2025 par la Caisse (n° 931) 25,00 €"#;
             result.groups[0].payment_date,
             NaiveDate::from_ymd_opt(2025, 5, 2).unwrap()
         );
+    }
+
+    /// What a group says of itself: label, read or not, total valid, and its lines' names.
+    type GroupSeen<'a> = (&'a str, bool, bool, Vec<(&'a str, &'a str)>);
+
+    fn seen(group: &PdfProcedureGroup) -> GroupSeen<'_> {
+        let names = group.lines.iter();
+        (
+            &group.fund_label,
+            group.is_read,
+            group.is_total_valid,
+            names
+                .map(|l| (l.fund_name.as_str(), l.patient_name.as_str()))
+                .collect(),
+        )
+    }
+
+    /// The lines of a group share one label: the candidates are grouped by it.
+    #[test]
+    fn fpa_032_the_lines_of_a_group_take_the_label_of_its_first() {
+        let result = parse_pdf_text(
+            "02/05/2025 001 CPAM n° 931 LINE ONE 1111111111111 SF 28/04/2025 25,00 €\n\
+             02/05/2025 002 CPAM n°931 LINE TWO 2222222222222 SF 28/04/2025 15,00 €\n\
+             Total réglé le 02/05/2025 par la Caisse (n° 751) 40,00 €",
+        );
+        assert_eq!(
+            seen(&result.groups[0]),
+            (
+                "CPAM n° 931",
+                true,
+                true,
+                vec![("CPAM n° 931", "LINE ONE"), ("CPAM n° 931", "LINE TWO")]
+            )
+        );
+    }
+
+    #[test]
+    fn fpa_073_a_line_with_another_fund_makes_its_group_unread() {
+        let result = parse_pdf_text(
+            "02/05/2025 001 CPAM n° 931 LINE ONE 1111111111111 SF 28/04/2025 25,00 €\n\
+             02/05/2025 002 CPAM n° 751 LINE TWO 2222222222222 SF 28/04/2025 15,00 €\n\
+             Total réglé le 02/05/2025 par la Caisse (n° 931) 99,00 €\n\
+             03/05/2025 003 CPAM n° 931 LINE THREE 3333333333333 SF 28/04/2025 10,00 €\n\
+             Total réglé le 03/05/2025 par la Caisse (n° 931) 10,00 €",
+        );
+        assert_eq!(
+            seen(&result.groups[0]),
+            (
+                "la Caisse",
+                false,
+                true, // its total is not compared
+                vec![("CPAM n° 931 LINE ONE", ""), ("CPAM n° 751 LINE TWO", "")]
+            )
+        );
+        assert!(result.groups[1].is_read, "the next group is read as usual");
+    }
+
+    /// FPA-077, FPA-020A — left out, so compared.
+    #[test]
+    fn fpa_077_an_unread_group_that_is_not_positive_has_its_total_compared() {
+        let result = parse_pdf_text(
+            "02/05/2025 001 MGEN LINE ONE 1111111111111 SF 28/04/2025 -25,00 €\n\
+             Total réglé le 02/05/2025 par Mutuelle -30,00 €",
+        );
+        let group = &result.groups[0];
+        assert_eq!((group.is_read, group.is_total_valid), (false, false));
     }
 }

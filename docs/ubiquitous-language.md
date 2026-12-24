@@ -285,6 +285,12 @@ A group of a fund's PDF statement whose stated total is zero or negative — the
 
 > Status: confirmed (2026-10-11)
 
+### Group that could not be read
+
+A group of a fund's PDF statement in which the fund and the patient of a line cannot be told apart, or whose lines have several funds, and which the statement import therefore sets aside before matching (FPA-073): `UnreadPdfGroup` in code. None of its lines is matched, nothing is created for it, and it is named to the user, who enters it by hand. Not a stored concept. Distinct from a group left out of the import, which is left out for its total, read or not.
+
+> Status: confirmed (2026-12-24)
+
 ### Split into procedures
 
 The correction of a fund PDF line with no matching procedure that creates one procedure per part instead of one for the whole line (FPA-255 to FPA-258): `SplitIntoProcedures` in code. A part (`SplitPart`) is one procedure's date and amount; the parts add up to the line's amount and their dates fall within the line's period. Not a stored concept: the procedures it creates are.

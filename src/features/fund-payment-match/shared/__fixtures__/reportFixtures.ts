@@ -103,6 +103,7 @@ export const mockReconciliationData: ReconcileAndCandidatesResponse = {
   already_imported: false,
   already_imported_groups: [],
   left_out_groups: [],
+  unread_groups: [],
 };
 
 // ── Corrections covering the six FPR-042 variants ──────────────────────────

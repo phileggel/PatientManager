@@ -2399,7 +2399,7 @@ amount: number }
 export type NotFoundCandidate = { procedure_id: string; patient_name: string; ssn: string; procedure_date: string; amount: number }
 /**
  * A section of pre-joined rows under a heading, then a note: Section 3, the groups
- * left out (FPR-050, FPA-070), and Section 4, the reading warnings (FPR-060 to FPR-062).
+ * left out (FPR-050, FPA-070), and Section 4, the reading warnings (FPR-060 to FPR-063).
  */
 export type NoteSection = { heading: string; 
 /**
@@ -2627,7 +2627,8 @@ unparsed_lines: string[] }
  */
 export type PdfProcedureGroup = { 
 /**
- * Fund short label from data lines (e.g., "CPAM n° 931")
+ * Fund short label from data lines (e.g., "CPAM n° 931"); the total line's fund name
+ * when the group could not be read (FPA-074)
  */
 fund_label: string; 
 /**
@@ -2643,7 +2644,13 @@ payment_date: string;
  */
 total_amount: number; 
 /**
- * Whether the sum of line amounts matches the stated total
+ * Whether the fund and the patient of every line were told apart (FPA-073). When not,
+ * its lines hold both in `fund_name`, and no patient.
+ */
+is_read: boolean; 
+/**
+ * Whether the sum of line amounts matches the stated total; `true` for a group whose
+ * total is not compared (FPA-073)
  */
 is_total_valid: boolean; 
 /**
@@ -3021,7 +3028,8 @@ blocking_issue_count: number;
  */
 pdf_date_range: PdfDateRange | null; 
 /**
- * `true` when every group left to reconcile is already imported (FPA-050): the
+ * `true` when every group left to reconcile is already imported (FPA-050), and every
+ * one could be read (FPA-054): the
  * frontend shows an "already imported" empty state, with nothing to validate.
  */
 already_imported: boolean; 
@@ -3032,7 +3040,11 @@ already_imported_groups: AlreadyImportedPdfGroup[];
 /**
  * Groups left out of the import (FPA-070), in the order of the PDF.
  */
-left_out_groups: LeftOutPdfGroup[] }
+left_out_groups: LeftOutPdfGroup[]; 
+/**
+ * Groups that could not be read (FPA-074), in the order of the PDF.
+ */
+unread_groups: UnreadPdfGroup[] }
 /**
  * A reconciliation match result (unified discriminated union for all scenarios)
  */
@@ -3157,7 +3169,7 @@ correction_groups: CorrectionGroup[];
  */
 left_out_section: NoteSection | null; 
 /**
- * Section 4 (FPR-060 to FPR-062): what of the fund's PDF statement could not be read; `None` omits it (FPR-061).
+ * Section 4 (FPR-060 to FPR-063): what of the fund's PDF statement could not be read; `None` omits it (FPR-061).
  */
 reading_warnings_section: NoteSection | null; 
 /**
@@ -3327,6 +3339,20 @@ export type StartupStage = "pending_import" | "open" | "backup" | "checksum_repa
  * PRO-330 to PRO-332 — an unpaid procedure, read with what is awaited and from whom.
  */
 export type UnpaidProcedure = { procedure: Procedure; awaited_amount: number; awaited_from: AwaitedFrom }
+/**
+ * A group of the PDF that could not be read (FPA-073): the fund and the patient of a line
+ * could not be told apart, or its lines have several funds. It is named to the user, who
+ * enters it by hand; nothing of it is matched or created.
+ */
+export type UnreadPdfGroup = { 
+/**
+ * The total line's fund name
+ */
+fund_label: string; payment_date: string; 
+/**
+ * Total stated in the PDF (thousandths of a euro)
+ */
+total_amount: number }
 /**
  * Column-header strings for the unreconciled table (FPR-031). Fixed 4 columns.
  */

@@ -168,8 +168,8 @@ pub struct PdfDateRange {
 }
 
 impl PdfDateRange {
-    /// The dates every line of the PDF covers, those of a group left out or already
-    /// imported included (FPA-053, FPA-070); `None` when no group has a line.
+    /// The dates every line of the PDF covers, those of a group left out, not read
+    /// or already imported included (FPA-053, FPA-070, FPA-074); `None` when no group has a line.
     pub(crate) fn of(parse_result: &PdfParseResult) -> Option<Self> {
         let dates = parse_result
             .groups
@@ -202,6 +202,19 @@ pub struct LeftOutPdfGroup {
     pub total_amount: i64,
 }
 
+/// A group of the PDF that could not be read (FPA-073): the fund and the patient of a line
+/// could not be told apart, or its lines have several funds. It is named to the user, who
+/// enters it by hand; nothing of it is matched or created.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct UnreadPdfGroup {
+    /// The total line's fund name
+    pub fund_label: String,
+    #[specta(type = String)]
+    pub payment_date: NaiveDate,
+    /// Total stated in the PDF (thousandths of a euro)
+    pub total_amount: i64,
+}
+
 /// A group of the PDF already imported: a recorded fund-payment group has its fund,
 /// payment date and total (FPA-050). It is named to the user; none of its lines is
 /// matched (FPA-051).
@@ -228,13 +241,16 @@ pub struct ReconcileAndCandidatesResponse {
     pub blocking_issue_count: u32,
     /// The dates of the unreconciled-procedures report (FPA-500).
     pub pdf_date_range: Option<PdfDateRange>,
-    /// `true` when every group left to reconcile is already imported (FPA-050): the
+    /// `true` when every group left to reconcile is already imported (FPA-050), and every
+    /// one could be read (FPA-054): the
     /// frontend shows an "already imported" empty state, with nothing to validate.
     pub already_imported: bool,
     /// Groups already imported (FPA-051), in the order of the PDF.
     pub already_imported_groups: Vec<AlreadyImportedPdfGroup>,
     /// Groups left out of the import (FPA-070), in the order of the PDF.
     pub left_out_groups: Vec<LeftOutPdfGroup>,
+    /// Groups that could not be read (FPA-074), in the order of the PDF.
+    pub unread_groups: Vec<UnreadPdfGroup>,
 }
 
 /// Auto-correction action for an anomaly

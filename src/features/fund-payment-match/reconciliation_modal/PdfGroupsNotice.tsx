@@ -1,16 +1,16 @@
 /**
- * PdfGroupsNotice — names the groups of the statement that are not reconciled: left
- * out (FPA-071) or already imported (FPA-051).
+ * PdfGroupsNotice — names the groups of the statement that are not reconciled: not
+ * read (FPA-074), left out (FPA-071) or already imported (FPA-051).
  * Presentational: the list comes from the backend, nothing is decided here.
  */
-import type { AlreadyImportedPdfGroup, LeftOutPdfGroup } from "@/bindings";
+import type { AlreadyImportedPdfGroup, LeftOutPdfGroup, UnreadPdfGroup } from "@/bindings";
 import { useFormatters } from "@/ui/format/formatters";
 
 interface PdfGroupsNoticeProps {
   id: string;
   title: string;
   body: string;
-  groups: (LeftOutPdfGroup | AlreadyImportedPdfGroup)[];
+  groups: (LeftOutPdfGroup | AlreadyImportedPdfGroup | UnreadPdfGroup)[];
 }
 
 export function PdfGroupsNotice({ id, title, body, groups }: PdfGroupsNoticeProps) {

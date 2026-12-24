@@ -45,6 +45,7 @@ const mockParsedData = {
       fund_full_name: "Caisse d'assurance maladie",
       payment_date: "2025-05-02",
       total_amount: 38.4,
+      is_read: true,
       is_total_valid: true,
       lines_total: 38.4,
       lines: [
@@ -111,6 +112,7 @@ const mockReconciliationNoAnomalies = {
   ],
   already_imported_groups: [],
   left_out_groups: [],
+  unread_groups: [],
   issue_count: 0,
   blocking_issue_count: 0,
   pdf_date_range: { start: "2025-04-28", end: "2025-04-28" },
@@ -140,6 +142,7 @@ const mockReconciliationWithAnomaly = {
   ],
   already_imported_groups: [],
   left_out_groups: [],
+  unread_groups: [],
   issue_count: 1,
   blocking_issue_count: 0,
   pdf_date_range: { start: "2025-04-28", end: "2025-04-28" },
@@ -528,6 +531,55 @@ describe("ReconciliationModal", () => {
     expect(screen.getByRole("button", { name: "Validate" })).toBeDisabled();
   });
 
+  const UNREAD = {
+    fund_label: "Mutuelle générale",
+    payment_date: "2026-05-02",
+    total_amount: 60000,
+  };
+
+  it("FPA-S12: names the payment not read above the lines left to handle", async () => {
+    (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: { ...mockReconciliationWithAnomaly, unread_groups: [UNREAD] },
+    });
+
+    render(<ReconciliationModal filePath={mockFilePath} onClose={mockOnClose} />);
+
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent("1 announced payment of this statement could not be read");
+    expect(notice).toHaveTextContent(/Mutuelle générale.*60[.,]00/);
+    expect(notice).toHaveTextContent("Enter it by hand");
+    // The line of the payment read is still there to handle.
+    expect(screen.getByRole("button", { name: "Validate" })).toBeDisabled();
+    expect(screen.getByText(/Anomaly 1 of 1/)).toBeInTheDocument();
+  });
+
+  it("FPA-S14: beside payments all imported, still names the one not read", async () => {
+    (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: {
+        ...mockReconciliationWithAnomaly,
+        candidates: [],
+        issue_count: 0,
+        reconciliation: { matches: [] },
+        already_imported_groups: [
+          { fund_label: "CPAM n° 931", payment_date: "2026-05-02", total_amount: 412300 },
+        ],
+        unread_groups: [UNREAD],
+      },
+    });
+
+    render(<ReconciliationModal filePath={mockFilePath} onClose={mockOnClose} />);
+
+    const notices = await screen.findAllByRole("status");
+    const notice = (text: string) => notices.find((n) => n.textContent?.includes(text));
+    expect(notice("could not be read")).toHaveTextContent("Mutuelle générale");
+    const imported = notice("CPAM n° 931");
+    expect(imported).toHaveTextContent("It will not be imported a second time.");
+    expect(imported).not.toHaveTextContent("below");
+    expect(screen.getByRole("button", { name: "Validate" })).toBeDisabled();
+  });
+
   it("offers nothing to validate when every group was left out", async () => {
     (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
       success: true,
@@ -539,6 +591,7 @@ describe("ReconciliationModal", () => {
         reconciliation: { matches: [] },
         already_imported: false,
         already_imported_groups: [],
+        unread_groups: [],
         left_out_groups: [
           { fund_label: "CPAM n° 951", payment_date: "2026-08-26", total_amount: -26500 },
         ],

@@ -29,6 +29,7 @@ fn pdf(groups: Vec<Vec<NormalizedPdfLine>>) -> PdfParseResult {
                 fund_full_name: "CPAM".to_string(),
                 payment_date: day(12, 1),
                 total_amount: 25_000,
+                is_read: true,
                 is_total_valid: true,
                 lines_total: 25_000,
                 lines,

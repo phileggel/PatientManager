@@ -32,7 +32,7 @@ interface UseReportGenerationArgs {
   autoCorrections: Map<string, AutoCorrection>;
   reconciliationData: ReconcileAndCandidatesResponse | null;
   fundIdToLabel: Map<string, string>;
-  /** FPR-060 to FPR-062 — what of the statement could not be read. */
+  /** FPR-060 to FPR-063 — what of the statement could not be read. */
   readingWarnings: ReadingWarnings | null;
 }
 
@@ -105,7 +105,12 @@ export function useReportGeneration({
         locale,
         tStr,
       ),
-      reading_warnings_section: buildReadingWarningsSection(readingWarnings, locale, tStr),
+      reading_warnings_section: buildReadingWarningsSection(
+        readingWarnings,
+        reconciliationData?.unread_groups ?? [],
+        locale,
+        tStr,
+      ),
       page_label: tStr("print.page"),
     };
 
