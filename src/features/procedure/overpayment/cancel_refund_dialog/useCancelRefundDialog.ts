@@ -44,7 +44,7 @@ export function useCancelRefundDialog({
       }
     } catch (error) {
       logger.error(`${TAG} Exception cancelling overpayment`, { error });
-      toastService.show("error", error instanceof Error ? error.message : tc("error.unknown"));
+      toastService.show("error", tc("error.unknown"));
     } finally {
       setLoading(false);
     }

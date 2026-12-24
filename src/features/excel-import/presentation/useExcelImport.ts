@@ -8,6 +8,9 @@ import { executeExcelImport, parseExcelFile } from "../api/gateway";
 import { formatExcelImportError, formatImportFailure } from "../shared/presenter";
 import { useAmountsToMap } from "./useAmountsToMap";
 
+/** A refusal, its message already translated: the only error whose text is shown (FE-11). */
+class RefusalShown extends Error {}
+
 type Step = "parsing" | "sheet_selection" | "mapping_procedure_types" | "importing" | "complete";
 
 /** The import of one workbook, from its parse at mount to its result: the step it is at,
@@ -33,6 +36,11 @@ export function useExcelImport(filePath: string) {
   // Final import result
   const [importResult, setImportResult] = useState<ImportExecutionResult | null>(null);
 
+  const shown = useCallback(
+    (err: unknown) => (err instanceof RefusalShown ? err.message : t("common:error.unknown")),
+    [t],
+  );
+
   const handleFileSelect = useCallback(async () => {
     setError(null);
     setImportError(null);
@@ -48,7 +56,7 @@ export function useExcelImport(filePath: string) {
         // reviewer-frontend FP: storing only the translated string is the
         // terminal render form for this single-banner workflow (see PR #59).
         const { key, params } = formatExcelImportError(parseResult.error);
-        throw new Error(t(key, params));
+        throw new RefusalShown(t(key, params));
       }
 
       setParsed(parseResult.data);
@@ -72,7 +80,7 @@ export function useExcelImport(filePath: string) {
         const result = await executeExcelImport(parseResult.data, {}, []);
         if (!result.success) {
           const { key, params } = formatExcelImportError(result.error);
-          throw new Error(t(key, params));
+          throw new RefusalShown(t(key, params));
         }
         setImportResult(result.data);
         setCurrentStep("complete");
@@ -83,15 +91,14 @@ export function useExcelImport(filePath: string) {
       setCurrentStep("sheet_selection");
       setIsLoading(false);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : String(err);
-      setError(errorMessage);
-      logger.error("[useExcelImport] Import workflow failed", { error: errorMessage });
+      setError(shown(err));
+      logger.error("[useExcelImport] Import workflow failed", { error: err });
       setCurrentStep("parsing");
     } finally {
       setIsLoading(false);
       setLoadingStatus("");
     }
-  }, [filePath, t]);
+  }, [filePath, t, shown]);
 
   const hasParsedRef = useRef(false);
   useEffect(() => {
@@ -109,18 +116,17 @@ export function useExcelImport(filePath: string) {
         const result = await readAmounts(parsed, sheets);
         if (!result.success) {
           const { key, params } = formatExcelImportError(result.error);
-          throw new Error(t(key, params));
+          throw new RefusalShown(t(key, params));
         }
         setCurrentStep("mapping_procedure_types");
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : String(err);
-        setError(errorMessage);
-        logger.error("[useExcelImport] Reading the amounts failed", { error: errorMessage });
+        setError(shown(err));
+        logger.error("[useExcelImport] Reading the amounts failed", { error: err });
       } finally {
         setIsLoading(false);
       }
     },
-    [parsed, readAmounts, t],
+    [parsed, readAmounts, t, shown],
   );
 
   const handleMappingComplete = useCallback(
@@ -148,7 +154,7 @@ export function useExcelImport(filePath: string) {
             types: procedureTypes,
             formatAmount: formatCurrency,
           });
-          throw new Error(t(message.key, message.params));
+          throw new RefusalShown(t(message.key, message.params));
         }
 
         setImportResult(result.data);
@@ -157,16 +163,15 @@ export function useExcelImport(filePath: string) {
           result: result.data,
         });
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : String(err);
-        setImportError(errorMessage);
-        logger.error("[useExcelImport] Import execution failed", { error: errorMessage });
+        setImportError(shown(err));
+        logger.error("[useExcelImport] Import execution failed", { error: err });
         setCurrentStep("mapping_procedure_types");
       } finally {
         setIsLoading(false);
         setLoadingStatus("");
       }
     },
-    [parsed, t, selectedSheets, amountsToMap, procedureTypes, formatCurrency],
+    [parsed, t, shown, selectedSheets, amountsToMap, procedureTypes, formatCurrency],
   );
 
   const dismissError = useCallback(() => setError(null), []);

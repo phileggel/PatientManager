@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCacheStore } from "@/infra/cache/store";
+import { logger } from "@/infra/logger";
 import { deleteFund } from "../gateway";
 import { FundPresenter, formatFundDeletionError } from "../shared/presenter";
 
@@ -20,7 +21,13 @@ export function useFundList() {
   const fundRows = useMemo(() => funds.map((f) => FundPresenter.toRow(f)), [funds]);
 
   const deleteFundHandler = async (id: string) => {
-    const result = await deleteFund(id);
+    let result: Awaited<ReturnType<typeof deleteFund>>;
+    try {
+      result = await deleteFund(id);
+    } catch (error) {
+      logger.error("[useFundList] deleteFund threw", { error });
+      throw new Error(t("common:error.unknown"));
+    }
     if (!result.success) {
       const { key, params } = formatFundDeletionError(result.error);
       throw new Error(t(key, params));

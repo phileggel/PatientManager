@@ -158,7 +158,7 @@ describe("a negative line is linked from its window (REF-S1)", () => {
     [
       "broken",
       () => vi.mocked(gateway.linkRefund).mockRejectedValue(new Error("network down")),
-      "network down",
+      "An unexpected error occurred.",
     ],
   ])("a %s link keeps the window open and says why", async (_, fail, message) => {
     fail();

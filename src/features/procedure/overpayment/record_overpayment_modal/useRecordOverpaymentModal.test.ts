@@ -97,7 +97,9 @@ describe("useRecordOverpaymentModal", () => {
       useCacheStore.setState({ bankAccounts: [MOCK_ACCOUNT, second] });
       mockSource.mockRejectedValue(new Error("ipc down"));
       const { result } = makeHook();
-      await waitFor(() => expect(mockToast).toHaveBeenCalledWith("error", "ipc down"));
+      await waitFor(() =>
+        expect(mockToast).toHaveBeenCalledWith("error", "An unexpected error occurred."),
+      );
       expect(result.current.bankAccountId).toBe("");
     });
 
@@ -196,6 +198,16 @@ describe("useRecordOverpaymentModal", () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
+  it("ticket #1062: a check that throws shows a translated message", async () => {
+    mockCheck.mockRejectedValue(new Error("ipc down"));
+    const { result } = makeHook();
+
+    await act(async () => result.current.handleSubmit());
+
+    expect(mockToast).toHaveBeenCalledWith("error", "An unexpected error occurred.");
+    expect(result.current.showConfirmation).toBe(false);
+  });
+
   it("REF-046b: a refused check names the account, the summary stays shut", async () => {
     mockCheck.mockResolvedValue(refusal("BankAccountMissing"));
     const { result } = makeHook();
@@ -254,7 +266,7 @@ describe("useRecordOverpaymentModal", () => {
       await result.current.handleConfirm();
     });
     expect(onSuccess).not.toHaveBeenCalled();
-    expect(mockToast).toHaveBeenCalledWith("error", expect.any(String));
+    expect(mockToast).toHaveBeenCalledWith("error", "An unexpected error occurred.");
     expect(result.current.loading).toBe(false);
   });
 

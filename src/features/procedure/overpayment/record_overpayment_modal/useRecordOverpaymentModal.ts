@@ -90,7 +90,7 @@ export function useRecordOverpaymentModal({
       .catch((error) => {
         logger.error(`${TAG} Exception reading the refund's source`, { error });
         if (stale) return;
-        toastService.show("error", error instanceof Error ? error.message : tc("error.unknown"));
+        toastService.show("error", tc("error.unknown"));
       });
     return () => {
       stale = true;
@@ -144,7 +144,7 @@ export function useRecordOverpaymentModal({
       }
     } catch (error) {
       logger.error(`${TAG} Exception checking overpayment`, { error });
-      toastService.show("error", error instanceof Error ? error.message : tc("error.unknown"));
+      toastService.show("error", tc("error.unknown"));
     } finally {
       setLoading(false);
     }
@@ -165,7 +165,7 @@ export function useRecordOverpaymentModal({
       }
     } catch (error) {
       logger.error(`${TAG} Exception creating overpayment`, { error });
-      toastService.show("error", error instanceof Error ? error.message : tc("error.unknown"));
+      toastService.show("error", tc("error.unknown"));
     } finally {
       setLoading(false);
       setShowConfirmation(false);
