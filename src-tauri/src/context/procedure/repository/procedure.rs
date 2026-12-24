@@ -10,7 +10,6 @@ use crate::context::procedure::domain::{
 use crate::shared::logger::BACKEND;
 
 /// Internal row type for procedure database mapping
-#[derive(sqlx::FromRow)]
 pub struct ProcedureRow {
     pub id: String,
     pub patient_id: String,
@@ -382,30 +381,20 @@ impl ProcedureRepository for SqliteProcedureRepository {
     async fn read_procedures_by_ids(&self, ids: &[String]) -> anyhow::Result<Vec<Procedure>> {
         tracing::debug!(target: BACKEND, count = ids.len(), "Fetching procedures by IDs");
 
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        // sqlx::query_as! macros require static SQL; dynamic IN clauses with variable-length
-        // lists cannot be expressed as compile-time macros. QueryBuilder with push_bind is the
-        // recommended sqlx approach for this pattern.
-        let mut builder = sqlx::QueryBuilder::new(
-            "SELECT id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount,
-                    payment_method, fund_reconciliation_date, confirmed_payment_date, paid_amount,
-                    payment_status, written_off_on
-             FROM procedure WHERE id IN (",
-        );
-        let mut separated = builder.separated(", ");
-        for id in ids {
-            separated.push_bind(id);
-        }
-        separated.push_unseparated(")");
-
-        let rows = builder
-            .build_query_as::<ProcedureRow>()
-            .fetch_all(&self.pool)
-            .await
-            .context("Failed to fetch procedures by IDs")?;
+        // One parameter however many ids: SQLite takes 32 766 at most in a query.
+        let ids = serde_json::to_string(ids).context("Failed to encode the procedure ids")?;
+        let rows = sqlx::query_as!(
+            ProcedureRow,
+            r#"
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
+            FROM procedure
+            WHERE id IN (SELECT value FROM json_each($1))
+            "#,
+            ids,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .context("Failed to fetch procedures by IDs")?;
 
         Ok(rows.into_iter().map(Procedure::from).collect())
     }

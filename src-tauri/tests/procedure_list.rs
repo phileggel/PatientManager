@@ -150,3 +150,26 @@ async fn pro_060_the_statistics_count_only_the_procedures_asked_for() {
         }
     );
 }
+
+/// SQLite takes 32 766 parameters at most in one query.
+#[tokio::test]
+async fn pro_060_the_statistics_take_more_procedures_than_a_query_takes_parameters() {
+    let (service, pool) = setup().await;
+    sqlx::query(
+        r#"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 32767)
+           INSERT INTO "procedure" (id, patient_id, procedure_type_id, procedure_date, billed_amount, payment_status)
+           SELECT 'procedure-' || i, 'patient-1', 'type-1', '2026-03-04', 1000, 'CREATED' FROM n"#,
+    )
+    .execute(&pool)
+    .await
+    .expect("seed the procedures");
+    let ids = (1..=32_767).map(|i| format!("procedure-{i}")).collect();
+
+    let statistics = service
+        .read_procedure_statistics(ids)
+        .await
+        .expect("statistics of every procedure");
+
+    assert_eq!(statistics.procedure_count, 32_767);
+    assert_eq!(statistics.billed_total, 32_767_000);
+}

@@ -40,6 +40,19 @@ fn a_new_fund_has_its_identifier_and_its_name_trimmed() {
 }
 
 #[test]
+fn a_fund_from_a_workbook_has_its_identifier_and_its_name_trimmed() {
+    let fund = Fund::new_with_temp_id(
+        " 75 ".to_string(),
+        "  CPAM 75 ".to_string(),
+        "temp-1".to_string(),
+    )
+    .expect("padded values are valid input");
+    assert_eq!(fund.fund_identifier, "75");
+    assert_eq!(fund.name, "CPAM 75");
+    assert_eq!(fund.temp_id.as_deref(), Some("temp-1"));
+}
+
+#[test]
 fn an_edit_trims_and_keeps_the_id() {
     let stored = Fund::restore("f1".to_string(), "75".to_string(), "CPAM 75".to_string());
     let edited = stored
