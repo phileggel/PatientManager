@@ -1,6 +1,5 @@
 #[cfg(feature = "app")]
 #[tauri::command]
-#[specta::specta]
 pub fn log_frontend(level: String, message: String) {
     let message = frontend_line(&message);
     match level.as_str() {

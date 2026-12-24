@@ -184,7 +184,6 @@ The use-case composite (or BC enum when no orchestration is needed) IS the FE-fa
 
 ```rust
 #[tauri::command]
-#[specta::specta]
 pub async fn process_order(
     uc: State<'_, ProcessOrderUseCase>,
     order_id: String,

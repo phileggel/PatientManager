@@ -13,7 +13,6 @@ use super::dto::RawProcedureType;
 
 /// PRO-340, PRO-340A — writes off a procedure's awaited amount, dated today.
 #[tauri::command]
-#[specta::specta]
 pub async fn write_off_procedure(
     id: String,
     service: State<'_, Arc<ProcedureService>>,
@@ -26,7 +25,6 @@ pub async fn write_off_procedure(
 
 /// PRO-341, PRO-341A — undoes a procedure's write-off.
 #[tauri::command]
-#[specta::specta]
 pub async fn undo_procedure_write_off(
     id: String,
     service: State<'_, Arc<ProcedureService>>,
@@ -37,7 +35,6 @@ pub async fn undo_procedure_write_off(
 
 /// PRO-344 — the written-off procedures, whatever their date, by procedure date.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_written_off_procedures(
     service: State<'_, Arc<ProcedureService>>,
 ) -> Result<Vec<Procedure>, ProcedureError> {
@@ -48,7 +45,6 @@ pub async fn get_written_off_procedures(
 
 /// #426 — the dashboard's figures of every year with a procedure or a payment.
 #[tauri::command]
-#[specta::specta]
 pub async fn read_yearly_metrics(
     service: State<'_, Arc<ProcedureService>>,
     types: State<'_, Arc<ProcedureTypeService>>,
@@ -63,7 +59,6 @@ pub async fn read_yearly_metrics(
 
 /// Tauri command: Add a new procedure type
 #[tauri::command]
-#[specta::specta]
 pub async fn add_procedure_type(
     name: String,
     default_amount: i64,
@@ -82,7 +77,6 @@ pub async fn add_procedure_type(
 
 /// Tauri command: Read all procedure types
 #[tauri::command]
-#[specta::specta]
 pub async fn read_all_procedure_types(
     service: State<'_, Arc<ProcedureTypeService>>,
 ) -> Result<Vec<ProcedureType>, ProcedureError> {
@@ -98,7 +92,6 @@ pub async fn read_all_procedure_types(
 
 /// Tauri command: Update an existing procedure type
 #[tauri::command]
-#[specta::specta]
 pub async fn update_procedure_type(
     raw: RawProcedureType,
     service: State<'_, Arc<ProcedureTypeService>>,

@@ -22,10 +22,7 @@ export function offeredRefundSources(
 ): LineRefundSources {
   const taken = new Set<string>();
   for (const correction of autoCorrections.values()) {
-    if (
-      "LinkRefund" in correction &&
-      correction.LinkRefund.line.line_index !== pdf_line.line_index
-    ) {
+    if (correction.LinkRefund && correction.LinkRefund.line.line_index !== pdf_line.line_index) {
       taken.add(correction.LinkRefund.source_procedure_id);
     }
   }
@@ -52,7 +49,7 @@ export function chosenRefundSource(
   autoCorrections: ReadonlyMap<string, AutoCorrection>,
 ): LineRefundSource | undefined {
   const correction = autoCorrections.get(buildRefundLinkKey(line));
-  if (!correction || !("LinkRefund" in correction)) return undefined;
+  if (!correction?.LinkRefund) return undefined;
   const id = correction.LinkRefund.source_procedure_id;
   return [...sources.exact, ...sources.nearby].find((source) => source.procedure_id === id);
 }

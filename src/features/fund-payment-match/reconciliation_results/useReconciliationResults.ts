@@ -72,8 +72,7 @@ export function useReconciliationResults(
         const corr = autoCorrections.get(
           buildCorrectionKey("AmountMismatch", db_match.procedure_id),
         );
-        const amount =
-          corr && "AmountMismatch" in corr ? corr.AmountMismatch.pdf_amount : db_match.amount || 0;
+        const amount = corr?.AmountMismatch ? corr.AmountMismatch.pdf_amount : db_match.amount || 0;
         const amountOk = disputed || pdf_line.amount === amount;
         return allAnomaliesResolved && amountOk;
       }
@@ -93,12 +92,9 @@ export function useReconciliationResults(
         // FPA-141D: a disputed procedure counts with its paid amount.
         const currentTotal = db_matches.reduce((sum, m) => {
           const dispute = autoCorrections.get(buildDisputeKey(m.procedure_id));
-          if (dispute && "DisputeAmount" in dispute) return sum + dispute.DisputeAmount.paid_amount;
+          if (dispute?.DisputeAmount) return sum + dispute.DisputeAmount.paid_amount;
           const corr = autoCorrections.get(buildCorrectionKey("AmountMismatch", m.procedure_id));
-          return (
-            sum +
-            (corr && "AmountMismatch" in corr ? corr.AmountMismatch.pdf_amount : m.amount || 0)
-          );
+          return sum + (corr?.AmountMismatch ? corr.AmountMismatch.pdf_amount : m.amount || 0);
         }, 0);
         const amountOk = pdf_line.amount === currentTotal;
         return allAnomaliesAccepted && amountOk;

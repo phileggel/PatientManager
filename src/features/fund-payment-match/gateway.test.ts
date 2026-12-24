@@ -73,10 +73,14 @@ describe("fund-payment-match gateway — exportAndOpenReportPdf", () => {
     const result = await exportAndOpenReportPdf(request, filename);
 
     expect(result).toEqual({ success: true, data: savedPath });
-    expect(mockInvoke).toHaveBeenCalledWith("export_and_open_fund_reconciliation_report_pdf", {
-      request,
-      filename,
-    });
+    expect(mockInvoke).toHaveBeenCalledWith(
+      "export_and_open_fund_reconciliation_report_pdf",
+      {
+        request,
+        filename,
+      },
+      undefined,
+    );
   });
 
   it("error path: backend returns WriteFailed → { success: false, error }", async () => {

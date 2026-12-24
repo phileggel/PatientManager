@@ -71,7 +71,6 @@ impl RawProcedure {
 
 /// Tauri command: Add a new healthcare procedure
 #[tauri::command]
-#[specta::specta]
 pub async fn add_procedure(
     patient_id: String,
     fund_id: Option<String>,
@@ -103,7 +102,6 @@ pub async fn add_procedure(
 
 /// Tauri command: Read all procedures
 #[tauri::command]
-#[specta::specta]
 pub async fn read_all_procedures(
     service: State<'_, Arc<ProcedureOrchestrationService>>,
 ) -> Result<Vec<Procedure>, ProcedureOrchestrationError> {
@@ -120,7 +118,6 @@ pub async fn read_all_procedures(
 
 /// PRO-330 to PRO-333 — the unpaid procedures from one `YYYY-MM` month to another.
 #[tauri::command]
-#[specta::specta]
 pub async fn get_unpaid_procedures(
     from_month: String,
     to_month: String,
@@ -136,7 +133,6 @@ pub async fn get_unpaid_procedures(
 
 /// Tauri command: Update an existing procedure
 #[tauri::command]
-#[specta::specta]
 pub async fn update_procedure(
     raw: RawProcedure,
     service: State<'_, Arc<ProcedureOrchestrationService>>,
@@ -172,7 +168,6 @@ pub async fn update_procedure(
 
 /// Tauri command: Delete a procedure
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_procedure(
     id: String,
     service: State<'_, Arc<ProcedureOrchestrationService>>,
@@ -186,7 +181,6 @@ pub async fn delete_procedure(
 
 /// Tauri command: Get the `Created` procedures of a fund
 #[tauri::command]
-#[specta::specta]
 pub async fn get_created_procedures_by_fund(
     fund_id: String,
     service: State<'_, Arc<ProcedureOrchestrationService>>,
@@ -208,7 +202,6 @@ pub async fn get_created_procedures_by_fund(
 
 /// Tauri command: Get procedures by their IDs
 #[tauri::command]
-#[specta::specta]
 pub async fn read_procedures_by_ids(
     ids: Vec<String>,
     service: State<'_, Arc<ProcedureOrchestrationService>>,
@@ -229,7 +222,6 @@ pub async fn read_procedures_by_ids(
 
 /// PRO-280 — delete a procedure type; the patients' defaults that name it go.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_procedure_type(
     id: String,
     orchestrator: State<'_, Arc<DeletionOrchestrator>>,
@@ -240,7 +232,6 @@ pub async fn delete_procedure_type(
 
 /// PRO-290 — delete a fund; the patients' defaults that name it go.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_fund(
     id: String,
     orchestrator: State<'_, Arc<DeletionOrchestrator>>,
@@ -252,7 +243,6 @@ pub async fn delete_fund(
 /// PRO-296 — delete a patient with its duplicate dismissals; a patient that
 /// procedures reference is refused.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_patient(
     id: String,
     orchestrator: State<'_, Arc<DeletionOrchestrator>>,

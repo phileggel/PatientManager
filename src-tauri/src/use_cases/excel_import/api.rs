@@ -26,7 +26,6 @@ const EXCEL_EXTENSIONS: &[&str] = &["xlsx"];
 /// The frontend-supplied `file_path` is validated as an existing regular file
 /// under the user's home directory before the parser opens it.
 #[tauri::command]
-#[specta::specta]
 pub async fn parse_excel_file(file_path: String) -> Result<ParseExcelResponse, ExcelImportError> {
     tracing::debug!(target: BACKEND, "Processing parse_excel_file request");
 
@@ -62,7 +61,6 @@ pub async fn parse_excel_file(file_path: String) -> Result<ParseExcelResponse, E
 ///
 /// `parsed_data` is the response of `parse_excel_file`, as for the import.
 #[tauri::command]
-#[specta::specta]
 pub async fn read_excel_amounts_to_map(
     parsed_data: ParseExcelResponse,
     selected_sheets: Vec<String>,
@@ -83,7 +81,6 @@ pub async fn read_excel_amounts_to_map(
 /// `procedure_type_mapping` maps `procedure_type_tmp_id → procedure_type_id` as selected
 /// by the user in the type-mapping UI step.
 #[tauri::command]
-#[specta::specta]
 pub async fn execute_excel_import(
     parsed_data: ParseExcelResponse,
     procedure_type_mapping: HashMap<String, String>,
@@ -121,7 +118,6 @@ pub async fn execute_excel_import(
 
 /// Tauri command: Return all saved Excel amount → procedure type mappings
 #[tauri::command]
-#[specta::specta]
 pub async fn get_excel_amount_mappings(
     repo: State<'_, Arc<SqliteExcelAmountMappingRepository>>,
 ) -> Result<Vec<ExcelAmountMapping>, ExcelImportError> {
@@ -134,7 +130,6 @@ pub async fn get_excel_amount_mappings(
 
 /// Tauri command: Save (upsert) Excel amount → procedure type mappings
 #[tauri::command]
-#[specta::specta]
 pub async fn save_excel_amount_mappings(
     mappings: Vec<SaveExcelAmountMappingRequest>,
     repo: State<'_, Arc<SqliteExcelAmountMappingRepository>>,

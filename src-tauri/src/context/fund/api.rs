@@ -9,7 +9,6 @@ use crate::context::fund::{Fund, FundError, FundPaymentGroup, FundPaymentService
 
 /// Tauri command: Add a new affiliated fund
 #[tauri::command]
-#[specta::specta]
 pub async fn add_fund(
     fund_identifier: String,
     fund_name: String,
@@ -27,7 +26,6 @@ pub async fn add_fund(
 
 /// Tauri command: Read all affiliated funds
 #[tauri::command]
-#[specta::specta]
 pub async fn read_all_funds(service: State<'_, Arc<FundService>>) -> Result<Vec<Fund>, FundError> {
     tracing::info!(target: BACKEND, "Processing read all funds request");
 
@@ -38,7 +36,6 @@ pub async fn read_all_funds(service: State<'_, Arc<FundService>>) -> Result<Vec<
 
 /// Tauri command: Update an existing affiliated fund
 #[tauri::command]
-#[specta::specta]
 pub async fn update_fund(
     fund: Fund,
     service: State<'_, Arc<FundService>>,
@@ -57,7 +54,6 @@ pub async fn update_fund(
 /// `is_locked` is derived at restore time from the persisted
 /// `FundPaymentGroupStatus` (BankPaid → locked).
 #[tauri::command]
-#[specta::specta]
 pub async fn read_all_fund_payment_groups(
     fund_payment_service: State<'_, Arc<FundPaymentService>>,
 ) -> Result<Vec<FundPaymentGroup>, FundError> {

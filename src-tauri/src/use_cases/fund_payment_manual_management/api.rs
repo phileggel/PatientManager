@@ -25,7 +25,6 @@ pub struct FundPaymentGroupEditData {
 /// (status → Created, clears confirmed_payment_date and paid_amount).
 /// REF-240: the use case rejects deletion of a refund's group.
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_fund_payment_group(
     group_id: String,
     orchestrator: State<'_, Arc<FundPaymentManualManagementOrchestrator>>,
@@ -44,7 +43,6 @@ pub async fn delete_fund_payment_group(
 ///
 /// Calculates total_amount from procedure amounts and sets procedures to Reconciled.
 #[tauri::command]
-#[specta::specta]
 pub async fn create_fund_payment_group(
     fund_id: String,
     payment_date: String,
@@ -75,7 +73,6 @@ pub async fn create_fund_payment_group(
 /// - Recalculates total_amount
 /// - Rejects if any procedure is bank-reconciled (FundPaid/PartiallyFundPaid)
 #[tauri::command]
-#[specta::specta]
 pub async fn update_fund_payment_group_with_procedures(
     group_id: String,
     payment_date: String,
@@ -101,7 +98,6 @@ pub async fn update_fund_payment_group_with_procedures(
 /// - `current_procedures`: in the group (Reconciled / PartiallyReconciled)
 /// - `available_procedures`: Created procedures for the same fund, not in the group
 #[tauri::command]
-#[specta::specta]
 pub async fn get_fund_payment_group_edit_data(
     group_id: String,
     orchestrator: State<'_, Arc<FundPaymentManualManagementOrchestrator>>,

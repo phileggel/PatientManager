@@ -118,7 +118,7 @@ function rowFor(
 ): RowEntry | null {
   const { matches, fundIdToLabel, locale } = input;
 
-  if (type === "DisputeAmount" && "DisputeAmount" in correction) {
+  if (type === "DisputeAmount" && correction.DisputeAmount) {
     const { procedure_id, paid_amount } = correction.DisputeAmount;
     const m = findMatchData(matches, procedure_id);
     const patient = m?.pdfPatient ?? "";
@@ -130,7 +130,7 @@ function rowFor(
     };
   }
 
-  if (type === "CreateProcedure" && "CreateProcedure" in correction) {
+  if (type === "CreateProcedure" && correction.CreateProcedure) {
     const c = correction.CreateProcedure;
     return {
       sortKey: c.procedure_date,
@@ -138,7 +138,7 @@ function rowFor(
     };
   }
 
-  if (type === "LinkProcedure" && "LinkProcedure" in correction) {
+  if (type === "LinkProcedure" && correction.LinkProcedure) {
     const { procedure_id, pdf_ssn, pdf_fund_label, payment_date } = correction.LinkProcedure;
     const patient = linkedLinePatient(matches, procedure_id, pdf_ssn);
     return {
@@ -148,7 +148,7 @@ function rowFor(
   }
 
   // FPA-241 — a negative line linked to what it takes back is listed with the links.
-  if (type === "LinkProcedure" && "LinkRefund" in correction) {
+  if (type === "LinkProcedure" && correction.LinkRefund) {
     const { line } = correction.LinkRefund;
     return {
       sortKey: line.payment_date,
@@ -156,7 +156,7 @@ function rowFor(
     };
   }
 
-  if (type === "AmountMismatch" && "AmountMismatch" in correction) {
+  if (type === "AmountMismatch" && correction.AmountMismatch) {
     const { procedure_id, pdf_amount } = correction.AmountMismatch;
     const m = findMatchData(matches, procedure_id);
     const patient = m?.pdfPatient ?? "";
@@ -168,7 +168,7 @@ function rowFor(
     };
   }
 
-  if (type === "FundMismatch" && "FundMismatch" in correction) {
+  if (type === "FundMismatch" && correction.FundMismatch) {
     const { procedure_id, pdf_fund_label } = correction.FundMismatch;
     const m = findMatchData(matches, procedure_id);
     const patient = m?.pdfPatient ?? "";
@@ -180,7 +180,7 @@ function rowFor(
     };
   }
 
-  if (type === "DateMismatch" && "DateMismatch" in correction) {
+  if (type === "DateMismatch" && correction.DateMismatch) {
     const { procedure_id, pdf_date } = correction.DateMismatch;
     const m = findMatchData(matches, procedure_id);
     const patient = m?.pdfPatient ?? "";
@@ -215,7 +215,7 @@ export function buildCorrectionGroups(input: CorrectionGroupsInput): CorrectionG
 
   for (const correction of input.autoCorrections.values()) {
     // FPA-257: a split creates one procedure per part, each listed as created.
-    if ("SplitIntoProcedures" in correction) {
+    if (correction.SplitIntoProcedures) {
       const { line, parts } = correction.SplitIntoProcedures;
       for (const part of parts) {
         buckets.CreateProcedure.push({

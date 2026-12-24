@@ -8,7 +8,6 @@ use super::{BankAccount, BankAccountService, BankEntry, BankEntryService, BankEr
 
 /// Tauri command: Read the direct payments received, with account info
 #[tauri::command]
-#[specta::specta]
 pub async fn read_direct_payments(
     service: State<'_, Arc<BankEntryService>>,
 ) -> Result<Vec<BankEntry>, BankError> {
@@ -19,7 +18,6 @@ pub async fn read_direct_payments(
 
 /// Tauri command: Create a new bank account
 #[tauri::command]
-#[specta::specta]
 pub async fn create_bank_account(
     name: String,
     iban: Option<String>,
@@ -30,7 +28,6 @@ pub async fn create_bank_account(
 
 /// Tauri command: Read all bank accounts
 #[tauri::command]
-#[specta::specta]
 pub async fn read_all_bank_accounts(
     service: State<'_, Arc<BankAccountService>>,
 ) -> Result<Vec<BankAccount>, BankError> {
@@ -39,7 +36,6 @@ pub async fn read_all_bank_accounts(
 
 /// Tauri command: Update a bank account
 #[tauri::command]
-#[specta::specta]
 pub async fn update_bank_account(
     id: String,
     name: String,
@@ -51,7 +47,6 @@ pub async fn update_bank_account(
 
 /// Tauri command: Delete a bank account
 #[tauri::command]
-#[specta::specta]
 pub async fn delete_bank_account(
     id: String,
     service: State<'_, Arc<BankAccountService>>,

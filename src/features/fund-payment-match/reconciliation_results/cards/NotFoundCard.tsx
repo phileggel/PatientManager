@@ -80,10 +80,9 @@ export function NotFoundCard({
   }, [splitting, onSplittingChange]);
   const accepted = autoCorrections.get(createKey);
   // FPA-254C: an accepted split says how many procedures it will create.
-  const createLabel =
-    accepted && "SplitIntoProcedures" in accepted
-      ? t("split.will_create", { count: accepted.SplitIntoProcedures.parts.length })
-      : t("results.action.will_create");
+  const createLabel = accepted?.SplitIntoProcedures
+    ? t("split.will_create", { count: accepted.SplitIntoProcedures.parts.length })
+    : t("results.action.will_create");
 
   return (
     <div className="m3-card-elevated space-y-4">
