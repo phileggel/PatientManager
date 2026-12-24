@@ -2,7 +2,7 @@
 
 > Domain: procedure-orchestration
 > Backend module: use_cases/procedure_orchestration
-> Last updated by: #427, 2026-12-24
+> Last updated by: #1048, 2026-12-24
 
 ## Commands
 
@@ -40,7 +40,7 @@ Returns the unpaid procedures from one month to another (PRO-330), none written 
 
 Creates a new procedure. Validates mandatory fields, every missing or malformed one at once (PRO-125, PRO-200) and checks FK existence for `patient_id`, `procedure_type_id`, and optionally `fund_id` (PRO-210). `payment_method` is always `None` at creation via the frontend form (PRO-220). Initial status is always `Created` (PRO-230). Updates patient tracking fields if the new procedure is the most recent (PRO-260), written with the procedure: a failed update leaves no procedure (PRO-260A).
 
-- **Args:** `patient_id: String, fund_id: Option<String>, procedure_type_id: String, procedure_date: String, billed_amount: i64`
+- **Args:** `patient_id: String, fund_id: Option<String>, procedure_type_id: String, procedure_date: String, billed_amount: Option<i64>` (`None`: the form's amount is empty or cannot be read, refused)
 - **Returns:** `Procedure`
 - **Errors:** `ProcedureInvalid { reasons: Vec<ProcedureInvalidReason> }` (nothing written), `PatientNotFound`, `ProcedureTypeNotFound`, `FundNotFound`, `DatabaseError` (nothing written, PRO-260A)
 
@@ -48,7 +48,7 @@ Creates a new procedure. Validates mandatory fields, every missing or malformed 
 
 ### `update_procedure` — PRO-125, PRO-190, PRO-250, PRO-251, PRO-252, PRO-255, PRO-256, PRO-342B, PRO-343, REF-170, REF-200, REF-261
 
-Accepts all procedure fields without re-inference (PRO-250); PRO-190's and REF-200's refusals are not raised yet (#379): `ProcedureEditBlocked` names them. Refuses a missing patient, type or date, or a malformed date, all at once (PRO-125). Values all equal to the stored procedure are answered `Unchanged` and nothing is written (PRO-255). Refusals in order (PRO-256): missing fields (PRO-125), an unknown procedure (PRO-252), a changed `patient_id`, `procedure_type_id` or `fund_id` that does not exist; a kept one stays valid (PRO-251). For procedures in `Overpaid` status, propagates any `procedure_type_id` change to the linked refund procedure atomically (REF-170). `written_off_on` is not taken from the edit: the stored write-off is kept while the edited procedure's status is one PRO-330 counts as unpaid and its awaited amount (PRO-331) is above 0, or while it is `Overpaid` (REF-261), and cleared otherwise (PRO-342B, PRO-343).
+Accepts all procedure fields without re-inference (PRO-250); PRO-190's and REF-200's refusals are not raised yet (#379): `ProcedureEditBlocked` names them. Refuses a missing patient, type, date or billed amount, or a malformed date, all at once (PRO-125); a billed amount of 0 is accepted. Values all equal to the stored procedure are answered `Unchanged` and nothing is written (PRO-255). Refusals in order (PRO-256): missing fields (PRO-125), an unknown procedure (PRO-252), a changed `patient_id`, `procedure_type_id` or `fund_id` that does not exist; a kept one stays valid (PRO-251). For procedures in `Overpaid` status, propagates any `procedure_type_id` change to the linked refund procedure atomically (REF-170). `written_off_on` is not taken from the edit: the stored write-off is kept while the edited procedure's status is one PRO-330 counts as unpaid and its awaited amount (PRO-331) is above 0, or while it is `Overpaid` (REF-261), and cleared otherwise (PRO-342B, PRO-343).
 
 - **Args:** `raw: RawProcedure`
 - **Returns:** `ProcedureEdit`
@@ -179,7 +179,7 @@ struct RawProcedure {
     fund_id: Option<String>,
     procedure_type_id: String,
     procedure_date: String,              // as typed, YYYY-MM-DD or empty (PRO-125)
-    billed_amount: i64,
+    billed_amount: Option<i64>,          // None: empty or not readable, refused (PRO-125)
     payment_method: Option<String>,      // raw string
     // Typed dates (YYYY-MM-DD): a malformed value is refused when the
     // command's arguments are read, before it runs; an edit sends them back as read (PRO-250).
@@ -204,6 +204,7 @@ enum ProcedureInvalidReason {
     ProcedureTypeIdEmpty,
     ProcedureDateEmpty,
     ProcedureDateInvalid,
+    BilledAmountEmpty,
 }
 
 enum ProcedureStatus {
@@ -287,3 +288,4 @@ A creation or deletion that fails raises neither (PRO-260A, PRO-270A).
 - 2026-12-24 — #1016: `read_yearly_metrics` answers the total of each month and, for each `MonthlyTable`, its `procedure_count`, `amounts` and `total`, in place of the `procedure_count` of `YearMetrics`; a negative amount is no longer counted, nor its patient (DSH-014).
 - 2026-12-24 — #368: `get_created_procedures_by_fund` and `read_procedures_by_ids` moved to `fund-contract.md`, with the commands of a fund payment; no signature change.
 - 2026-12-24 — #427: `read_all_procedures` answers `ListedProcedure`, in the order of PRO-170, in place of `Procedure`; `get_procedure_statistics` and `ProcedureStatistics` are new. The screen no longer computes either.
+- 2026-12-24 — #1048: `add_procedure` and `RawProcedure` take a `billed_amount` that may be missing, refused as `BilledAmountEmpty` with the form's other fields (PRO-125).

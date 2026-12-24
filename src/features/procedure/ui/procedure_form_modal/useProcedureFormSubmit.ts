@@ -26,7 +26,7 @@ interface ProcedureFormValues {
   fundId: string;
   procedureTypeId: string;
   procedureDate: string;
-  /** In euros; null while the field holds no number. */
+  /** In euros; null while the field holds no number, which the backend refuses (NUM-013). */
   billedAmount: number | null;
 }
 
@@ -145,7 +145,7 @@ export function useProcedureFormSubmit({
             fundId || null,
             procedureTypeId,
             procedureDate,
-            toThousandths(billedAmount ?? 0),
+            toThousandths(billedAmount),
           ),
         );
         if (!result) return;
@@ -170,7 +170,7 @@ export function useProcedureFormSubmit({
           fund_id: fundId || null,
           procedure_type_id: procedureTypeId,
           procedure_date: procedureDate,
-          billed_amount: toThousandths(billedAmount ?? 0),
+          billed_amount: toThousandths(billedAmount),
           payment_method: procedure.payment_method,
           fund_reconciliation_date: procedure.fund_reconciliation_date || null,
           confirmed_payment_date: procedure.confirmed_payment_date || null,

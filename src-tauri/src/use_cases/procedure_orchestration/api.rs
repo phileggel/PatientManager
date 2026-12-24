@@ -25,7 +25,8 @@ pub struct RawProcedure {
     pub procedure_type_id: String,
     /// As the form sent it (YYYY-MM-DD, or empty): `Procedure::read_form` judges it (PRO-125).
     pub procedure_date: String,
-    pub billed_amount: i64,
+    /// As the form sent it: `None` when its field is empty or cannot be read (PRO-125).
+    pub billed_amount: Option<i64>,
     pub payment_method: Option<String>,
     #[specta(type = Option<String>)]
     pub fund_reconciliation_date: Option<chrono::NaiveDate>,
@@ -41,10 +42,11 @@ impl RawProcedure {
     /// refused field at once (PRO-125). An unknown `payment_method` string falls
     /// back to `None` (legacy behaviour); the status arrives typed.
     pub fn into_procedure(self) -> Result<Procedure, ProcedureError> {
-        let procedure_date = Procedure::read_form(
+        let (procedure_date, billed_amount) = Procedure::read_form(
             &self.patient_id,
             &self.procedure_type_id,
             &self.procedure_date,
+            self.billed_amount,
         )?;
         let payment_method = self
             .payment_method
@@ -58,7 +60,7 @@ impl RawProcedure {
             self.fund_id,
             self.procedure_type_id,
             procedure_date,
-            self.billed_amount,
+            billed_amount,
             payment_method,
             self.fund_reconciliation_date,
             self.confirmed_payment_date,
@@ -77,12 +79,17 @@ pub async fn add_procedure(
     fund_id: Option<String>,
     procedure_type_id: String,
     procedure_date: String,
-    billed_amount: i64,
+    billed_amount: Option<i64>,
     service: State<'_, Arc<ProcedureOrchestrationService>>,
 ) -> Result<Procedure, ProcedureOrchestrationError> {
     tracing::info!(target: BACKEND, patient_id = %patient_id, "Processing add procedure");
 
-    let procedure_date = Procedure::read_form(&patient_id, &procedure_type_id, &procedure_date)?;
+    let (procedure_date, billed_amount) = Procedure::read_form(
+        &patient_id,
+        &procedure_type_id,
+        &procedure_date,
+        billed_amount,
+    )?;
 
     service
         .create_procedure(CreateProcedureRequest {
@@ -272,7 +279,7 @@ mod tests {
             fund_id: None,
             procedure_type_id: "type-1".to_string(),
             procedure_date: "2026-01-15".to_string(),
-            billed_amount: 1000,
+            billed_amount: Some(1000),
             payment_method: payment_method.map(|s| s.to_string()),
             fund_reconciliation_date: None,
             confirmed_payment_date: None,
@@ -286,6 +293,7 @@ mod tests {
         let mut raw = raw_with(None, ProcedureStatus::Created);
         raw.patient_id = String::new();
         raw.procedure_date = String::new();
+        raw.billed_amount = None;
         let err = raw.into_procedure().unwrap_err();
         assert!(matches!(
             err,
@@ -293,6 +301,7 @@ mod tests {
                 if reasons == &vec![
                     crate::context::procedure::ProcedureInvalidReason::PatientIdEmpty,
                     crate::context::procedure::ProcedureInvalidReason::ProcedureDateEmpty,
+                    crate::context::procedure::ProcedureInvalidReason::BilledAmountEmpty,
                 ]
         ));
     }

@@ -1,7 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type {
+  AutoCorrection,
   DbMatch,
   NormalizedPdfLine,
   ReconciliationMatch,
@@ -359,6 +361,111 @@ describe("GroupMatchIssue — Validate distribution", () => {
     expect(onAcceptCorrection).toHaveBeenCalledWith("AmountMismatch-proc-2", {
       AmountMismatch: { procedure_id: "proc-2", pdf_amount: 20000 },
     });
+  });
+});
+
+// The parent's corrections, kept as the reconciliation window keeps them.
+function Statement({
+  matches,
+  onUnresolved,
+}: {
+  matches: ReconciliationMatch[];
+  onUnresolved: (count: number) => void;
+}) {
+  const [corrections, setCorrections] = useState(new Map<string, AutoCorrection>());
+  const [accepted, setAccepted] = useState(new Set<string>());
+  const stage = (key: string, correction: AutoCorrection) =>
+    setCorrections((prev) => new Map(prev).set(key, correction));
+  return (
+    <ReconciliationResultsView
+      result={{ matches }}
+      acceptedKeys={accepted}
+      autoCorrections={corrections}
+      onStageCorrection={stage}
+      onAcceptCorrection={(key, correction) => {
+        stage(key, correction);
+        setAccepted((prev) => new Set(prev).add(key));
+      }}
+      onUnacceptCorrection={(keys) =>
+        setAccepted((prev) => new Set([...prev].filter((key) => !keys.includes(key))))
+      }
+      onReportUnresolvedGroupCount={onUnresolved}
+    />
+  );
+}
+
+describe("an amount of a distribution that cannot be read (#1048)", () => {
+  const procedure = (id: string): DbMatch => ({
+    procedure_id: id,
+    procedure_date: "2025-02-06",
+    fund_id: "fund-other",
+    amount: 40000,
+    anomalies: ["FundMismatch"],
+  });
+  const group = (line_index: number, ids: string[]) =>
+    ({
+      type: "GroupMatchIssue",
+      data: {
+        pdf_line: { ...mockPdfLine, line_index, amount: 80000 },
+        db_matches: ids.map(procedure),
+      },
+    }) as ReconciliationMatch;
+
+  const amountOf = (id: string) => document.getElementById(`amount-${id}`) as HTMLInputElement;
+  const validate = () =>
+    document.getElementById("fund-payment-match-group-validate") as HTMLButtonElement | null;
+
+  it("num_s4 an unreadable amount takes a validated distribution back", async () => {
+    const user = userEvent.setup();
+    const onUnresolved = vi.fn();
+    render(<Statement matches={[group(1, ["a", "b"])]} onUnresolved={onUnresolved} />);
+    await user.click(validate() as HTMLButtonElement);
+    expect(onUnresolved).toHaveBeenLastCalledWith(0);
+
+    // Pasted: typed letter by letter, 12 would be read on the way.
+    await user.clear(amountOf("a"));
+    expect(onUnresolved).toHaveBeenLastCalledWith(1);
+    await user.click(amountOf("a"));
+    await user.paste("12abc");
+
+    expect(screen.getByText("Enter a valid amount.")).toBeInTheDocument();
+    expect(amountOf("a")).toHaveValue("12abc");
+    expect(onUnresolved).toHaveBeenLastCalledWith(1);
+    expect(screen.queryByText("Resolved")).not.toBeInTheDocument();
+    expect(validate()).toBeDisabled();
+
+    await user.clear(amountOf("a"));
+    await user.type(amountOf("a"), "40");
+    expect(screen.queryByText("Enter a valid amount.")).not.toBeInTheDocument();
+    expect(onUnresolved).toHaveBeenLastCalledWith(0);
+  });
+
+  it("NUM-014: the other amounts adding up do not make the distribution valid", async () => {
+    const user = userEvent.setup();
+    const onUnresolved = vi.fn();
+    render(<Statement matches={[group(1, ["a", "b"])]} onUnresolved={onUnresolved} />);
+
+    await user.clear(amountOf("a"));
+    await user.clear(amountOf("b"));
+    await user.type(amountOf("b"), "80");
+
+    expect(validate()).toBeDisabled();
+    expect(onUnresolved).toHaveBeenLastCalledWith(1);
+  });
+
+  it("NUM-014: the amount is still asked for after another card was shown", async () => {
+    const user = userEvent.setup();
+    render(
+      <Statement matches={[group(1, ["a", "b"]), group(2, ["c", "d"])]} onUnresolved={vi.fn()} />,
+    );
+    await user.clear(amountOf("a"));
+    await user.type(amountOf("a"), "12abc");
+    await user.click(document.getElementById("reconciliation-results-next") as HTMLElement);
+    expect(screen.queryByText("Enter a valid amount.")).not.toBeInTheDocument();
+    await user.click(document.getElementById("reconciliation-results-go-to-gm-a-b") as HTMLElement);
+
+    expect(screen.getByText("Enter a valid amount.")).toBeInTheDocument();
+    expect(amountOf("a")).toHaveValue("");
   });
 });
 

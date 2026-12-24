@@ -7,6 +7,11 @@ export function isNameMissing(err: ProcedureError): boolean {
   return err.code === "ProcedureTypeNameEmpty";
 }
 
+/** The backend's refusal of the amount: shown under its field, not as a toast (R2). */
+export function isAmountNegative(err: ProcedureError): boolean {
+  return err.code === "DefaultAmountNegative";
+}
+
 /**
  * Layer 3 of the F27 typed-error pipeline: pure code → i18n key mapping.
  * Returns `{ key, params }`; the caller (Layer 4) calls `t(key, params)`

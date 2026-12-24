@@ -17,10 +17,8 @@ export function CreateProcedureTypeModal({ isOpen, onClose }: CreateProcedureTyp
   const { formData, errors, loading, handleChange, handleAmountChange, handleSubmit } =
     useCreateProcedureTypeModal(isOpen, onClose);
 
-  const isFormValid =
-    formData.name.trim().length > 0 &&
-    formData.defaultAmount !== null &&
-    formData.defaultAmount >= 0;
+  // The amount never disables the button: its refusal has to be read (NUM-013).
+  const hasName = formData.name.trim().length > 0;
 
   useEffect(() => {
     if (isOpen) {
@@ -47,7 +45,7 @@ export function CreateProcedureTypeModal({ isOpen, onClose }: CreateProcedureTyp
         form="create-procedure-type-form"
         variant="primary"
         loading={loading}
-        disabled={loading || !isFormValid}
+        disabled={loading || !hasName}
       >
         {loading ? t("action.adding") : t("action.add")}
       </Button>

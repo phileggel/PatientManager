@@ -53,6 +53,7 @@
   "field": {
     "date_placeholder": "MM/DD/YYYY",
     "clear_aria_label": "Clear",
+    "amount_invalid": "Enter a valid amount.",
     "previous_month": "Previous month",
     "next_month": "Next month"
   },

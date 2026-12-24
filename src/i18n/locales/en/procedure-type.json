@@ -9,8 +9,7 @@
     "amount": "Default Amount (€)",
     "category": "Category",
     "category_placeholder": "e.g., Medical",
-    "name_required": "Name is required",
-    "amount_required": "Enter the default amount in figures"
+    "name_required": "Name is required"
   },
   "list": {
     "name": "Name",

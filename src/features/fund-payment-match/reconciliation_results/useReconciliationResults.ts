@@ -27,6 +27,18 @@ export function useReconciliationResults(
 
   const [currentIndex, setCurrentIndex] = useState(0);
 
+  // The procedures whose amount in a distribution is empty or cannot be read (NUM-014).
+  const [unreadAmounts, setUnreadAmounts] = useState<Set<string>>(new Set());
+  const markAmountUnread = useCallback((procedureId: string, unread: boolean) => {
+    setUnreadAmounts((prev) => {
+      if (prev.has(procedureId) === unread) return prev;
+      const next = new Set(prev);
+      if (unread) next.add(procedureId);
+      else next.delete(procedureId);
+      return next;
+    });
+  }, []);
+
   // Keep index in bounds when issues list changes
   useEffect(() => {
     if (currentIndex >= sortedIssues.length && sortedIssues.length > 0) {
@@ -79,6 +91,7 @@ export function useReconciliationResults(
 
       if (match.type === "GroupMatchIssue") {
         const { pdf_line, db_matches } = match.data;
+        if (db_matches.some((m) => unreadAmounts.has(m.procedure_id))) return false;
         const allAnomaliesAccepted = db_matches.every((m) =>
           m.anomalies.every((a) => {
             if (a === "AmountMismatch")
@@ -102,7 +115,7 @@ export function useReconciliationResults(
 
       return false; // TooManyMatchIssue: cannot be resolved
     },
-    [acceptedKeys, autoCorrections],
+    [acceptedKeys, autoCorrections, unreadAmounts],
   );
 
   const resolvedCount = useMemo(
@@ -166,5 +179,7 @@ export function useReconciliationResults(
     isResolved,
     resolvedCount,
     blockingCount,
+    unreadAmounts,
+    markAmountUnread,
   };
 }

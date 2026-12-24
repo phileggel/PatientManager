@@ -412,12 +412,14 @@ impl Procedure {
     }
 
     /// What the procedure form sent, as the domain reads it (PRO-125): the
-    /// date parsed, or every missing or malformed field at once.
+    /// date parsed and the billed amount, or every missing or malformed field at
+    /// once. An amount of 0 is accepted.
     pub fn read_form(
         patient_id: &str,
         procedure_type_id: &str,
         procedure_date: &str,
-    ) -> Result<NaiveDate, ProcedureError> {
+        billed_amount: Option<i64>,
+    ) -> Result<(NaiveDate, i64), ProcedureError> {
         let mut reasons = Self::required_reasons(patient_id, procedure_type_id);
         let date = procedure_date.trim();
         let parsed = NaiveDate::parse_from_str(date, "%Y-%m-%d").ok();
@@ -426,8 +428,11 @@ impl Procedure {
         } else if parsed.is_none() {
             reasons.push(ProcedureInvalidReason::ProcedureDateInvalid);
         }
-        match parsed {
-            Some(date) if reasons.is_empty() => Ok(date),
+        if billed_amount.is_none() {
+            reasons.push(ProcedureInvalidReason::BilledAmountEmpty);
+        }
+        match (parsed, billed_amount) {
+            (Some(date), Some(amount)) if reasons.is_empty() => Ok((date, amount)),
             _ => Err(ProcedureError::ProcedureInvalid { reasons }),
         }
     }

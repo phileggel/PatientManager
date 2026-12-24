@@ -366,10 +366,10 @@ describe("create mode — gateway arguments on submit", () => {
       } as unknown as FormEvent);
     });
 
-    expect(mockAdd).toHaveBeenCalledWith("p2", null, "pt1", "2026-03-01", 0);
+    expect(mockAdd).toHaveBeenCalledWith("p2", null, "pt1", "2026-03-01", null);
   });
 
-  it("sends 0 for billed_amount when the form was never touched (PRO-120)", async () => {
+  it("sends no billed_amount when the form was never touched (PRO-120)", async () => {
     const { addProcedure } = await import("@/features/procedure/api/gateway");
     const mockAdd = vi.mocked(addProcedure);
     mockAdd.mockResolvedValueOnce({
@@ -405,7 +405,7 @@ describe("create mode — gateway arguments on submit", () => {
       } as unknown as FormEvent);
     });
 
-    expect(mockAdd).toHaveBeenCalledWith("p2", null, "pt1", "2026-03-01", 0);
+    expect(mockAdd).toHaveBeenCalledWith("p2", null, "pt1", "2026-03-01", null);
   });
 });
 

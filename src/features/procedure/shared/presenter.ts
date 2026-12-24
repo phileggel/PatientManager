@@ -1,13 +1,14 @@
 import type { PatientError, ProcedureInvalidReason, ProcedureOrchestrationError } from "@/bindings";
 
 /** The procedure form's fields a refusal can name (PRO-120, PRO-125). */
-export type ProcedureFormField = "patientId" | "procedureTypeId" | "procedureDate";
+export type ProcedureFormField = "patientId" | "procedureTypeId" | "procedureDate" | "billedAmount";
 
 const FIELD_ERROR_KEYS: Record<ProcedureInvalidReason, [ProcedureFormField, string]> = {
   PatientIdEmpty: ["patientId", "procedure:form_errors.patient_missing"],
   ProcedureTypeIdEmpty: ["procedureTypeId", "procedure:form_errors.procedure_type_missing"],
   ProcedureDateEmpty: ["procedureDate", "procedure:form_errors.procedure_date_missing"],
   ProcedureDateInvalid: ["procedureDate", "procedure:form_errors.procedure_date_invalid"],
+  BilledAmountEmpty: ["billedAmount", "common:field.amount_invalid"],
 };
 
 /**
