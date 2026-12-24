@@ -465,6 +465,15 @@ fn pro_125_read_form_refuses_a_malformed_date_beside_a_missing_type() {
 }
 
 #[test]
+fn pro_125_read_form_refuses_a_two_digit_year() {
+    let err = Procedure::read_form("patient-1", "pt-1", "24-12-26", Some(40_000)).unwrap_err();
+    assert_eq!(
+        reasons_of(err),
+        vec![ProcedureInvalidReason::ProcedureDateInvalid]
+    );
+}
+
+#[test]
 fn pro_125_read_form_returns_the_date_and_the_amount_of_a_complete_form() {
     let read = Procedure::read_form("patient-1", "pt-1", "2026-10-18", Some(40_000)).unwrap();
     let expected = NaiveDate::from_ymd_opt(2026, 10, 18).unwrap();

@@ -8,6 +8,7 @@ use specta::Type;
 use uuid::Uuid;
 
 use super::super::error::{ProcedureError, ProcedureInvalidReason};
+use crate::shared::domain::iso_date::read_iso_date;
 
 /// Healthcare Procedure aggregate root
 ///
@@ -422,7 +423,7 @@ impl Procedure {
     ) -> Result<(NaiveDate, i64), ProcedureError> {
         let mut reasons = Self::required_reasons(patient_id, procedure_type_id);
         let date = procedure_date.trim();
-        let parsed = NaiveDate::parse_from_str(date, "%Y-%m-%d").ok();
+        let parsed = read_iso_date(date);
         if date.is_empty() {
             reasons.push(ProcedureInvalidReason::ProcedureDateEmpty);
         } else if parsed.is_none() {
