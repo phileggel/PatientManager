@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use crate::context::fund::{Fund, FundService};
+use crate::context::fund::{same_funds, Fund, FundService};
 use crate::context::patient::{Patient, PatientService};
 use crate::context::procedure::{
     Procedure, ProcedureError, ProcedureService, ProcedureTypeService,
@@ -376,31 +376,35 @@ impl ExcelImportOrchestrator {
         let mut reused = 0u32;
         let mut new: Vec<Fund> = Vec::new();
 
+        let recorded = self.fund_service.read_all_funds().await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "Failed to read the recorded funds");
+            ExcelImportError::ImportFailed
+        })?;
+
+        // EXI-090 — a recorded fund that is the same, else the one an earlier row creates.
         for excel_fund in excel_funds {
-            if let Some(existing) = self
-                .fund_service
-                .find_fund_by_identifier(&excel_fund.fund_identifier)
-                .await
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, err = ?e, "Failed to look up fund by identifier");
-                    ExcelImportError::ImportFailed
-                })?
-            {
+            let temp_id = excel_fund.temp_id.clone();
+            let identifier = &excel_fund.fund_identifier;
+            if let Some(existing) = same_funds(&recorded, identifier).first() {
                 reused += 1;
-                ids.insert(excel_fund.temp_id.clone(), existing.id);
-            } else {
-                let fund = Fund::new_with_temp_id(
-                    excel_fund.fund_identifier.clone(),
-                    excel_fund.fund_name.clone(),
-                    excel_fund.temp_id.clone(),
-                )
-                .map_err(|e| {
-                    tracing::error!(target: BACKEND, err = ?e, "Invalid fund in the workbook");
-                    ExcelImportError::FundInvalid
-                })?;
-                ids.insert(excel_fund.temp_id.clone(), fund.id.clone());
-                new.push(fund);
+                ids.insert(temp_id, existing.id.clone());
+                continue;
             }
+            if let Some(planned) = same_funds(&new, identifier).first() {
+                ids.insert(temp_id, planned.id.clone());
+                continue;
+            }
+            let fund = Fund::new_with_temp_id(
+                identifier.clone(),
+                excel_fund.fund_name.clone(),
+                temp_id.clone(),
+            )
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, err = ?e, "Invalid fund in the workbook");
+                ExcelImportError::FundInvalid
+            })?;
+            ids.insert(temp_id, fund.id.clone());
+            new.push(fund);
         }
         tracing::info!(target: BACKEND, created = new.len(), reused, "Funds resolved");
         Ok(ResolvedFunds { ids, new, reused })

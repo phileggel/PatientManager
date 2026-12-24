@@ -14,8 +14,9 @@ const WINDOW_DAYS: i64 = 1;
 pub struct NegativeLine {
     /// None while no patient holds the line's SSN.
     pub patient_id: Option<String>,
-    /// None while no fund is the statement's: no source is then exact.
-    pub fund_id: Option<String>,
+    /// The recorded funds that are the line's (FPA-055); none while it is unknown: no
+    /// source is then exact.
+    pub fund_ids: Vec<String>,
     pub first_day: NaiveDate,
     pub last_day: NaiveDate,
     /// As the statement gives it: negative.
@@ -84,8 +85,7 @@ impl RefundSources {
             .filter(|p| is_the_patients(p) || (first..=last).contains(&p.procedure.procedure_date))
             .partition(|p| {
                 is_the_patients(p)
-                    && line.fund_id.is_some()
-                    && p.procedure.fund_id == line.fund_id
+                    && (p.procedure.fund_id.as_ref()).is_some_and(|id| line.fund_ids.contains(id))
                     && p.gap_with(line.amount) == 0
             });
         exact.sort_by_key(|p| std::cmp::Reverse(p.procedure.procedure_date));
@@ -107,11 +107,12 @@ impl Procedure {
         self.billed_amount < 0 && self.payment_status != ProcedureStatus::OverpaymentRefund
     }
 
-    /// The line as its source is looked for, once its statement is validated.
-    pub fn as_negative_line(&self) -> NegativeLine {
+    /// The line as its source is looked for, once its statement is validated:
+    /// `fund_ids` are the recorded funds that are its own.
+    pub fn as_negative_line(&self, fund_ids: Vec<String>) -> NegativeLine {
         NegativeLine {
             patient_id: Some(self.patient_id.clone()),
-            fund_id: self.fund_id.clone(),
+            fund_ids,
             first_day: self.procedure_date,
             last_day: self.procedure_date,
             amount: self.billed_amount,

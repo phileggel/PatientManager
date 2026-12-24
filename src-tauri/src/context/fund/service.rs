@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use crate::{
-    context::fund::{Fund, FundError, FundPaymentGroup, FundPaymentRepository, FundRepository},
+    context::fund::{
+        is_same_identifier, same_funds, Fund, FundError, FundPaymentGroup, FundPaymentRepository,
+        FundRepository,
+    },
     shared::{
         event_bus::{EventBus, FundPaymentGroupUpdated, FundUpdated},
         logger::BACKEND,
@@ -25,23 +28,27 @@ impl FundService {
         }
     }
 
-    /// Identifier uniqueness among the funds in use, shared by the create and
-    /// update paths (DEBT-039). `exempt_id` lets an edit keep its own
-    /// identifier; `None` refuses any match. Checked before the write so the
-    /// refusal keeps its code: the unique index would answer `anyhow`, which
-    /// reads as a database failure.
+    /// Refuse an identifier that names another recorded fund (PRO-292A, PRO-292B).
+    /// `edited` is the fund an edit is of, as stored: recorded twice already, it may
+    /// change its case or its accents, never take the other's very spelling
+    /// (PRO-292C). Checked before the write so the refusal keeps its code: the unique
+    /// index would answer `anyhow`, which reads as a database failure.
     async fn ensure_identifier_unique(
         &self,
         identifier: &str,
-        exempt_id: Option<&str>,
+        edited: Option<&Fund>,
     ) -> Result<(), FundError> {
-        let other = self.find_fund_by_identifier(identifier).await?;
-        match other {
-            Some(other) if exempt_id != Some(other.id.as_str()) => {
-                Err(FundError::IdentifierAlreadyUsed)
-            }
-            _ => Ok(()),
+        let funds = self.read_all_funds().await?;
+        let keeps_its_words =
+            edited.is_some_and(|fund| is_same_identifier(&fund.fund_identifier, identifier));
+        let is_taken = same_funds(&funds, identifier)
+            .into_iter()
+            .filter(|other| edited.is_none_or(|fund| fund.id != other.id))
+            .any(|other| !keeps_its_words || other.fund_identifier == identifier);
+        if is_taken {
+            return Err(FundError::IdentifierAlreadyUsed);
         }
+        Ok(())
     }
 
     pub async fn create_fund(
@@ -86,19 +93,6 @@ impl FundService {
         })
     }
 
-    pub async fn find_fund_by_identifier(
-        &self,
-        identifier: &str,
-    ) -> Result<Option<Fund>, FundError> {
-        self.repository
-            .find_fund_by_identifier(identifier)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "find_fund_by_identifier: repository failed");
-                FundError::DatabaseError
-            })
-    }
-
     /// A user's edit of a fund: its identifier and its name go through the
     /// aggregate (`Fund::edit`) onto the stored fund.
     pub async fn update_fund(&self, fund: Fund) -> Result<Fund, FundError> {
@@ -107,7 +101,7 @@ impl FundService {
             FundError::FundNotFound
         })?;
         let fund = stored.edit(fund.fund_identifier, fund.name)?;
-        self.ensure_identifier_unique(&fund.fund_identifier, Some(&fund.id))
+        self.ensure_identifier_unique(&fund.fund_identifier, Some(&stored))
             .await?;
         let result = self.repository.update_fund(fund).await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "update_fund: repository failed");

@@ -2,7 +2,7 @@
 
 > Domain: fund-payment-reconciliation
 > Backend module: use_cases/fund_payment_reconciliation
-> Last updated by: #368, 2026-12-24
+> Last updated by: #1039, 2026-12-24
 
 ## Commands
 
@@ -26,9 +26,9 @@ Parses raw PDF text into structured procedure groups. Groups are keyed on (fund,
 
 ---
 
-### `reconcile_and_create_candidates` — FPA-040 to FPA-042, FPA-050, FPA-051, FPA-160, FPA-244, R1, R3, R4, R5, R6, R7, R8, R9, R10, R29, FPA-054, FPA-065, FPA-070, FPA-072 to FPA-074, FPA-077
+### `reconcile_and_create_candidates` — FPA-040 to FPA-042, FPA-050, FPA-051, FPA-055, FPA-056, FPA-110, FPA-160, FPA-244, R1, R3, R4, R5, R6, R7, R8, R9, R10, R29, FPA-054, FPA-065, FPA-070, FPA-072 to FPA-074, FPA-077
 
-Runs the 8-pass matching algorithm and groups results into `FundPaymentGroupCandidate`s for user review. Combines reconciliation and candidate creation in a single call. A negative-amount line is a `PerfectSingleMatch` with the waiting procedure it takes (FPA-041), else a `NotFoundIssue` (R29), with the procedures it may take back in `refund_sources` in place of `nearby_candidates` (FPA-160, REF-251, REF-252). A group already imported — a recorded fund-payment group has its fund, `payment_date` and `total_amount` — is set aside before the matching and named in `already_imported_groups` (FPA-051); `already_imported` is `true` when nothing else is left to reconcile (FPA-050) and `unread_groups` is empty (FPA-054).
+Runs the 8-pass matching algorithm and groups results into `FundPaymentGroupCandidate`s for user review. Combines reconciliation and candidate creation in a single call. A label names, by its fund number, else by its whole name, every recorded fund whose identifier holds the same words, case and accents ignored (FPA-055): a payment recorded under any of them is already imported (FPA-056). A negative-amount line is a `PerfectSingleMatch` with the waiting procedure it takes (FPA-041), else a `NotFoundIssue` (R29), with the procedures it may take back in `refund_sources` in place of `nearby_candidates` (FPA-160, REF-251, REF-252). A group already imported — a recorded fund-payment group has its fund, `payment_date` and `total_amount` — is set aside before the matching and named in `already_imported_groups` (FPA-051); `already_imported` is `true` when nothing else is left to reconcile (FPA-050) and `unread_groups` is empty (FPA-054).
 
 - **Args:** `parse_result: PdfParseResult`
 - **Returns:** `ReconcileAndCandidatesResponse` — includes `issue_count`, `blocking_issue_count`, `pdf_date_range` (what `get_unreconciled_procedures_in_range` is asked after the validation), `already_imported: bool`, `already_imported_groups` and `left_out_groups`, the PDF groups left out because their stated total is not positive (FPA-070), and `unread_groups`, those that could not be read (FPA-073, FPA-074): none of their lines is matched. A group that could not be read and whose total is not positive is in `left_out_groups` alone (FPA-077). A PDF whose every group is left out or could not be read is answered, not rejected (FPA-072): `candidates` and `matches` are empty and `already_imported` is `false`
@@ -46,9 +46,9 @@ Checks a split of a `NotFoundIssue` line into procedures before the card accepts
 
 ---
 
-### `create_fund_payment_with_auto_corrections` — FPA-052, R3, R11, R12, R13, R14, R15, R16, R17, R18, R19, R29, FPA-075, FPA-076, FPA-210B, FPA-211, FPA-212, FPA-241, FPA-242, FPA-243, FPA-257, FPA-258, PRO-342A, PRO-343, PRO-343B
+### `create_fund_payment_with_auto_corrections` — FPA-052, FPA-055 to FPA-057, FPA-260, R3, R11, R12, R13, R14, R15, R16, R17, R18, R19, R29, FPA-075, FPA-076, FPA-210B, FPA-211, FPA-212, FPA-241, FPA-242, FPA-243, FPA-257, FPA-258, PRO-342A, PRO-343, PRO-343B
 
-Creates fund-payment groups and applies user-validated auto-corrections atomically. A written-off procedure is matched as any other (PRO-342A): paid in full it loses its write-off (PRO-343), left unpaid and still awaiting it keeps it (PRO-343B). Correction variants: `AmountMismatch` (R11), `DisputeAmount` (R12), `FundMismatch` (R13), `DateMismatch` (R14), `LinkProcedure` (R15), `CreateProcedure` (R16), `SplitIntoProcedures` (FPA-257, checked again by FPA-258), `LinkRefund` (FPA-241: the line's procedure is created and recorded as the source's linked refund, REF-253; its patient follows FPA-242). Unknown funds are resolved and created automatically (R17). Negative-amount procedures via `CreateProcedure` receive `Reconciled` status directly (R29). Rejects the batch when one of its payments is already imported (FPA-052).
+Creates fund-payment groups and applies user-validated auto-corrections atomically. What it records or corrects takes the recorded fund whose identifier is spelled as the label's number or name, else the first in alphabetical order (FPA-057); a fund is created only when none is the same (FPA-260). A written-off procedure is matched as any other (PRO-342A): paid in full it loses its write-off (PRO-343), left unpaid and still awaiting it keeps it (PRO-343B). Correction variants: `AmountMismatch` (R11), `DisputeAmount` (R12), `FundMismatch` (R13), `DateMismatch` (R14), `LinkProcedure` (R15), `CreateProcedure` (R16), `SplitIntoProcedures` (FPA-257, checked again by FPA-258), `LinkRefund` (FPA-241: the line's procedure is created and recorded as the source's linked refund, REF-253; its patient follows FPA-242). Unknown funds are resolved and created automatically (R17). Negative-amount procedures via `CreateProcedure` receive `Reconciled` status directly (R29). Rejects the batch when one of its payments is already imported (FPA-052).
 
 - **Args:** `candidates: Vec<FundPaymentGroupCandidate>, auto_corrections: Vec<AutoCorrection>`
 - **Returns:** `Vec<FundPaymentGroup>`
@@ -358,3 +358,4 @@ struct CorrectionGroup {
 - 2026-12-23 — #430: `reconcile_and_create_candidates` answers `issue_count`, `blocking_issue_count` and `pdf_date_range`, which the screen worked out.
 - 2026-12-24 — #1028, FPA-032 to FPA-034, FPA-054, FPA-072 to FPA-074, FPA-077, FPR-063: `reconcile_and_create_candidates` returns `unread_groups` (new type `UnreadPdfGroup`) and `PdfProcedureGroup` gains `is_read`; Section 4 of the report lists the unread groups first; `create_fund_payment_with_auto_corrections` lists `NameEmpty`, `InvalidSsn`, `FundInvalid` and `LineProcedureIdEmpty`, which it already returned.
 - 2026-12-24 — #368: `get_fund_payment_group_edit_data` and `FundPaymentGroupEditData` moved to `fund-contract.md`, with the other commands of a fund payment; `Reconciliated` corrected to `Reconciled`, as the wire sends `RECONCILED`; the three other events are listed; no signature change.
+- 2026-12-24 — #1039, FPA-055 to FPA-057, FPA-110, FPA-260: a label finds its fund whatever its case and accents, under any of its spellings; no signature change.

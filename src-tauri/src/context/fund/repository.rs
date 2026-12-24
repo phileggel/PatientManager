@@ -23,9 +23,9 @@ impl From<FundRow> for Fund {
     }
 }
 
-/// AffiliatedFundRepository trait defines the contract for affiliated fund data access
+/// FundRepository trait defines the contract for fund data access
 ///
-/// Implementations of this trait handle persistence and retrieval of affiliated fund data.
+/// Implementations of this trait handle persistence and retrieval of `Fund` data.
 /// The application layer uses this trait without knowing about concrete implementations (e.g., database).
 #[cfg_attr(test, mockall::automock)]
 #[async_trait::async_trait]
@@ -34,7 +34,6 @@ pub trait FundRepository: Send + Sync {
     async fn read_all_funds(&self) -> anyhow::Result<Vec<Fund>>;
     async fn read_fund(&self, id: &str) -> anyhow::Result<Option<Fund>>;
     async fn update_fund(&self, fund: Fund) -> anyhow::Result<Fund>;
-    async fn find_fund_by_identifier(&self, identifier: &str) -> anyhow::Result<Option<Fund>>;
 }
 
 pub struct SqliteFundRepository {
@@ -175,24 +174,6 @@ impl FundRepository for SqliteFundRepository {
 
         tracing::trace!(target: BACKEND, fund_identifier = %fund.fund_identifier, "Affiliated fund updated successfully");
         Ok(fund.clone())
-    }
-
-    async fn find_fund_by_identifier(&self, identifier: &str) -> anyhow::Result<Option<Fund>> {
-        tracing::trace!(target: BACKEND, fund_identifier = %identifier, "Fetching affiliated fund by identifier from database");
-
-        let row = sqlx::query_as!(
-            FundRow,
-            r#"
-            SELECT id, fund_identifier, name
-            FROM fund
-            WHERE fund_identifier = $1
-            "#,
-            identifier,
-        )
-        .fetch_optional(&self.pool)
-        .await?;
-
-        Ok(row.map(Fund::from))
     }
 }
 

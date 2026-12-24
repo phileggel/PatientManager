@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use super::dto::AutoCorrection;
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
-use super::fund_label::{fund_identifier_of, loggable_fund_identifier};
+use super::fund_label::loggable_fund_identifier;
 use super::split::read_split;
 use super::uow::StatementValidationTransactionManager;
 use super::validation_plan::ValidationPlan;
 use crate::context::fund::{
-    Fund, FundError, FundPaymentGroup, FundPaymentGroupCandidate, FundPaymentService, FundService,
+    FundError, FundPaymentGroup, FundPaymentGroupCandidate, FundPaymentService, FundService,
 };
 use crate::context::patient::{Patient, PatientService};
 use crate::context::procedure::{PaymentMethod, Procedure, ProcedureService, ProcedureStatus};
@@ -87,7 +87,7 @@ fn ensure_no_disputed_amount_corrected(
 pub struct FundPaymentReconciliationOrchestrator {
     fund_service: Arc<FundService>,
     pub(super) procedure_service: Arc<ProcedureService>,
-    fund_payment_service: Arc<FundPaymentService>,
+    pub(super) fund_payment_service: Arc<FundPaymentService>,
     validation: Arc<dyn StatementValidationTransactionManager>,
 }
 
@@ -106,108 +106,6 @@ impl FundPaymentReconciliationOrchestrator {
         }
     }
 
-    /// The fund a label names (e.g., "CPAM n° 931"): the existing one, the one
-    /// this validation already plans to create, or a new one added to the plan.
-    ///
-    /// The fund number of the label is matched against the fund identifiers; a
-    /// label without a number is its own identifier (e.g., "MGEN").
-    async fn plan_fund_id(
-        &self,
-        plan: &mut ValidationPlan,
-        fund_label: &str,
-    ) -> Result<String, FundPaymentReconciliationError> {
-        let fund_identifier = fund_identifier_of(fund_label);
-
-        if let Some(fund) = self
-            .fund_service
-            .find_fund_by_identifier(&fund_identifier)
-            .await?
-        {
-            tracing::debug!(target: BACKEND, fund_identifier = loggable_fund_identifier(fund_label), fund_id = %fund.id, "Resolved fund label to fund ID");
-            return Ok(fund.id);
-        }
-        if let Some(fund) = plan
-            .new_funds
-            .iter()
-            .find(|fund| fund.fund_identifier == fund_identifier)
-        {
-            return Ok(fund.id.clone());
-        }
-
-        tracing::info!(
-            target: BACKEND,
-            fund_identifier = loggable_fund_identifier(fund_label),
-            "Fund not found by identifier, creating new fund"
-        );
-        let fund = Fund::new(fund_identifier, fund_label.to_string())?;
-        let fund_id = fund.id.clone();
-        plan.new_funds.push(fund);
-        Ok(fund_id)
-    }
-
-    /// Check if a candidate would create a duplicate fund payment group
-    pub async fn is_duplicate_candidate(
-        &self,
-        fund_label: &str,
-        payment_date: NaiveDate,
-        total_amount: i64,
-    ) -> Result<bool, FundPaymentReconciliationError> {
-        // Resolve fund label to fund ID (without creating if missing)
-        let fund_id = match self.try_resolve_fund_id(fund_label).await? {
-            Some(id) => id,
-            None => return Ok(false), // Fund doesn't exist yet, so no duplicate possible
-        };
-
-        Ok(self
-            .fund_payment_service
-            .exists_group(
-                &fund_id,
-                &payment_date.format("%Y-%m-%d").to_string(),
-                total_amount,
-            )
-            .await?)
-    }
-
-    /// Try to resolve fund label to fund ID without creating a new fund
-    async fn try_resolve_fund_id(
-        &self,
-        fund_label: &str,
-    ) -> Result<Option<String>, FundPaymentReconciliationError> {
-        let fund_identifier = fund_identifier_of(fund_label);
-
-        if let Some(fund) = self
-            .fund_service
-            .find_fund_by_identifier(&fund_identifier)
-            .await?
-        {
-            return Ok(Some(fund.id));
-        }
-
-        Ok(None)
-    }
-
-    /// FPA-052 — refuse a validation holding a payment already imported, before the
-    /// first write: the groups already imported were set aside before the matching.
-    async fn ensure_none_already_imported(
-        &self,
-        candidates: &[FundPaymentGroupCandidate],
-    ) -> Result<(), FundPaymentReconciliationError> {
-        for candidate in candidates {
-            if self
-                .is_duplicate_candidate(
-                    &candidate.fund_label,
-                    candidate.payment_date,
-                    candidate.total_amount,
-                )
-                .await?
-            {
-                tracing::warn!(target: BACKEND, "Validation refused: a payment is already imported");
-                return Err(FundPaymentReconciliationTask::PaymentAlreadyImported.into());
-            }
-        }
-        Ok(())
-    }
-
     /// Build the group of every candidate, and add the reconciliation of their
     /// procedures to the plan. Nothing is written.
     ///
@@ -220,7 +118,7 @@ impl FundPaymentReconciliationOrchestrator {
     ) -> Result<Vec<FundPaymentGroup>, FundPaymentReconciliationError> {
         let mut groups = Vec::with_capacity(candidates.len());
         for candidate in candidates {
-            let fund_id = self.plan_fund_id(plan, &candidate.fund_label).await?;
+            let fund_id = plan.fund_id_of(&candidate.fund_label)?;
             groups.push(FundPaymentGroup::new(
                 fund_id,
                 candidate.payment_date,
@@ -345,9 +243,15 @@ impl FundPaymentReconciliationOrchestrator {
         ensure_totals_are_positive(&candidates)?;
         ensure_no_disputed_amount_corrected(&auto_corrections)?;
 
-        self.ensure_none_already_imported(&candidates).await?;
+        let recorded_funds = self.fund_service.read_all_funds().await?;
+        self.ensure_none_already_imported(&recorded_funds, &candidates)
+            .await?;
 
-        let mut plan = ValidationPlan::default();
+        let mut plan = ValidationPlan {
+            recorded_funds,
+            statement_labels: candidates.iter().map(|c| c.fund_label.clone()).collect(),
+            ..ValidationPlan::default()
+        };
         let created_procs = self
             .plan_auto_corrections(&mut plan, &auto_corrections, &patient_service)
             .await?;
@@ -566,7 +470,7 @@ impl FundPaymentReconciliationOrchestrator {
                     procedure_id,
                     pdf_fund_label,
                 } => {
-                    let fund_id = self.plan_fund_id(plan, pdf_fund_label).await?;
+                    let fund_id = plan.fund_id_of(pdf_fund_label)?;
                     if let Some(procedure) = procedures.get_mut(procedure_id) {
                         procedure.fund_id = Some(fund_id);
                         stats.fund_corrections += 1;
@@ -716,7 +620,7 @@ impl FundPaymentReconciliationOrchestrator {
             }
         };
 
-        let fund_id = self.plan_fund_id(plan, source.fund_label).await?;
+        let fund_id = plan.fund_id_of(source.fund_label)?;
 
         let procedure = Procedure::new(
             patient_id,
@@ -949,16 +853,13 @@ mod tests {
     #[tokio::test]
     async fn create_multiple_with_auto_corrections_resolves_existing_fund() -> anyhow::Result<()> {
         let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .withf(|identifier| identifier == "CPAM93")
-            .returning(|identifier| {
-                Ok(Some(Fund::restore(
-                    "fund-1".to_string(),
-                    identifier.to_string(),
-                    identifier.to_string(),
-                )))
-            });
+        fund_repo.expect_read_all_funds().returning(|| {
+            Ok(vec![Fund::restore(
+                "fund-1".to_string(),
+                "CPAM93".to_string(),
+                "CPAM93".to_string(),
+            )])
+        });
         let mut fund_payment_repo = MockFundPaymentRepository::new();
         fund_payment_repo
             .expect_exists_group()
@@ -994,43 +895,13 @@ mod tests {
         Ok(())
     }
 
-    /// FPA-050 (R3) edge — `is_duplicate_candidate` returns false (not Err)
-    /// when the fund label cannot be resolved to an existing fund. Avoids a
-    /// false-positive duplicate flag for a brand-new PDF.
-    #[tokio::test]
-    async fn is_duplicate_candidate_returns_false_when_fund_not_found() -> anyhow::Result<()> {
-        let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|_| Ok(None));
-
-        let orchestrator = make_orchestrator(
-            fund_repo,
-            MockFundPaymentRepository::new(),
-            MockProcedureRepository::new(),
-        );
-
-        let result = orchestrator
-            .is_duplicate_candidate(
-                "UNKNOWN FUND",
-                NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-                50_000,
-            )
-            .await?;
-
-        assert!(!result);
-        Ok(())
-    }
-
     /// Batch happy path — a validation with one
     /// candidate of an unknown fund hands its unit of work the
     /// fund to create, the group, and the procedure set to `Reconciled`.
     #[tokio::test]
     async fn create_multiple_with_auto_corrections_creates_groups() -> anyhow::Result<()> {
         let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|_| Ok(None));
+        fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
         let mut procedure_repo = MockProcedureRepository::new();
         procedure_repo
             .expect_read_procedures_by_ids()
@@ -1092,9 +963,7 @@ mod tests {
         Vec<AutoCorrection>,
     ) {
         let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|_| Ok(None));
+        fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
         let mut procedure_repo = MockProcedureRepository::new();
         procedure_repo
             .expect_read_procedures_by_ids()
@@ -1188,9 +1057,7 @@ mod tests {
     async fn test_fpa_250_two_created_procedures_of_one_unknown_ssn_share_one_patient(
     ) -> anyhow::Result<()> {
         let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|_| Ok(None));
+        fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
         let mut procedure_repo = MockProcedureRepository::new();
         procedure_repo
             .expect_read_procedure()
@@ -1261,9 +1128,7 @@ mod tests {
     #[tokio::test]
     async fn test_fpa_257_a_split_line_creates_one_procedure_per_part() -> anyhow::Result<()> {
         let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|_| Ok(None));
+        fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
         let mut procedure_repo = MockProcedureRepository::new();
         procedure_repo
             .expect_read_procedure()
@@ -1318,9 +1183,7 @@ mod tests {
     #[tokio::test]
     async fn test_fpa_258_an_unbalanced_split_is_refused_at_confirmation() {
         let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|_| Ok(None));
+        fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
         let mut procedure_repo = MockProcedureRepository::new();
         procedure_repo
             .expect_read_procedure()
@@ -1362,9 +1225,7 @@ mod tests {
     ) -> anyhow::Result<()> {
         use crate::context::patient::{MockPatientRepository, PatientService};
         let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|_| Ok(None));
+        fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
         let mut procedure_repo = MockProcedureRepository::new();
         procedure_repo
             .expect_read_procedures_by_ids()
@@ -1485,15 +1346,13 @@ mod tests {
         use crate::context::patient::{MockPatientRepository, PatientService};
 
         let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|identifier| {
-                Ok(Some(Fund::restore(
-                    "fund-1".to_string(),
-                    identifier.to_string(),
-                    identifier.to_string(),
-                )))
-            });
+        fund_repo.expect_read_all_funds().returning(|| {
+            Ok(vec![Fund::restore(
+                "fund-1".to_string(),
+                "75".to_string(),
+                "75".to_string(),
+            )])
+        });
 
         let mut fund_payment_repo = MockFundPaymentRepository::new();
         fund_payment_repo
@@ -1600,9 +1459,7 @@ mod tests {
         Arc<RecordingManager>,
     ) {
         let mut fund_repo = MockFundRepository::new();
-        fund_repo
-            .expect_find_fund_by_identifier()
-            .returning(|_| Ok(None));
+        fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
         let mut procedure_repo = MockProcedureRepository::new();
         procedure_repo
             .expect_read_procedures_by_ids()

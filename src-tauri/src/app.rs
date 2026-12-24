@@ -326,6 +326,7 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     // Create overpayment orchestrator (use_cases/overpayment, REF)
     let overpayment_orchestrator = Arc::new(OverpaymentOrchestrator::new(
         context_procedure_service.clone(),
+        fund_service.clone(),
         fund_payment_service.clone(),
         bank_transfer_service.clone(),
         bank_account_service.clone(),

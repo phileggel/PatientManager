@@ -106,6 +106,7 @@ async fn build_ctx_paid_as(status: &str) -> Ctx {
 
     let orchestrator = OverpaymentOrchestrator::new(
         procedure_service.clone(),
+        fund_service.clone(),
         fund_payment_service.clone(),
         bank_entry_service.clone(),
         bank_account_service.clone(),

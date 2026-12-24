@@ -4,8 +4,7 @@ use anyhow::anyhow;
 
 fn fund_repo_create_ok() -> MockFundRepository {
     let mut mock = MockFundRepository::new();
-    mock.expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
+    mock.expect_read_all_funds().returning(|| Ok(vec![]));
     mock.expect_create_fund()
         .returning(|fund_identifier, fund_name| {
             Ok(Fund::restore(
@@ -30,10 +29,6 @@ fn fund_repo_read_all_ok() -> MockFundRepository {
 
 fn fund_repo_failing() -> MockFundRepository {
     let mut mock = MockFundRepository::new();
-    mock.expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
-    mock.expect_create_fund()
-        .returning(|_, _| Err(anyhow!("Mock repository error")));
     mock.expect_read_all_funds()
         .returning(|| Err(anyhow!("Mock repository error")));
     mock
@@ -56,12 +51,12 @@ async fn test_add_fund_success() {
 #[tokio::test]
 async fn test_debt_039_add_fund_with_an_identifier_in_use_is_refused_by_name() {
     let mut mock = MockFundRepository::new();
-    mock.expect_find_fund_by_identifier().returning(|_| {
-        Ok(Some(Fund::restore(
+    mock.expect_read_all_funds().returning(|| {
+        Ok(vec![Fund::restore(
             "f1".into(),
             "75".into(),
             "CPAM 75".into(),
-        )))
+        )])
     });
     // Never reached: the refusal comes before the write.
     mock.expect_create_fund().never();
@@ -84,14 +79,12 @@ async fn test_debt_039_update_fund_refuses_another_fund_identifier_and_keeps_its
             "CPAM 75".into(),
         )))
     });
-    mock.expect_find_fund_by_identifier()
-        .returning(|identifier| {
-            Ok(match identifier {
-                "75" => Some(Fund::restore("f1".into(), "75".into(), "CPAM 75".into())),
-                "93" => Some(Fund::restore("f2".into(), "93".into(), "CPAM 93".into())),
-                _ => None,
-            })
-        });
+    mock.expect_read_all_funds().returning(|| {
+        Ok(vec![
+            Fund::restore("f1".into(), "75".into(), "CPAM 75".into()),
+            Fund::restore("f2".into(), "93".into(), "CPAM 93".into()),
+        ])
+    });
     mock.expect_update_fund().returning(Ok);
     let service = FundService::new(Arc::new(mock), Arc::new(EventBus::new()));
 
@@ -110,9 +103,57 @@ async fn test_debt_039_update_fund_refuses_another_fund_identifier_and_keeps_its
     assert_eq!(renamed.name, "CPAM Paris");
 }
 
+/// Edits the fund `id` of these recorded ones, giving it an identifier.
+async fn edit_identifier(
+    recorded: &[(&'static str, &'static str)],
+    id: &str,
+    identifier: &str,
+) -> Result<Fund, FundError> {
+    let funds: Vec<Fund> = recorded
+        .iter()
+        .map(|(id, identifier)| Fund::restore((*id).into(), (*identifier).into(), "Name".into()))
+        .collect();
+    let stored = funds.iter().find(|fund| fund.id == id).cloned();
+    let mut mock = MockFundRepository::new();
+    mock.expect_read_fund()
+        .returning(move |_| Ok(stored.clone()));
+    mock.expect_read_all_funds()
+        .returning(move || Ok(funds.clone()));
+    mock.expect_update_fund().returning(Ok);
+    FundService::new(Arc::new(mock), Arc::new(EventBus::new()))
+        .update_fund(Fund::restore(id.into(), identifier.into(), "Name".into()))
+        .await
+}
+
+#[tokio::test]
+async fn pro_292b_an_edit_onto_another_spelling_of_another_fund_is_refused() {
+    let recorded = [("f1", "MUTUELLE GENERALE"), ("f2", "75")];
+
+    let edit = edit_identifier(&recorded, "f2", "Mutuelle générale").await;
+
+    assert!(matches!(edit, Err(FundError::IdentifierAlreadyUsed)));
+}
+
+#[tokio::test]
+async fn pro_292c_a_fund_recorded_twice_changes_its_spelling_but_never_takes_the_others() {
+    let recorded = [("f1", "MUTUELLE GENERALE"), ("f2", "Mutuelle générale")];
+
+    let respelled = edit_identifier(&recorded, "f2", "Mutuelle Générale")
+        .await
+        .expect("its own words");
+    assert_eq!(respelled.fund_identifier, "Mutuelle Générale");
+
+    let taken = edit_identifier(&recorded, "f2", "MUTUELLE GENERALE").await;
+    assert!(matches!(taken, Err(FundError::IdentifierAlreadyUsed)));
+}
+
 #[tokio::test]
 async fn test_add_fund_repository_error_propagates() {
-    let service = FundService::new(Arc::new(fund_repo_failing()), Arc::new(EventBus::new()));
+    let mut mock = MockFundRepository::new();
+    mock.expect_read_all_funds().returning(|| Ok(vec![]));
+    mock.expect_create_fund()
+        .returning(|_, _| Err(anyhow!("Mock repository error")));
+    let service = FundService::new(Arc::new(mock), Arc::new(EventBus::new()));
 
     let result = service
         .create_fund("FUND-003".to_string(), "Fund".to_string())
@@ -206,24 +247,10 @@ async fn fund_service_read_fund_delegates_to_repo() {
 }
 
 #[tokio::test]
-async fn fund_service_find_fund_by_identifier_delegates() {
-    let mut mock = MockFundRepository::new();
-    mock.expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
-    let service = FundService::new(Arc::new(mock), Arc::new(EventBus::new()));
-    assert!(service
-        .find_fund_by_identifier("93")
-        .await
-        .unwrap()
-        .is_none());
-}
-
-#[tokio::test]
 async fn fund_service_update_fund_returns_updated() {
     let mut mock = MockFundRepository::new();
     mock.expect_read_fund().returning(|_| Ok(Some(make_fund())));
-    mock.expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
+    mock.expect_read_all_funds().returning(|| Ok(vec![]));
     mock.expect_update_fund().returning(Ok);
     let service = FundService::new(Arc::new(mock), Arc::new(EventBus::new()));
     let result = service.update_fund(make_fund()).await.unwrap();
@@ -298,13 +325,16 @@ async fn fund_service_read_fund_repository_error_translates_to_database_error() 
 }
 
 #[tokio::test]
-async fn fund_service_find_fund_by_identifier_repository_error_translates() {
+async fn a_fund_is_not_created_when_the_recorded_ones_cannot_be_read() {
     let mut mock = MockFundRepository::new();
-    mock.expect_find_fund_by_identifier()
-        .returning(|_| Err(anyhow!("Mock repository error")));
+    mock.expect_read_all_funds()
+        .returning(|| Err(anyhow!("Mock repository error")));
+    mock.expect_create_fund().never();
     let service = FundService::new(Arc::new(mock), Arc::new(EventBus::new()));
 
-    let result = service.find_fund_by_identifier("93").await;
+    let result = service
+        .create_fund("93".to_string(), "CPAM 93".to_string())
+        .await;
 
     assert!(matches!(result, Err(FundError::DatabaseError)));
 }
@@ -313,8 +343,7 @@ async fn fund_service_find_fund_by_identifier_repository_error_translates() {
 async fn fund_service_update_fund_repository_error_translates() {
     let mut mock = MockFundRepository::new();
     mock.expect_read_fund().returning(|_| Ok(Some(make_fund())));
-    mock.expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
+    mock.expect_read_all_funds().returning(|| Ok(vec![]));
     mock.expect_update_fund()
         .returning(|_| Err(anyhow!("Mock repository error")));
     let service = FundService::new(Arc::new(mock), Arc::new(EventBus::new()));

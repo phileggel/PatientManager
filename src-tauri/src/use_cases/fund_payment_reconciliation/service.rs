@@ -122,8 +122,10 @@ impl ReconciliationService {
     > {
         let (mut to_reconcile, mut imported) = (Vec::new(), Vec::new());
         for group in groups {
-            let is_imported = match fund_cache.fund_id_of(&group.fund_label) {
-                Some(fund_id) => self
+            // FPA-056 — any fund the label names; an unknown one has no recorded group.
+            let mut is_imported = false;
+            for fund_id in fund_cache.fund_ids_of(&group.fund_label) {
+                is_imported |= self
                     .fund_payment_repository
                     .exists_group(
                         &fund_id,
@@ -131,9 +133,8 @@ impl ReconciliationService {
                         group.total_amount,
                     )
                     .await
-                    .map_err(db_error("imported_groups"))?,
-                None => false, // an unknown fund has no recorded group
-            };
+                    .map_err(db_error("imported_groups"))?;
+            }
             if is_imported {
                 imported.push(AlreadyImportedPdfGroup {
                     fund_label: group.fund_label,

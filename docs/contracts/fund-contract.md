@@ -2,7 +2,7 @@
 
 > Domain: fund
 > Backend module: context/fund; `delete_fund`, `get_created_procedures_by_fund` and `read_procedures_by_ids` in use_cases/procedure_orchestration; the group commands in use_cases/fund_payment_manual_management
-> Last updated by: #368, 2026-12-24
+> Last updated by: #1039, 2026-12-24
 
 ## Commands
 
@@ -14,7 +14,7 @@ Creates a new fund with an identifier and a name. Both are trimmed: the screen s
 
 - **Args:** `fund_identifier: String, fund_name: String`
 - **Returns:** `Fund`
-- **Errors:** `FundInvalid { reasons }` (every empty field at once: `IdentifierEmpty`, `NameEmpty`), `IdentifierAlreadyUsed` (another fund holds the identifier), `DatabaseError`
+- **Errors:** `FundInvalid { reasons }` (every empty field at once: `IdentifierEmpty`, `NameEmpty`), `IdentifierAlreadyUsed` (the identifier names a recorded fund, case, accents and spacing ignored: PRO-292A, FPA-055), `DatabaseError`
 
 ---
 
@@ -34,7 +34,7 @@ A user's edit of a fund: the identifier and the name, trimmed and validated, are
 
 - **Args:** `fund: Fund`
 - **Returns:** `Fund`
-- **Errors:** `FundInvalid { reasons }` (as `add_fund`), `FundNotFound`, `IdentifierAlreadyUsed` (as `add_fund`; a fund keeps its own identifier), `DatabaseError`
+- **Errors:** `FundInvalid { reasons }` (as `add_fund`), `FundNotFound`, `IdentifierAlreadyUsed` (the identifier names another recorded fund: PRO-292B; when the edited fund's own already did, only another fund's very spelling is refused: PRO-292C), `DatabaseError`
 
 ---
 
@@ -196,6 +196,7 @@ enum FundPaymentGroupStatus {
 
 ## Changelog
 
+- 2026-12-24 — #1039, PRO-292A to PRO-292C: `add_fund` and `update_fund` answer `IdentifierAlreadyUsed` for a fund recorded in another spelling; no signature change.
 - 2026-12-24 — #368: `get_fund_payment_group_edit_data` and `FundPaymentGroupEditData` moved here from `fund-payment-reconciliation-contract.md`, `get_created_procedures_by_fund` and `read_procedures_by_ids` from `procedure-orchestration-contract.md`; `read_all_fund_payment_groups` lists `DatabaseError`; no signature change.
 - 2026-12-19 — #548: `create_fund_payment_group` and `update_fund_payment_group_with_procedures` refuse a procedure the group cannot hold (`ProcedureRefused`, FPM-120) and, on creation, an unknown fund (`FundMissing`); `LineProcedureIdEmpty` is no longer answered; the three writes are one transaction each; the order of the refusals is fixed.
 - 2026-12-13 — #600: `GroupHoldsRefund` also for a group that holds a linked refund's procedure (REF-257).

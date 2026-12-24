@@ -2,7 +2,7 @@
 //! negative line of its statement (REF-250 to REF-256). Only procedures change: no
 //! payment, no bank entry.
 
-use crate::context::fund::{FundPaymentGroup, FundPaymentGroupStatus};
+use crate::context::fund::{same_funds, FundPaymentGroup, FundPaymentGroupStatus};
 use crate::context::procedure::{PaidProcedure, Procedure, ProcedureRefund, RefundSources};
 use crate::shared::logger::BACKEND;
 
@@ -18,7 +18,7 @@ impl OverpaymentOrchestrator {
         refund_procedure_id: &str,
     ) -> Result<RefundSourceList, OverpaymentError> {
         let (line, _) = self.read_linkable_line(refund_procedure_id).await?;
-        let looked_for = line.as_negative_line();
+        let looked_for = line.as_negative_line(self.same_fund_ids(&line).await?);
         let (first, last) = looked_for.window();
         let paid = self
             .procedure_refund_repo
@@ -138,6 +138,21 @@ impl OverpaymentOrchestrator {
             refund_amount: line.billed_amount,
             payment_date: group.payment_date,
         }))
+    }
+
+    /// The recorded funds that are the line's own (FPA-055).
+    async fn same_fund_ids(&self, line: &Procedure) -> Result<Vec<String>, OverpaymentError> {
+        let funds = self.fund_service.read_all_funds().await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "REF-251: funds not read");
+            OverpaymentTask::DatabaseError
+        })?;
+        let own = funds.iter().find(|f| Some(&f.id) == line.fund_id.as_ref());
+        Ok(own
+            .map(|own| same_funds(&funds, &own.fund_identifier))
+            .unwrap_or_default()
+            .into_iter()
+            .map(|fund| fund.id.clone())
+            .collect())
     }
 
     /// REF-254 — the line and its group, or the refusal.

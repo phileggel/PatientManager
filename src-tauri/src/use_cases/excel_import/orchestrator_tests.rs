@@ -126,11 +126,17 @@ fn type_repo_holding_every_type() -> MockProcedureTypeRepository {
     mock
 }
 
+fn fund_repo_with_no_fund() -> MockFundRepository {
+    let mut mock = MockFundRepository::new();
+    mock.expect_read_all_funds().returning(|| Ok(vec![]));
+    mock
+}
+
 impl Default for OrchestratorMocks {
     fn default() -> Self {
         Self {
             patient_repo: MockPatientRepository::new(),
-            fund_repo: MockFundRepository::new(),
+            fund_repo: fund_repo_with_no_fund(),
             proc_repo: MockProcedureRepository::new(),
             type_repo: type_repo_holding_every_type(),
             writes: Arc::default(),
@@ -429,12 +435,12 @@ async fn execute_import_creates_new_patient_when_not_found() {
 #[tokio::test]
 async fn execute_import_reuses_existing_fund() {
     let mut fund_repo = MockFundRepository::new();
-    fund_repo.expect_find_fund_by_identifier().returning(|_| {
-        Ok(Some(crate::context::fund::Fund::restore(
+    fund_repo.expect_read_all_funds().returning(|| {
+        Ok(vec![crate::context::fund::Fund::restore(
             "existing-fund-id".to_string(),
             "75".to_string(),
             "CPAM 75".to_string(),
-        )))
+        )])
     });
 
     let mut parse_result = empty_parse_result();
@@ -616,9 +622,7 @@ async fn execute_import_skips_procedure_for_unresolved_patient() {
 #[tokio::test]
 async fn execute_import_creates_new_fund_when_not_found() {
     let mut fund_repo = MockFundRepository::new();
-    fund_repo
-        .expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
+    fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.funds = vec![ExcelFund {
@@ -1190,9 +1194,7 @@ async fn test_621_exi_180_the_writes_follow_the_execution_order() {
         .expect_find_patient_by_name()
         .returning(|_| Ok(None));
     let mut fund_repo = MockFundRepository::new();
-    fund_repo
-        .expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
+    fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
@@ -1681,8 +1683,8 @@ async fn execute_import_patient_name_lookup_db_error_returns_import_failed() {
 async fn execute_import_fund_lookup_db_error_returns_import_failed() {
     let mut fund_repo = MockFundRepository::new();
     fund_repo
-        .expect_find_fund_by_identifier()
-        .returning(|_| Err(anyhow::anyhow!("db down")));
+        .expect_read_all_funds()
+        .returning(|| Err(anyhow::anyhow!("db down")));
 
     let mut parse_result = empty_parse_result();
     parse_result.funds = vec![ExcelFund {
@@ -1733,9 +1735,7 @@ async fn execute_import_patient_write_error_returns_import_failed() {
 #[tokio::test]
 async fn execute_import_fund_write_error_returns_import_failed() {
     let mut fund_repo = MockFundRepository::new();
-    fund_repo
-        .expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
+    fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.funds = vec![ExcelFund {
@@ -1761,9 +1761,7 @@ async fn execute_import_fund_write_error_returns_import_failed() {
 #[tokio::test]
 async fn exi_179_a_fund_that_fails_validation_fails_the_import() {
     let mut fund_repo = MockFundRepository::new();
-    fund_repo
-        .expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
+    fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.funds = vec![ExcelFund {
@@ -1829,9 +1827,7 @@ async fn execute_import_has_blocking_db_error_returns_import_failed() {
 #[tokio::test]
 async fn execute_import_write_error_returns_import_failed() {
     let mut fund_repo = MockFundRepository::new();
-    fund_repo
-        .expect_find_fund_by_identifier()
-        .returning(|_| Ok(None));
+    fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
     let mut parse_result = empty_parse_result();
     parse_result.funds = vec![ExcelFund {
         temp_id: "fund-tmp-1".to_string(),

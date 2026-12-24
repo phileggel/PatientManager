@@ -49,14 +49,12 @@ impl ReconciliationService {
 
         let mut taken = HashMap::new();
         for line in negative {
-            let Some(fund_id) = funds.fund_id_of(&line.fund_name) else {
-                continue;
-            };
+            let fund_ids = funds.fund_ids_of(&line.fund_name);
             let found = waiting.iter().position(|(ssn, procedure)| {
                 *ssn == line.ssn
                     && procedure.billed_amount == line.amount
                     && procedure.procedure_date == line.procedure_start_date
-                    && procedure.fund_id.as_ref() == Some(&fund_id)
+                    && (procedure.fund_id.as_ref()).is_some_and(|id| fund_ids.contains(id))
             });
             if let Some(index) = found {
                 let (_, procedure) = waiting.remove(index);

@@ -70,12 +70,13 @@ mod tests {
 
     /// The log calls of this use case, read as source: none writes a label read
     /// from a statement as a field value. A guard with two limits: it reads the
-    /// seven files listed, and a field (`name = %value`), not a label put into
+    /// eight files listed, and a field (`name = %value`), not a label put into
     /// the message text.
     #[test]
     fn test_debt_051_no_log_call_of_the_use_case_writes_a_fund_label() {
         let sources = [
             ("orchestrator.rs", include_str!("orchestrator.rs")),
+            ("fund_resolution.rs", include_str!("fund_resolution.rs")),
             ("service.rs", include_str!("service.rs")),
             ("api.rs", include_str!("api.rs")),
             (

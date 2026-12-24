@@ -43,6 +43,11 @@ fn line() -> Procedure {
     )
 }
 
+/// Claire's line, at the only fund of its name.
+fn looked_for() -> NegativeLine {
+    line().as_negative_line(vec!["fund".to_string()])
+}
+
 fn ids(list: &[PaidProcedure]) -> Vec<&str> {
     list.iter().map(|p| p.procedure.id.as_str()).collect()
 }
@@ -50,7 +55,7 @@ fn ids(list: &[PaidProcedure]) -> Vec<&str> {
 #[test]
 fn ref_251_the_exact_sources_share_patient_fund_and_amount_the_latest_first() {
     let sources = RefundSources::of(
-        &line().as_negative_line(),
+        &looked_for(),
         vec![
             paid("old", "claire", "fund", 2, 76_800),
             paid("recent", "claire", "fund", 14, 76_800),
@@ -66,7 +71,7 @@ fn ref_251_the_exact_sources_share_patient_fund_and_amount_the_latest_first() {
 #[test]
 fn ref_252_the_nearby_sources_are_the_patients_own_then_the_closest() {
     let sources = RefundSources::of(
-        &line().as_negative_line(),
+        &looked_for(),
         vec![
             paid("day-before", "julie", "fund-2", 13, 10_000),
             paid("same-day", "julie", "fund", 14, 76_800),
@@ -88,7 +93,7 @@ fn ref_010_251_a_procedure_already_overpaid_is_not_offered() {
     let mut overpaid = paid("overpaid", "claire", "fund", 14, 76_800);
     overpaid.procedure = overpaid.procedure.become_overpaid();
 
-    let sources = RefundSources::of(&line().as_negative_line(), vec![overpaid]);
+    let sources = RefundSources::of(&looked_for(), vec![overpaid]);
 
     assert_eq!(sources, RefundSources::default());
 }
@@ -98,7 +103,7 @@ fn fpa_160_a_line_over_a_period_is_searched_around_both_ends() {
     let period = NegativeLine {
         patient_id: None,
         last_day: day(18),
-        ..line().as_negative_line()
+        ..looked_for()
     };
 
     let sources = RefundSources::of(
@@ -168,8 +173,8 @@ fn ref_251_no_source_is_exact_while_the_fund_is_unknown() {
     let mut fundless = paid("fundless", "claire", "fund", 14, 76_800);
     fundless.procedure.fund_id = None;
     let unknown_fund = NegativeLine {
-        fund_id: None,
-        ..line().as_negative_line()
+        fund_ids: vec![],
+        ..looked_for()
     };
 
     let sources = RefundSources::of(&unknown_fund, vec![fundless]);
@@ -191,4 +196,22 @@ fn fpa_244_only_a_different_ssn_held_is_another_one() {
         source.patient_ssn = held.map(str::to_string);
         assert_eq!(source.has_other_ssn("1234"), other, "{held:?}");
     }
+}
+
+/// FPA-055, REF-251 — a fund recorded twice is one fund for the search.
+#[test]
+fn fpa_055_ref_251_a_source_of_either_spelling_of_the_fund_is_exact() {
+    let twice = line().as_negative_line(vec!["fund".to_string(), "fund-again".to_string()]);
+
+    let sources = RefundSources::of(
+        &twice,
+        vec![
+            paid("one", "claire", "fund", 14, 76_800),
+            paid("other", "claire", "fund-again", 13, 76_800),
+            paid("elsewhere", "claire", "fund-2", 14, 76_800),
+        ],
+    );
+
+    assert_eq!(ids(&sources.exact), ["one", "other"]);
+    assert_eq!(ids(&sources.nearby), ["elsewhere"]);
 }

@@ -29,6 +29,8 @@ mod dto;
 pub mod error;
 /// What a log may say of a fund label read from a statement (B44).
 mod fund_label;
+/// Finding or creating the fund a label names (FPA-055 to FPA-057, FPA-260).
+mod fund_resolution;
 /// Linking a procedure to a line, or a negative line to its source (FPA-240 to FPA-243).
 mod link_corrections;
 /// The procedure a negative line finds already there (FPA-041).

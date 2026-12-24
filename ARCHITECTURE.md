@@ -66,7 +66,7 @@ Each context owns a piece of the domain. **No cross-context imports**; cross-con
 - **Patient** — `src-tauri/src/context/patient/`
   Patient records. Entity: `Patient`.
 - **Fund** — `src-tauri/src/context/fund/`
-  Health funds and their payment groups. Entities: `AffiliatedFund`, `FundPaymentGroup`, `FundPaymentLine`.
+  Health funds and their payment groups. Entities: `Fund`, `FundPaymentGroup`, `FundPaymentLine`.
 - **Procedure** — `src-tauri/src/context/procedure/`
   Medical acts, type catalog, refund records. Entities: `Procedure`, `ProcedureType`, `ProcedureRefund`.
 - **Bank** — `src-tauri/src/context/bank/`
