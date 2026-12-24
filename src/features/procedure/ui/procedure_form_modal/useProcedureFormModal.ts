@@ -9,28 +9,19 @@
  *              all other fields preserved from the original procedure.
  */
 
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
-import type { Patient, Procedure, ProcedureEdit, ProcedureOrchestrationError } from "@/bindings";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Patient, Procedure } from "@/bindings";
 import { formatPatientError } from "@/features/patient/shared/presenter";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
-import { toastService } from "@/ui/components/snackbar";
-import { toEuros, toThousandths } from "@/ui/format/amount";
+import { toEuros } from "@/ui/format/amount";
 import { todayIsoDate } from "@/ui/format/formatters";
 import * as gateway from "../../api/gateway";
 import { formatPatientLabel } from "../../model";
-import {
-  formatProcedureOrchestrationError,
-  type ProcedureFormField,
-  patientNameErrorKey,
-  procedureFieldErrorKeys,
-} from "../../shared/presenter";
+import { patientNameErrorKey } from "../../shared/presenter";
+import { useProcedureFormSubmit } from "./useProcedureFormSubmit";
 
 const TAG = "[useProcedureFormModal]";
-
-/** The i18n keys of the refused fields' messages (F27: the component translates them). */
-type FieldErrors = Partial<Record<ProcedureFormField, string>>;
 
 interface UseProcedureFormModalOptions {
   mode: "create" | "edit" | "view";
@@ -45,9 +36,6 @@ export function useProcedureFormModal({
   onSuccess,
   onClose,
 }: UseProcedureFormModalOptions) {
-  const { t } = useTranslation("procedure");
-  const { t: tc } = useTranslation("common");
-
   const patients = useCacheStore((state) => state.patients);
   const funds = useCacheStore((state) => state.funds);
   const procedureTypes = useCacheStore((state) => state.procedureTypes);
@@ -58,11 +46,27 @@ export function useProcedureFormModal({
   const [procedureTypeId, setProcedureTypeId] = useState(procedure?.procedure_type_id ?? "");
   const [procedureDate, setProcedureDate] = useState(procedure?.procedure_date ?? "");
   const [billedAmount, setBilledAmount] = useState(toEuros(procedure?.billed_amount ?? null));
-  const [loading, setLoading] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   // Creation modal state (create mode only)
   const [patientModal, setPatientModal] = useState({ open: false, query: "" });
+
+  const reset = useCallback(() => {
+    setPatientId("");
+    setFundId("");
+    setProcedureTypeId("");
+    setProcedureDate("");
+    setBilledAmount(null);
+  }, []);
+
+  const { loading, fieldErrors, setFieldErrors, clearFieldError, handleSubmit } =
+    useProcedureFormSubmit({
+      mode,
+      procedure,
+      values: { patientId, fundId, procedureTypeId, procedureDate, billedAmount },
+      reset,
+      onSuccess,
+      onClose,
+    });
 
   // Extract primitives to use as stable effect deps (avoids object identity issues)
   const initPatientId = procedure?.patient_id ?? "";
@@ -79,16 +83,14 @@ export function useProcedureFormModal({
     setProcedureDate(initProcedureDate);
     setBilledAmount(toEuros(initBilledAmount));
     setFieldErrors({});
-  }, [initPatientId, initFundId, initProcedureTypeId, initProcedureDate, initBilledAmount]);
-
-  // PRO-120: a refused field's message clears once that field is edited.
-  const clearFieldError = useCallback((field: ProcedureFormField) => {
-    setFieldErrors((prev) => {
-      if (!(field in prev)) return prev;
-      const { [field]: _cleared, ...rest } = prev;
-      return rest;
-    });
-  }, []);
+  }, [
+    initPatientId,
+    initFundId,
+    initProcedureTypeId,
+    initProcedureDate,
+    initBilledAmount,
+    setFieldErrors,
+  ]);
 
   const changeProcedureDate = useCallback(
     (date: string) => {
@@ -147,154 +149,6 @@ export function useProcedureFormModal({
       if (procedureType) setBilledAmount(toEuros(procedureType.default_amount));
     },
     [procedureTypes, billedAmount, mode, clearFieldError],
-  );
-
-  const reset = useCallback(() => {
-    setPatientId("");
-    setFundId("");
-    setProcedureTypeId("");
-    setProcedureDate("");
-    setBilledAmount(null);
-    setFieldErrors({});
-  }, []);
-
-  // A thrown call (IPC failure) ends like a refused one: loading cleared, an error shown (PRO-050, PRO-190).
-  const callGateway = useCallback(
-    async <T>(call: () => Promise<T>): Promise<T | null> => {
-      try {
-        return await call();
-      } catch (err) {
-        logger.error(`${TAG} Gateway call threw`, { err });
-        toastService.show("error", tc("error.unknown"));
-        return null;
-      } finally {
-        setLoading(false);
-      }
-    },
-    [tc],
-  );
-
-  // A refusal (PRO-120): each refused field gets its message under it, and a toast says why.
-  const showRefusal = useCallback(
-    (error: ProcedureOrchestrationError, context: string) => {
-      logger.error(`${TAG} Refused`, { context, code: error.code });
-      const fieldKeys = procedureFieldErrorKeys(error);
-      if (fieldKeys) setFieldErrors(fieldKeys);
-      const { key, params } = formatProcedureOrchestrationError(error);
-      toastService.show("error", t(key, params));
-    },
-    [t],
-  );
-
-  // PRO-255: an edit answered unchanged closes the dialog without a message.
-  const finishEdit = useCallback(
-    (edit: ProcedureEdit) => {
-      if (edit.outcome === "Updated") {
-        toastService.show("success", t("state.updated"));
-        onSuccess?.();
-      }
-      onClose();
-    },
-    [t, onSuccess, onClose],
-  );
-
-  // The backend judges the form (TODO-024): Save sends it as it is, whatever is missing.
-  const handleSubmit = useCallback(
-    async (e: FormEvent) => {
-      e.preventDefault();
-      if (mode !== "create" && !procedure) return;
-      setFieldErrors({});
-      setLoading(true);
-
-      if (mode === "view" && procedure) {
-        // View mode: only procedure_type_id is editable (R26)
-        const result = await callGateway(() =>
-          gateway.updateProcedure({
-            id: procedure.id,
-            patient_id: procedure.patient_id,
-            fund_id: procedure.fund_id,
-            procedure_type_id: procedureTypeId,
-            procedure_date: procedure.procedure_date,
-            billed_amount: procedure.billed_amount,
-            payment_method: procedure.payment_method,
-            fund_reconciliation_date: procedure.fund_reconciliation_date || null,
-            confirmed_payment_date: procedure.confirmed_payment_date || null,
-            paid_amount: procedure.paid_amount,
-            payment_status: procedure.payment_status,
-          }),
-        );
-        if (!result) return;
-        if (!result.success) {
-          showRefusal(result.error, "Error updating procedure type in view mode");
-          return;
-        }
-        finishEdit(result.data);
-        return;
-      }
-
-      if (mode === "create") {
-        const result = await callGateway(() =>
-          gateway.addProcedure(
-            patientId,
-            fundId || null,
-            procedureTypeId,
-            procedureDate,
-            toThousandths(billedAmount ?? 0),
-          ),
-        );
-        if (!result) return;
-        if (!result.success) {
-          showRefusal(result.error, "Error submitting");
-          return;
-        }
-        logger.info(`${TAG} Procedure added`, { id: result.data.id });
-        reset();
-        toastService.show("success", t("state.added"));
-        onSuccess?.();
-        onClose();
-        return;
-      }
-
-      if (!procedure) return;
-      // Edit mode: payment fields passed through unchanged from original procedure (PRO-050)
-      const result = await callGateway(() =>
-        gateway.updateProcedure({
-          id: procedure.id,
-          patient_id: patientId,
-          fund_id: fundId || null,
-          procedure_type_id: procedureTypeId,
-          procedure_date: procedureDate,
-          billed_amount: toThousandths(billedAmount ?? 0),
-          payment_method: procedure.payment_method,
-          fund_reconciliation_date: procedure.fund_reconciliation_date || null,
-          confirmed_payment_date: procedure.confirmed_payment_date || null,
-          paid_amount: procedure.paid_amount,
-          payment_status: procedure.payment_status,
-        }),
-      );
-      if (!result) return;
-      if (!result.success) {
-        showRefusal(result.error, "Error submitting");
-        return;
-      }
-      finishEdit(result.data);
-    },
-    [
-      mode,
-      procedure,
-      procedureTypeId,
-      patientId,
-      fundId,
-      procedureDate,
-      billedAmount,
-      t,
-      onSuccess,
-      onClose,
-      reset,
-      callGateway,
-      showRefusal,
-      finishEdit,
-    ],
   );
 
   // Patient inline creation handler (create mode only, R9)
