@@ -52,7 +52,7 @@ reads each generic piece against its line. A piece is a list item opened by its 
   here per piece, one ceiling per guide. Never: judges what a document says.
 - `scripts/privacy-check.py` — keeps private data out of logs, files and commit
   messages. Never: prints the data it found.
-- `scripts/commit-message-check.py` — the commit rules, for the hook and CI. Never: prints the message.
+- `scripts/commit-message-check.py` — the commit rules, for the hook, `just harness` and CI. Never: prints the message.
 - `scripts/clean-branches.sh` — deletes the local branches whose remote one is gone. Never: a branch checked out or never pushed.
 - `scripts/licence-check.py` — refuses a shipped dependency whose licence is outside
   `licence-allowlist.json`. Never: extends the list, which is the owner's.

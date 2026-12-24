@@ -1,7 +1,7 @@
 # Commit Policy & Versioning
 
-Conventional commits, checked by `scripts/commit-message-check.py` in the `commit-msg` hook
-and in CI. A bot's commit is held to the format alone.
+Conventional commits, checked by `scripts/commit-message-check.py` in the `commit-msg` hook,
+`just harness` and CI. A bot's commit is held to the format alone.
 
 ## Format
 
@@ -46,7 +46,7 @@ push costs one more CI round, once `merge.py` has folded it.
 
 - A fix is `git commit --fixup <sha>`: the first `push.py` folds those made before it,
   `merge.py` the later ones; a commit on the remote is never rewritten by hand.
-- The hook and CI accept `fixup! <valid title>`; never `squash!` / `amend!`.
+- The check accepts `fixup! <valid title>`; never `squash!` / `amend!`.
 
 ## One changelog line per user-visible change
 

@@ -63,6 +63,28 @@ class DescriptionCheck(unittest.TestCase):
         )
 
 
+class CodecGate(unittest.TestCase):
+    def test_1040_both_events_watch_the_same_files_the_toolchain_included(self):
+        text = (WORKFLOWS / "codec-gate.yml").read_text(encoding="utf-8")
+        lists = [re.findall(r'- "(.+)"', block) for block in re.findall(r'paths:\n((?:\s+- ".+"\n)+)', text)]
+        self.assertEqual(len(lists), 2)
+        self.assertEqual(lists[0], lists[1])
+        self.assertIn("src-tauri/rust-toolchain.toml", lists[0])
+
+
+class Tokens(unittest.TestCase):
+    def test_1040_no_checkout_keeps_its_token(self):
+        """A job runs the pull request's own scripts: the token must not be on its disk."""
+        checkouts = [
+            (workflow.name, step)
+            for workflow in WORKFLOWS.glob("*.yml")
+            for step in re.split(r"(?m)^\s*- (?=\w+:)", workflow.read_text(encoding="utf-8"))
+            if "actions/checkout@" in step
+        ]
+        self.assertTrue(checkouts)
+        self.assertEqual([name for name, step in checkouts if "persist-credentials: false" not in step], [])
+
+
 class DaneelPins(unittest.TestCase):
     REVIEW = (WORKFLOWS / "review.yml").read_text(encoding="utf-8")
 
