@@ -156,6 +156,27 @@ fn exi_090_two_secu_rows_with_the_same_identifier_are_one_fund() {
     assert_eq!(names, vec!["Fund 75", "Fund 93"]);
 }
 
+/// Saves a workbook of monthly sheets, each with the header row, then its rows.
+#[cfg(feature = "dev-fixtures")]
+fn save_monthly_sheets(path: &Path, sheets: &[(&str, &[[&str; 7]])]) {
+    const HEADER: [&str; 7] = [
+        "CODE", "NOM", "NOM SECU", "CAISSE", "ADRESSE", "TARIF", "DATE",
+    ];
+    let mut workbook = rust_xlsxwriter::Workbook::new();
+    for (name, rows) in sheets {
+        let sheet = workbook.add_worksheet();
+        sheet.set_name(*name).expect("name");
+        for (r, row) in std::iter::once(&HEADER).chain(rows.iter()).enumerate() {
+            for (c, value) in row.iter().enumerate() {
+                sheet
+                    .write_string(r as u32, c as u16, *value)
+                    .expect("cell");
+            }
+        }
+    }
+    workbook.save(path).expect("save");
+}
+
 /// EXI-220 (#621): "missing sheets" names the monthly sheets only, never the
 /// patient or fund sheet.
 #[cfg(feature = "dev-fixtures")]
@@ -163,18 +184,7 @@ fn exi_090_two_secu_rows_with_the_same_identifier_are_one_fund() {
 async fn test_621_exi_220_missing_sheets_name_monthly_sheets_only() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("only_january.xlsx");
-    let mut workbook = rust_xlsxwriter::Workbook::new();
-    let sheet = workbook.add_worksheet();
-    sheet.set_name("Jan").expect("name");
-    for (col, label) in [
-        "CODE", "NOM", "NOM SECU", "CAISSE", "ADRESSE", "TARIF", "DATE",
-    ]
-    .iter()
-    .enumerate()
-    {
-        sheet.write_string(0, col as u16, *label).expect("header");
-    }
-    workbook.save(&path).expect("save");
+    save_monthly_sheets(&path, &[("Jan", &[])]);
 
     let parsed = ExcelParserService::parse_excel(&path)
         .await
@@ -194,32 +204,24 @@ async fn test_621_exi_220_missing_sheets_name_monthly_sheets_only() {
 async fn exi_030_monthly_sheet_patients_read_an_ssn_typed_with_spaces() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = dir.path().join("no_patient_sheet.xlsx");
-    let mut workbook = rust_xlsxwriter::Workbook::new();
-    let sheet = workbook.add_worksheet();
-    sheet.set_name("Jan").expect("name");
-    let rows = [
-        [
-            "CODE", "NOM", "NOM SECU", "CAISSE", "ADRESSE", "TARIF", "DATE",
-        ],
-        [
-            "1 23 45 67 890 123",
-            "Patient A",
-            "",
-            "",
-            "",
-            "50",
-            "15/01/2026",
-        ],
-        ["1234567890123", "Patient A", "", "", "", "50", "16/01/2026"],
-    ];
-    for (r, row) in rows.iter().enumerate() {
-        for (c, value) in row.iter().enumerate() {
-            sheet
-                .write_string(r as u32, c as u16, *value)
-                .expect("cell");
-        }
-    }
-    workbook.save(&path).expect("save");
+    save_monthly_sheets(
+        &path,
+        &[(
+            "Jan",
+            &[
+                [
+                    "1 23 45 67 890 123",
+                    "Patient A",
+                    "",
+                    "",
+                    "",
+                    "50",
+                    "15/01/2026",
+                ],
+                ["1234567890123", "Patient A", "", "", "", "50", "16/01/2026"],
+            ],
+        )],
+    );
 
     let parsed = ExcelParserService::parse_excel(&path)
         .await
@@ -231,6 +233,47 @@ async fn exi_030_monthly_sheet_patients_read_an_ssn_typed_with_spaces() {
         .map(|p| (p.name.as_str(), p.ssn.as_str()))
         .collect();
     assert_eq!(patients, vec![("Patient A", "1234567890123")]);
+}
+
+/// EXI-060, EXI-070: the rows of one amount share one temporary type, two amounts never do,
+/// and a second parse gives new ones.
+#[cfg(feature = "dev-fixtures")]
+#[tokio::test]
+async fn exi_060_070_one_temporary_type_per_amount_new_at_each_parse() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("repeated_amount.xlsx");
+    let row = |amount, date| ["1234567890123", "Patient A", "", "", "", amount, date];
+    // The amount of 50 is repeated within a sheet and from one sheet to the other.
+    let january = [
+        row("50", "15/01/2026"),
+        row("60", "16/01/2026"),
+        row("50", "17/01/2026"),
+    ];
+    save_monthly_sheets(
+        &path,
+        &[("Jan", &january), ("Fév", &[row("50", "16/02/2026")])],
+    );
+
+    let mut types_of_50 = Vec::new();
+    for _ in 0..2 {
+        let parsed = ExcelParserService::parse_excel(&path)
+            .await
+            .expect("parses");
+        let types = |amount: i64| -> Vec<String> {
+            parsed
+                .procedures
+                .iter()
+                .filter(|p| p.amount == amount)
+                .map(|p| p.procedure_type_tmp_id.clone())
+                .collect()
+        };
+        let (fifty, sixty) = (types(50_000), types(60_000));
+        assert_eq!((fifty.len(), sixty.len()), (3, 1));
+        assert!(fifty.iter().all(|id| *id == fifty[0]), "one amount, one id");
+        assert_ne!(fifty[0], sixty[0], "two amounts, two ids");
+        types_of_50.push(fifty[0].clone());
+    }
+    assert_ne!(types_of_50[0], types_of_50[1], "new ids at each parse");
 }
 
 // --- ExcelParserService::parse_excel (integration: file system) ---
