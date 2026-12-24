@@ -1,7 +1,7 @@
 # Commit Policy & Versioning
 
-Conventional commits, checked by the `commit-msg` hook and by CI on every pull request.
-A title is written for whoever reads the changelog.
+Conventional commits, checked by `scripts/commit-message-check.py` in the `commit-msg` hook
+and in CI. A bot's commit is held to the format alone.
 
 ## Format
 
@@ -11,8 +11,8 @@ type: description
 
 **Title only.** No body: the pull request carries the context and the proof. At most
 72 characters, lowercase, imperative mood, no trailing period, no `Co-Authored-By` or
-any AI attribution. No SSN, IBAN or patient name: the `commit-msg` hook refuses an SSN or an
-IBAN with valid check digits (`scripts/privacy-check.py`); nothing catches a name.
+any AI attribution. No SSN, IBAN or patient name: the check refuses
+an SSN or an IBAN with valid check digits; nothing catches a name.
 
 ## Choosing the type
 
