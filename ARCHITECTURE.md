@@ -53,7 +53,7 @@ Parses the PDF into `NormalizedPdfLine`s grouped by `(fund, payment_date)`, matc
 
 Source: PDF bank statement from the practitioner's bank. Specs: `docs/spec/core/bank-statement-auto-match.md`, `docs/spec/core/bank-statement-manual-match.md`.
 
-Parses bank credit lines, resolves fund labels via `BankFundLabelMapping` (user-trained per bank account; ADR-009), matches each line to a `FundPaymentGroup`. Confirmed matches create `BankTransfer`s and **lock** the fund payment group (`is_locked = true`). Direct payments (cash/check/card) follow a separate manual-match flow that links bank transfers directly to procedures.
+Parses bank credit lines, resolves fund labels via `BankFundLabelMapping` (user-trained per bank account; ADR-009, ADR-011), matches each line to a `FundPaymentGroup`. Confirmed matches create `BankTransfer`s and **lock** the fund payment group (`is_locked = true`). Direct payments (cash/check/card) follow a separate manual-match flow that links bank transfers directly to procedures.
 
 The auto-match flow runs through an **ephemeral draft-recompute engine** (BAS-060–069): after parsing, `compute_bank_statement_reconciliation` derives a per-line draft (status + ranked candidates + heuristic fund suggestion) as a _pure function_ of the parsed statement plus an ordered list of correction commands (link-fund / assign-groups / acknowledge-remainder). The frontend recomputes the draft with the corrections made so far, which the engine replays in order (BAS-064A) — the draft is never persisted; `validate_bank_statement_reconciliation` recomputes server-side then commits (upserts mappings, creates one `BankTransfer` per assigned group, locks groups). This handles composite credits (one line → N groups, plus an acknowledged untracked remainder; formerly issue #62). For funds that never issue a bordereau (e.g. RATP), a line can instead be settled from the fund's **open procedures** (assign-procedures correction, BAS-112–117): validate then births the missing `FundPaymentGroup` and settles it in the same pass. The UI, described by its mocks, is a two-screen flow: label→fund association first (one row per distinct label), then a document-order settlement list with per-line correction dialogs + a settlement-only guided wizard (see [`docs/reconciliation-ux-pattern.md`](docs/reconciliation-ux-pattern.md)).
 
@@ -102,6 +102,7 @@ The non-obvious facts that constrain future work — things you'd never guess fr
 
 - **`src/bindings.ts` is auto-generated** from Rust types via Specta. Never edit by hand. Regenerate with `just generate-types`.
 - **`src-tauri/src/shared/domain/` holds the domain rules several contexts share**: the date a form sends (`iso_date`, PRO-125, FPM-200, REF-045, BSM-020), and a text folded for comparing and ordering (`folded_text`, PDU-010, BAS-041A).
+- **`src-tauri/src/shared/infrastructure/import_memory/` holds what the imports remember** (ADR-011, B51): the procedure type of an Excel amount (`excel_amount_type_mapping`) and the fund of a bank statement label (`bank_fund_label_mapping`). `app.rs` starts its cleanup, which removes the rows naming a deleted type or fund (EXI-251, BAS-041E); a deleted bank account takes its labels at once (BAS-046).
 - **`src-tauri/src/shared/infrastructure/specta_builder.rs` is the ONLY Tauri command registry.** A `#[tauri::command]` not collected here is invisible to the FE.
 - **The application core builds without Tauri** (B47). Tauri is the `app` feature of the crate, on by default: the `api.rs` adapters, `src-tauri/src/app.rs` (the window's composition root) and the command registry. Contexts, use cases and persistence build without it (`bash scripts/core-without-tauri.sh`); a type both sides use lives in the module's `dto.rs`.
 - **`context/{bc}/api.rs` is the gateway for each BC** (B0). External callers go through `api.rs`; nothing reaches into `domain/` or `infrastructure/` from outside the BC.
@@ -148,6 +149,7 @@ Recorded in [`docs/adr/`](docs/adr/). Each ADR ratifies a non-obvious design cho
 - [ADR-008](docs/adr/008-native-dialog-modal-system.md) — Native `<dialog>` top layer for the modal system.
 - [ADR-009](docs/adr/009-soft-delete-leaves-table-by-table.md) — Soft delete leaves the project table by table, bank statement labels first.
 - [ADR-010](docs/adr/010-home-folder-is-the-path-root.md) — The home folder is the root of the paths a command accepts.
+- [ADR-011](docs/adr/011-modular-monolith-and-support-tables.md) — A modular monolith, whose support tables name the core without a foreign key.
 
 ---
 

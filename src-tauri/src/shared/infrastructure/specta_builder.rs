@@ -1,6 +1,6 @@
 use crate::{
     context::{bank, fund, patient, procedure},
-    shared::logger,
+    shared::{import_memory, logger},
     use_cases::{
         bank_manual_match, bank_statement_reconciliation, db_backup, diagnostic_report,
         excel_import, fund_payment_manual_management, fund_payment_reconciliation,
@@ -37,8 +37,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<bank::BankAccount>()
         .typ::<excel_import::ParseExcelResponse>()
         .typ::<excel_import::ImportExecutionResult>()
-        .typ::<excel_import::ExcelAmountMapping>()
-        .typ::<excel_import::SaveExcelAmountMappingRequest>()
+        .typ::<import_memory::ExcelAmountMapping>()
+        .typ::<import_memory::SaveExcelAmountMappingRequest>()
         .typ::<fund_payment_reconciliation::PdfParseResult>()
         .typ::<fund_payment_reconciliation::ReconciliationResult>()
         .typ::<fund_payment_reconciliation::AnomalyType>()
@@ -51,7 +51,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<fund_payment_reconciliation::UnreconciledProcedure>()
         .typ::<bank_statement_reconciliation::BankStatementParseResult>()
         .typ::<bank_statement_reconciliation::BankStatementCreditLine>()
-        .typ::<bank_statement_reconciliation::BankFundLabelMapping>()
+        .typ::<import_memory::BankFundLabelMapping>()
         .typ::<bank_statement_reconciliation::BankStatementReconciliation>()
         .typ::<bank_statement_reconciliation::BankStatementLine>()
         .typ::<bank_statement_reconciliation::BankStatementLineStatus>()

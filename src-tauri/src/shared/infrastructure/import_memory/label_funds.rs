@@ -6,8 +6,6 @@ use uuid::Uuid;
 
 use crate::shared::domain::folded_text::fold;
 
-use super::validation::LabelAssignment;
-
 /// A mapping between a bank label (as seen on statements) and a fund
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct BankFundLabelMapping {
@@ -53,28 +51,66 @@ impl SqliteBankFundLabelMappingRepository {
     }
 
     /// BAS-035 — save a label's assignment, replacing the one saved before, on a connection
-    /// the caller owns (ADR-003).
-    pub(super) async fn save_in(
+    /// the caller owns (ADR-003). An account deleted meanwhile refuses it: no label is saved
+    /// for it (BAS-046).
+    pub(crate) async fn save_in(
         conn: &mut sqlx::SqliteConnection,
         bank_account_id: &str,
-        label: &LabelAssignment,
+        bank_label: &str,
+        fund_id: Option<&str>,
     ) -> anyhow::Result<()> {
         let id = Uuid::new_v4().to_string();
-        sqlx::query!(
+        let result = sqlx::query!(
             r#"
             INSERT INTO bank_fund_label_mapping (id, bank_account_id, bank_label, fund_id)
-            VALUES ($1, $2, $3, $4)
+            SELECT $1, $2, $3, $4
+            WHERE EXISTS (SELECT 1 FROM bank_account WHERE id = $2)
             ON CONFLICT (bank_account_id, bank_label) DO UPDATE SET fund_id = excluded.fund_id
             "#,
             id,
             bank_account_id,
-            label.bank_label,
-            label.fund_id,
+            bank_label,
+            fund_id,
         )
         .execute(conn)
         .await
         .context("Failed to save label mapping")?;
+        anyhow::ensure!(
+            result.rows_affected() > 0,
+            "No label mapping saved: the bank account is gone"
+        );
         Ok(())
+    }
+
+    /// BAS-046 — really deletes the labels of an account, on the connection that deletes it.
+    pub(crate) async fn delete_for_account_in(
+        conn: &mut sqlx::SqliteConnection,
+        bank_account_id: &str,
+    ) -> anyhow::Result<()> {
+        sqlx::query!(
+            "DELETE FROM bank_fund_label_mapping WHERE bank_account_id = $1",
+            bank_account_id,
+        )
+        .execute(conn)
+        .await
+        .context("Failed to delete the account's label mappings")?;
+        Ok(())
+    }
+
+    /// BAS-041E — really deletes the labels whose fund is gone; answers how many. A rejected
+    /// label, which has no fund, stays.
+    pub(super) async fn delete_orphans(&self) -> anyhow::Result<u64> {
+        let result = sqlx::query!(
+            r#"
+            DELETE FROM bank_fund_label_mapping
+            WHERE fund_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM fund WHERE fund.id = fund_id)
+            "#
+        )
+        .execute(&self.pool)
+        .await
+        .context("Failed to delete the label mappings of deleted funds")?;
+        Ok(result.rows_affected())
     }
 }
 
@@ -220,12 +256,8 @@ mod tests {
         bank_label: &str,
         fund_id: Option<&str>,
     ) -> BankFundLabelMapping {
-        let label = LabelAssignment {
-            bank_label: bank_label.to_string(),
-            fund_id: fund_id.map(str::to_string),
-        };
         let mut conn = pool.acquire().await.expect("a connection");
-        SqliteBankFundLabelMappingRepository::save_in(&mut conn, account, &label)
+        SqliteBankFundLabelMappingRepository::save_in(&mut conn, account, bank_label, fund_id)
             .await
             .expect("saved");
         drop(conn);
@@ -418,6 +450,24 @@ mod tests {
 
         let found = repo.find_mappings_for_account(&account_id).await.unwrap();
         assert_eq!(found.len(), 1);
+    }
+
+    /// BAS-046 — no label is saved for an account deleted since the caller read it.
+    #[tokio::test]
+    async fn bas_046_no_label_is_saved_for_a_deleted_account() {
+        let (_repo, pool) = setup_test_repo().await;
+        let mut conn = pool.acquire().await.expect("a connection");
+
+        let saved =
+            SqliteBankFundLabelMappingRepository::save_in(&mut conn, "gone", "CPAM93", None).await;
+
+        drop(conn);
+        assert!(saved.is_err());
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM bank_fund_label_mapping")
+            .fetch_one(&pool)
+            .await
+            .expect("count");
+        assert_eq!(rows, 0);
     }
 
     #[tokio::test]

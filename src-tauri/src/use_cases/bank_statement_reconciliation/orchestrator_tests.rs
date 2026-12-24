@@ -9,12 +9,12 @@ use crate::context::procedure::{MockProcedureRepository, Procedure};
 use crate::shared::event_bus::{
     BankEntryUpdated, EventBus, FundPaymentGroupUpdated, ProcedureUpdated,
 };
+use crate::shared::import_memory::{BankFundLabelMapping, MockBankFundLabelMappingRepository};
 use crate::use_cases::bank_statement_reconciliation::uow::RecordingValidation;
 use crate::use_cases::bank_statement_reconciliation::validation::LabelAssignment;
 use crate::use_cases::bank_statement_reconciliation::{
     bank_pdf_codec::BankStatementCreditLine,
     error::BankStatementReconciliationTask,
-    label_mapping_repo::{BankFundLabelMapping, MockBankFundLabelMappingRepository},
     reconciliation::{BankStatementCorrection, BankStatementLineStatus, FundAssignment},
 };
 use chrono::NaiveDate;

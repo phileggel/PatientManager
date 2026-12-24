@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            DELETE FROM excel_amount_type_mapping\n            WHERE procedure_type_id <> 'imported-from-excel'\n              AND NOT EXISTS (SELECT 1 FROM procedure_type WHERE id = procedure_type_id)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "afb64631c4a1a277c29e086c7ba70dd526b7258a3530fd370f463dee279aa6e0"
+}

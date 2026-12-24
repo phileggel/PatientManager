@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use crate::use_cases::excel_import::amount_mapping_repo::{
+use crate::shared::import_memory::{
     ExcelAmountMapping, ExcelAmountMappingRepository, SaveExcelAmountMappingRequest,
     SqliteExcelAmountMappingRepository,
 };

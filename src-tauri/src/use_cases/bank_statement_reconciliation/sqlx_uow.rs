@@ -6,11 +6,11 @@ use anyhow::Context;
 use crate::context::bank::{BankEntry, SqliteBankEntryLinkRepository, SqliteBankEntryRepository};
 use crate::context::fund::{FundPaymentGroup, FundPaymentGroupStatus, SqliteFundPaymentRepository};
 use crate::context::procedure::{Procedure, SqliteProcedureRepository};
+use crate::shared::import_memory::SqliteBankFundLabelMappingRepository;
 use crate::shared::logger::BACKEND;
 use crate::shared::uow::SqlxTransactionManager;
 
 use super::error::BankStatementReconciliationTask;
-use super::label_mapping_repo::SqliteBankFundLabelMappingRepository;
 use super::uow::{
     StatementValidationOperation, StatementValidationTransactionManager,
     StatementValidationUnitOfWork,
@@ -36,7 +36,13 @@ impl StatementValidationUnitOfWork for SqlxStatementValidationUnitOfWork {
         bank_account_id: &str,
         label: &LabelAssignment,
     ) -> anyhow::Result<()> {
-        SqliteBankFundLabelMappingRepository::save_in(&mut self.tx, bank_account_id, label).await
+        SqliteBankFundLabelMappingRepository::save_in(
+            &mut self.tx,
+            bank_account_id,
+            &label.bank_label,
+            label.fund_id.as_deref(),
+        )
+        .await
     }
 
     async fn insert_group(&mut self, group: &FundPaymentGroup) -> anyhow::Result<()> {

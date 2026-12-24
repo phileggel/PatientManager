@@ -42,11 +42,12 @@ use patient_manager_app::{
         procedure::{ProcedureService, SqliteProcedureRepository},
     },
     shared::event_bus::EventBus,
+    shared::import_memory::SqliteBankFundLabelMappingRepository,
     shared::pdf_extractor::extract_pdf_text,
     use_cases::bank_statement_reconciliation::{
         parser,
         reconciliation::{BankStatementCorrection, BankStatementLineStatus, FundAssignment},
-        BankStatementOrchestrator, SqliteBankFundLabelMappingRepository,
+        BankStatementOrchestrator,
     },
 };
 use sqlx::sqlite::SqlitePoolOptions;

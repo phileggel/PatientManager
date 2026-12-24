@@ -2,6 +2,7 @@ use anyhow::Context;
 use sqlx::SqlitePool;
 
 use crate::context::bank::domain::{BankAccount, BankAccountRepository, BankAccountType};
+use crate::shared::import_memory::SqliteBankFundLabelMappingRepository;
 use crate::shared::logger::BACKEND;
 
 pub struct SqliteBankAccountRepository {
@@ -129,6 +130,7 @@ impl BankAccountRepository for SqliteBankAccountRepository {
     async fn delete_account(&self, id: &str) -> anyhow::Result<bool> {
         tracing::trace!(target: BACKEND, account_id = %id, "Deleting bank account from database");
 
+        let mut tx = (self.pool.begin().await).context("Failed to begin the account's deletion")?;
         // BAC-043 in the statement itself: an entry recorded since the caller's
         // check keeps the account, and the foreign key never refuses the delete.
         let result = sqlx::query!(
@@ -138,11 +140,15 @@ impl BankAccountRepository for SqliteBankAccountRepository {
             id,
             id
         )
-        .execute(&self.pool)
+        .execute(&mut *tx)
         .await
         .context("Failed to delete bank account")?;
 
         let deleted = result.rows_affected() > 0;
+        if deleted {
+            SqliteBankFundLabelMappingRepository::delete_for_account_in(&mut tx, id).await?;
+        }
+        (tx.commit().await).context("Failed to commit the account's deletion")?;
         tracing::trace!(target: BACKEND, account_id = %id, deleted, "Bank account deletion ran");
         Ok(deleted)
     }
@@ -329,9 +335,22 @@ mod tests {
         .execute(&db.pool)
         .await?;
 
+        sqlx::query(
+            "INSERT INTO bank_fund_label_mapping (id, bank_account_id, bank_label)
+             VALUES ('l-1', ?, 'VIR')",
+        )
+        .bind(&account.id)
+        .execute(&db.pool)
+        .await?;
+
         assert!(!db.delete_account(&account.id).await?);
 
         assert!(db.read_account(&account.id).await?.is_some());
+        // BAS-046 — an account that stays keeps its labels.
+        let labels: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM bank_fund_label_mapping")
+            .fetch_one(&db.pool)
+            .await?;
+        assert_eq!(labels, 1);
         Ok(())
     }
 }

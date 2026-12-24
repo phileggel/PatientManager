@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            DELETE FROM bank_fund_label_mapping\n            WHERE fund_id IS NOT NULL\n              AND NOT EXISTS (SELECT 1 FROM fund WHERE fund.id = fund_id)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "c19ff49d9564f09ed3a595d30d312c9d8e56dad5d861182ae99ffe335dbe39e0"
+}

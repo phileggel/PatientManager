@@ -14,11 +14,11 @@ use specta::Type;
 
 use crate::context::fund::{Fund, FundError, FundPaymentGroup};
 use crate::context::procedure::OpenProcedureCandidate;
+use crate::shared::import_memory::BankFundLabelMapping;
 use crate::use_cases::bank_statement_reconciliation::{
     bank_pdf_codec::{BankStatementCreditLine, BankStatementParseResult},
     error::{BankStatementReconciliationError, BankStatementReconciliationTask},
     fund_suggestion::suggest_fund,
-    label_mapping_repo::BankFundLabelMapping,
     label_rows::{label_rows, LabelRow},
     orchestrator::MAX_DATE_OFFSET_DAYS,
     recap::{build_recap, BankStatementRecap},
