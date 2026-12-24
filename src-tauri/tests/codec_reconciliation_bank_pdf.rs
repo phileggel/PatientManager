@@ -23,8 +23,8 @@
 //!
 //! # Feature gate
 //!
-//! `#![cfg(feature = "dev-fixtures")]` (IFC-051) — standard `cargo test` skips
-//! this file entirely; only the dev-fixtures CI job enables the feature.
+//! `#![cfg(feature = "dev-fixtures")]` (IFC-051) — `cargo test` with no
+//! feature skips this file; `just coverage-be` enables it.
 
 mod common;
 

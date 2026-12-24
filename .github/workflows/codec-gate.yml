@@ -1,11 +1,11 @@
 name: Codec Gate
 
 # IFC-042 — Dedicated CI job for the import-codec dev tooling. Runs the
-# fixture regenerator with the `dev-fixtures` Cargo feature, asserts no
-# working-tree drift on tests/fixtures/ (IFC-041), and runs the round-trip
-# integration test suite (IFC-051). The shared quality's `Backend` job runs
-# without this feature so contributors who do not work on the codec are not
-# slowed by fixture regeneration during normal development.
+# fixture regenerator with the `dev-fixtures` Cargo feature, asserts that the
+# regenerated fixtures are the committed ones (IFC-041), and runs the round-trip
+# integration test suite (IFC-051). No other job regenerates them, so
+# contributors who do not work on the codec are not slowed by it; the shared
+# quality's `Backend` job enables the feature for its tests only (`coverage-be`).
 
 on:
   pull_request:
@@ -29,6 +29,7 @@ on:
       - "src-tauri/tests/codec_round_trip_bank_pdf.rs"
       - "src-tauri/tests/common/**"
       - "src-tauri/tests/fixtures/**"
+      - "scripts/fixture-drift.sh"
       - ".github/workflows/codec-gate.yml"
   push:
     branches: [main]
@@ -48,6 +49,7 @@ on:
       - "src-tauri/tests/codec_round_trip_bank_pdf.rs"
       - "src-tauri/tests/common/**"
       - "src-tauri/tests/fixtures/**"
+      - "scripts/fixture-drift.sh"
       - ".github/workflows/codec-gate.yml"
 
 concurrency:
@@ -89,16 +91,10 @@ jobs:
       - name: Regenerate fixtures (bank-pdf)
         working-directory: src-tauri
         run: cargo run --features dev-fixtures --bin generate_fixtures -- bank-pdf
-      # IFC-041 — drift check.
-      # The exclude pathspec skips PDF binaries: printpdf 0.9 emits a fresh
-      # `/ID` array on every save (random per-run), so byte-for-byte equality
-      # is impossible for any PDF surface. The round-trip tests below are the
-      # real correctness gate; this drift check still catches drift on the
-      # `.expected.json` snapshots and any deterministic surface (excel).
-      # The pathspec is scoped to the fixture directory so a future
-      # deterministic `.pdf` committed elsewhere is still drift-checked.
+      # The script leaves the content of a PDF out: printpdf writes a new `/ID` array
+      # on every save. The round-trip tests below are the real correctness gate.
       - name: Drift check (IFC-041)
-        run: git diff --exit-code -- src-tauri/tests/fixtures/ ':(exclude,glob)src-tauri/tests/fixtures/**/*.pdf'
+        run: bash scripts/fixture-drift.sh
       - name: Round-trip tests (IFC-051)
         working-directory: src-tauri
         run: cargo test --features dev-fixtures --test codec_round_trip --test codec_round_trip_fund_pdf --test codec_round_trip_bank_pdf

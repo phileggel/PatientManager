@@ -63,7 +63,7 @@ declare an emergency release in chat: the next batch's audit covers it and says 
   `frontend-rules.md` F0; reference feature `bank-account`), the error model
   (`error-model.md`).
 - Rule A8 freezes the logic files that remain in `src/features/`; the list only shrinks.
-- **A moved or removed symbol**: feature-gated tests compile only in CI, so check them first
+- **A moved or removed symbol**: only a coverage run compiles the feature-gated tests, so check them first
   (`SQLX_OFFLINE=true cargo check --tests --features dev-fixtures` in `src-tauri/`).
 
 ## Reviewers

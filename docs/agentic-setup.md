@@ -74,5 +74,5 @@ reads each generic piece against its line. A piece is a list item opened by its 
 - `scripts/publish-release.sh` — the owner publishes the newest draft, its tag and run checked, on a yes. Never: run by the agent, or without a terminal.
 - `scripts/core-without-tauri.sh` — proves the core builds without the desktop shell
   (B47). Never: builds the shell.
-- `scripts/coverage-strip-tests.py` — removes inline Rust test modules and the lines of log
-  calls from a coverage report. Never: removes a line of logic.
+- `scripts/fixture-drift.sh` — fails when the regenerated codec fixtures are not the committed ones. Never: regenerates or commits one.
+- `scripts/coverage-strip-tests.py` — takes test modules and log calls out of a coverage report. Never: a line of logic.
