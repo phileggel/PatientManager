@@ -949,6 +949,32 @@ async fn pro_344_the_written_off_procedures_whatever_their_month_by_date() {
 }
 
 #[tokio::test]
+async fn pro_170_the_written_off_procedures_of_one_date_keep_the_order_they_were_recorded_in() {
+    let repo = setup().await;
+    let mut recorded = Vec::new();
+    for _ in 0..8 {
+        recorded.push(written_off(&repo, "2026-09-03").await.id);
+    }
+    // An index that reads the rows in another order: only the query's own order holds.
+    sqlx::query(
+        r#"CREATE INDEX by_date_then_id ON "procedure"(procedure_date, id) WHERE written_off_on IS NOT NULL"#,
+    )
+    .execute(&repo.pool)
+    .await
+    .unwrap();
+
+    let ids: Vec<String> = repo
+        .find_written_off()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|p| p.id)
+        .collect();
+
+    assert_eq!(ids, recorded);
+}
+
+#[tokio::test]
 async fn fpa_500_fpa_160_a_written_off_procedure_is_read_flagged() {
     let repo = setup().await;
     seed_patient(&repo.pool, "patient-1", "444444444444").await;

@@ -593,7 +593,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
                    paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
             FROM "procedure"
             WHERE written_off_on IS NOT NULL
-            ORDER BY procedure_date
+            ORDER BY procedure_date, rowid
             "#
         )
         .fetch_all(&self.pool)
