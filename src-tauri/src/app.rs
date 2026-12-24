@@ -23,20 +23,20 @@ use crate::context::procedure::{
 use crate::context::fund::{FundPaymentService, SqliteFundPaymentRepository};
 use crate::shared::db_diagnostics::SqliteDatabaseDiagnostics;
 use crate::shared::event_bus::*;
+use crate::shared::import_memory::{
+    forget_what_names_nothing, SqliteBankFundLabelMappingRepository,
+    SqliteExcelAmountMappingRepository,
+};
 use crate::shared::logger::*;
 use crate::shared::uow::SqlxTransactionManager;
 use crate::use_cases::bank_manual_match::BankManualMatchOrchestrator;
-use crate::use_cases::bank_statement_reconciliation::{
-    BankStatementOrchestrator, SqliteBankFundLabelMappingRepository,
-};
+use crate::use_cases::bank_statement_reconciliation::BankStatementOrchestrator;
 use crate::use_cases::db_backup::DbBackupOrchestrator;
 use crate::use_cases::diagnostic_report::{
     reset_log_on_version_change, DiagnosticReportOrchestrator, StartupFailure,
     StartupFailureReport, START_LINE,
 };
-use crate::use_cases::excel_import::{
-    BlockedMonthReader, ExcelImportOrchestrator, SqliteExcelAmountMappingRepository,
-};
+use crate::use_cases::excel_import::{BlockedMonthReader, ExcelImportOrchestrator};
 use crate::use_cases::fund_payment_manual_management::FundPaymentManualManagementOrchestrator;
 use crate::use_cases::fund_payment_reconciliation::{
     FundPaymentReconciliationOrchestrator, ReconciliationService,
@@ -116,6 +116,7 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     };
     tracing::info!(target: BACKEND, "Database initialized successfully");
     app.manage(db.clone());
+    forget_what_names_nothing(db.get_pool()).await;
 
     // Initialize event bus with broadcast channels for each event type
     let event_bus = Arc::new(EventBus::new());

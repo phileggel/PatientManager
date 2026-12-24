@@ -4,6 +4,7 @@ mod infrastructure;
 pub(crate) use infrastructure::db_backup;
 pub use infrastructure::db_diagnostics;
 pub use infrastructure::event_bus;
+pub use infrastructure::import_memory;
 pub use infrastructure::logger;
 pub use infrastructure::pdf_extractor;
 pub use infrastructure::secure_path;

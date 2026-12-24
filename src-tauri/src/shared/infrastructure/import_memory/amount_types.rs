@@ -40,6 +40,22 @@ impl SqliteExcelAmountMappingRepository {
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
+
+    /// EXI-251 — really deletes the mappings whose procedure type is gone; answers how many.
+    /// Those of the default type, which has no row, stay.
+    pub(super) async fn delete_orphans(&self) -> anyhow::Result<u64> {
+        let result = sqlx::query!(
+            r#"
+            DELETE FROM excel_amount_type_mapping
+            WHERE procedure_type_id <> 'imported-from-excel'
+              AND NOT EXISTS (SELECT 1 FROM procedure_type WHERE id = procedure_type_id)
+            "#
+        )
+        .execute(&self.pool)
+        .await
+        .context("Failed to delete the amount mappings of deleted types")?;
+        Ok(result.rows_affected())
+    }
 }
 
 #[async_trait::async_trait]

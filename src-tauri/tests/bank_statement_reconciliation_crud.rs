@@ -26,8 +26,8 @@ use std::sync::Arc;
 use patient_manager_app::{
     context::{
         bank::{
-            BankAccountService, BankEntryService, SqliteBankAccountRepository,
-            SqliteBankEntryRepository,
+            BankAccountRepository, BankAccountService, BankEntryService,
+            SqliteBankAccountRepository, SqliteBankEntryRepository,
         },
         fund::{
             FundError, FundPaymentService, FundService, SqliteFundPaymentRepository,
@@ -36,11 +36,11 @@ use patient_manager_app::{
         procedure::{ProcedureService, SqliteProcedureRepository},
     },
     shared::event_bus::EventBus,
+    shared::import_memory::{forget_what_names_nothing, SqliteBankFundLabelMappingRepository},
     use_cases::bank_statement_reconciliation::{
         bank_pdf_codec::{BankStatementCreditLine, BankStatementParseResult},
         reconciliation::{BankStatementCorrection, BankStatementLineStatus, FundAssignment},
         BankStatementReconciliationError, BankStatementReconciliationTask,
-        SqliteBankFundLabelMappingRepository,
     },
 };
 use sqlx::sqlite::SqlitePoolOptions;
@@ -545,20 +545,61 @@ async fn test_bas_046_deleting_a_bank_account_deletes_its_labels() {
     let pool = setup_pool().await;
     insert_bank_account(&pool, "acc-1").await;
     insert_label_mapping(&pool, "map-1", "acc-1", "VIR CPAM", None).await;
-    let ctx = build_ctx(&pool);
+    let other = "INSERT INTO bank_account (id, name) VALUES ('acc-2', 'Other Bank')";
+    sqlx::query(other).execute(&pool).await.unwrap();
+    insert_label_mapping(&pool, "map-2", "acc-2", "VIR CPAM", None).await;
 
-    // The bank account repository's delete: the trigger takes the labels first.
-    sqlx::query("DELETE FROM bank_account WHERE id = 'acc-1'")
-        .execute(&pool)
+    let accounts = SqliteBankAccountRepository::new(pool.clone());
+    let deleted = accounts.delete_account("acc-1").await.unwrap();
+    assert!(deleted);
+
+    let kept: Vec<String> = sqlx::query_scalar("SELECT id FROM bank_fund_label_mapping")
+        .fetch_all(&pool)
         .await
         .unwrap();
+    assert_eq!(kept, ["map-2"]);
+}
 
-    assert!(ctx
-        .orchestrator
-        .list_label_mappings()
+/// BAS-S2 — after a fund's deletion and a new start, its label is asked again and the
+/// ignored one is still ignored.
+#[tokio::test]
+async fn bas_s2_a_deleted_funds_label_is_unknown_and_an_ignored_one_stays() {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    insert_bank_account(&pool, "acc-1").await;
+    insert_fund(&pool, "fund-1", "99", "Mutuelle Test").await;
+    insert_label_mapping(&pool, "map-1", "acc-1", "VIR MUTEST", Some("fund-1")).await;
+    insert_label_mapping(&pool, "map-2", "acc-1", "VIR SALAIRE", None).await;
+    let mut statement = parse_result_with_one_line("VIR MUTEST", "2026-01-15", 100_000);
+    let ignored = parse_result_with_one_line("VIR SALAIRE", "2026-01-15", 200_000);
+    statement.credit_lines.extend(ignored.credit_lines);
+
+    sqlx::query("DELETE FROM fund WHERE id = 'fund-1'")
+        .execute(&pool)
         .await
-        .unwrap()
-        .is_empty());
+        .expect("fund deleted");
+    forget_what_names_nothing(&pool).await;
+    let reconciliation = ctx
+        .orchestrator
+        .compute_reconciliation("acc-1", &statement, &[])
+        .await
+        .expect("computed");
+
+    let statuses: Vec<_> = (reconciliation.lines.iter())
+        .map(|l| l.status.clone())
+        .collect();
+    assert_eq!(
+        statuses,
+        [
+            BankStatementLineStatus::NeedsLink,
+            BankStatementLineStatus::Rejected
+        ]
+    );
+    let kept: Vec<String> = sqlx::query_scalar("SELECT id FROM bank_fund_label_mapping")
+        .fetch_all(&pool)
+        .await
+        .expect("labels");
+    assert_eq!(kept, ["map-2"]);
 }
 
 /// BAS-063A, BAC-055A — validating an import for an account that was really deleted, or

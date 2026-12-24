@@ -168,8 +168,7 @@ async fn dbb_s3_an_added_trigger_is_refused() {
 async fn dbb_011_our_trigger_doing_something_else_is_refused() {
     assert!(
         refused_after(
-            "DROP TRIGGER trg_bank_account_delete_labels;
-             CREATE TRIGGER trg_bank_account_delete_labels BEFORE DELETE ON bank_account
+            "CREATE TRIGGER trg_bank_account_delete_labels BEFORE DELETE ON bank_account
              BEGIN DELETE FROM patient; END",
         )
         .await
@@ -181,8 +180,7 @@ async fn dbb_011_our_trigger_doing_something_else_is_refused() {
 async fn dbb_011_our_trigger_with_a_non_breaking_space_is_refused() {
     assert!(
         refused_after(
-            "DROP TRIGGER trg_bank_account_delete_labels;
-             CREATE TRIGGER trg_bank_account_delete_labels BEFORE DELETE ON bank_account
+            "CREATE TRIGGER trg_bank_account_delete_labels BEFORE DELETE ON bank_account
              BEGIN DELETE FROM bank_fund_label_mapping WHERE bank_account_id =\u{a0}OLD.id; END",
         )
         .await
@@ -208,8 +206,7 @@ async fn dbb_011_a_trigger_disguised_as_a_table_or_an_index_is_refused() {
 #[tokio::test]
 async fn dbb_011_our_trigger_with_other_line_ends_is_accepted() {
     let refused = refused_after(
-        "DROP TRIGGER trg_bank_account_delete_labels;
-         CREATE TRIGGER trg_bank_account_delete_labels\r\nBEFORE DELETE ON bank_account\r\nBEGIN\r\n    DELETE FROM bank_fund_label_mapping WHERE bank_account_id = OLD.id;\r\nEND",
+        "CREATE TRIGGER trg_bank_account_delete_labels\r\nBEFORE DELETE ON bank_account\r\nBEGIN\r\n    DELETE FROM bank_fund_label_mapping WHERE bank_account_id = OLD.id;\r\nEND",
     )
     .await;
     assert!(!refused);

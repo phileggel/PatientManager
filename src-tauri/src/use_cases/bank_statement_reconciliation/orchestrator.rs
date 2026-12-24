@@ -10,11 +10,11 @@ use crate::shared::secure_path::{self, PathPolicy};
 
 use super::bank_pdf_codec::BankStatementParseResult;
 use super::error::{BankStatementReconciliationError, BankStatementReconciliationTask};
-use super::label_mapping_repo::{BankFundLabelMapping, BankFundLabelMappingRepository};
 use super::parser;
 use super::reconciliation::FundAssignment;
 use super::uow::{self, StatementValidationTransactionManager};
 use super::validation::{self, StatementValidation};
+use crate::shared::import_memory::{BankFundLabelMapping, BankFundLabelMappingRepository};
 
 /// Maximum number of days between a fund payment group date and the bank
 /// statement credit line date for AUTO-match: a group dated on D may appear on
@@ -287,10 +287,7 @@ impl BankStatementOrchestrator {
     async fn load_mappings(
         &self,
         bank_account_id: &str,
-    ) -> Result<
-        Vec<super::label_mapping_repo::BankFundLabelMapping>,
-        BankStatementReconciliationError,
-    > {
+    ) -> Result<Vec<BankFundLabelMapping>, BankStatementReconciliationError> {
         self.label_mapping_repo
             .find_mappings_for_account(bank_account_id)
             .await
