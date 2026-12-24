@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAmountField } from "./useAmountField";
@@ -49,6 +50,7 @@ export function AmountField({
   ariaLabel,
 }: AmountFieldProps) {
   const { t } = useTranslation("common");
+  const inputRef = useRef<HTMLInputElement>(null);
   const { displayValue, placeholder, handleChange, handleBlur, clearAmount } = useAmountField(
     value,
     onChange,
@@ -62,6 +64,7 @@ export function AmountField({
       </label>
       <div className="relative">
         <input
+          ref={inputRef}
           id={id}
           type="text"
           inputMode="decimal"
@@ -78,8 +81,11 @@ export function AmountField({
           <button
             id={`${id}-clear`}
             type="button"
-            onMouseDown={(e) => {
-              e.preventDefault();
+            // The mouse leaves the focus where it is; the keyboard gives it back to the
+            // field, since the button goes with the text.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              if (document.activeElement === e.currentTarget) inputRef.current?.focus();
               clearAmount();
             }}
             className="absolute right-2 top-1/2 -translate-y-1/2 text-m3-on-surface-variant hover:text-m3-on-surface transition-colors"

@@ -117,8 +117,11 @@ export function DateField({
             id={`${id}-clear`}
             type="button"
             aria-label={t("field.clear_aria_label")}
-            onMouseDown={(e) => {
-              e.preventDefault();
+            // The mouse leaves the focus where it is; the keyboard gives it back to the
+            // field, since the button goes with the text.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              if (document.activeElement === e.currentTarget) inputRef.current?.focus();
               clearDate();
             }}
             className="absolute right-2 top-1/2 -translate-y-1/2 text-m3-on-surface-variant hover:text-m3-on-surface transition-colors"

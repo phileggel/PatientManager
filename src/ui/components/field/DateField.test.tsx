@@ -1,0 +1,55 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DateField } from "./DateField";
+
+const onChange = vi.fn();
+
+function Form() {
+  const [date, setDate] = useState("2026-05-01");
+  return (
+    <DateField
+      id="test-date"
+      label="Date"
+      value={date}
+      onChange={(e) => {
+        onChange(e.target.value);
+        setDate(e.target.value);
+      }}
+    />
+  );
+}
+
+describe("DateField — the clear button (#1063)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each(["{Enter}", " "])("answers the key '%s'", async (key) => {
+    render(<Form />);
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Clear" })).toHaveFocus();
+
+    await userEvent.keyboard(key);
+
+    expect(screen.getByLabelText("Date")).toHaveValue("");
+    expect(onChange).toHaveBeenLastCalledWith("");
+    // The button is gone: the focus goes to the field, not out of the window.
+    expect(screen.getByLabelText("Date")).toHaveFocus();
+    expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument();
+  });
+
+  it("clicked, leaves the focus in the field and closes the calendar", async () => {
+    render(<Form />);
+    await userEvent.click(screen.getByLabelText("Date"));
+    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(screen.getByLabelText("Date")).toHaveValue("");
+    expect(screen.getByLabelText("Date")).toHaveFocus();
+    expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument();
+  });
+});
