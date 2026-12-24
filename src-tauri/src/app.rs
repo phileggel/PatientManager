@@ -179,7 +179,7 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     ));
     tracing::info!(target: BACKEND, "Context procedure service created");
 
-    // Create ProcedureRefund repository (owned by context/procedure, REF-150)
+    // Create ProcedureRefund repository (owned by context/procedure)
     let procedure_refund_repository =
         Arc::new(SqliteProcedureRefundRepository::new(db.get_pool().clone()));
     tracing::info!(target: BACKEND, "Procedure refund repository created");

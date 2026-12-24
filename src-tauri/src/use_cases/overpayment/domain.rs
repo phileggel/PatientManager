@@ -176,7 +176,7 @@ pub struct CancelOverpaymentRequest {
 }
 
 /// DTO for surfacing ProcedureRefund data to the frontend.
-/// Used when the OverpaymentRefund modal needs to resolve source_procedure_id (REF-200).
+/// Used when the OverpaymentRefund modal needs to resolve source_procedure_id (REF-210).
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ProcedureRefundInfo {
     pub id: String,

@@ -447,6 +447,26 @@ async fn test_delete_procedure_blocked_for_directly_payed() {
 }
 
 #[tokio::test]
+async fn ref_220_230_an_overpaid_procedure_and_its_refund_are_not_deleted() {
+    for status in [
+        ProcedureStatus::Overpaid,
+        ProcedureStatus::OverpaymentRefund,
+    ] {
+        let orchestrator = make_orchestrator_with_procedure(make_procedure_with_status(status));
+        let result = orchestrator.delete_procedure("proc-id-1").await;
+        assert!(
+            matches!(
+                result,
+                Err(ProcedureOrchestrationError::Task(
+                    ProcedureOrchestrationTask::ProcedureDeleteBlocked
+                ))
+            ),
+            "{status:?} must not be deletable"
+        );
+    }
+}
+
+#[tokio::test]
 async fn test_delete_procedure_allowed_for_created() {
     let proc = make_procedure_with_status(ProcedureStatus::Created);
     let orchestrator = make_orchestrator_with_procedure(proc);

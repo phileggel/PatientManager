@@ -44,6 +44,8 @@ export function formatOverpaymentError(err: OverpaymentError): {
     case "ProcedureAwaitsNothing":
     case "ProcedureNotWrittenOff":
     case "UnpaidPeriodInvalid":
+    // REF-100 — nothing was written, as for a database error: the same message.
+    case "RefundGroupInvalid":
     case "DatabaseError":
     case "ProcedureInvalid":
     case "ProcedureStatusNotCreated":
