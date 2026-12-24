@@ -110,6 +110,8 @@ pub enum ProcedureInvalidReason {
     ProcedureDateEmpty,
     /// A date that is not a valid YYYY-MM-DD date.
     ProcedureDateInvalid,
+    /// No billed amount: the form's field is empty or cannot be read (NUM-013).
+    BilledAmountEmpty,
 }
 
 #[cfg(test)]

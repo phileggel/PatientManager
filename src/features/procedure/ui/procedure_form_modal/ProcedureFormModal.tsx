@@ -257,6 +257,8 @@ export function ProcedureFormModal({
               value={billedAmount}
               onChange={setBilledAmount}
               disabled={loading}
+              required
+              error={fieldErrors.billedAmount && t(fieldErrors.billedAmount)}
             />
           )}
 

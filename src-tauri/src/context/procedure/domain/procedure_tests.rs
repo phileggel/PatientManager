@@ -440,20 +440,21 @@ fn pro_125_new_answers_both_missing_references_at_once() {
 
 #[test]
 fn pro_125_read_form_answers_every_missing_field_at_once() {
-    let err = Procedure::read_form("", "", "").unwrap_err();
+    let err = Procedure::read_form("", "", "", None).unwrap_err();
     assert_eq!(
         reasons_of(err),
         vec![
             ProcedureInvalidReason::PatientIdEmpty,
             ProcedureInvalidReason::ProcedureTypeIdEmpty,
             ProcedureInvalidReason::ProcedureDateEmpty,
+            ProcedureInvalidReason::BilledAmountEmpty,
         ]
     );
 }
 
 #[test]
 fn pro_125_read_form_refuses_a_malformed_date_beside_a_missing_type() {
-    let err = Procedure::read_form("patient-1", "", "18/10/2026").unwrap_err();
+    let err = Procedure::read_form("patient-1", "", "18/10/2026", Some(40_000)).unwrap_err();
     assert_eq!(
         reasons_of(err),
         vec![
@@ -464,10 +465,21 @@ fn pro_125_read_form_refuses_a_malformed_date_beside_a_missing_type() {
 }
 
 #[test]
-fn pro_125_read_form_returns_the_date_of_a_complete_form() {
-    let date = Procedure::read_form("patient-1", "pt-1", "2026-10-18").unwrap();
+fn pro_125_read_form_returns_the_date_and_the_amount_of_a_complete_form() {
+    let read = Procedure::read_form("patient-1", "pt-1", "2026-10-18", Some(40_000)).unwrap();
     let expected = NaiveDate::from_ymd_opt(2026, 10, 18).unwrap();
-    assert_eq!(date, expected);
+    assert_eq!(read, (expected, 40_000));
+}
+
+#[test]
+fn num_013_read_form_refuses_a_missing_amount_and_accepts_zero() {
+    let read = |amount| Procedure::read_form("patient-1", "pt-1", "2026-10-18", amount);
+    assert_eq!(
+        reasons_of(read(None).unwrap_err()),
+        vec![ProcedureInvalidReason::BilledAmountEmpty]
+    );
+    let (_, amount) = read(Some(0)).unwrap();
+    assert_eq!(amount, 0);
 }
 
 #[test]

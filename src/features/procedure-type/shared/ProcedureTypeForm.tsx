@@ -38,6 +38,7 @@ export function ProcedureTypeForm({
         value={formData.defaultAmount}
         onChange={handleAmountChange}
         error={errors?.defaultAmount}
+        required
       />
       <TextField
         id={`${idPrefix}-category`}

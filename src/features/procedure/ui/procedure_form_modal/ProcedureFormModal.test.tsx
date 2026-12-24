@@ -179,6 +179,71 @@ describe("ProcedureFormModal — create mode (ComboboxField wiring)", () => {
     });
   });
 
+  it.each(["12,50 €", "12abc", "1.234,50", "abc", ""])(
+    "num_s2 the amount '%s' is refused at its field, never sent as another one",
+    async (typed) => {
+      const user = userEvent.setup();
+      vi.mocked(procedureGateway.addProcedure).mockResolvedValue({
+        success: false,
+        error: { code: "ProcedureInvalid", reasons: ["BilledAmountEmpty"] },
+      });
+      const onClose = vi.fn();
+      renderCreate(onClose);
+      await pick("Patient", "Marie", "Marie Dupont (1234567890123)");
+      await user.selectOptions(screen.getByLabelText("Procedure Type"), "pt1");
+      enterDate("01/05/2026");
+      const amount = screen.getByLabelText("Amount");
+      await user.clear(amount);
+      if (typed) await user.type(amount, typed);
+
+      await user.click(screen.getByRole("button", { name: "Add Procedure" }));
+
+      expect(await screen.findByText("Enter a valid amount.")).toBeInTheDocument();
+      expect(procedureGateway.addProcedure).toHaveBeenCalledWith(
+        "p1",
+        null,
+        "pt1",
+        "2026-05-01",
+        null,
+      );
+      expect(onClose).not.toHaveBeenCalled();
+
+      await user.clear(amount);
+      await user.type(amount, "12,50");
+      expect(screen.queryByText("Enter a valid amount.")).not.toBeInTheDocument();
+    },
+  );
+
+  it("NUM-013: a typed 0 is an amount", async () => {
+    const user = userEvent.setup();
+    renderCreate();
+    await user.type(screen.getByLabelText("Amount"), "0");
+    await user.click(screen.getByRole("button", { name: "Add Procedure" }));
+
+    await waitFor(() => {
+      expect(procedureGateway.addProcedure).toHaveBeenCalledWith("", null, "", "", 0);
+    });
+  });
+
+  it("num_s3 the amount of a procedure is cleared: the edit is refused at the field", async () => {
+    const user = userEvent.setup();
+    vi.mocked(procedureGateway.updateProcedure).mockResolvedValue({
+      success: false,
+      error: { code: "ProcedureInvalid", reasons: ["BilledAmountEmpty"] },
+    });
+    const onClose = vi.fn();
+    render(<ProcedureFormModal mode="edit" procedure={MOCK_PROCEDURE} isOpen onClose={onClose} />);
+
+    await user.clear(screen.getByLabelText("Amount"));
+    await user.click(screen.getByRole("button", { name: "Update" }));
+
+    expect(await screen.findByText("Enter a valid amount.")).toBeInTheDocument();
+    expect(procedureGateway.updateProcedure).toHaveBeenCalledWith(
+      expect.objectContaining({ billed_amount: null }),
+    );
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("NUM-010: an edit that leaves the amount alone sends it as it was recorded", async () => {
     const user = userEvent.setup();
     vi.mocked(procedureGateway.updateProcedure).mockResolvedValue({

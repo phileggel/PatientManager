@@ -64,6 +64,8 @@ export function ReconciliationResultsView({
     isResolved,
     resolvedCount,
     blockingCount,
+    unreadAmounts,
+    markAmountUnread,
   } = useReconciliationResults(
     result,
     acceptedKeys,
@@ -240,6 +242,8 @@ export function ReconciliationResultsView({
               onAcceptCorrection={onAcceptCorrection}
               onStageCorrection={onStageCorrection}
               onUnacceptCorrection={onUnacceptCorrection}
+              unreadAmounts={unreadAmounts}
+              onAmountUnread={markAmountUnread}
             />
           )}
           {currentIssue.type === "TooManyMatchIssue" && (

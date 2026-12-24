@@ -9,8 +9,7 @@
     "amount": "Montant par défaut (€)",
     "category": "Catégorie",
     "category_placeholder": "ex. : Médical",
-    "name_required": "Le nom est obligatoire",
-    "amount_required": "Saisissez le montant par défaut en chiffres"
+    "name_required": "Le nom est obligatoire"
   },
   "list": {
     "name": "Nom",

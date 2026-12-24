@@ -35,6 +35,9 @@ interface GroupMatchCardProps {
   onAcceptCorrection: (key: string, correction: AutoCorrection) => void;
   onStageCorrection: (key: string, correction: AutoCorrection) => void;
   onUnacceptCorrection: (keys: string[]) => void;
+  /** The procedures whose amount is empty or cannot be read (NUM-014). */
+  unreadAmounts: Set<string>;
+  onAmountUnread: (procedureId: string, unread: boolean) => void;
 }
 
 export function GroupMatchCard({
@@ -45,24 +48,33 @@ export function GroupMatchCard({
   onAcceptCorrection,
   onStageCorrection,
   onUnacceptCorrection,
+  unreadAmounts,
+  onAmountUnread,
 }: GroupMatchCardProps) {
   const { t } = useTranslation("fund-payment-match");
+  const { t: tc } = useTranslation("common");
   const { formatCurrency, formatDate } = useFormatters();
 
   const amountKey = (m: DbMatch) => buildCorrectionKey("AmountMismatch", m.procedure_id);
   const billed = (m: DbMatch) => m.amount || 0;
+  const isUnread = (m: DbMatch) => unreadAmounts.has(m.procedure_id);
   const isDisputed = (m: DbMatch) => acceptedKeys.has(buildDisputeKey(m.procedure_id));
 
   // FPA-141D: a disputed procedure counts with its paid amount.
-  const getAmount = (m: DbMatch): number => {
+  const lastReadAmount = (m: DbMatch): number => {
     const dispute = autoCorrections.get(buildDisputeKey(m.procedure_id));
     if (dispute?.DisputeAmount) return dispute.DisputeAmount.paid_amount;
     const corr = autoCorrections.get(amountKey(m));
     return corr?.AmountMismatch ? corr.AmountMismatch.pdf_amount : billed(m);
   };
 
-  const paidLess = (m: DbMatch) => getAmount(m) < billed(m);
-  const isCorrected = (m: DbMatch) => paidLess(m) && acceptedKeys.has(amountKey(m));
+  // NUM-014: an unread amount counts for nothing.
+  const getAmount = (m: DbMatch) => (isUnread(m) ? 0 : lastReadAmount(m));
+
+  const paidLess = (m: DbMatch) => !isUnread(m) && getAmount(m) < billed(m);
+  // From the last amount read: an unread one leaves the choice as it is (FPA-141B).
+  const isCorrected = (m: DbMatch) =>
+    lastReadAmount(m) < billed(m) && acceptedKeys.has(amountKey(m));
   const hasChoice = (m: DbMatch) => isDisputed(m) || isCorrected(m);
 
   // FPA-141B: below the billed amount the choice is kept; at or above it the amount is corrected.
@@ -99,6 +111,7 @@ export function GroupMatchCard({
   };
 
   const currentTotal = dbMatches.reduce((sum, m) => sum + getAmount(m), 0);
+  const allRead = !dbMatches.some(isUnread);
   const amountOk = pdfLine.amount === currentTotal;
   const allAnomaliesAccepted = dbMatches.every((m) =>
     m.anomalies.every((a) => {
@@ -106,10 +119,11 @@ export function GroupMatchCard({
       return acceptedKeys.has(buildCorrectionKey(a, m.procedure_id));
     }),
   );
-  const isResolved = amountOk && allAnomaliesAccepted;
+  const isResolved = allRead && amountOk && allAnomaliesAccepted;
   const diff = pdfLine.amount - currentTotal;
-  // FPA-141C: the distribution can be validated once it adds up and every choice is made.
-  const canValidate = amountOk && dbMatches.every((m) => !paidLess(m) || hasChoice(m));
+  // FPA-141C: the distribution can be validated once every amount is read, it adds up and every
+  // choice is made.
+  const canValidate = allRead && amountOk && dbMatches.every((m) => !paidLess(m) || hasChoice(m));
 
   return (
     <div className="m3-card-elevated space-y-4">
@@ -122,7 +136,7 @@ export function GroupMatchCard({
 
       {/* Distribution inputs */}
       <div className="space-y-2">
-        {dbMatches.map((m) => {
+        {dbMatches.map((m, index) => {
           const otherAnomalies = m.anomalies.filter((a) => a !== "AmountMismatch");
           return (
             <div
@@ -145,10 +159,13 @@ export function GroupMatchCard({
                   <AmountField
                     id={`amount-${m.procedure_id}`}
                     label=""
-                    value={toEuros(getAmount(m))}
+                    ariaLabel={t("split.amount_aria", { n: index + 1 })}
+                    value={isUnread(m) ? null : toEuros(getAmount(m))}
                     onChange={(val) => {
+                      onAmountUnread(m.procedure_id, val === null);
                       if (val !== null) setAmount(m, toThousandths(val));
                     }}
+                    error={isUnread(m) ? tc("field.amount_invalid") : undefined}
                   />
                 </div>
                 <span className="text-sm text-m3-on-surface-variant shrink-0">€</span>

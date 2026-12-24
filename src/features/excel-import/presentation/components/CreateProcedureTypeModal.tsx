@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProcedureType } from "@/bindings";
 import * as procedureTypeGateway from "@/features/procedure-type/gateway";
-import { formatProcedureError } from "@/features/procedure-type/shared/presenter";
+import { formatProcedureError, isAmountNegative } from "@/features/procedure-type/shared/presenter";
 import { logger } from "@/infra/logger";
 import { AmountField, Button, ErrorNotice, FormModal, TextField } from "@/ui/components";
 import { toThousandths } from "@/ui/format/amount";
@@ -31,9 +31,11 @@ export function CreateProcedureTypeModal({
   onSuccess,
 }: CreateProcedureTypeModalProps) {
   const { t } = useTranslation("excel-import");
+  const { t: tc } = useTranslation("common");
   const [newTypeName, setNewTypeName] = useState("");
 
-  const [newTypeDefaultAmount, setNewTypeDefaultAmount] = useState(defaultAmount);
+  const [newTypeDefaultAmount, setNewTypeDefaultAmount] = useState<number | null>(defaultAmount);
+  const [amountError, setAmountError] = useState<string | null>(null);
 
   useEffect(() => {
     logger.info("[CreateProcedureTypeModal] Component mounted");
@@ -43,6 +45,7 @@ export function CreateProcedureTypeModal({
   useEffect(() => {
     if (isOpen) {
       setNewTypeDefaultAmount(defaultAmount);
+      setAmountError(null);
     }
   }, [isOpen, defaultAmount]);
   const [isCreatingType, setIsCreatingType] = useState(false);
@@ -51,6 +54,7 @@ export function CreateProcedureTypeModal({
   const handleClose = () => {
     setNewTypeName("");
     setNewTypeDefaultAmount(defaultAmount);
+    setAmountError(null);
     setError(null);
     onClose();
   };
@@ -61,13 +65,15 @@ export function CreateProcedureTypeModal({
       return;
     }
 
+    const amount = toThousandths(newTypeDefaultAmount);
+    if (amount === null) {
+      setAmountError(tc("field.amount_invalid"));
+      return;
+    }
+
     setIsCreatingType(true);
     try {
-      const result = await procedureTypeGateway.addProcedureType(
-        newTypeName,
-        toThousandths(newTypeDefaultAmount),
-        undefined,
-      );
+      const result = await procedureTypeGateway.addProcedureType(newTypeName, amount, undefined);
 
       if (result.success && result.data) {
         logger.info("Procedure type created", { id: result.data.id, name: result.data.name });
@@ -75,7 +81,8 @@ export function CreateProcedureTypeModal({
         handleClose();
       } else {
         const { key, params } = formatProcedureError(result.error);
-        setError(t(key, params) || t("create_type_modal.error"));
+        if (isAmountNegative(result.error)) setAmountError(t(key, params));
+        else setError(t(key, params) || t("create_type_modal.error"));
         logger.error("Failed to create procedure type", { code: result.error.code });
       }
     } catch (err) {
@@ -132,8 +139,13 @@ export function CreateProcedureTypeModal({
         id="type-amount"
         label={t("create_type_modal.amount_label")}
         value={newTypeDefaultAmount}
-        onChange={(v) => setNewTypeDefaultAmount(v ?? 0)}
+        onChange={(amount) => {
+          setNewTypeDefaultAmount(amount);
+          setAmountError(null);
+        }}
         disabled={isCreatingType}
+        required
+        error={amountError ?? undefined}
       />
     </FormModal>
   );

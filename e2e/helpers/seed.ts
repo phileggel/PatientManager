@@ -158,7 +158,7 @@ export async function seedProcedure(
   procedureTypeId: string,
   procedureDate: string,
   fundId: string | null = null,
-  billedAmount: number | null = null,
+  billedAmount = 0,
 ): Promise<string> {
   const procedure = await browser.execute(
     async (pId, ptId, date, fId, amount) => {

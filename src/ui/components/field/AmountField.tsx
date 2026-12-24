@@ -10,6 +10,8 @@ interface AmountFieldProps {
   onChange: (value: number | null) => void;
   error?: string;
   disabled?: boolean;
+  /** Said to assistive tools; the form that reads the amount refuses a missing one. */
+  required?: boolean;
   locale?: string;
   /** The input's accessible name when the visible label is empty (a row of a table-like form). */
   ariaLabel?: string;
@@ -41,6 +43,7 @@ export function AmountField({
   onChange,
   error,
   disabled = false,
+  required,
   locale = "fr-FR",
   ariaLabel,
 }: AmountFieldProps) {
@@ -68,6 +71,7 @@ export function AmountField({
           disabled={disabled}
           placeholder={placeholder}
           aria-label={ariaLabel}
+          aria-required={required}
         />
         {displayValue && !disabled && (
           <button

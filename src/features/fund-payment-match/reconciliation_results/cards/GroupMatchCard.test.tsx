@@ -48,7 +48,13 @@ function renderCard(
     line = pdfLine,
     matches = dbMatches,
     accepted = new Set(staged.keys()),
-  }: { line?: NormalizedPdfLine; matches?: DbMatch[]; accepted?: Set<string> } = {},
+    unread = [],
+  }: {
+    line?: NormalizedPdfLine;
+    matches?: DbMatch[];
+    accepted?: Set<string>;
+    unread?: string[];
+  } = {},
 ) {
   const onAcceptCorrection = vi.fn();
   const onStageCorrection = vi.fn();
@@ -62,6 +68,8 @@ function renderCard(
       onAcceptCorrection={onAcceptCorrection}
       onStageCorrection={onStageCorrection}
       onUnacceptCorrection={onUnacceptCorrection}
+      unreadAmounts={new Set(unread)}
+      onAmountUnread={vi.fn()}
     />,
   );
   return { onAcceptCorrection, onStageCorrection, onUnacceptCorrection };
@@ -91,6 +99,12 @@ describe("GroupMatchCard — a procedure paid less asks for a choice (FPA-141)",
     renderCard(new Map());
 
     expect(screen.getAllByText(/^Billed .*40/)).toHaveLength(2);
+  });
+
+  it("names each procedure's amount field for assistive tools", () => {
+    renderCard(new Map());
+    expect(document.getElementById("amount-proc-a")).toHaveAccessibleName("Amount of procedure 1");
+    expect(document.getElementById("amount-proc-b")).toHaveAccessibleName("Amount of procedure 2");
   });
 
   it("offers no choice while the typed amount equals the billed amount", () => {
@@ -189,6 +203,22 @@ describe("GroupMatchCard — an amount typed after a choice (FPA-141B)", () => {
     const { staged } = typedBelow();
     const { onAcceptCorrection, onStageCorrection } = renderCard(staged, {
       accepted: new Set(["AmountMismatch-proc-a"]),
+    });
+
+    typeAmount("proc-a", "25");
+
+    expect(onAcceptCorrection).toHaveBeenCalledWith(
+      "AmountMismatch-proc-a",
+      amountCorrection("proc-a", 25000),
+    );
+    expect(onStageCorrection).not.toHaveBeenCalled();
+  });
+
+  it("keeps a corrected procedure corrected after its amount could not be read (FPA-141B)", () => {
+    const { staged } = typedBelow();
+    const { onAcceptCorrection, onStageCorrection } = renderCard(staged, {
+      accepted: new Set(["AmountMismatch-proc-a"]),
+      unread: ["proc-a"],
     });
 
     typeAmount("proc-a", "25");

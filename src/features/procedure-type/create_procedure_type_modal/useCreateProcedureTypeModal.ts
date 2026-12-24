@@ -4,7 +4,7 @@ import { addProcedureType } from "@/features/procedure-type/gateway";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { toThousandths } from "@/ui/format/amount";
-import { formatProcedureError, isNameMissing } from "../shared/presenter";
+import { formatProcedureError, isAmountNegative, isNameMissing } from "../shared/presenter";
 import type { FormErrors, ProcedureTypeFormData } from "../shared/types";
 
 const initialFormData: ProcedureTypeFormData = {
@@ -47,7 +47,7 @@ export function useCreateProcedureTypeModal(isOpen: boolean, onClose: () => void
 
     const defaultAmount = toThousandths(formData.defaultAmount);
     if (defaultAmount === null) {
-      setErrors({ defaultAmount: t("form.amount_required") });
+      setErrors({ defaultAmount: tc("field.amount_invalid") });
       return;
     }
 
@@ -63,6 +63,8 @@ export function useCreateProcedureTypeModal(isOpen: boolean, onClose: () => void
         onClose();
       } else if (isNameMissing(result.error)) {
         setErrors({ name: t("form.name_required") });
+      } else if (isAmountNegative(result.error)) {
+        setErrors({ defaultAmount: t("errors.default_amount_negative") });
       } else {
         const { key, params } = formatProcedureError(result.error);
         logger.error("Failed to create procedure type", { code: result.error.code });

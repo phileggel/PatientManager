@@ -30,7 +30,7 @@ export const commands = {
 	 */
 	deletePatient: (id: string, options?: InvokeOptions) => typedError<null, ProcedureOrchestrationError>(__TAURI_INVOKE("delete_patient", { id }, options)),
 	/** Tauri command: Add a new healthcare procedure */
-	addProcedure: (patientId: string, fundId: string | null, procedureTypeId: string, procedureDate: string, billedAmount: number, options?: InvokeOptions) => typedError<Procedure, ProcedureOrchestrationError>(__TAURI_INVOKE("add_procedure", { patientId, fundId, procedureTypeId, procedureDate, billedAmount }, options)),
+	addProcedure: (patientId: string, fundId: string | null, procedureTypeId: string, procedureDate: string, billedAmount: number | null, options?: InvokeOptions) => typedError<Procedure, ProcedureOrchestrationError>(__TAURI_INVOKE("add_procedure", { patientId, fundId, procedureTypeId, procedureDate, billedAmount }, options)),
 	/** PRO-170, PRO-310 — every procedure as the list shows it. */
 	readAllProcedures: (options?: InvokeOptions) => typedError<ListedProcedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("read_all_procedures", undefined, options)),
 	/** PRO-060, PRO-342 — the statistics of the procedures the screen shows. */
@@ -2036,7 +2036,9 @@ export type ProcedureInvalidReason =
 /**  No date, or a blank one. */
 "ProcedureDateEmpty" | 
 /**  A date that is not a valid YYYY-MM-DD date. */
-"ProcedureDateInvalid";
+"ProcedureDateInvalid" | 
+/**  No billed amount: the form's field is empty or cannot be read (NUM-013). */
+"BilledAmountEmpty";
 
 /**
  *  Composite error for the procedure-orchestration use case.
@@ -2154,7 +2156,8 @@ export type RawProcedure = {
 	procedure_type_id: string,
 	/**  As the form sent it (YYYY-MM-DD, or empty): `Procedure::read_form` judges it (PRO-125). */
 	procedure_date: string,
-	billed_amount: number,
+	/**  As the form sent it: `None` when its field is empty or cannot be read (PRO-125). */
+	billed_amount: number | null,
 	payment_method: string | null,
 	fund_reconciliation_date: string | null,
 	confirmed_payment_date: string | null,

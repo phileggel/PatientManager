@@ -97,7 +97,7 @@ export async function addProcedure(
   fundId: string | null,
   procedureTypeId: string,
   procedureDate: string,
-  billedAmount: number,
+  billedAmount: number | null,
 ): Promise<ServiceResult<Procedure, ProcedureOrchestrationError>> {
   const result = await commands.addProcedure(
     patientId,

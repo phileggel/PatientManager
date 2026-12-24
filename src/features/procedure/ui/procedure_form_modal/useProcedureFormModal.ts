@@ -100,6 +100,14 @@ export function useProcedureFormModal({
     [clearFieldError],
   );
 
+  const changeBilledAmount = useCallback(
+    (amount: number | null) => {
+      setBilledAmount(amount);
+      clearFieldError("billedAmount");
+    },
+    [clearFieldError],
+  );
+
   // Auto-fill on patient selection (create mode only).
   // Each field is propagated only when it is still in its not-initialized state
   // (the user has not entered a value).
@@ -122,7 +130,7 @@ export function useProcedureFormModal({
       }
       if (!procedureDate) changeProcedureDate(todayIsoDate());
       if (billedAmount == null && patient.latest_procedure_amount != null)
-        setBilledAmount(toEuros(patient.latest_procedure_amount));
+        changeBilledAmount(toEuros(patient.latest_procedure_amount));
     },
     [
       patients,
@@ -134,6 +142,7 @@ export function useProcedureFormModal({
       mode,
       clearFieldError,
       changeProcedureDate,
+      changeBilledAmount,
     ],
   );
 
@@ -146,9 +155,9 @@ export function useProcedureFormModal({
       if (!id || mode !== "create") return;
       if (billedAmount != null) return;
       const procedureType = procedureTypes.find((pt) => pt.id === id);
-      if (procedureType) setBilledAmount(toEuros(procedureType.default_amount));
+      if (procedureType) changeBilledAmount(toEuros(procedureType.default_amount));
     },
-    [procedureTypes, billedAmount, mode, clearFieldError],
+    [procedureTypes, billedAmount, mode, clearFieldError, changeBilledAmount],
   );
 
   // Patient inline creation handler (create mode only, R9)
@@ -214,7 +223,7 @@ export function useProcedureFormModal({
     procedureDate,
     setProcedureDate: changeProcedureDate,
     billedAmount,
-    setBilledAmount,
+    setBilledAmount: changeBilledAmount,
     loading,
     fieldErrors,
     handleSubmit,
