@@ -56,7 +56,6 @@ CPAM or mutuelle) that reimburses procedures on behalf of patients. Identified b
 code (`fund_identifier`) and a human-readable name.
 
 > Status: confirmed
-> ⚠️ Code discrepancy: currently named `AffiliatedFund` in `context/fund/domain.rs` — to be renamed to `Fund`.
 
 ### FundPayment
 

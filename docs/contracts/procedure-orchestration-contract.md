@@ -2,7 +2,7 @@
 
 > Domain: procedure-orchestration
 > Backend module: use_cases/procedure_orchestration
-> Last updated by: dashboard spec (DSH-010 to DSH-014, #1016), 2026-12-24
+> Last updated by: #368, 2026-12-24
 
 ## Commands
 
@@ -56,16 +56,6 @@ Really deletes a procedure after checking it is not in a blocking status (PRO-03
 
 ---
 
-### `get_created_procedures_by_fund` — FPM-100, FPM-110
-
-Returns every procedure of the given fund in `Created` status, a written-off one or one billed at 0 included. Used to populate the procedure picker in the fund-payment group creation and edit flows (FPM-110 — only procedures from the chosen fund are offered).
-
-- **Args:** `fund_id: String`
-- **Returns:** `Vec<Procedure>` — empty for an unknown fund
-- **Errors:** `DatabaseError`
-
----
-
 ### `write_off_procedure` — PRO-340, PRO-340A
 
 Writes off a procedure's awaited amount: its `written_off_on` becomes today; its status, amounts and other fields do not change (PRO-340). Refused, nothing written, for an unknown procedure, one already written off, or one whose status is not unpaid or that awaits nothing (PRO-340A). Backend module: `context/procedure`.
@@ -102,16 +92,6 @@ Returns the dashboard's figures of every year that has a procedure or a confirme
 
 - **Args:** —
 - **Returns:** `YearlyMetrics`
-- **Errors:** `DatabaseError`
-
----
-
-### `read_procedures_by_ids`
-
-Returns procedures by a list of IDs. Used by features that need to resolve procedure details from a known set of IDs (e.g. manual-match edit pre-fill).
-
-- **Args:** `ids: Vec<String>`
-- **Returns:** `Vec<Procedure>`
 - **Errors:** `DatabaseError`
 
 ---
@@ -275,3 +255,4 @@ A creation or deletion that fails raises neither (PRO-260A, PRO-270A).
 - 2026-12-23 — #426: added `read_yearly_metrics` and its types; the dashboard computed them on screen from `read_all_procedures`.
 - 2026-12-23 — #365: `get_unpaid_procedures_by_fund` is renamed `get_created_procedures_by_fund`, for what it answers; nothing else changes.
 - 2026-12-24 — #1016: `read_yearly_metrics` answers the total of each month and, for each `MonthlyTable`, its `procedure_count`, `amounts` and `total`, in place of the `procedure_count` of `YearMetrics`; a negative amount is no longer counted, nor its patient (DSH-014).
+- 2026-12-24 — #368: `get_created_procedures_by_fund` and `read_procedures_by_ids` moved to `fund-contract.md`, with the commands of a fund payment; no signature change.
