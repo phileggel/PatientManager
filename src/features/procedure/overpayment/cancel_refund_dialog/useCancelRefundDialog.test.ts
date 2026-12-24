@@ -23,23 +23,28 @@ describe("useCancelRefundDialog", () => {
     vi.clearAllMocks();
   });
 
-  it("calls onSuccess and onClose when gateway returns success", async () => {
+  it.each([
+    [false, "Refund cancelled successfully."],
+    [true, "Link cancelled."],
+  ])("REF-210, REF-256: a cancelled refund (link: %s) says so and closes", async (isLink, said) => {
     mockCancel.mockResolvedValue({ success: true, data: null });
 
     const { result } = renderHook(() =>
-      useCancelRefundDialog({ sourceProcedureId: "proc-1", isLink: false, onSuccess, onClose }),
+      useCancelRefundDialog({ sourceProcedureId: "proc-1", isLink, onSuccess, onClose }),
     );
 
     await act(async () => {
       await result.current.handleConfirm();
     });
 
+    expect(mockCancel).toHaveBeenCalledWith({ source_procedure_id: "proc-1" });
+    expect(mockToast).toHaveBeenCalledWith("success", said);
     expect(onSuccess).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
     expect(result.current.loading).toBe(false);
   });
 
-  it("REF-215: a failed cancel shows an error and keeps the dialog open", async () => {
+  it("REF-210: a failed cancel shows an error and keeps the dialog open", async () => {
     mockCancel.mockResolvedValue({
       success: false,
       error: { code: "RefundRecordNotFound" } as OverpaymentError,

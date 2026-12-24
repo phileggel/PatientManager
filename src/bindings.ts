@@ -292,7 +292,7 @@ export const commands = {
 	/** The linked refund a procedure is the source or the line of, if any (REF-250). */
 	getLinkedRefund: (procedureId: string, options?: InvokeOptions) => typedError<LinkedRefund | null, OverpaymentError>(__TAURI_INVOKE("get_linked_refund", { procedureId }, options)),
 	/**
-	 * REF-200 — Fetch ProcedureRefund by refund_procedure_id.
+	 * REF-210 — Fetch ProcedureRefund by refund_procedure_id.
 	 * Used by the OverpaymentRefund modal to resolve source_procedure_id before cancel
 	 * (the modal only holds the refund procedure's own ID).
 	 */
@@ -1686,6 +1686,11 @@ export type OverpaymentTask =
  */
 { code: "SourceHasNoFund"; id: string } | 
 /**
+ *  REF-100 — the refund's fund payment group could not be built: nothing is
+ *  written.
+ */
+{ code: "RefundGroupInvalid" } | 
+/**
  *  Cancel path (REF-210) — no overpayment record was found for the given
  *  source_procedure_id.
  */
@@ -2085,7 +2090,7 @@ export type ProcedureOrchestrationTask =
 
 /**
  *  DTO for surfacing ProcedureRefund data to the frontend.
- *  Used when the OverpaymentRefund modal needs to resolve source_procedure_id (REF-200).
+ *  Used when the OverpaymentRefund modal needs to resolve source_procedure_id (REF-210).
  */
 export type ProcedureRefundInfo = {
 	id: string,

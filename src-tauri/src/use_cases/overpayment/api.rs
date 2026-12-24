@@ -55,7 +55,7 @@ pub async fn cancel_overpayment(
         .await
 }
 
-/// REF-200 — Fetch ProcedureRefund by refund_procedure_id.
+/// REF-210 — Fetch ProcedureRefund by refund_procedure_id.
 /// Used by the OverpaymentRefund modal to resolve source_procedure_id before cancel
 /// (the modal only holds the refund procedure's own ID).
 #[tauri::command]

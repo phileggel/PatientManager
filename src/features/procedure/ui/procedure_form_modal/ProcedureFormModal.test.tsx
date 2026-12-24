@@ -302,7 +302,7 @@ describe("ProcedureFormModal — create mode (ComboboxField wiring)", () => {
   });
 });
 
-// Covers handleCancelRefundClick in refund mode (REF-200): resolve the source
+// Covers handleCancelRefundClick in refund mode (REF-210): resolve the source
 // procedure via the refund procedure id, then branch on the typed result.
 describe("ProcedureFormModal — refund mode (Cancel Refund / F27 typed-error pipeline)", () => {
   const REFUND_PROCEDURE: Procedure = { ...MOCK_PROCEDURE, payment_status: "OVERPAYMENT_REFUND" };
@@ -322,6 +322,15 @@ describe("ProcedureFormModal — refund mode (Cancel Refund / F27 typed-error pi
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
   }
+
+  it("a refund procedure is shown with nothing to save (#442)", () => {
+    renderRefund();
+
+    expect(screen.getByRole("button", { name: "Cancel Refund" })).toBeInTheDocument();
+    for (const submit of ["add", "update", "save-type"]) {
+      expect(document.getElementById(`procedure-form-modal-${submit}`)).toBeNull();
+    }
+  });
 
   it("opens the cancel dialog when the source procedure resolves", async () => {
     mockResolve.mockResolvedValue({

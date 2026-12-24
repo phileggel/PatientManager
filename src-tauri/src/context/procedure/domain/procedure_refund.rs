@@ -15,7 +15,7 @@ const MAX_REASON_LEN: usize = 255;
 ///
 /// Records the link between an original paid procedure and the refund procedure
 /// created to offset an overpayment (REF-130). Immutable once created (REF-140).
-/// Owned by `context/procedure/` (REF-150).
+/// Owned by `context/procedure/`.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ProcedureRefund {
     pub id: String,
@@ -185,13 +185,13 @@ impl Procedure {
 #[cfg_attr(test, mockall::automock)]
 #[async_trait::async_trait]
 pub trait ProcedureRefundRepository: Send + Sync {
-    /// Find a ProcedureRefund by source procedure ID (REF-210, REF-200).
+    /// Find a ProcedureRefund by source procedure ID (REF-210).
     async fn find_by_source_procedure_id(
         &self,
         source_id: &str,
     ) -> anyhow::Result<Option<ProcedureRefund>>;
 
-    /// Find a ProcedureRefund by refund procedure ID (REF-200).
+    /// Find a ProcedureRefund by refund procedure ID (REF-210).
     async fn find_by_refund_procedure_id(
         &self,
         refund_procedure_id: &str,

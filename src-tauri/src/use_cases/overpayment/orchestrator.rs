@@ -307,7 +307,7 @@ impl OverpaymentOrchestrator {
     }
 
     /// Fetch a ProcedureRefund by refund_procedure_id.
-    /// Used by the frontend when cancelling from the OverpaymentRefund modal (REF-200):
+    /// Used by the frontend when cancelling from the OverpaymentRefund modal (REF-210):
     /// the modal only has the refund procedure's ID and must resolve source_procedure_id.
     pub async fn get_procedure_refund_by_refund_procedure(
         &self,
@@ -362,7 +362,7 @@ fn build_refund(
     )
     .map_err(|e| {
         tracing::error!(target: BACKEND, err = ?e, "Failed to build the refund fund payment group");
-        OverpaymentTask::DatabaseError
+        OverpaymentTask::RefundGroupInvalid
     })?;
     let entry = BankEntry::refund(refund_date, received, transfer_type, bank_account);
     let refund = ProcedureRefund::new(

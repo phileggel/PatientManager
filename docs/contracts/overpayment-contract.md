@@ -1,7 +1,7 @@
 # Contract — Overpayment
 
 > Domain: overpayment
-> Last updated by: #1039, 2026-12-24
+> Last updated by: #442, 2026-12-24
 
 ## Commands
 
@@ -11,16 +11,16 @@ One transaction (ADR-003). A written-off source keeps its write-off and its date
 
 1. Refund `Procedure` with the received amount, negative (REF-020), and `OverpaymentRefund` status (REF-090)
 2. Refund `FundPaymentGroup` — `BankPaid`, locked (REF-100)
-3. Refund `BankTransfer` — `OutgoingWire` or other (REF-110)
-4. `BankTransferLink` entry (REF-120)
+3. Refund `BankEntry` — `PatientCreditCard`, `PatientCheck` or `FundOutgoingWire` (REF-110)
+4. The link between that group and that bank entry (REF-120)
 5. `ProcedureRefund` link (REF-130)
 6. Source procedure status → `Overpaid` (REF-160)
 
-Refuses an unknown or ineligible source (REF-010) or one with no fund (REF-011); the refund date (REF-030), payment method (REF-060), bank account presence (REF-070) and reason (REF-040), every reason at once and before anything is written (REF-045); an unknown or technical account (REF-070). The order between these three is not fixed (#353); the code judges the source, then the form, then the account today. A date with a one-digit month or day is read as `YYYY-MM-DD`. If a later step fails, all changes roll back. REF-020 (full-amount constraint) is structurally enforced: `CreateOverpaymentRequest` carries no client-submitted amount — the refund always equals what the source received, its `paid_amount`, or `billed_amount` when none is stored, making partial refunds impossible by construction.
+Refuses an unknown or ineligible source (REF-010) or one with no fund (REF-011); the refund date (REF-030), payment method (REF-060), bank account presence (REF-070) and reason (REF-040), every reason at once and before anything is written (REF-045); an unknown or technical account (REF-070). The order between these three is not fixed (#353); the code judges the source, then the form, then the account today. A date with a one-digit month or day is read as `YYYY-MM-DD`. If the refund's group cannot be built, nothing is written (`RefundGroupInvalid`); no input leads there today. If a later step fails, all changes roll back. REF-020 (full-amount constraint) is structurally enforced: `CreateOverpaymentRequest` carries no client-submitted amount — the refund always equals what the source received, its `paid_amount`, or `billed_amount` when none is stored, making partial refunds impossible by construction.
 
 - **Args:** `CreateOverpaymentRequest`
 - **Returns:** `()`
-- **Errors:** `SourceProcedureNotFound`, `SourceNotRefundable` (REF-010), `OverpaymentInvalid { reasons }` (REF-045), `BankAccountNotFound` (REF-070), `SourceHasNoFund` (REF-011), `DatabaseError`
+- **Errors:** `SourceProcedureNotFound`, `SourceNotRefundable` (REF-010), `OverpaymentInvalid { reasons }` (REF-045), `BankAccountNotFound` (REF-070), `SourceHasNoFund` (REF-011), `RefundGroupInvalid` (REF-100), `DatabaseError`
 
 ---
 
@@ -36,7 +36,7 @@ Reads a refund as `create_overpayment` would and writes nothing: refuses an unkn
 
 ### `cancel_overpayment` — REF-210, REF-256, REF-259, REF-261
 
-One transaction (ADR-003). Reversal cascade in order: revert the source procedure: `ProcedureRefund.previous_payment_status`, then the status and payment fields its wire, deleted, edited or recorded again since, leaves (REF-259), delete `ProcedureRefund` link, delete `BankTransferLink`, delete refund bank transfer, delete refund fund-payment group and its lines, delete refund procedure. For a linked refund (REF-256), it only reverts the source, deletes the `ProcedureRefund` and gives the line back to its fund payment: `Reconciled`, or `FundPaid` when a bank entry settles it. Always identified by `source_procedure_id`. If any step fails, all changes roll back. A written-off source keeps its write-off and its date (REF-261, PRO-343).
+One transaction (ADR-003). Reversal cascade in order: revert the source procedure: `ProcedureRefund.previous_payment_status`, then the status and payment fields its wire, deleted, edited or recorded again since, leaves (REF-259), delete `ProcedureRefund` link, delete the link between the refund's group and its bank entry, delete the refund's bank entry, delete refund fund-payment group and its lines, delete refund procedure. For a linked refund (REF-256), it only reverts the source, deletes the `ProcedureRefund` and gives the line back to its fund payment: `Reconciled`, or `FundPaid` when a bank entry settles it. Always identified by `source_procedure_id`. If any step fails, all changes roll back. A written-off source keeps its write-off and its date (REF-261, PRO-343).
 
 - **Args:** `CancelOverpaymentRequest`
 - **Returns:** `()`
@@ -187,6 +187,7 @@ Each is published once the command's transaction is committed; none after a refu
 
 ## Changelog
 
+- 2026-12-24 — #442: `create_overpayment` gives `RefundGroupInvalid`, not `DatabaseError`, when the refund's group cannot be built; the bank entry under its glossary name; no signature change.
 - 2026-12-24 — #1039, REF-251: a source of a fund recorded twice is exact under either spelling; no signature change.
 - 2026-12-19 — #927: `create_overpayment`, `link_refund` and `cancel_overpayment` keep a written-off source's write-off and its date (REF-261); no signature change.
 - 2026-12-13 — #871: removed `get_procedure_refund_by_source`, which no rule backed and nothing called.

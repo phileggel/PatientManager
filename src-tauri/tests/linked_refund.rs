@@ -513,6 +513,28 @@ async fn ref_250_a_source_paid_after_the_payment_is_linked() -> anyhow::Result<(
     Ok(())
 }
 
+/// REF-250 — REF-011 does not apply to a link: an imported source, paid by a fund the
+/// workbook did not name, is linked.
+#[tokio::test]
+async fn ref_250_a_source_with_no_fund_is_linked() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let source = procedure(&ctx, &ctx.claire, &ctx.visit, day(9, 14), 76_800).await?;
+    sqlx::query(
+        "UPDATE \"procedure\" SET fund_id = NULL, payment_status = 'IMPORT_FUND_PAYED' WHERE id = ?",
+    )
+    .bind(&source)
+    .execute(&ctx.pool)
+    .await?;
+    let payment = payment_with_a_line_for(&ctx, &ctx.claire).await?;
+
+    link(&ctx, &source, &payment.line).await?;
+
+    let linked = read(&ctx, &source).await?;
+    assert_eq!(linked.payment_status, ProcedureStatus::Overpaid);
+    assert_eq!(linked.fund_id, None);
+    Ok(())
+}
+
 /// REF-S5 — A payment with a linked line is neither deleted nor edited.
 #[tokio::test]
 async fn ref_s5_a_payment_with_a_linked_line_is_kept() -> anyhow::Result<()> {

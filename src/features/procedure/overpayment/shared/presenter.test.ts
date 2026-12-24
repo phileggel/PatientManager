@@ -51,6 +51,12 @@ describe("formatOverpaymentError", () => {
     });
   });
 
+  it("maps RefundGroupInvalid (REF-100) to the text of a failure that wrote nothing", () => {
+    expect(formatOverpaymentError({ code: "RefundGroupInvalid" })).toEqual({
+      key: "overpayment:errors.database_error",
+    });
+  });
+
   it("maps LineNotLinkable to its own text (REF-254)", () => {
     expect(formatOverpaymentError({ code: "LineNotLinkable" })).toEqual({
       key: "overpayment:errors.line_not_linkable",

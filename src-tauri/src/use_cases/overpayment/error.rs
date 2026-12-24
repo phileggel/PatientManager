@@ -39,6 +39,11 @@ pub enum OverpaymentTask {
     #[error("Source procedure has no fund: {id}")]
     SourceHasNoFund { id: String },
 
+    /// REF-100 — the refund's fund payment group could not be built: nothing is
+    /// written.
+    #[error("The refund's fund payment group is invalid")]
+    RefundGroupInvalid,
+
     /// Cancel path (REF-210) — no overpayment record was found for the given
     /// source_procedure_id.
     #[error("Overpayment refund record not found")]
@@ -157,6 +162,10 @@ mod tests {
             (
                 "RefundRecordNotFound",
                 OverpaymentTask::RefundRecordNotFound.into(),
+            ),
+            (
+                "RefundGroupInvalid",
+                OverpaymentTask::RefundGroupInvalid.into(),
             ),
             ("DatabaseError", OverpaymentTask::DatabaseError.into()),
         ];
