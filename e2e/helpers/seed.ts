@@ -21,6 +21,9 @@ export async function setReactInputValue(elementId: string, value: string): Prom
         window.HTMLInputElement.prototype,
         "value",
       )?.set;
+      // A key press comes before a text: React renders what is pending then, not on the
+      // event below, where it would put the old value back and see no change (#1073).
+      el.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
       nativeSetter?.call(el, val);
       el.dispatchEvent(new Event("input", { bubbles: true }));
       el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -39,6 +42,8 @@ export async function setReactSelectValue(elementId: string, value: string): Pro
         window.HTMLSelectElement.prototype,
         "value",
       )?.set;
+      // As for a text: React renders what is pending first (#1073).
+      el.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
       nativeSetter?.call(el, val);
       el.dispatchEvent(new Event("change", { bubbles: true }));
     },
