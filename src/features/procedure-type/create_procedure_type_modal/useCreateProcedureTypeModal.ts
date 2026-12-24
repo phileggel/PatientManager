@@ -3,12 +3,13 @@ import { useTranslation } from "react-i18next";
 import { addProcedureType } from "@/features/procedure-type/gateway";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
-import { formatProcedureError, isNameMissing, ProcedureTypePresenter } from "../shared/presenter";
+import { toThousandths } from "@/ui/format/amount";
+import { formatProcedureError, isNameMissing } from "../shared/presenter";
 import type { FormErrors, ProcedureTypeFormData } from "../shared/types";
 
 const initialFormData: ProcedureTypeFormData = {
   name: "",
-  defaultAmount: "",
+  defaultAmount: null,
   category: "",
 };
 
@@ -36,12 +37,17 @@ export function useCreateProcedureTypeModal(isOpen: boolean, onClose: () => void
     }
   };
 
+  const handleAmountChange = (defaultAmount: number | null) => {
+    setFormData((prev) => ({ ...prev, defaultAmount }));
+    setErrors((prev) => ({ ...prev, defaultAmount: undefined }));
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
-    const amount = ProcedureTypePresenter.toDefaultAmount(formData.defaultAmount);
-    if ("errorKey" in amount) {
-      setErrors({ defaultAmount: t(amount.errorKey) });
+    const defaultAmount = toThousandths(formData.defaultAmount);
+    if (defaultAmount === null) {
+      setErrors({ defaultAmount: t("form.amount_required") });
       return;
     }
 
@@ -49,7 +55,7 @@ export function useCreateProcedureTypeModal(isOpen: boolean, onClose: () => void
     setLoading(true);
 
     try {
-      const result = await addProcedureType(formData.name, amount.thousandths, formData.category);
+      const result = await addProcedureType(formData.name, defaultAmount, formData.category);
 
       if (result.success) {
         logger.info("Procedure type created successfully");
@@ -75,6 +81,7 @@ export function useCreateProcedureTypeModal(isOpen: boolean, onClose: () => void
     errors,
     loading,
     handleChange,
+    handleAmountChange,
     handleSubmit,
   };
 }

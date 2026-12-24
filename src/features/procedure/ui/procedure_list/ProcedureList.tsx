@@ -35,7 +35,7 @@ export function ProcedureList({
 }: ProcedureListProps) {
   const { t } = useTranslation("procedure");
   const { t: tc } = useTranslation("common");
-  const { formatCurrency, formatDate } = useFormatters();
+  const { formatEuros, formatDate } = useFormatters();
   const { sortedRows, sortConfig, handleSort } = useSortProcedureList(rows);
 
   return (
@@ -135,16 +135,12 @@ export function ProcedureList({
                   {row.procedureDate ? formatDate(row.procedureDate) : "—"}
                 </td>
                 <td className={`m3-td ${COL_WIDTHS.amount}`}>
-                  {row.billedAmount != null
-                    ? formatCurrency(Math.round(row.billedAmount * 1000))
-                    : "—"}
+                  {row.billedAmount != null ? formatEuros(row.billedAmount) : "—"}
                 </td>
                 {unpaid ? (
                   <>
                     <td className="m3-td w-28 font-semibold">
-                      {row.awaitedAmount != null
-                        ? formatCurrency(Math.round(row.awaitedAmount * 1000))
-                        : "—"}
+                      {row.awaitedAmount != null ? formatEuros(row.awaitedAmount) : "—"}
                     </td>
                     <td className="m3-td w-28">
                       {row.awaitedFrom?.kind === "Fund"

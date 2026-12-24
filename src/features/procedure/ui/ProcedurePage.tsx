@@ -5,6 +5,7 @@ import { PageContent } from "@/features/shell";
 import { logger } from "@/infra/logger";
 import { ConfirmationDialog, ErrorNotice, FAB } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
+import { toEuros, toThousandths } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
 import * as gateway from "../api/gateway";
 import { useProcedureData } from "../hooks/useProcedureData";
@@ -141,7 +142,7 @@ export default function ProcedurePage() {
     return unpaid.map(
       (item): ProcedureRow => ({
         ...toProcedureRow(item.procedure, { patients, funds, procedureTypes }),
-        awaitedAmount: item.awaited_amount / 1000,
+        awaitedAmount: toEuros(item.awaited_amount),
         awaitedFrom: item.awaited_from,
         isOverdue: overdue.has(item.procedure.id),
       }),
@@ -250,10 +251,10 @@ export default function ProcedurePage() {
 
   // #597 — the write-off of a row and its undo, confirmed first.
   const writeOff = useProcedureWriteOff(reloadRows);
-  const { formatCurrency, formatDate } = useFormatters();
+  const { formatEuros, formatDate } = useFormatters();
   const writeOffMessage = writeOff.pending
     ? t(`action.${writeOff.pending.action}.confirm`, {
-        amount: formatCurrency(Math.round(awaitedOf(writeOff.pending.row) * 1000)),
+        amount: formatEuros(awaitedOf(writeOff.pending.row)),
         patient: writeOff.pending.row.patientName ?? "—",
         date: writeOff.pending.row.procedureDate
           ? formatDate(writeOff.pending.row.procedureDate)
@@ -281,15 +282,14 @@ export default function ProcedurePage() {
       fund_id: editingProcedure.fundId || null,
       procedure_type_id: editingProcedure.procedureTypeId || "",
       procedure_date: editingProcedure.procedureDate || "",
-      billed_amount: Math.round(editingProcedure.billedAmount * 1000),
+      billed_amount: toThousandths(editingProcedure.billedAmount),
       payment_method: (editingProcedure.paymentMethod ?? "NONE") as Procedure["payment_method"],
       // confirmed_payment_date is typed string (non-null) in Procedure bindings but is actually
       // optional — send empty string here; the hook converts "" || null before the gateway call.
       fund_reconciliation_date: editingProcedure.fundReconciliationDate ?? "",
       confirmed_payment_date: editingProcedure.confirmedPaymentDate ?? "",
       payment_status: (editingProcedure.status || "NONE") as ProcedureStatus,
-      paid_amount:
-        editingProcedure.paidAmount != null ? Math.round(editingProcedure.paidAmount * 1000) : null,
+      paid_amount: toThousandths(editingProcedure.paidAmount),
       written_off_on: editingProcedure.writtenOffOn,
     };
   }, [editingProcedure]);

@@ -29,13 +29,13 @@ describe("useEditProcedureTypeModal", () => {
   it("initializes formData from procedureType prop", () => {
     const { result } = renderHook(() => useEditProcedureTypeModal(pt, onSuccess));
     expect(result.current.formData.name).toBe("Consultation");
-    expect(result.current.formData.defaultAmount).toBe("25"); // 25000 / 1000
+    expect(result.current.formData.defaultAmount).toBe(25);
     expect(result.current.formData.category).toBe("General");
   });
 
   it("initializes empty form when procedureType is null", () => {
     const { result } = renderHook(() => useEditProcedureTypeModal(null, onSuccess));
-    expect(result.current.formData).toEqual({ name: "", defaultAmount: "", category: "" });
+    expect(result.current.formData).toEqual({ name: "", defaultAmount: null, category: "" });
   });
 
   it("handleChange updates formData", () => {
@@ -76,26 +76,7 @@ describe("useEditProcedureTypeModal", () => {
     const { result } = renderHook(() => useEditProcedureTypeModal(pt, onSuccess));
 
     act(() => {
-      result.current.handleChange({
-        target: { name: "defaultAmount", value: "" },
-      } as React.ChangeEvent<HTMLInputElement>);
-    });
-
-    await act(async () => {
-      result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as React.FormEvent);
-    });
-
-    expect(result.current.errors.defaultAmount).toBeTruthy();
-    expect(mockUpdate).not.toHaveBeenCalled();
-  });
-
-  it("shows validation error when defaultAmount is not a number", async () => {
-    const { result } = renderHook(() => useEditProcedureTypeModal(pt, onSuccess));
-
-    act(() => {
-      result.current.handleChange({
-        target: { name: "defaultAmount", value: "abc" },
-      } as React.ChangeEvent<HTMLInputElement>);
+      result.current.handleAmountChange(null);
     });
 
     await act(async () => {
@@ -111,9 +92,7 @@ describe("useEditProcedureTypeModal", () => {
     const { result } = renderHook(() => useEditProcedureTypeModal(pt, onSuccess));
 
     act(() => {
-      result.current.handleChange({
-        target: { name: "defaultAmount", value: "50.5" },
-      } as React.ChangeEvent<HTMLInputElement>);
+      result.current.handleAmountChange(50.5);
     });
 
     await act(async () => {
@@ -121,6 +100,18 @@ describe("useEditProcedureTypeModal", () => {
     });
 
     expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({ default_amount: 50500 }));
+  });
+
+  it("NUM-010: an amount left alone is sent as it was recorded, third decimal included", async () => {
+    mockUpdate.mockResolvedValue({ success: true, data: pt });
+    const recorded = { ...pt, default_amount: 42505 };
+    const { result } = renderHook(() => useEditProcedureTypeModal(recorded, onSuccess));
+
+    await act(async () => {
+      result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as React.FormEvent);
+    });
+
+    expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({ default_amount: 42505 }));
   });
 
   it("sends the category as typed: reading a blank as none is the backend's", async () => {
@@ -195,7 +186,7 @@ describe("useEditProcedureTypeModal", () => {
     rerender({ p: other });
 
     expect(result.current.formData.name).toBe("Radiologie");
-    expect(result.current.formData.defaultAmount).toBe("80");
+    expect(result.current.formData.defaultAmount).toBe(80);
     expect(result.current.errors).toEqual({});
   });
 });

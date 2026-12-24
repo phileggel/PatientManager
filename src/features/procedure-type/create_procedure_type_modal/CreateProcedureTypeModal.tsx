@@ -14,15 +14,13 @@ export function CreateProcedureTypeModal({ isOpen, onClose }: CreateProcedureTyp
   const { t } = useTranslation("procedure-type");
   const { t: tc } = useTranslation("common");
 
-  const { formData, errors, loading, handleChange, handleSubmit } = useCreateProcedureTypeModal(
-    isOpen,
-    onClose,
-  );
+  const { formData, errors, loading, handleChange, handleAmountChange, handleSubmit } =
+    useCreateProcedureTypeModal(isOpen, onClose);
 
   const isFormValid =
     formData.name.trim().length > 0 &&
-    formData.defaultAmount !== "" &&
-    Number(formData.defaultAmount) >= 0;
+    formData.defaultAmount !== null &&
+    formData.defaultAmount >= 0;
 
   useEffect(() => {
     if (isOpen) {
@@ -70,6 +68,7 @@ export function CreateProcedureTypeModal({ isOpen, onClose }: CreateProcedureTyp
             formData={formData}
             errors={errors}
             handleChange={handleChange}
+            handleAmountChange={handleAmountChange}
             idPrefix="create-procedure-type"
           />
         </fieldset>

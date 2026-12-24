@@ -5,6 +5,7 @@ import * as procedureTypeGateway from "@/features/procedure-type/gateway";
 import { formatProcedureError } from "@/features/procedure-type/shared/presenter";
 import { logger } from "@/infra/logger";
 import { AmountField, Button, ErrorNotice, FormModal, TextField } from "@/ui/components";
+import { toThousandths } from "@/ui/format/amount";
 
 interface CreateProcedureTypeModalProps {
   isOpen: boolean;
@@ -64,7 +65,7 @@ export function CreateProcedureTypeModal({
     try {
       const result = await procedureTypeGateway.addProcedureType(
         newTypeName,
-        Math.round(newTypeDefaultAmount * 1000),
+        toThousandths(newTypeDefaultAmount),
         undefined,
       );
 

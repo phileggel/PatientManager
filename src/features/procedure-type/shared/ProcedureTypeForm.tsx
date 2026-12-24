@@ -1,11 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { TextField } from "@/ui/components";
+import { AmountField, TextField } from "@/ui/components";
 import type { FormErrors, ProcedureTypeFormData } from "./types";
 
 interface ProcedureTypeFormProps {
   formData: ProcedureTypeFormData;
   errors?: FormErrors;
   handleChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  handleAmountChange: (amount: number | null) => void;
   idPrefix?: string;
 }
 
@@ -13,6 +14,7 @@ export function ProcedureTypeForm({
   formData,
   errors,
   handleChange,
+  handleAmountChange,
   idPrefix = "procedure-type",
 }: ProcedureTypeFormProps) {
   const { t } = useTranslation("procedure-type");
@@ -30,18 +32,12 @@ export function ProcedureTypeForm({
         error={errors?.name}
         required
       />
-      <TextField
+      <AmountField
         id={`${idPrefix}-defaultAmount`}
         label={t("form.amount")}
-        type="number"
-        step="0.01"
-        min="0"
         value={formData.defaultAmount}
-        onChange={handleChange}
-        name="defaultAmount"
-        placeholder={t("form.amount_placeholder")}
+        onChange={handleAmountChange}
         error={errors?.defaultAmount}
-        required
       />
       <TextField
         id={`${idPrefix}-category`}

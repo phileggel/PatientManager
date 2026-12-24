@@ -12,7 +12,7 @@ vi.mock("../shared/ProcedureTypeForm", () => ({
     formData,
     handleChange,
   }: {
-    formData: { name: string; defaultAmount: string; category: string };
+    formData: { name: string; defaultAmount: number; category: string };
     handleChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   }) => (
     <div>
@@ -45,7 +45,7 @@ vi.mock("./useEditProcedureTypeModal", () => ({
   useEditProcedureTypeModal: (procedureType: ProcedureType | null) => {
     const [formData, setFormData] = useState({
       name: procedureType?.name || "",
-      defaultAmount: ((procedureType?.default_amount ?? 0) / 1000).toString(),
+      defaultAmount: (procedureType?.default_amount ?? 0) / 1000,
       category: procedureType?.category || "",
     });
 

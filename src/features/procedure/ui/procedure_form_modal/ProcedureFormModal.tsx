@@ -56,7 +56,7 @@ export function ProcedureFormModal({
   const { t } = useTranslation("procedure");
   const { t: tc } = useTranslation("common");
   const { t: tov } = useTranslation("overpayment");
-  const { formatCurrency, formatDate } = useFormatters();
+  const { formatEuros, formatDate } = useFormatters();
 
   const refund = useProcedureRefund({
     mode,
@@ -261,7 +261,7 @@ export function ProcedureFormModal({
             <TextField
               id="procedure-form-view-amount"
               label={t("form.amount")}
-              value={billedAmount != null ? formatCurrency(Math.round(billedAmount * 1000)) : "—"}
+              value={billedAmount != null ? formatEuros(billedAmount) : "—"}
               readOnly
             />
           ) : (

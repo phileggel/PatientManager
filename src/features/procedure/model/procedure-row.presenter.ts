@@ -1,4 +1,5 @@
 import type { ListedProcedure, Procedure } from "@/bindings";
+import { toEuros } from "@/ui/format/amount";
 import type { ProcedureRow, ProcedureRowReferenceData } from "./procedure-row.types";
 
 /**
@@ -46,12 +47,12 @@ export const toProcedureRow = (
     procedureName: procedureType?.name ?? null,
     // Procedure data — amounts converted from thousandths (i64) to euros (number)
     procedureDate: procedure.procedure_date,
-    billedAmount: procedure.billed_amount / 1000,
+    billedAmount: toEuros(procedure.billed_amount),
     // Payment data (readonly from backend) — amounts converted from thousandths to euros
     paymentMethod: procedure.payment_method,
     fundReconciliationDate: procedure.fund_reconciliation_date,
     confirmedPaymentDate: procedure.confirmed_payment_date,
-    paidAmount: procedure.paid_amount != null ? procedure.paid_amount / 1000 : null,
+    paidAmount: toEuros(procedure.paid_amount),
     awaitedAmount: null, // Not available from backend Procedure type
     status: procedure.payment_status,
     isOverdue: false, // PRO-310 — only the whole list knows it: toListedRow

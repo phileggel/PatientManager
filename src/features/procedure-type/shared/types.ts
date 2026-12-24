@@ -5,7 +5,8 @@ export const RESERVED_PROCEDURE_TYPE_ID = "import-pdf";
  */
 export interface ProcedureTypeFormData {
   name: string;
-  defaultAmount: string;
+  /** In euros; null while the field holds no number. */
+  defaultAmount: number | null;
   category: string;
 }
 

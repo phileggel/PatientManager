@@ -1,4 +1,5 @@
 import type { ProcedureError, ProcedureOrchestrationError, ProcedureType } from "@/bindings";
+import { toEuros } from "@/ui/format/amount";
 import type { ProcedureTypeFormData, ProcedureTypeRow } from "./types";
 
 /** The backend's refusal of the name: shown under the name field, not as a toast. */
@@ -112,19 +113,8 @@ export const ProcedureTypePresenter = {
   toFormData(procedureType: ProcedureType): ProcedureTypeFormData {
     return {
       name: procedureType.name || "",
-      defaultAmount: ((procedureType.default_amount ?? 0) / 1000).toString(),
+      defaultAmount: toEuros(procedureType.default_amount ?? 0),
       category: procedureType.category || "",
     };
-  },
-
-  /**
-   * The reverse of `toFormData` for the amount: what the field holds, in
-   * thousandths, or the key of the message when it holds no number.
-   */
-  toDefaultAmount(text: string): { thousandths: number } | { errorKey: string } {
-    if (!text.trim()) return { errorKey: "procedure-type:form.amount_required" };
-    const euros = Number(text);
-    if (Number.isNaN(euros)) return { errorKey: "procedure-type:form.amount_invalid" };
-    return { thousandths: Math.round(euros * 1000) };
   },
 };

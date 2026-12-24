@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import type { AmountToMap, ProcedureType } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { Button } from "@/ui/components/button";
+import { toEuros } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
 import { getExcelAmountMappings, saveExcelAmountMappings } from "../../api/gateway";
 import { CreateProcedureTypeModal } from "./CreateProcedureTypeModal";
@@ -214,7 +215,7 @@ export function ProcedureTypeMappingStep({
       {/* Modal for creating new type */}
       <CreateProcedureTypeModal
         isOpen={showNewTypeModal !== null}
-        defaultAmount={(showNewTypeModal?.amount ?? 0) / 1000}
+        defaultAmount={toEuros(showNewTypeModal?.amount ?? 0)}
         onClose={() => setShowNewTypeModal(null)}
         onSuccess={handleTypeCreated}
       />
