@@ -23,8 +23,7 @@ A finding never prints the value it found: the report would leak it.
 Use:
   python3 scripts/privacy-check.py                  # every tracked file
   python3 scripts/privacy-check.py --staged         # staged files (pre-commit)
-  python3 scripts/privacy-check.py --message FILE   # a commit message (text only)
-  python3 scripts/privacy-check.py --stdin          # any text, e.g. a PR body
+  python3 scripts/privacy-check.py --stdin          # any text: a commit message, a PR body
 """
 
 from __future__ import annotations
@@ -243,7 +242,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--staged", action="store_true", help="check the staged files")
-    mode.add_argument("--message", metavar="FILE", help="check a commit message (text check only)")
     mode.add_argument("--stdin", action="store_true", help="check text read from stdin (text check only)")
     args = parser.parse_args()
 
@@ -251,10 +249,8 @@ def main() -> int:
     allowed = load_allowlist(root)
     report: list[str] = []
 
-    if args.message or args.stdin:
-        text = sys.stdin.read() if args.stdin else Path(args.message).read_text(encoding="utf-8", errors="replace")
-        label = "stdin" if args.stdin else "commit message"
-        report += [f"{label}:{n}: {what}" for n, what in text_findings(text, allowed)]
+    if args.stdin:
+        report += [f"stdin:{n}: {what}" for n, what in text_findings(sys.stdin.read(), allowed)]
     else:
         import os
 

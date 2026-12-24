@@ -35,59 +35,8 @@ jobs:
         with:
           fetch-depth: 0
       - name: Validate every commit in the PR
-        run: |
-          set -u
-          BASE=$(git merge-base HEAD origin/main)
-          FAIL=0
-          REGEX='^(feat|fix|docs|test|chore|refactor|ci)(\([^)]+\))?!?: .+'
-          # --no-merges skips the synthetic merge commit GitHub creates at
-          # HEAD for pull_request events (it represents "what main looks
-          # like if this PR merged" — not a real PR commit).
-          for sha in $(git rev-list --no-merges "$BASE..HEAD"); do
-            TITLE=$(git log -1 --pretty=%s "$sha")
-            # `merge.py` folds a `fixup! <title>` commit into <title>; check the title it names.
-            TITLE="${TITLE#fixup! }"
-            BODY=$(git log -1 --pretty=%b "$sha")
-            AUTHOR_EMAIL=$(git log -1 --pretty=%ae "$sha")
-
-            # Conventional-commit format is load-bearing for release.py
-            # changelog parsing — enforced for every author, including bots.
-            if ! echo "$TITLE" | grep -E "$REGEX" >/dev/null; then
-              echo "::error::$sha — invalid conventional format: $TITLE"
-              FAIL=1
-            fi
-
-            # The remaining checks (title length, trailing period, body
-            # length, no Co-Authored-By) are human-writing-hygiene rules.
-            # Bot commits (Dependabot, Renovate) carry auto-generated
-            # titles/bodies that legitimately bypass them — e.g. "across
-            # N directories with M updates" titles and multi-page release
-            # notes. Enforce only for human authors.
-            if [[ "$AUTHOR_EMAIL" != *"[bot]@"* ]]; then
-              if [ ${#TITLE} -gt 72 ]; then
-                echo "::error::$sha — title > 72 chars (${#TITLE}): $TITLE"
-                FAIL=1
-              fi
-              TRIMMED=$(echo "$TITLE" | sed 's/[[:space:]]*$//')
-              if [[ "$TRIMMED" == *. ]]; then
-                echo "::error::$sha — title ends with period: $TITLE"
-                FAIL=1
-              fi
-              BODY_LINES=$(echo "$BODY" | { grep -v '^$' || true; } | { grep -v '^BREAKING CHANGE:' || true; } | wc -l)
-              if [ "$BODY_LINES" -gt 5 ]; then
-                echo "::error::$sha — body > 5 lines ($BODY_LINES): $TITLE"
-                FAIL=1
-              fi
-              if echo "$BODY" | grep -i '^Co-Authored-By:' >/dev/null; then
-                echo "::error::$sha — contains Co-Authored-By trailer: $TITLE"
-                FAIL=1
-              fi
-            fi
-          done
-          if [ "$FAIL" -eq 0 ]; then
-            echo "✅ All commits pass the commit-msg hook rules."
-          fi
-          exit "$FAIL"
+        # The rules of the commit-msg hook, for a commit made without the hooks.
+        run: python3 scripts/commit-message-check.py --range origin/main..HEAD
       - name: Assert src-tauri/src/bin/ is empty
         # Tauri's NSIS bundler walks src-tauri/src/bin/ on disk and expects
         # every entry to produce a bundled .exe — it does NOT enumerate

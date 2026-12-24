@@ -45,14 +45,14 @@ reads each generic piece against its line. A piece is a list item opened by its 
   what it reports unless asked to format.
 - `scripts/harness.sh` — the merge gate of CI, locally, except what `docs/workflow.md` § The harness says it leaves out, scoped to what moved; coverage with `--coverage`. Never: a gate CI does not have.
 - `scripts/screens-page.py` — the screens a pull request moved, beside `main`'s, for the owner. Never: accepts a difference.
-- `scripts/coverage-gate.py` — fails when coverage of the code that carries logic
-  drops under its floor. Never: moves a floor.
+- `scripts/coverage-gate.py` — fails when the coverage of logic drops under its floor. Never: moves a floor.
 - `scripts/arch-check.py` — enforces this project's own architecture rule (A8); the common ones are daneel's `checks` action.
   Never: lets the allowlist grow.
 - `scripts/rule-homes.py` — one location per document, one home per rule, one line
   here per piece, one ceiling per guide. Never: judges what a document says.
 - `scripts/privacy-check.py` — keeps private data out of logs, files and commit
   messages. Never: prints the data it found.
+- `scripts/commit-message-check.py` — the commit rules, for the hook and CI. Never: prints the message.
 - `scripts/licence-check.py` — refuses a shipped dependency whose licence is outside
   `licence-allowlist.json`. Never: extends the list, which is the owner's.
 - `scripts/usage_log.py` — one line per run of a tool, locally. Never: in CI, nor the data.
@@ -62,8 +62,8 @@ reads each generic piece against its line. A piece is a list item opened by its 
 
 - `.githooks/pre-commit` — refuses a commit on the main branch or holding private
   data, then runs the fast checks of the staged files. Never: tests.
-- `.githooks/commit-msg` — refuses a title outside the commit format, an attribution
-  line, or private data. Never: rewrites the message.
+- `.githooks/commit-msg` — runs `scripts/commit-message-check.py` on the
+  message. Never: rewrites it.
 - `.githooks/pre-push` — the fast checks of the pushed commits. Never: what CI owns.
 - `.githooks/pre-merge-commit` — refuses a merge commit. Never: blocks a fast-forward.
 
