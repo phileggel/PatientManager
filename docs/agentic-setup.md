@@ -53,6 +53,7 @@ reads each generic piece against its line. A piece is a list item opened by its 
 - `scripts/privacy-check.py` — keeps private data out of logs, files and commit
   messages. Never: prints the data it found.
 - `scripts/commit-message-check.py` — the commit rules, for the hook and CI. Never: prints the message.
+- `scripts/clean-branches.sh` — deletes the local branches whose remote one is gone. Never: a branch checked out or never pushed.
 - `scripts/licence-check.py` — refuses a shipped dependency whose licence is outside
   `licence-allowlist.json`. Never: extends the list, which is the owner's.
 - `scripts/usage_log.py` — one line per run of a tool, locally. Never: in CI, nor the data.
@@ -62,8 +63,7 @@ reads each generic piece against its line. A piece is a list item opened by its 
 
 - `.githooks/pre-commit` — refuses a commit on the main branch or holding private
   data, then runs the fast checks of the staged files. Never: tests.
-- `.githooks/commit-msg` — runs `scripts/commit-message-check.py` on the
-  message. Never: rewrites it.
+- `.githooks/commit-msg` — runs `scripts/commit-message-check.py` on the message. Never: rewrites it.
 - `.githooks/pre-push` — the fast checks of the pushed commits. Never: what CI owns.
 - `.githooks/pre-merge-commit` — refuses a merge commit. Never: blocks a fast-forward.
 

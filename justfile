@@ -31,15 +31,8 @@ publish-release:
     bash scripts/publish-release.sh
 
 # ⚠️  Destructive: deletes the local branches whose remote one is gone, and stale remote-tracking ones
-clean-branches: (_used "clean-branches")
-    #!/usr/bin/env bash
-    set -euo pipefail
-    git fetch --prune
-    # Portable equivalent of `xargs -r` (which is GNU-only — BSD/macOS
-    # xargs runs the command once with no arguments instead of skipping).
-    # A line with `*` or `+` is a branch checked out, here or in a worktree: git keeps it.
-    stale=$(git branch -vv | awk '!/^[*+]/ && /: gone]/ {print $1}')
-    [ -n "$stale" ] && echo "$stale" | xargs git branch -D || true
+clean-branches:
+    bash scripts/clean-branches.sh
 
 stat: (_used "stat")
     cloc . --vcs=git

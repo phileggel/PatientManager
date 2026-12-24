@@ -29,7 +29,6 @@ on:
       - "src-tauri/tests/common/**"
       - "src-tauri/tests/fixtures/**"
       - ".github/workflows/codec-gate.yml"
-      - "justfile"
   push:
     branches: [main]
     paths:
@@ -48,7 +47,6 @@ on:
       - "src-tauri/tests/common/**"
       - "src-tauri/tests/fixtures/**"
       - ".github/workflows/codec-gate.yml"
-      - "justfile"
 
 concurrency:
   group: codec-gate-${{ github.event.pull_request.number || github.ref }}
