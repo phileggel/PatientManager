@@ -69,11 +69,12 @@ export const commands = {
 	 */
 	parseExcelFile: (filePath: string, options?: InvokeOptions) => typedError<ParseExcelResponse, ExcelImportError>(__TAURI_INVOKE("parse_excel_file", { filePath }, options)),
 	/**
-	 * Tauri command: the amounts of the selected sheets the user maps to a procedure type.
+	 * Tauri command: the amounts of the selected sheets the user maps to a procedure
+	 * type, each with its proposed type.
 	 * 
 	 * `parsed_data` is the response of `parse_excel_file`, as for the import.
 	 */
-	readExcelAmountsToMap: (parsedData: ParseExcelResponse, selectedSheets: string[], options?: InvokeOptions) => typedError<AmountToMap[], ExcelImportError>(__TAURI_INVOKE("read_excel_amounts_to_map", { parsedData, selectedSheets }, options)),
+	readExcelAmountsToMap: (parsedData: ParseExcelResponse, selectedSheets: string[], options?: InvokeOptions) => typedError<AmountsToMap, ExcelImportError>(__TAURI_INVOKE("read_excel_amounts_to_map", { parsedData, selectedSheets }, options)),
 	/**
 	 * Tauri command: Execute Excel import (creates patients, funds, and procedures)
 	 * 
@@ -84,8 +85,6 @@ export const commands = {
 	 * by the user in the type-mapping UI step.
 	 */
 	executeExcelImport: (parsedData: ParseExcelResponse, procedureTypeMapping: { [key in string]: string }, selectedSheets: string[], options?: InvokeOptions) => typedError<ImportExecutionResult, ExcelImportError>(__TAURI_INVOKE("execute_excel_import", { parsedData, procedureTypeMapping, selectedSheets }, options)),
-	/** Tauri command: Return all saved Excel amount → procedure type mappings */
-	getExcelAmountMappings: (options?: InvokeOptions) => typedError<ExcelAmountMapping[], ExcelImportError>(__TAURI_INVOKE("get_excel_amount_mappings", undefined, options)),
 	/** Tauri command: Save (upsert) Excel amount → procedure type mappings */
 	saveExcelAmountMappings: (mappings: SaveExcelAmountMappingRequest[], options?: InvokeOptions) => typedError<null, ExcelImportError>(__TAURI_INVOKE("save_excel_amount_mappings", { mappings }, options)),
 	/** Handler for PDF text extraction from file path */
@@ -375,6 +374,15 @@ export type AmountToMap = {
 	procedure_type_tmp_id: string,
 	/**  In thousandths of a euro. */
 	amount: number,
+	/**  EXI-252 — the type chosen for this amount at an earlier import, else the reserved type. */
+	proposed_type_id: string,
+};
+
+/**  The amounts the user maps before an import, each with its proposed type. */
+export type AmountsToMap = {
+	amounts: AmountToMap[],
+	/**  EXI-231 — when false, this import saves no mapping. */
+	saved_mappings_read: boolean,
 };
 
 /**  Type of detected anomaly */
@@ -1021,12 +1029,6 @@ export type DuplicatePair = {
 	second: PatientSummary,
 };
 
-/**  A saved mapping between a procedure amount (thousandths of a euro) and a procedure type id */
-export type ExcelAmountMapping = {
-	amount: number,
-	procedure_type_id: string,
-};
-
 /**  Parsed fund data from Excel Secu sheet */
 export type ExcelFund = {
 	temp_id: string,
@@ -1091,7 +1093,7 @@ export type ExcelImportError =
  */
 { code: "ImportFailed" } | 
 /**
- *  `get_excel_amount_mappings` / `save_excel_amount_mappings` — a failure
+ *  `save_excel_amount_mappings` — a failure
  *  from the amount-mapping repository. Logged at the call site.
  */
 { code: "DatabaseError" };

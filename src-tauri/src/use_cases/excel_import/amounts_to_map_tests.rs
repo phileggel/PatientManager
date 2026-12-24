@@ -29,7 +29,7 @@ fn to_map(sheets: &[&str]) -> Vec<(String, i64)> {
         procedure("tmp-june", 750, "Juin"),
     ];
     let sheets: Vec<String> = sheets.iter().map(|sheet| (*sheet).to_string()).collect();
-    amounts_to_map(&procedures, &sheets)
+    amounts_to_map(&procedures, &sheets, &[])
         .into_iter()
         .map(|row| (row.procedure_type_tmp_id, row.amount))
         .collect()

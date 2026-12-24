@@ -1,114 +1,59 @@
 /**
  * ProcedureTypeMappingStep - Maps each unique amount from the parsed Excel to a procedure type.
  *
- * Sources: procedureMappings + procedureTypes (props), saved amount mappings (gateway).
- * Saves the user's choices to the gateway on confirm (fire-and-forget) before calling onMappingComplete.
+ * The proposed type of each amount comes from the backend (EXI-252). The user's choices are
+ * saved on confirm (fire-and-forget), before onMappingComplete is called.
  */
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AmountToMap, ProcedureType } from "@/bindings";
-import { logger } from "@/infra/logger";
 import { Button } from "@/ui/components/button";
 import { toEuros } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
-import { getExcelAmountMappings, saveExcelAmountMappings } from "../../api/gateway";
+import { saveExcelAmountMappings } from "../../api/gateway";
 import { CreateProcedureTypeModal } from "./CreateProcedureTypeModal";
 
 interface ProcedureTypeMappingStepProps {
   procedureMappings: AmountToMap[];
+  /** False when the saved mappings could not be read: this import then saves none (EXI-231). */
+  savedMappingsRead: boolean;
   procedureTypes: ProcedureType[];
   onMappingComplete: (mapping: Record<string, string>) => void;
   isLoading?: boolean;
-}
-
-interface MappingState {
-  [tmpId: string]: string; // procedure_type_tmp_id -> procedure_type_id
 }
 
 const IMPORTED_FROM_EXCEL_ID = "imported-from-excel";
 
 export function ProcedureTypeMappingStep({
   procedureMappings,
+  savedMappingsRead,
   procedureTypes,
   onMappingComplete,
   isLoading = false,
 }: ProcedureTypeMappingStepProps) {
   const { t } = useTranslation("excel-import");
   const { formatCurrency } = useFormatters();
-  const [mapping, setMapping] = useState<MappingState>({});
+  // What the user chose; an amount left alone keeps its proposed type (EXI-252).
+  const [chosenTypes, setChosenTypes] = useState<Record<string, string>>({});
+  const typeOf = (row: AmountToMap) =>
+    chosenTypes[row.procedure_type_tmp_id] ?? row.proposed_type_id;
   const [showNewTypeModal, setShowNewTypeModal] = useState<{
     tmpId: string;
     amount: number;
   } | null>(null);
   const [availableTypes, setAvailableTypes] = useState<ProcedureType[]>(procedureTypes);
 
-  // null = still loading, {} = loaded (empty or populated)
-  const [savedAmountMappings, setSavedAmountMappings] = useState<Record<number, string> | null>(
-    null,
-  );
-  // A failed read must not lead Continue to save defaults over the stored choices.
-  const [savedMappingsUnread, setSavedMappingsUnread] = useState(false);
-
-  useEffect(() => {
-    logger.info("[ProcedureTypeMappingStep] Component mounted");
-    // Backend returns only valid mappings (deleted types are already filtered out)
-    getExcelAmountMappings()
-      .then((result) => {
-        const byAmount: Record<number, string> = {};
-        if (result.success && result.data) {
-          for (const m of result.data) {
-            byAmount[m.amount] = m.procedure_type_id;
-          }
-        } else {
-          setSavedMappingsUnread(true);
-        }
-        setSavedAmountMappings(byAmount);
-      })
-      .catch((error) => {
-        // A failed read leaves no saved mapping, never a Continue disabled for good.
-        logger.error("[ProcedureTypeMappingStep] Saved mappings could not be read", { error });
-        setSavedMappingsUnread(true);
-        setSavedAmountMappings({});
-      });
-  }, []);
-
-  // Initialize defaults once saved mappings are loaded.
-  // Saved mapping takes priority; falls back to first available type or imported-from-excel.
-  // Uses functional update to preserve mappings set by the user (e.g. newly created types).
-  useEffect(() => {
-    if (savedAmountMappings === null) return; // wait for gateway response
-
-    const fallbackTypeId =
-      availableTypes.length > 0
-        ? (availableTypes[0]?.id ?? IMPORTED_FROM_EXCEL_ID)
-        : IMPORTED_FROM_EXCEL_ID;
-
-    setMapping((prev) => {
-      const updated = { ...prev };
-      for (const procMapping of procedureMappings) {
-        if (!updated[procMapping.procedure_type_tmp_id]) {
-          const saved = savedAmountMappings[procMapping.amount];
-          updated[procMapping.procedure_type_tmp_id] = saved ?? fallbackTypeId;
-        }
-      }
-      return updated;
-    });
-  }, [procedureMappings, availableTypes, savedAmountMappings]);
-
   // Update available types when procedureTypes change
   useEffect(() => {
     setAvailableTypes(procedureTypes);
   }, [procedureTypes]);
 
-  // EXI-120 — until the saved mappings are read, a choice would overwrite them.
-  const mappingsLoading = savedAmountMappings === null;
-
   const handleMappingChange = (tmpId: string, amount: number, procedureTypeId: string) => {
     if (procedureTypeId === "create-new") {
       setShowNewTypeModal({ tmpId, amount });
     } else {
-      setMapping((prev) => ({
+      setChosenTypes((prev) => ({
         ...prev,
         [tmpId]: procedureTypeId,
       }));
@@ -119,7 +64,7 @@ export function ProcedureTypeMappingStep({
     setAvailableTypes((prev) => [...prev, newType]);
 
     if (showNewTypeModal !== null) {
-      setMapping((prev) => ({
+      setChosenTypes((prev) => ({
         ...prev,
         [showNewTypeModal.tmpId]: newType.id,
       }));
@@ -129,17 +74,17 @@ export function ProcedureTypeMappingStep({
   };
 
   const handleConfirm = () => {
-    // Persist choices for future imports (fire-and-forget), unless the stored
-    // ones could not be read.
-    if (!savedMappingsUnread) {
-      const toSave = procedureMappings.map((pm) => ({
-        amount: pm.amount,
-        procedure_type_id: mapping[pm.procedure_type_tmp_id] ?? IMPORTED_FROM_EXCEL_ID,
-      }));
-      saveExcelAmountMappings(toSave);
+    // Saved for the next imports without waiting, unless the saved ones could not be read:
+    // these stay as they are (EXI-231).
+    if (savedMappingsRead) {
+      saveExcelAmountMappings(
+        procedureMappings.map((row) => ({ amount: row.amount, procedure_type_id: typeOf(row) })),
+      );
     }
 
-    onMappingComplete(mapping);
+    onMappingComplete(
+      Object.fromEntries(procedureMappings.map((row) => [row.procedure_type_tmp_id, typeOf(row)])),
+    );
   };
 
   return (
@@ -164,9 +109,6 @@ export function ProcedureTypeMappingStep({
           </thead>
           <tbody>
             {procedureMappings.map((procMapping) => {
-              const mappedTypeId =
-                mapping[procMapping.procedure_type_tmp_id] || IMPORTED_FROM_EXCEL_ID;
-
               return (
                 <tr
                   key={procMapping.procedure_type_tmp_id}
@@ -182,7 +124,7 @@ export function ProcedureTypeMappingStep({
                         aria-label={t("mapping.type_for_amount", {
                           amount: formatCurrency(procMapping.amount),
                         })}
-                        value={mappedTypeId}
+                        value={typeOf(procMapping)}
                         onChange={(e) =>
                           handleMappingChange(
                             procMapping.procedure_type_tmp_id,
@@ -225,7 +167,7 @@ export function ProcedureTypeMappingStep({
         <Button
           id="excel-import-mapping-continue"
           onClick={handleConfirm}
-          disabled={isLoading || mappingsLoading || showNewTypeModal !== null}
+          disabled={isLoading || showNewTypeModal !== null}
         >
           {isLoading ? t("mapping.processing") : t("mapping.continue")}
         </Button>

@@ -86,9 +86,9 @@ describe("formatExcelImportError", () => {
 
 describe("goneTypeDetails — EXI-151 (#621)", () => {
   const rows = [
-    { procedure_type_tmp_id: "tmp-a", amount: 50000 },
-    { procedure_type_tmp_id: "tmp-b", amount: 70000 },
-    { procedure_type_tmp_id: "tmp-c", amount: 90000 },
+    { procedure_type_tmp_id: "tmp-a", amount: 50000, proposed_type_id: "import-pdf" },
+    { procedure_type_tmp_id: "tmp-b", amount: 70000, proposed_type_id: "import-pdf" },
+    { procedure_type_tmp_id: "tmp-c", amount: 90000, proposed_type_id: "import-pdf" },
   ];
   const mapping = { "tmp-a": "type-gone", "tmp-b": "type-1", "tmp-c": "type-gone" };
 
@@ -133,7 +133,7 @@ describe("formatGoneTypeError — EXI-151 (#621)", () => {
 describe("formatImportFailure — F27 layer 3 (#621)", () => {
   const context = {
     mapping: { "tmp-a": "type-gone" },
-    rows: [{ procedure_type_tmp_id: "tmp-a", amount: 50000 }],
+    rows: [{ procedure_type_tmp_id: "tmp-a", amount: 50000, proposed_type_id: "import-pdf" }],
     types: [{ id: "type-gone", name: "Bilan", default_amount: 50000, category: null }],
     formatAmount: (amount: number) => `${amount / 1000} €`,
   };

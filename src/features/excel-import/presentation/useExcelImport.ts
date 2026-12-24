@@ -31,7 +31,7 @@ export function useExcelImport(filePath: string) {
   // Parsed data from Excel (held in state so the mapping step can use it)
   const [parsed, setParsed] = useState<ParseExcelResponse | null>(null);
 
-  const { selectedSheets, amountsToMap, readAmounts } = useAmountsToMap();
+  const { selectedSheets, amountsToMap, savedMappingsRead, readAmounts } = useAmountsToMap();
 
   // Final import result
   const [importResult, setImportResult] = useState<ImportExecutionResult | null>(null);
@@ -193,6 +193,7 @@ export function useExcelImport(filePath: string) {
     importError,
     parsed,
     amountsToMap,
+    savedMappingsRead,
     procedureTypes,
     importResult,
     retry,

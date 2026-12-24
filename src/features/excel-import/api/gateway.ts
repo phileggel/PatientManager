@@ -17,8 +17,7 @@
  */
 
 import type {
-  AmountToMap,
-  ExcelAmountMapping,
+  AmountsToMap,
   ExcelImportError,
   ImportExecutionResult,
   ParseExcelResponse,
@@ -58,31 +57,16 @@ export async function parseExcelFile(
   return { success: false, error: result.error };
 }
 
-/** The amounts of the selected sheets to map to a procedure type (EXI-110). */
+/** The amounts of the selected sheets to map, each with its proposed type (EXI-110, EXI-252). */
 export async function readExcelAmountsToMap(
   parsedData: ParseExcelResponse,
   selectedSheets: string[],
-): Promise<ServiceResult<AmountToMap[], ExcelImportError>> {
+): Promise<ServiceResult<AmountsToMap, ExcelImportError>> {
   const result = await commands.readExcelAmountsToMap(parsedData, selectedSheets);
   if (result.status === "ok") {
     return { success: true, data: result.data };
   }
   logger.error("Failed to read the amounts to map", { code: result.error.code });
-  return { success: false, error: result.error };
-}
-
-/**
- * Fetch all saved Excel amount → procedure type mappings.
- * Used to pre-fill defaults in the mapping step.
- */
-export async function getExcelAmountMappings(): Promise<
-  ServiceResult<ExcelAmountMapping[], ExcelImportError>
-> {
-  const result = await commands.getExcelAmountMappings();
-  if (result.status === "ok") {
-    return { success: true, data: result.data };
-  }
-  logger.error("Failed to fetch excel amount mappings", { code: result.error.code });
   return { success: false, error: result.error };
 }
 

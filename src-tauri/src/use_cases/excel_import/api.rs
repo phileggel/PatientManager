@@ -6,15 +6,14 @@ use std::sync::Arc;
 use tauri::State;
 
 use crate::shared::import_memory::{
-    ExcelAmountMapping, ExcelAmountMappingRepository, SaveExcelAmountMappingRequest,
-    SqliteExcelAmountMappingRepository,
+    ExcelAmountMappingRepository, SaveExcelAmountMappingRequest, SqliteExcelAmountMappingRepository,
 };
-use crate::use_cases::excel_import::amounts_to_map::amounts_to_map;
+use crate::use_cases::excel_import::amounts_to_map::read_amounts_to_map;
 use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::orchestrator::ExcelImportOrchestrator;
 use crate::use_cases::excel_import::parser::ExcelParserService;
 
-use super::dto::{AmountToMap, ImportExecutionResult, ParseExcelResponse};
+use super::dto::{AmountsToMap, ImportExecutionResult, ParseExcelResponse};
 
 // ============ Tauri Commands ============
 
@@ -57,20 +56,27 @@ pub async fn parse_excel_file(file_path: String) -> Result<ParseExcelResponse, E
     Ok(response)
 }
 
-/// Tauri command: the amounts of the selected sheets the user maps to a procedure type.
+/// Tauri command: the amounts of the selected sheets the user maps to a procedure
+/// type, each with its proposed type.
 ///
 /// `parsed_data` is the response of `parse_excel_file`, as for the import.
 #[tauri::command]
 pub async fn read_excel_amounts_to_map(
     parsed_data: ParseExcelResponse,
     selected_sheets: Vec<String>,
-) -> Result<Vec<AmountToMap>, ExcelImportError> {
+    saved_mappings: State<'_, Arc<SqliteExcelAmountMappingRepository>>,
+) -> Result<AmountsToMap, ExcelImportError> {
     tracing::debug!(
         target: BACKEND,
         selected_sheets = ?selected_sheets,
         "Processing read_excel_amounts_to_map request"
     );
-    Ok(amounts_to_map(&parsed_data.procedures, &selected_sheets))
+    Ok(read_amounts_to_map(
+        saved_mappings.inner().as_ref(),
+        &parsed_data.procedures,
+        &selected_sheets,
+    )
+    .await)
 }
 
 /// Tauri command: Execute Excel import (creates patients, funds, and procedures)
@@ -114,18 +120,6 @@ pub async fn execute_excel_import(
                 "Excel import completed successfully"
             );
         })
-}
-
-/// Tauri command: Return all saved Excel amount → procedure type mappings
-#[tauri::command]
-pub async fn get_excel_amount_mappings(
-    repo: State<'_, Arc<SqliteExcelAmountMappingRepository>>,
-) -> Result<Vec<ExcelAmountMapping>, ExcelImportError> {
-    tracing::debug!(target: BACKEND, "Processing get_excel_amount_mappings request");
-    repo.find_all().await.map_err(|e| {
-        tracing::error!(target: BACKEND, err = ?e, "Failed to get excel amount mappings");
-        ExcelImportError::DatabaseError
-    })
 }
 
 /// Tauri command: Save (upsert) Excel amount → procedure type mappings

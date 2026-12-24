@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as gateway from "../../api/gateway";
@@ -7,91 +7,72 @@ import { ProcedureTypeMappingStep } from "./ProcedureTypeMappingStep";
 vi.mock("../../api/gateway");
 vi.mock("./CreateProcedureTypeModal", () => ({ CreateProcedureTypeModal: () => null }));
 
-const procedureMappings = [{ procedure_type_tmp_id: "tmp-1", amount: 50000 }];
+const procedureMappings = [
+  { procedure_type_tmp_id: "tmp-1", amount: 40000, proposed_type_id: "type-1" },
+  { procedure_type_tmp_id: "tmp-2", amount: 55000, proposed_type_id: "import-pdf" },
+];
 const procedureTypes = [
-  { id: "type-1", name: "Consultation", default_amount: 50000, category: null },
+  { id: "import-pdf", name: "Import", default_amount: 0, category: null },
+  { id: "type-1", name: "Consultation", default_amount: 40000, category: null },
+  { id: "type-2", name: "Visite", default_amount: 40000, category: null },
 ];
 
-describe("ProcedureTypeMappingStep — DEBT-046 (EXI-120)", () => {
-  let resolveSaved: (value: Awaited<ReturnType<typeof gateway.getExcelAmountMappings>>) => void;
+function renderStep(savedMappingsRead = true) {
+  const onMappingComplete = vi.fn();
+  render(
+    <ProcedureTypeMappingStep
+      procedureMappings={procedureMappings}
+      savedMappingsRead={savedMappingsRead}
+      procedureTypes={procedureTypes}
+      onMappingComplete={onMappingComplete}
+    />,
+  );
+  return onMappingComplete;
+}
 
+const typeOf = (amount: RegExp) => screen.getByRole("combobox", { name: amount });
+
+describe("ProcedureTypeMappingStep", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(gateway.getExcelAmountMappings).mockReturnValue(
-      new Promise((resolve) => {
-        resolveSaved = resolve;
-      }),
-    );
-  });
-
-  it("sends nothing and saves no mapping when Continue is clicked before the saved mappings load", async () => {
-    const onMappingComplete = vi.fn();
-    render(
-      <ProcedureTypeMappingStep
-        procedureMappings={procedureMappings}
-        procedureTypes={procedureTypes}
-        onMappingComplete={onMappingComplete}
-      />,
-    );
-
-    const button = screen.getByRole("button", { name: "Continue" });
-    expect(button).toBeDisabled();
-    await userEvent.click(button);
-
-    expect(onMappingComplete).not.toHaveBeenCalled();
-    expect(gateway.saveExcelAmountMappings).not.toHaveBeenCalled();
   });
 
   it("#387: each amount's type list is named after its amount", () => {
-    render(
-      <ProcedureTypeMappingStep
-        procedureMappings={procedureMappings}
-        procedureTypes={procedureTypes}
-        onMappingComplete={vi.fn()}
-      />,
-    );
+    renderStep();
 
-    const list = screen.getByRole("combobox", { name: /^Procedure type for .*50/ });
-    expect(list).toHaveAttribute("id", "excel-import-mapping-type-tmp-1");
+    expect(typeOf(/^Procedure type for .*40/)).toHaveAttribute(
+      "id",
+      "excel-import-mapping-type-tmp-1",
+    );
   });
 
-  it("sends the saved mapping once it has loaded", async () => {
-    const onMappingComplete = vi.fn();
-    render(
-      <ProcedureTypeMappingStep
-        procedureMappings={procedureMappings}
-        procedureTypes={procedureTypes}
-        onMappingComplete={onMappingComplete}
-      />,
-    );
+  it("EXI-252: shows the proposed type of each amount", () => {
+    renderStep();
 
-    resolveSaved({ success: true, data: [{ amount: 50000, procedure_type_id: "type-1" }] });
-    const button = screen.getByRole("button", { name: "Continue" });
-    await waitFor(() => expect(button).toBeEnabled());
-    await userEvent.click(button);
+    expect(typeOf(/^Procedure type for .*40/)).toHaveDisplayValue(/^Consultation/);
+    expect(typeOf(/^Procedure type for .*55/)).toHaveDisplayValue(/^Import \(/);
+  });
 
-    expect(onMappingComplete).toHaveBeenCalledWith({ "tmp-1": "type-1" });
+  it("sends and saves the types shown: the one chosen, and the proposed one left alone", async () => {
+    const onMappingComplete = renderStep();
+
+    await userEvent.selectOptions(typeOf(/^Procedure type for .*40/), "type-2");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(onMappingComplete).toHaveBeenCalledWith({ "tmp-1": "type-2", "tmp-2": "import-pdf" });
     expect(gateway.saveExcelAmountMappings).toHaveBeenCalledWith([
-      { amount: 50000, procedure_type_id: "type-1" },
+      { amount: 40000, procedure_type_id: "type-2" },
+      { amount: 55000, procedure_type_id: "import-pdf" },
     ]);
   });
 
-  it("lets the user continue, and keeps the stored mappings, when they cannot be read", async () => {
-    vi.mocked(gateway.getExcelAmountMappings).mockRejectedValue(new Error("bridge down"));
-    const onMappingComplete = vi.fn();
-    render(
-      <ProcedureTypeMappingStep
-        procedureMappings={procedureMappings}
-        procedureTypes={procedureTypes}
-        onMappingComplete={onMappingComplete}
-      />,
-    );
+  it("EXI-S11, EXI-231: saves nothing when the saved mappings could not be read", async () => {
+    const onMappingComplete = renderStep(false);
 
-    const button = screen.getByRole("button", { name: "Continue" });
-    await waitFor(() => expect(button).toBeEnabled());
-    await userEvent.click(button);
+    await userEvent.selectOptions(typeOf(/^Procedure type for .*40/), "type-2");
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(onMappingComplete).toHaveBeenCalledWith({ "tmp-1": "type-1" });
+    expect(onMappingComplete).toHaveBeenCalledWith({ "tmp-1": "type-2", "tmp-2": "import-pdf" });
     expect(gateway.saveExcelAmountMappings).not.toHaveBeenCalled();
   });
 });

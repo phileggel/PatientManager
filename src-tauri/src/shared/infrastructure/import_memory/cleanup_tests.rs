@@ -59,7 +59,7 @@ async fn bas_041e_the_labels_of_a_deleted_fund_are_removed() {
     assert_eq!(ids(&pool, LABELS).await, ["l-live", "l-rejected"]);
 }
 
-/// Makes every removal from `table` fail, until the trigger goes.
+/// Creates `trigger`, which makes the removals from its table fail until it goes.
 async fn refuse_removals(pool: &SqlitePool, trigger: &'static str) {
     sqlx::query(trigger).execute(pool).await.expect("trigger");
 }
