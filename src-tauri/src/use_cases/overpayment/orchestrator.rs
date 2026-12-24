@@ -6,7 +6,7 @@ use crate::context::bank::{
     BankAccount, BankAccountService, BankEntry, BankEntryLinkRepository, BankEntryService,
     BankEntryType, BankError,
 };
-use crate::context::fund::{FundPaymentGroup, FundPaymentService, FundService};
+use crate::context::fund::{FundError, FundPaymentGroup, FundPaymentService, FundService};
 use crate::context::procedure::{
     PaymentMethod, Procedure, ProcedureRefund, ProcedureRefundRepository, ProcedureService,
 };
@@ -333,6 +333,12 @@ impl OverpaymentOrchestrator {
     }
 }
 
+/// The fund's refusal of the refund's group, under a code of its own.
+fn refund_group_invalid(err: FundError) -> OverpaymentTask {
+    tracing::error!(target: BACKEND, err = ?err, "Failed to build the refund fund payment group");
+    OverpaymentTask::RefundGroupInvalid
+}
+
 /// Everything recording a refund writes, built before any write.
 fn build_refund(
     source: Procedure,
@@ -354,16 +360,9 @@ fn build_refund(
     };
     let received = source.received_amount();
     let refund_procedure = source.refund(refund_date, payment_method)?;
-    let group = FundPaymentGroup::refund(
-        fund_id,
-        refund_date,
-        received,
-        refund_procedure.id.clone(),
-    )
-    .map_err(|e| {
-        tracing::error!(target: BACKEND, err = ?e, "Failed to build the refund fund payment group");
-        OverpaymentTask::RefundGroupInvalid
-    })?;
+    let group =
+        FundPaymentGroup::refund(fund_id, refund_date, received, refund_procedure.id.clone())
+            .map_err(refund_group_invalid)?;
     let entry = BankEntry::refund(refund_date, received, transfer_type, bank_account);
     let refund = ProcedureRefund::new(
         source.id.clone(),

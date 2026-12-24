@@ -676,3 +676,13 @@ async fn get_procedure_refund_by_refund_procedure_returns_some_when_present() {
     assert_eq!(info.refund_procedure_id, "refund-proc-1");
     assert_eq!(info.refund_date, "2024-03-01");
 }
+
+#[test]
+fn a_refund_group_the_fund_refuses_is_named() {
+    let day = NaiveDate::from_ymd_opt(2024, 3, 1).unwrap();
+    let refused = FundPaymentGroup::refund("fund-1".into(), day, 40_000, String::new());
+    assert_eq!(
+        refund_group_invalid(refused.unwrap_err()),
+        OverpaymentTask::RefundGroupInvalid
+    );
+}
