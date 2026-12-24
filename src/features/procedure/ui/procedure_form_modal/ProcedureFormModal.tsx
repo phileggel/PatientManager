@@ -21,7 +21,6 @@ import type { Procedure } from "@/bindings";
 import { logger } from "@/infra/logger";
 import {
   AmountField,
-  Button,
   ComboboxField,
   DateField,
   ModalContainer,
@@ -31,15 +30,15 @@ import {
 import { useFormatters } from "@/ui/format/formatters";
 import { formatPatientLabel } from "../../model";
 import { LinkedRefundField } from "../../overpayment/procedure_refund/LinkedRefundField";
-import { ProcedureRefundButtons } from "../../overpayment/procedure_refund/ProcedureRefundButtons";
 import { ProcedureRefundWindows } from "../../overpayment/procedure_refund/ProcedureRefundWindows";
 import { useProcedureRefund } from "../../overpayment/procedure_refund/useProcedureRefund";
 import { CreatePatientForm } from "../form/CreatePatientForm";
-import { ProcedureFormModalHeader } from "./ProcedureFormModalHeader";
+import { ProcedureFormFooter } from "./ProcedureFormFooter";
+import { ProcedureFormModalHeader, type ProcedureFormMode } from "./ProcedureFormModalHeader";
 import { useProcedureFormModal } from "./useProcedureFormModal";
 
 interface ProcedureFormModalProps {
-  mode: "create" | "edit" | "view" | "overpaid" | "refund";
+  mode: ProcedureFormMode;
   procedure?: Procedure | null;
   isOpen: boolean;
   onClose: () => void;
@@ -54,8 +53,6 @@ export function ProcedureFormModal({
   onSuccess,
 }: ProcedureFormModalProps) {
   const { t } = useTranslation("procedure");
-  const { t: tc } = useTranslation("common");
-  const { t: tov } = useTranslation("overpayment");
   const { formatEuros, formatDate } = useFormatters();
 
   const refund = useProcedureRefund({
@@ -101,18 +98,7 @@ export function ProcedureFormModal({
   });
 
   const isReadOnlyMode = mode === "view" || mode === "overpaid" || mode === "refund";
-  const isRefundMode = mode === "refund";
   const isOverpaidMode = mode === "overpaid";
-
-  const title = (() => {
-    if (mode === "create") return t("form.card_title");
-    if (mode === "overpaid") return tov("modal.view_title");
-    if (mode === "refund") return tov("modal.refund_view_title");
-    if (mode === "view") return t("modal.view_title");
-    return t("modal.title");
-  })();
-
-  const submitLabel = loading ? t("action.updating") : t("action.update");
 
   // Overpaid mode: procedure_type_id is editable (REF-190), same as view mode
   // Refund mode: all read-only (REF-200)
@@ -132,7 +118,7 @@ export function ProcedureFormModal({
         maxWidth="max-w-2xl"
         titleId="procedure-form-modal-title"
       >
-        <ProcedureFormModalHeader title={title} onClose={onClose} />
+        <ProcedureFormModalHeader mode={mode} onClose={onClose} />
 
         {/* Scrollable form body */}
         <form
@@ -279,72 +265,7 @@ export function ProcedureFormModal({
           )}
         </form>
 
-        {/* Footer
-            Layout by mode:
-            - create/edit: [Cancel secondary] [Add/Update primary]
-            - view:        [Close secondary]  [Refund or Link primary?]  [Save primary] (PRO-190)
-            - overpaid:    [Close secondary]  [Cancel Refund danger]  [Save primary]
-            - refund:      [Close secondary]  [Cancel Refund danger]
-            Destructive actions are placed after the neutral close/cancel (M3 convention). */}
-        <div className="flex gap-3 p-5 bg-m3-surface-container-low">
-          {/* Close / Cancel — always leftmost */}
-          <Button
-            id="procedure-form-modal-close"
-            type="button"
-            onClick={onClose}
-            variant="secondary"
-            disabled={loading}
-            className="flex-1"
-          >
-            {isReadOnlyMode ? tc("action.close") : tc("action.cancel")}
-          </Button>
-
-          <ProcedureRefundButtons refund={refund} disabled={loading} />
-
-          {/* Save — create and edit modes */}
-          {!isRefundMode &&
-            !isReadOnlyMode &&
-            (mode === "create" ? (
-              <Button
-                id="procedure-form-modal-add"
-                type="submit"
-                form="procedure-form"
-                variant="primary"
-                loading={loading}
-                disabled={loading}
-                className="flex-1"
-              >
-                {loading ? t("action.adding") : t("action.add")}
-              </Button>
-            ) : (
-              <Button
-                id="procedure-form-modal-update"
-                type="submit"
-                form="procedure-form"
-                variant="primary"
-                loading={loading}
-                disabled={loading}
-                className="flex-1"
-              >
-                {submitLabel}
-              </Button>
-            ))}
-
-          {/* Save — view and overpaid modes (procedure_type_id only, PRO-190, REF-190) */}
-          {(mode === "view" || isOverpaidMode) && (
-            <Button
-              id="procedure-form-modal-save-type"
-              type="submit"
-              form="procedure-form"
-              variant="primary"
-              loading={loading}
-              disabled={loading}
-              className="flex-1"
-            >
-              {submitLabel}
-            </Button>
-          )}
-        </div>
+        <ProcedureFormFooter mode={mode} refund={refund} loading={loading} onClose={onClose} />
       </ModalContainer>
 
       {/* Patient creation modal — create mode only (R9) */}
