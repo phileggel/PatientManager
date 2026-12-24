@@ -8,11 +8,12 @@ import { roundToCent } from "@/ui/format/amount";
  * (display string → number) using Intl.NumberFormat.
  * Syncs display value when the value prop changes from outside (controlled).
  * Hands over what is typed rounded to the cent (NUM-010), and shows it on blur
- * ("42,5" → "42,50", "42,505" → "42,51").
+ * ("42,5" → "42,50", "42,505" → "42,51"). A null is an empty field or a text that is no
+ * amount (NUM-012): `isUnread` tells the second.
  */
 export function useAmountField(
   value: number | null,
-  onChange: (value: number | null) => void,
+  onChange: (value: number | null, isUnread: boolean) => void,
   locale: string,
 ) {
   const [displayValue, setDisplayValue] = useState(
@@ -40,7 +41,8 @@ export function useAmountField(
       // Normalize numpad "." to locale decimal separator (e.g. "," in fr-FR)
       const raw = decimal !== "." ? e.target.value.replace(".", decimal) : e.target.value;
       setDisplayValue(raw);
-      onChange(parseAmount(raw, locale));
+      const parsed = parseAmount(raw, locale);
+      onChange(parsed, parsed === null && raw.trim() !== "");
     },
     [onChange, locale],
   );
@@ -54,7 +56,7 @@ export function useAmountField(
 
   const clearAmount = useCallback(() => {
     setDisplayValue("");
-    onChange(null);
+    onChange(null, false);
   }, [onChange]);
 
   const placeholder = formatAmount(0, locale);

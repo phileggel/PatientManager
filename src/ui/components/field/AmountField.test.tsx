@@ -33,8 +33,10 @@ describe("AmountField", () => {
     ["42.505", "42,51", 42.51],
     ["-42,505", "-42,51", -42.51],
     ["1 234,5", "1 234,50", 1234.5],
+    [",5", "0,50", 0.5],
+    ["12,", "12,00", 12],
   ])(
-    "NUM-010, NUM-011: typed %s, it shows %s once left and hands over the same",
+    "NUM-010 to NUM-012: typed %s, it shows %s once left and hands over the same",
     async (typed, shown, sent) => {
       render(<Form />);
 
