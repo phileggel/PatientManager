@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { CompactSelectField } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
-import { getMonthName } from "../model/date.logic";
+
+const monthName = (month: number, locale: string) =>
+  new Date(2026, month - 1).toLocaleString(locale, { month: "long" });
 
 interface PeriodSelectorProps {
   selectedMonth: number;
@@ -45,7 +47,7 @@ export function PeriodSelector({
         >
           {months.map((month) => (
             <option key={month} value={month} className="bg-m3-surface text-m3-on-surface">
-              {getMonthName(month, locale)}
+              {monthName(month, locale)}
             </option>
           ))}
         </CompactSelectField>

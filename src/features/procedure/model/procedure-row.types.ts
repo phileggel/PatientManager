@@ -39,8 +39,7 @@ export interface ProcedureRow {
   awaitedAmount: number | null;
   status: string | null;
 
-  // PRO-310 — derived UI flag: true when this CREATED procedure predates the
-  // global reconciliation high-water mark. Emphasis only; never persisted.
+  // PRO-310 — as the backend judged it. Emphasis only.
   isOverdue: boolean;
 
   // PRO-340 — the day its awaited amount was written off, null when it was not.
@@ -51,21 +50,6 @@ export interface ProcedureRow {
 
   // Procedure database ID
   id?: string;
-}
-
-// Statuses where payment has occurred. Used to fall back to billedAmount when
-// paid_amount is null on a paid procedure.
-const PAID_STATUSES = new Set<ProcedureStatus>([
-  "RECONCILED",
-  "FUND_PAID",
-  "DIRECTLY_PAID",
-  "IMPORT_DIRECTLY_PAID",
-  "IMPORT_FUND_PAID",
-]);
-
-/** Returns true if payment has occurred for this procedure status. */
-export function isPaidStatus(status: string | null): boolean {
-  return status != null && PAID_STATUSES.has(status as ProcedureStatus);
 }
 
 // PRO-330 — statuses on which an amount may still be awaited.
@@ -140,23 +124,6 @@ export function isOverpaidStatus(status: string | null): boolean {
 /** Returns true if the procedure is the mirror refund procedure (REF-090). */
 export function isOverpaymentRefundStatus(status: string | null): boolean {
   return status === "OVERPAYMENT_REFUND";
-}
-
-// PRO-310 — statuses that count as fund-reconciled for the overdue high-water
-// mark. Direct payments (`DIRECTLY_PAID`, `IMPORT_DIRECTLY_PAID`) and the
-// overpayment end-states (`OVERPAID`, `OVERPAYMENT_REFUND`) are deliberately
-// excluded — they do not define the normal fund-payment frontier.
-const FUND_RECONCILED_STATUSES = new Set<ProcedureStatus>([
-  "RECONCILED",
-  "PARTIALLY_RECONCILED",
-  "FUND_PAID",
-  "PARTIALLY_FUND_PAID",
-  "IMPORT_FUND_PAID",
-]);
-
-/** Returns true if the procedure has been fund-reconciled (PRO-310). */
-export function isFundReconciledStatus(status: string | null): boolean {
-  return status != null && FUND_RECONCILED_STATUSES.has(status as ProcedureStatus);
 }
 
 /**

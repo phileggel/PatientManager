@@ -352,7 +352,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
             ProcedureRow,
             r#"
             SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
-            FROM procedure
+            FROM procedure ORDER BY rowid
             "#,
         )
         .fetch_all(&self.pool)

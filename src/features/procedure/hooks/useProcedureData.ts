@@ -4,8 +4,8 @@ import type { ProcedureOrchestrationError } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import * as gateway from "../api/gateway";
-import { markOverdueRows, type ProcedureRow } from "../model";
-import { toProcedureRow } from "../model/procedure-row.mapper";
+import type { ProcedureRow } from "../model";
+import { toListedRow } from "../model/procedure-row.presenter";
 import { formatProcedureOrchestrationError } from "../shared/presenter";
 
 const TAG = "[useProcedureData]";
@@ -43,12 +43,8 @@ export function useProcedureData() {
       }
 
       const { patients: p, funds: f, procedureTypes: pt } = useCacheStore.getState();
-      const mappedRows = result.data.map((proc) =>
-        toProcedureRow(proc, { patients: p, funds: f, procedureTypes: pt }),
-      );
-
-      // PRO-310 — flag overdue over the full set, before any period filter.
-      setInitialRows(markOverdueRows(mappedRows));
+      const referenceData = { patients: p, funds: f, procedureTypes: pt };
+      setInitialRows(result.data.map((line) => toListedRow(line, referenceData)));
       setIsLoading(false);
     };
 

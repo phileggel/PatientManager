@@ -1,8 +1,8 @@
 import { ClipboardList, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useFormatters } from "@/ui/format/formatters";
+import { useProcedureStatistics } from "../hooks/useProcedureStatistics";
 import type { ProcedureRow } from "../model/procedure-row.types";
-import { summarizeProcedureRows } from "../shared/presenter";
 
 interface SummaryStatsProps {
   rows: ProcedureRow[];
@@ -12,7 +12,9 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
   const { t } = useTranslation("procedure");
   const { formatCurrency } = useFormatters();
 
-  const vm = summarizeProcedureRows(rows);
+  const statistics = useProcedureStatistics(rows);
+  const amount = (thousandths: number | undefined) =>
+    thousandths === undefined ? "—" : formatCurrency(thousandths);
 
   return (
     <div
@@ -25,7 +27,7 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
         className="flex items-center gap-2 cursor-help"
       >
         <Users className="w-4 h-4 text-m3-primary" />
-        {vm.uniquePatients}
+        {statistics?.patient_count ?? "—"}
       </div>
 
       <div
@@ -34,7 +36,7 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
         className="flex items-center gap-2 cursor-help"
       >
         <ClipboardList className="w-4 h-4 text-m3-primary" />
-        {vm.procedureCount}
+        {statistics?.procedure_count ?? "—"}
       </div>
 
       <div
@@ -43,7 +45,7 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
         className="cursor-help flex items-center gap-2"
       >
         <span className="text-m3-primary">{t("summary.effectue")}</span>
-        <span>{formatCurrency(vm.totalAmountThousandths)}</span>
+        <span>{amount(statistics?.billed_total)}</span>
       </div>
 
       <div
@@ -52,7 +54,7 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
         className="cursor-help flex items-center gap-2"
       >
         <span className="text-m3-primary">{t("summary.recu")}</span>
-        <span>{formatCurrency(vm.totalReceivedThousandths)}</span>
+        <span>{amount(statistics?.received_total)}</span>
       </div>
 
       <div
@@ -61,7 +63,7 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
         className="cursor-help flex items-center gap-2"
       >
         <span className="text-m3-primary">{t("summary.en_attente")}</span>
-        <span>{formatCurrency(vm.totalAwaitedThousandths)}</span>
+        <span>{amount(statistics?.awaited_total)}</span>
       </div>
     </div>
   );

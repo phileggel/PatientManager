@@ -3,7 +3,7 @@
 import { makeFund } from "@/tests/fund.factory";
 import { makePatient } from "@/tests/patient.factory";
 import { makeProcedure, makeProcedureType } from "@/tests/procedure.factory";
-import { toProcedureRow } from "./procedure-row.mapper";
+import { toProcedureRow } from "./procedure-row.presenter";
 import type { ProcedureRowReferenceData } from "./procedure-row.types";
 
 // ============================================================================

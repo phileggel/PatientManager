@@ -347,6 +347,17 @@ async fn seed_import(pool: &SqlitePool, id: &str, status: &str, paid: i64) {
     .expect("seed the import");
 }
 
+/// « En attente » with no filter on: every listed procedure's statistics.
+async fn awaited_in_the_whole_list(ctx: &Ctx) -> i64 {
+    let list = ctx.orchestration.list_procedures().await.expect("the list");
+    let ids = list.into_iter().map(|line| line.procedure.id).collect();
+    ctx.orchestration
+        .read_procedure_statistics(ids)
+        .await
+        .expect("the statistics")
+        .awaited_total
+}
+
 async fn unpaid_in_january(ctx: &Ctx) -> Vec<UnpaidProcedure> {
     ctx.procedures
         .read_unpaid_procedures("2026-01", "2026-01")
@@ -380,6 +391,17 @@ async fn pro_s1_an_import_paid_in_part_is_unpaid_and_one_paid_in_full_is_not() {
 async fn pro_s2_the_rest_of_an_import_is_written_off_then_not() {
     let ctx = setup().await;
     seed_import(&ctx.pool, "in-part", "IMPORT_FUND_PAYED", 30000).await;
+    // The rest of the whole list awaits 75,00 €.
+    seed(&ctx.pool, "other-1", "2026-02-01", "CREATED", None).await;
+    seed(
+        &ctx.pool,
+        "other-2",
+        "2026-02-02",
+        "PARTIALLY_RECONCILED",
+        Some(15_000),
+    )
+    .await;
+    assert_eq!(awaited_in_the_whole_list(&ctx).await, 95_000);
 
     let written_off = ctx
         .procedures
@@ -388,6 +410,7 @@ async fn pro_s2_the_rest_of_an_import_is_written_off_then_not() {
         .expect("awaits 20,00 €");
     assert_eq!(written_off.payment_status, ProcedureStatus::ImportFundPaid);
     assert!(unpaid_in_january(&ctx).await.is_empty());
+    assert_eq!(awaited_in_the_whole_list(&ctx).await, 75_000);
 
     ctx.procedures
         .undo_procedure_write_off("in-part")
@@ -396,6 +419,7 @@ async fn pro_s2_the_rest_of_an_import_is_written_off_then_not() {
     let unpaid = unpaid_in_january(&ctx).await;
     assert_eq!(unpaid.len(), 1);
     assert_eq!(unpaid[0].awaited_amount, 20000);
+    assert_eq!(awaited_in_the_whole_list(&ctx).await, 95_000);
 }
 
 #[tokio::test]

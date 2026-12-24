@@ -1,4 +1,4 @@
-import type { Procedure } from "@/bindings";
+import type { ListedProcedure, Procedure } from "@/bindings";
 import type { ProcedureRow, ProcedureRowReferenceData } from "./procedure-row.types";
 
 /**
@@ -54,8 +54,14 @@ export const toProcedureRow = (
     paidAmount: procedure.paid_amount != null ? procedure.paid_amount / 1000 : null,
     awaitedAmount: null, // Not available from backend Procedure type
     status: procedure.payment_status,
-    isOverdue: false, // PRO-310 — set by markOverdueRows over the full set
+    isOverdue: false, // PRO-310 — only the whole list knows it: toListedRow
     writtenOffOn: procedure.written_off_on,
     id: procedure.id,
   };
 };
+
+/** A procedure of the list, with the overdue mark the backend gave it (PRO-310). */
+export const toListedRow = (
+  { procedure, is_overdue }: ListedProcedure,
+  referenceData: ProcedureRowReferenceData,
+): ProcedureRow => ({ ...toProcedureRow(procedure, referenceData), isOverdue: is_overdue });

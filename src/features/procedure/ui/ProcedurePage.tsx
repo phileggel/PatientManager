@@ -12,14 +12,8 @@ import { useProcedurePeriod } from "../hooks/useProcedurePeriod";
 import { useProcedureWriteOff } from "../hooks/useProcedureWriteOff";
 import { type MonthOfYear, useUnpaidProcedures } from "../hooks/useUnpaidProcedures";
 import { useWrittenOffProcedures } from "../hooks/useWrittenOffProcedures";
-import {
-  awaitedOf,
-  isBlockingStatus,
-  isOverpaidStatus,
-  isOverpaymentRefundStatus,
-  markOverdueRows,
-} from "../model";
-import { toProcedureRow } from "../model/procedure-row.mapper";
+import { awaitedOf, isBlockingStatus, isOverpaidStatus, isOverpaymentRefundStatus } from "../model";
+import { toListedRow, toProcedureRow } from "../model/procedure-row.presenter";
 import type { ProcedureRow } from "../model/procedure-row.types";
 import { ProcedurePageHeader } from "./ProcedurePageHeader";
 import { ProcedureFormModal } from "./procedure_form_modal/ProcedureFormModal";
@@ -236,11 +230,7 @@ export default function ProcedurePage() {
       toastService.show("error", t("state.reload_failed"));
       return;
     }
-    const mappedRows = result.data.map((proc) =>
-      toProcedureRow(proc, { patients, funds, procedureTypes }),
-    );
-    // PRO-310 — the overdue mark is computed over the full set, as on first load.
-    setRows(markOverdueRows(mappedRows));
+    setRows(result.data.map((line) => toListedRow(line, { patients, funds, procedureTypes })));
     setRowsVersion((version) => version + 1);
   }, [patients, funds, procedureTypes, t]);
 
