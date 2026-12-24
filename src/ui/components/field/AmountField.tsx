@@ -7,7 +7,8 @@ interface AmountFieldProps {
   id: string;
   label: string;
   value: number | null;
-  onChange: (value: number | null) => void;
+  /** `isUnread`: the value is null because the text typed is no amount, not because it is empty. */
+  onChange: (value: number | null, isUnread: boolean) => void;
   error?: string;
   disabled?: boolean;
   /** Said to assistive tools; the form that reads the amount refuses a missing one. */

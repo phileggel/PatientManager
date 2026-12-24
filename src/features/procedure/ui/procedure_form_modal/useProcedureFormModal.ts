@@ -26,6 +26,7 @@ const TAG = "[useProcedureFormModal]";
 interface UseProcedureFormModalOptions {
   mode: "create" | "edit" | "view";
   procedure?: Procedure | null;
+  isOpen?: boolean;
   onSuccess?: () => void;
   onClose: () => void;
 }
@@ -33,6 +34,7 @@ interface UseProcedureFormModalOptions {
 export function useProcedureFormModal({
   mode,
   procedure,
+  isOpen = true,
   onSuccess,
   onClose,
 }: UseProcedureFormModalOptions) {
@@ -47,6 +49,13 @@ export function useProcedureFormModal({
   const [procedureDate, setProcedureDate] = useState(procedure?.procedure_date ?? "");
   const [billedAmount, setBilledAmount] = useState(toEuros(procedure?.billed_amount ?? null));
 
+  // NUM-012 — a text that is no amount is not an empty field: nothing is filled in over it.
+  const [isAmountUnread, setIsAmountUnread] = useState(false);
+  // A closed window loses the typed text, and its field reopens empty.
+  useEffect(() => {
+    if (!isOpen) setIsAmountUnread(false);
+  }, [isOpen]);
+
   // Creation modal state (create mode only)
   const [patientModal, setPatientModal] = useState({ open: false, query: "" });
 
@@ -56,6 +65,7 @@ export function useProcedureFormModal({
     setProcedureTypeId("");
     setProcedureDate("");
     setBilledAmount(null);
+    setIsAmountUnread(false);
   }, []);
 
   const { loading, fieldErrors, setFieldErrors, clearFieldError, handleSubmit } =
@@ -82,6 +92,7 @@ export function useProcedureFormModal({
     setProcedureTypeId(initProcedureTypeId);
     setProcedureDate(initProcedureDate);
     setBilledAmount(toEuros(initBilledAmount));
+    setIsAmountUnread(false);
     setFieldErrors({});
   }, [
     initPatientId,
@@ -101,12 +112,15 @@ export function useProcedureFormModal({
   );
 
   const changeBilledAmount = useCallback(
-    (amount: number | null) => {
+    (amount: number | null, isUnread = false) => {
       setBilledAmount(amount);
+      setIsAmountUnread(isUnread);
       clearFieldError("billedAmount");
     },
     [clearFieldError],
   );
+
+  const isAmountEmpty = billedAmount == null && !isAmountUnread;
 
   // Auto-fill on patient selection (create mode only).
   // Each field is propagated only when it is still in its not-initialized state
@@ -129,7 +143,7 @@ export function useProcedureFormModal({
         clearFieldError("procedureTypeId");
       }
       if (!procedureDate) changeProcedureDate(todayIsoDate());
-      if (billedAmount == null && patient.latest_procedure_amount != null)
+      if (isAmountEmpty && patient.latest_procedure_amount != null)
         changeBilledAmount(toEuros(patient.latest_procedure_amount));
     },
     [
@@ -138,7 +152,7 @@ export function useProcedureFormModal({
       procedureTypeId,
       fundId,
       procedureDate,
-      billedAmount,
+      isAmountEmpty,
       mode,
       clearFieldError,
       changeProcedureDate,
@@ -153,11 +167,11 @@ export function useProcedureFormModal({
       setProcedureTypeId(id);
       clearFieldError("procedureTypeId");
       if (!id || mode !== "create") return;
-      if (billedAmount != null) return;
+      if (!isAmountEmpty) return;
       const procedureType = procedureTypes.find((pt) => pt.id === id);
       if (procedureType) changeBilledAmount(toEuros(procedureType.default_amount));
     },
-    [procedureTypes, billedAmount, mode, clearFieldError, changeBilledAmount],
+    [procedureTypes, isAmountEmpty, mode, clearFieldError, changeBilledAmount],
   );
 
   // Patient inline creation handler (create mode only, R9)

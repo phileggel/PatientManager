@@ -225,6 +225,42 @@ describe("ProcedureFormModal — create mode (ComboboxField wiring)", () => {
     });
   });
 
+  it.each([
+    ["a type", () => userEvent.selectOptions(screen.getByLabelText("Procedure Type"), "pt1")],
+    ["a patient", () => pick("Patient", "Marie", "Marie Dupont (1234567890123)")],
+  ])("NUM-012: an unreadable amount stays as typed when %s is chosen", async (_, choose) => {
+    useCacheStore.setState({ patients: [{ ...PATIENT, latest_procedure_amount: 40000 }] });
+    renderCreate();
+    await userEvent.type(screen.getByLabelText("Amount"), "12,50 €");
+
+    await choose();
+
+    expect(screen.getByLabelText("Amount")).toHaveValue("12,50 €");
+  });
+
+  it("an unreadable amount once deleted is filled in again by the type", async () => {
+    const user = userEvent.setup();
+    renderCreate();
+    await user.type(screen.getByLabelText("Amount"), "12,50 €");
+    await user.clear(screen.getByLabelText("Amount"));
+
+    await user.selectOptions(screen.getByLabelText("Procedure Type"), "pt1");
+
+    expect(screen.getByLabelText("Amount")).toHaveValue("25,00");
+  });
+
+  it("the window reopened after an unreadable amount fills the amount in again", async () => {
+    const { rerender } = renderCreate();
+    await userEvent.type(screen.getByLabelText("Amount"), "12,50 €");
+    rerender(<ProcedureFormModal mode="create" isOpen={false} onClose={vi.fn()} />);
+    rerender(<ProcedureFormModal mode="create" isOpen onClose={vi.fn()} />);
+    expect(screen.getByLabelText("Amount")).toHaveValue("");
+
+    await userEvent.selectOptions(screen.getByLabelText("Procedure Type"), "pt1");
+
+    expect(screen.getByLabelText("Amount")).toHaveValue("25,00");
+  });
+
   it("num_s3 the amount of a procedure is cleared: the edit is refused at the field", async () => {
     const user = userEvent.setup();
     vi.mocked(procedureGateway.updateProcedure).mockResolvedValue({

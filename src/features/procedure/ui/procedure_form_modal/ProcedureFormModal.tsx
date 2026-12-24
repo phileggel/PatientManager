@@ -93,6 +93,7 @@ export function ProcedureFormModal({
   } = useProcedureFormModal({
     mode: mode === "overpaid" || mode === "refund" ? "view" : mode,
     procedure,
+    isOpen,
     onSuccess,
     onClose,
   });
