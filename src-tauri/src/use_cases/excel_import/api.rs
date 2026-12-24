@@ -161,12 +161,13 @@ mod tests {
         );
     }
 
-    /// An existing file outside the home directory is never opened. Unix
-    /// only: the Windows temp directory sits inside the user profile.
+    /// An existing file outside the home directory is never opened. The
+    /// folder is named, not the system's: `TMPDIR` may sit inside the home
+    /// directory. Unix only: Windows keeps its own inside the user profile.
     #[cfg(unix)]
     #[tokio::test]
     async fn parse_excel_file_rejects_a_file_outside_the_home_directory() {
-        let dir = tempfile::tempdir().expect("tempdir");
+        let dir = tempfile::tempdir_in("/tmp").expect("tempdir outside home");
         let path = dir.path().join("book.xlsx");
         std::fs::write(&path, b"x").expect("write file");
 
