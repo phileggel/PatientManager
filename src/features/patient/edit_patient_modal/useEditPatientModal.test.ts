@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Patient } from "@/bindings";
+import { useCacheStore } from "@/infra/cache/store";
 import { makePatient } from "@/tests/patient.factory";
 import { toastService } from "@/ui/components/snackbar";
 import { useEditPatientModal } from "./useEditPatientModal";
@@ -98,6 +99,26 @@ describe("useEditPatientModal", () => {
     });
 
     expect(result.current.errors.name).toBeTruthy();
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it("PAT-015: says under the SSN field who holds the SSN, and stays open", async () => {
+    useCacheStore.setState({ patients: [makeTestPatient("p-2", "Claire Martin", "222")] });
+    mockUpdate.mockResolvedValue({
+      success: false,
+      error: { code: "SsnAlreadyUsed", patient_id: "p-2" },
+    });
+    const patient = makeTestPatient("p-1", "Dupont Jean", "111");
+    const { result } = renderHook(() => useEditPatientModal(patient, onSuccess));
+
+    await act(async () => {
+      await result.current.handleSubmit({
+        preventDefault: vi.fn(),
+      } as unknown as React.FormEvent);
+    });
+
+    expect(result.current.errors).toEqual({ ssn: "SSN already used by Claire Martin" });
     expect(mockToast).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
   });

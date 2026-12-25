@@ -1,7 +1,10 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useCreateEntityForm } from "@/features/procedure/hooks/useCreateEntityForm";
+import {
+  type FormMessage,
+  useCreateEntityForm,
+} from "@/features/procedure/hooks/useCreateEntityForm";
 import { logger } from "@/infra/logger";
 import { Button, Dialog, ErrorNotice, TextField } from "@/ui/components";
 
@@ -13,8 +16,8 @@ export interface CreatePatientFormData {
 interface CreatePatientFormProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Returns the i18n keys of the messages to show under the refused fields, none on success. */
-  onSubmit: (data: CreatePatientFormData) => Promise<Record<string, string>>;
+  /** Returns the messages to show under the refused fields, none on success. */
+  onSubmit: (data: CreatePatientFormData) => Promise<Record<string, FormMessage>>;
   initialQuery?: string;
 }
 
@@ -61,6 +64,11 @@ export function CreatePatientForm({
     onClose,
   });
 
+  const message = (field: string) => {
+    const error = form.errors[field];
+    return error && t(error.key, error.params);
+  };
+
   const actions = (
     <>
       <Button
@@ -100,7 +108,7 @@ export function CreatePatientForm({
           value={form.fields.name}
           onChange={(e) => form.updateField("name", e.target.value)}
           placeholder={t("create_patient.name_placeholder")}
-          error={form.errors.name && t(form.errors.name)}
+          error={message("name")}
           disabled={form.isSubmitting}
           autoFocus
         />
@@ -112,11 +120,12 @@ export function CreatePatientForm({
           value={form.fields.ssn}
           onChange={(e) => form.updateField("ssn", e.target.value)}
           placeholder={t("create_patient.ssn_placeholder")}
+          error={message("ssn")}
           disabled={form.isSubmitting}
         />
 
         {form.errors.submit && (
-          <ErrorNotice id="create-patient-error">{t(form.errors.submit)}</ErrorNotice>
+          <ErrorNotice id="create-patient-error">{message("submit")}</ErrorNotice>
         )}
       </form>
     </Dialog>

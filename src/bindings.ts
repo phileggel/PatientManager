@@ -1782,6 +1782,11 @@ export type PatientError =
  *  patient data.
  */
 { code: "InvalidSsn" } | 
+/**
+ *  PAT-015 — the typed SSN is another patient's. Names that patient by its
+ *  identifier alone, for the screen to find its name: no patient data here.
+ */
+{ code: "SsnAlreadyUsed"; patient_id: string } | 
 /**  The patient an edit names is not stored (deleted meanwhile, or never there). */
 { code: "PatientNotFound" } | 
 /**

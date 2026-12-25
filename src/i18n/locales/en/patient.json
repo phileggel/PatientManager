@@ -51,6 +51,8 @@
     "name_empty": "Patient name cannot be empty",
     "non_anonymous_requires_name": "A non-anonymous patient must have a name",
     "invalid_ssn": "SSN must be 13 numeric digits",
+    "ssn_already_used": "SSN already used by {{name}}",
+    "ssn_already_used_unnamed": "SSN already used by another patient",
     "patient_not_found": "Patient not found",
     "database_error": "An unexpected database error occurred",
     "in_use_one": "This patient has {{count}} procedure, so they cannot be deleted",

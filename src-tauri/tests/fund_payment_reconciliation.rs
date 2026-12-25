@@ -947,6 +947,120 @@ async fn a_validation_naming_a_deleted_procedure_says_which_and_writes_nothing()
 }
 
 // ---------------------------------------------------------------------------
+// PAT-S1 — an erased SSN comes back with the link of the patient's procedure
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn pat_s1_an_erased_ssn_is_given_back_by_the_link() {
+    link_gives_the_ssn_of_the_statement(false).await;
+}
+
+/// PAT-016 — the same when another patient holds the SSN: a link is not refused for it.
+#[tokio::test]
+async fn pat_016_a_link_gives_an_ssn_another_patient_holds() {
+    link_gives_the_ssn_of_the_statement(true).await;
+}
+
+async fn link_gives_the_ssn_of_the_statement(held_by_another: bool) {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    let ssn = "2000000000001".to_string();
+    let day = chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
+    let payment_date = chrono::NaiveDate::from_ymd_opt(2026, 2, 2).unwrap();
+    let pt = ctx
+        .procedure_type_service
+        .add_procedure_type("SF".to_string(), 0, None)
+        .await
+        .unwrap();
+    let mut claire = ctx
+        .patient_service
+        .create_patient(Some("Claire".to_string()), Some(ssn.clone()))
+        .await
+        .unwrap();
+    let procedure = ctx
+        .procedure_service
+        .create_procedure(
+            claire.id.clone(),
+            None,
+            pt.id,
+            day,
+            38_400,
+            PaymentMethod::None,
+            None,
+            None,
+            None,
+            ProcedureStatus::Created,
+        )
+        .await
+        .unwrap();
+
+    claire.ssn = Some(String::new());
+    let erased = ctx.patient_service.edit_patient(claire).await.unwrap();
+    assert_eq!(erased.ssn, None);
+    if held_by_another {
+        ctx.patient_service
+            .create_patient(Some("Julie".to_string()), Some(ssn.clone()))
+            .await
+            .unwrap();
+    }
+
+    let fund_label = "CPAM n° 931".to_string();
+    let statement = PdfParseResult {
+        groups: vec![PdfProcedureGroup {
+            fund_label: fund_label.clone(),
+            fund_full_name: fund_label.clone(),
+            payment_date,
+            total_amount: 38_400,
+            is_read: true,
+            is_total_valid: true,
+            lines_total: 38_400,
+            lines: vec![NormalizedPdfLine {
+                line_index: 0,
+                payment_date,
+                invoice_number: "001".to_string(),
+                fund_name: fund_label.clone(),
+                patient_name: "CLAIRE".to_string(),
+                ssn: ssn.clone(),
+                nature: "SF".to_string(),
+                procedure_start_date: day,
+                procedure_end_date: day,
+                is_period: false,
+                amount: 38_400,
+            }],
+        }],
+        unparsed_line_count: 0,
+        unparsed_lines: vec![],
+    };
+    let read = reconcile_and_create_candidates_fn(statement, ctx.reconciliation_service.clone())
+        .await
+        .unwrap();
+    assert!(matches!(
+        read.reconciliation.matches[..],
+        [patient_manager_app::use_cases::fund_payment_reconciliation::ReconciliationMatch::NotFoundIssue { .. }]
+    ));
+
+    let request = CreateFundPaymentWithAutoCorrectionsRequest {
+        candidates: read.candidates,
+        auto_corrections: vec![AutoCorrection::LinkProcedure {
+            procedure_id: procedure.id,
+            pdf_ssn: ssn.clone(),
+            pdf_fund_label: fund_label,
+            payment_date,
+        }],
+    };
+    create_fund_payment_with_auto_corrections_fn(
+        request,
+        ctx.patient_service.clone(),
+        ctx.orchestrator.clone(),
+    )
+    .await
+    .unwrap();
+
+    let linked = ctx.patient_service.read_patient(&erased.id).await.unwrap();
+    assert_eq!(linked.and_then(|p| p.ssn), Some(ssn));
+}
+
+// ---------------------------------------------------------------------------
 // FPA-076 — a validation is written as a whole, or not at all
 //
 // A trigger refuses the lines of the group, after the corrections, the patient,

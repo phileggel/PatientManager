@@ -33,6 +33,7 @@ const RECORDED: &str = "MUTUELLE GENERALE";
 struct Ctx {
     import: ExcelImportOrchestrator,
     funds: Arc<FundService>,
+    patients: Arc<PatientService>,
     visit: String,
     pool: SqlitePool,
 }
@@ -79,7 +80,7 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
         types,
         BlockedMonthReader {
             procedures,
-            patients,
+            patients: patients.clone(),
             funds: funds.clone(),
             payments,
             bank_entries: entries,
@@ -91,6 +92,7 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
     Ok(Ctx {
         import,
         funds,
+        patients,
         visit: visit.id,
         pool,
     })
@@ -325,5 +327,31 @@ async fn exi_s15_a_month_of_short_years_is_refused_and_the_other_imported() -> a
     assert_eq!(january_before.len(), 14);
     assert_eq!(dates_of(&ctx, "2026-01").await?, january_before);
     assert_eq!(dates_of(&ctx, "2026-02").await?.len(), 10);
+    Ok(())
+}
+
+/// PAT-S6 — the SSN finds the patient whatever the name the workbook gives; the name stays.
+#[tokio::test]
+async fn pat_s6_the_ssn_finds_the_patient_whatever_the_name() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let claire = ctx
+        .patients
+        .create_patient(
+            Some("Claire".to_string()),
+            Some("2000000000001".to_string()),
+        )
+        .await?;
+    let january = rows_dated(3, |day| format!("{day:02}/01/2026"));
+
+    let parsed = workbook(&[], &[("Jan", &january)]).await?;
+    import_sheets(&ctx, parsed, &["Jan"]).await?;
+
+    let of_procedures: Vec<String> = sqlx::query_scalar("SELECT patient_id FROM \"procedure\"")
+        .fetch_all(&ctx.pool)
+        .await?;
+    assert_eq!(of_procedures, vec![claire.id; 3]);
+    let recorded = ctx.patients.get_all_patients().await?;
+    let names: Vec<_> = recorded.into_iter().map(|p| p.name).collect();
+    assert_eq!(names, [Some("Claire".to_string())]);
     Ok(())
 }

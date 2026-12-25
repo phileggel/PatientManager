@@ -1,14 +1,16 @@
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { addPatient } from "@/features/patient/gateway";
+import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
-import { formatPatientError, isNameMissing } from "../shared/presenter";
+import { formatPatientError, isNameMissing, ssnAlreadyUsedMessage } from "../shared/presenter";
 import type { FormErrors, PatientFormData } from "../shared/types";
 
 export function useAddPatientPanel() {
   const { t } = useTranslation("patient");
   const { t: tc } = useTranslation("common");
+  const patients = useCacheStore((state) => state.patients);
 
   const [formData, setFormData] = useState<PatientFormData>({
     name: "",
@@ -40,6 +42,7 @@ export function useAddPatientPanel() {
 
     try {
       const result = await addPatient(formData.name, formData.ssn);
+      const ssnMessage = result.success ? null : ssnAlreadyUsedMessage(result.error, patients);
 
       if (result.success) {
         logger.info("Patient added successfully");
@@ -48,6 +51,8 @@ export function useAddPatientPanel() {
         toastService.show("success", t("action.add_success", { name: result.data?.name }));
       } else if (isNameMissing(result.error)) {
         setErrors({ name: t("form.name_required") });
+      } else if (ssnMessage) {
+        setErrors({ ssn: t(ssnMessage.key, ssnMessage.params) });
       } else {
         const { key, params } = formatPatientError(result.error);
         logger.error("Failed to add patient", { code: result.error.code });

@@ -23,6 +23,11 @@ pub enum PatientError {
     #[error("SSN must be 13 numeric digits")]
     InvalidSsn,
 
+    /// PAT-015 — the typed SSN is another patient's. Names that patient by its
+    /// identifier alone, for the screen to find its name: no patient data here.
+    #[error("SSN already used by another patient")]
+    SsnAlreadyUsed { patient_id: String },
+
     /// The patient an edit names is not stored (deleted meanwhile, or never there).
     #[error("Patient not found")]
     PatientNotFound,
@@ -54,6 +59,13 @@ mod tests {
             json!({ "code": "InvalidSsn" }),
         );
         assert_eq!(
+            to_value(PatientError::SsnAlreadyUsed {
+                patient_id: "p-1".to_string()
+            })
+            .unwrap(),
+            json!({ "code": "SsnAlreadyUsed", "patient_id": "p-1" }),
+        );
+        assert_eq!(
             to_value(PatientError::PatientNotFound).unwrap(),
             json!({ "code": "PatientNotFound" }),
         );
@@ -64,7 +76,7 @@ mod tests {
     }
 
     #[test]
-    fn invalid_ssn_carries_no_payload() {
+    fn pat_013b_invalid_ssn_carries_no_payload() {
         let v = to_value(PatientError::InvalidSsn).unwrap();
         let obj = v.as_object().expect("should serialize to an object");
         assert_eq!(

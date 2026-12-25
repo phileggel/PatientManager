@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useCacheStore } from "@/infra/cache/store";
 import { makePatient } from "@/tests/patient.factory";
 import { toastService } from "@/ui/components/snackbar";
 import { useAddPatientPanel } from "./useAddPatientPanel";
@@ -34,6 +35,47 @@ describe("useAddPatientPanel", () => {
       expect(mockToast).not.toHaveBeenCalled();
     },
   );
+
+  it("PAT-015: says under the SSN field who holds the SSN, and keeps what was typed", async () => {
+    useCacheStore.setState({ patients: [makePatient({ id: "p-claire" })] });
+    mockAdd.mockResolvedValue({
+      success: false,
+      error: { code: "SsnAlreadyUsed", patient_id: "p-claire" },
+    });
+    const { result } = renderHook(() => useAddPatientPanel());
+    act(() => {
+      result.current.handleChange({
+        target: { name: "ssn", value: "2000000000001" },
+      } as React.ChangeEvent<HTMLInputElement>);
+    });
+
+    await act(async () => {
+      await result.current.handleSubmit({
+        preventDefault: vi.fn(),
+      } as unknown as React.FormEvent);
+    });
+
+    expect(result.current.errors).toEqual({ ssn: "SSN already used by Marie Dupont" });
+    expect(result.current.formData.ssn).toBe("2000000000001");
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it("PAT-S7: a wrong SSN is said in a toast", async () => {
+    mockAdd.mockResolvedValue({ success: false, error: { code: "InvalidSsn" } });
+    const { result } = renderHook(() => useAddPatientPanel());
+
+    await act(async () => {
+      await result.current.handleSubmit({
+        preventDefault: vi.fn(),
+      } as unknown as React.FormEvent);
+    });
+
+    expect(mockToast).toHaveBeenCalledWith(
+      "error",
+      expect.stringContaining("SSN must be 13 numeric digits"),
+    );
+    expect(result.current.errors).toEqual({});
+  });
 
   it("sends what was typed as it is: reading it is the backend's", async () => {
     mockAdd.mockResolvedValue({ success: true, data: makePatient() });

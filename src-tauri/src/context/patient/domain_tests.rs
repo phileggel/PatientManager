@@ -163,14 +163,14 @@ fn pro_270_none_left_clears_all_four_fields() {
 }
 
 #[test]
-fn an_edit_refuses_an_ssn_that_is_not_13_digits() {
+fn pat_013_an_edit_refuses_an_ssn_that_is_not_13_digits() {
     let stored = patient_with(Some("1234567890123"), None);
     let result = stored.edit(stored.name.clone(), Some("12345".to_string()));
     assert!(matches!(result, Err(PatientError::InvalidSsn)));
 }
 
 #[test]
-fn an_ssn_is_13_ascii_digits_and_nothing_else() {
+fn pat_013_an_ssn_is_13_ascii_digits_and_nothing_else() {
     // Arabic-Indic digits are numeric but not ASCII; 13 bytes of them are fewer than 13 digits.
     for refused in ["١٢٣٤٥٦٧٨٩٠١٢٣", "123456789012²", "12345678901٣"] {
         let result = Patient::new(
@@ -189,7 +189,7 @@ fn an_ssn_is_13_ascii_digits_and_nothing_else() {
 }
 
 #[test]
-fn an_edit_refuses_a_blank_name() {
+fn pat_010_an_edit_refuses_a_blank_name() {
     let stored = patient_with(None, None);
     let result = stored.edit(Some("   ".to_string()), None);
     assert!(matches!(result, Err(PatientError::NameEmpty)));
@@ -201,7 +201,7 @@ fn an_edit_refuses_a_blank_name() {
 }
 
 #[test]
-fn an_edit_validates_only_what_changed() {
+fn pat_031_an_edit_validates_only_what_changed() {
     // An SSN stored before the rule existed must not block a name correction.
     let stored = patient_with(Some("legacy-ssn"), None);
     let edited = stored
@@ -215,7 +215,7 @@ fn an_edit_validates_only_what_changed() {
 }
 
 #[test]
-fn an_edit_does_not_take_a_stray_space_in_a_stored_value_for_a_change() {
+fn pat_032_a_stray_space_in_a_stored_value_is_no_change() {
     let stored = patient_with(Some(" legacy-ssn "), None);
     let edited = stored.edit(
         Some("Marie Durand".to_string()),
@@ -228,7 +228,7 @@ fn an_edit_does_not_take_a_stray_space_in_a_stored_value_for_a_change() {
 }
 
 #[test]
-fn a_new_patient_has_its_name_trimmed_and_a_blank_ssn_read_as_none() {
+fn pat_011_pat_012_a_new_patient_has_its_name_trimmed_and_a_blank_ssn_read_as_none() {
     let patient = Patient::new(
         false,
         Some("  Marie Durand ".to_string()),
@@ -240,7 +240,7 @@ fn a_new_patient_has_its_name_trimmed_and_a_blank_ssn_read_as_none() {
 }
 
 #[test]
-fn a_new_patient_with_a_padded_ssn_keeps_the_13_digits() {
+fn pat_013a_a_new_patient_with_a_padded_ssn_keeps_the_13_digits() {
     let patient = Patient::new(
         false,
         Some("Marie Durand".to_string()),
@@ -251,7 +251,56 @@ fn a_new_patient_with_a_padded_ssn_keeps_the_13_digits() {
 }
 
 #[test]
-fn an_edit_trims_the_name_and_reads_a_blank_ssn_as_none() {
+fn pat_013a_every_whitespace_of_a_typed_ssn_is_removed() {
+    for typed in [
+        "1 23 45 67 890 123",
+        "1\u{a0}234\u{202f}567890123",
+        "\t1234567 890123\n",
+    ] {
+        let stored = patient_with(None, None);
+        let edited = stored.edit(stored.name.clone(), Some(typed.to_string()));
+        assert!(
+            matches!(&edited, Ok(p) if p.ssn.as_deref() == Some("1234567890123")),
+            "{typed:?}"
+        );
+    }
+}
+
+#[test]
+fn pat_014_a_missing_name_and_a_wrong_ssn_are_refused_for_the_name() {
+    let result = Patient::new(false, Some(" ".to_string()), Some("123".to_string()));
+    assert!(matches!(result, Err(PatientError::NameEmpty)));
+    let stored = patient_with(None, None);
+    let result = stored.edit(Some(" ".to_string()), Some("123".to_string()));
+    assert!(matches!(result, Err(PatientError::NameEmpty)));
+}
+
+#[test]
+fn pat_032_a_space_inside_a_stored_ssn_is_no_change() {
+    let stored = patient_with(Some("1 234567890123"), None);
+    let edited = stored
+        .edit(stored.name.clone(), Some("1234567890123".to_string()))
+        .expect("the SSN is the stored one");
+    assert_eq!(edited.changed_ssn_from(&stored), None);
+}
+
+#[test]
+fn pat_031_a_patient_stored_without_a_name_needs_one_at_the_first_edit() {
+    let mut stored = patient_with(None, None);
+    stored.name = None;
+    let ssn = Some("1234567890123".to_string());
+    let result = stored.edit(None, ssn.clone());
+    assert!(matches!(
+        result,
+        Err(PatientError::NonAnonymousRequiresName)
+    ));
+    // What the edit form sends for a field left empty.
+    let result = stored.edit(Some(String::new()), ssn);
+    assert!(matches!(result, Err(PatientError::NameEmpty)));
+}
+
+#[test]
+fn pat_011_pat_012_an_edit_trims_the_name_and_reads_a_blank_ssn_as_none() {
     let stored = patient_with(Some("1234567890123"), None);
     let edited = stored
         .edit(Some("  Marie Durand ".to_string()), Some("   ".to_string()))
@@ -266,24 +315,24 @@ fn an_edit_trims_the_name_and_reads_a_blank_ssn_as_none() {
 }
 
 #[test]
-fn an_edit_keeps_everything_but_the_name_and_the_ssn() {
+fn pat_030_an_edit_keeps_everything_but_the_name_and_the_ssn() {
     let stored = patient_with(None, Some(("2026-03-10", 300)));
     let edited = stored
         .edit(Some("Marie Durand".to_string()), None)
         .expect("valid edit");
     assert_eq!(edited.id, stored.id);
-    assert_eq!(edited.latest_date, stored.latest_date);
-    assert_eq!(edited.latest_procedure_amount, Some(300));
+    assert_eq!(latest(&edited), latest(&stored));
+    assert!(!edited.is_anonymous);
 }
 
 #[test]
-fn new_rejects_empty_name_on_non_anonymous() {
+fn pat_010_new_rejects_empty_name_on_non_anonymous() {
     let result = Patient::new(false, Some("   ".to_string()), None);
     assert!(matches!(result, Err(PatientError::NameEmpty)));
 }
 
 #[test]
-fn new_rejects_missing_name_on_non_anonymous() {
+fn pat_010_new_rejects_missing_name_on_non_anonymous() {
     let result = Patient::new(false, None, None);
     assert!(matches!(
         result,
@@ -292,13 +341,13 @@ fn new_rejects_missing_name_on_non_anonymous() {
 }
 
 #[test]
-fn new_rejects_invalid_ssn_too_short() {
+fn pat_s7_new_rejects_invalid_ssn_too_short() {
     let result = Patient::new(false, Some("Marie".to_string()), Some("123".to_string()));
     assert!(matches!(result, Err(PatientError::InvalidSsn)));
 }
 
 #[test]
-fn new_rejects_invalid_ssn_non_numeric() {
+fn pat_013_new_rejects_invalid_ssn_non_numeric() {
     let result = Patient::new(
         false,
         Some("Marie".to_string()),
