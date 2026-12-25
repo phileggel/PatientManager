@@ -1,6 +1,8 @@
 //! A refund the fund took back itself, linked to the overpaid procedure from the
 //! negative line of its statement (REF-250 to REF-256). Only procedures change: no
-//! payment, no bank entry.
+//! payment, no bank entry. They are still written on this use case's unit of work, not
+//! on one of the procedure context (BE-18, case 2), because cancelling a recorded
+//! refund writes to three contexts and needs it anyway.
 
 use crate::context::fund::{same_funds, FundPaymentGroup, FundPaymentGroupStatus};
 use crate::context::procedure::{PaidProcedure, Procedure, ProcedureRefund, RefundSources};

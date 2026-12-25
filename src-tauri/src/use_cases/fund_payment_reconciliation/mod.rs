@@ -41,7 +41,7 @@ mod refund_sources;
 pub mod service;
 /// Splitting one PDF line into several procedures (FPA-255 to FPA-258).
 mod split;
-/// The validation's unit of work over SQLite (ADR-003, B26).
+/// The validation's unit of work over SQLite (ADR-003).
 mod sqlx_uow;
 /// The groups of the PDF that could not be read (FPA-073).
 mod unread_groups;

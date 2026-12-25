@@ -66,7 +66,8 @@ fn reset_allowed(requested: bool, debug_build: bool) -> bool {
 }
 
 /// A repair of its own tables that a bounded context runs on a database before
-/// the migrations, once the pre-migration backup is taken. A step that fails
+/// the migrations, once the pre-migration backup is taken (BE-27). Rows it cannot
+/// repair, it may log instead: which would fail and why, without patient data. A step that fails
 /// stops the start: the migrations do not run on a database it left unrepaired.
 pub type PreMigrationStep =
     for<'a> fn(&'a SqlitePool) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>>;

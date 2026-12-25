@@ -24,17 +24,13 @@ Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A 
 
 **B15** — The event a context publishes (BE-20) is named `{Domain}Updated`.
 
-**B24** — Except BE-19: sqlx types appear in a use case's `sqlx_uow.rs` (B26) and in a test module (owner, #720).
-
-**B26** — A use case's unit of work (BE-18, ADR-003): the traits are declared in the use case's folder and implemented in its `sqlx_uow.rs`, over `SqlxTransactionManager` of `shared/infrastructure/uow.rs`. A write to one aggregate uses none: its repository's `save()` is atomic. Except BE-18, case 2: linking a refund and undoing the link write procedures only, yet they use the unit of work of `overpayment` (REF-253, REF-256). Cancelling a recorded refund writes to three contexts and needs that unit of work anyway.
+**B24** — Except BE-19: sqlx types appear in a use case's `sqlx_uow.rs`, which implements its unit of work (ADR-003), and in a test module (owner, #720).
 
 ## Persistence
 
 **B27** — An identifier known only at run time is wrapped in `AssertSqlSafe`, never built from user input (BE-25). `just clean-db` wipes and re-migrates the dev database.
 
 **B49** — A migration is reviewed in the range that adds it (the branch, or a batch sweep's tag range); one already merged is not judged again (owner, 2026-10-10).
-
-**B50** — The repair BE-27 asks for is a `PreMigrationStep` (`shared/infrastructure/db.rs`): it repairs the rows, or logs, before the migration runs, which rows would fail and why, without patient data (`CLAUDE.md`).
 
 ## Logging
 
