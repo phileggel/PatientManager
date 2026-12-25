@@ -4,7 +4,8 @@
  * Actions:
  * - Create a new procedure (default)
  * - Split the line into several procedures (FPA-251, FPA-252)
- * - Link to a nearby existing procedure (if nearby_candidates available and not yet linked)
+ * - Link to a nearby existing procedure (if nearby_candidates available and not yet linked),
+ *   confirmed first when another patient holds the line's SSN (FPA-247)
  * - For a negative line, link to the procedure it takes back (FPA-241)
  *
  * Sources: acceptedKeys, autoCorrections (parent correction state), onAcceptCorrection callback.
@@ -16,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import type {
   AutoCorrection,
   LineRefundSources,
+  LineSsnHolder,
   NormalizedPdfLine,
   NotFoundCandidate,
 } from "@/bindings";
@@ -33,31 +35,36 @@ import {
 import { chosenRefundSource } from "../../shared/refundSourcePresenter";
 import { CardDivider, IssueChip, PdfSummary, ResolvedBadge } from "./CardParts";
 import { ChosenRefundSource } from "./ChosenRefundSource";
+import { LinkConfirmation } from "./LinkConfirmation";
 import { RefundSourceChoices } from "./RefundSourceChoices";
 import { SplitEditor } from "./SplitEditor";
 
 interface NotFoundCardProps {
   line: NormalizedPdfLine;
   nearbyCandidates: NotFoundCandidate[];
+  /** Who holds the line's SSN; null for nobody. */
+  ssnHolder: LineSsnHolder | null;
   /** What a negative line may take back, without the sources of other lines (REF-251). */
   refundSources: LineRefundSources;
   acceptedKeys: Set<string>;
   autoCorrections: Map<string, AutoCorrection>;
   onAcceptCorrection: (key: string, correction: AutoCorrection) => void;
-  /** Tells the parent whether the split editor is open (FPA-251). */
-  onSplittingChange?: (open: boolean) => void;
+  /** Tells the parent whether the split editor (FPA-251) or the link's confirmation is open. */
+  onBusyChange?: (open: boolean) => void;
 }
 
 export function NotFoundCard({
   line,
   nearbyCandidates,
+  ssnHolder,
   refundSources,
   acceptedKeys,
   autoCorrections,
   onAcceptCorrection,
-  onSplittingChange,
+  onBusyChange,
 }: NotFoundCardProps) {
   const [splitting, setSplitting] = useState(false);
+  const [toConfirm, setToConfirm] = useState<NotFoundCandidate | null>(null);
   const { t } = useTranslation("fund-payment-match");
   const { formatCurrency, formatDate } = useFormatters();
 
@@ -70,14 +77,22 @@ export function NotFoundCard({
   const linkedSource = chosenRefundSource(line, refundSources, autoCorrections);
   const isResolved =
     isCreateAccepted || linkedCandidate !== undefined || linkedSource !== undefined;
-  // A card resolved another way (Enter, the global auto-correction) closes its editor.
+  // A card resolved another way (Enter, the global auto-correction) closes what it opened.
   useEffect(() => {
-    if (isResolved) setSplitting(false);
+    if (!isResolved) return;
+    setSplitting(false);
+    setToConfirm(null);
   }, [isResolved]);
+  const isBusy = splitting || toConfirm !== null;
   useEffect(() => {
-    onSplittingChange?.(splitting);
-    return () => onSplittingChange?.(false);
-  }, [splitting, onSplittingChange]);
+    onBusyChange?.(isBusy);
+    return () => onBusyChange?.(false);
+  }, [isBusy, onBusyChange]);
+  const link = (candidate: NotFoundCandidate) =>
+    onAcceptCorrection(
+      buildLinkProcedureKey(line.line_index, candidate.procedure_id),
+      buildLinkProcedureCorrection(candidate, line),
+    );
   const accepted = autoCorrections.get(createKey);
   // FPA-254C: an accepted split says how many procedures it will create.
   const createLabel = accepted?.SplitIntoProcedures
@@ -148,41 +163,46 @@ export function NotFoundCard({
           {nearbyCandidates.length > 0 && (
             <div className="space-y-2">
               <CardDivider>{t("results.nearby.title")}</CardDivider>
-              {nearbyCandidates.map((candidate) => {
-                const linkKey = buildLinkProcedureKey(line.line_index, candidate.procedure_id);
-                return (
-                  <div
-                    key={candidate.procedure_id}
-                    className="flex items-center justify-between gap-3 bg-m3-surface-container-low rounded-lg px-3 py-2.5"
-                  >
-                    <div className="text-sm min-w-0">
-                      <span className="font-medium text-m3-on-surface">
-                        {candidate.patient_name}
-                      </span>
-                      <span className="text-m3-on-surface-variant ml-1 text-xs">
-                        · {candidate.ssn}
-                      </span>
-                      <div className="text-xs text-m3-on-surface-variant mt-0.5">
-                        {formatDate(candidate.procedure_date)} · {formatCurrency(candidate.amount)}
-                      </div>
+              {nearbyCandidates.map((candidate) => (
+                <div
+                  key={candidate.procedure_id}
+                  className="flex items-center justify-between gap-3 bg-m3-surface-container-low rounded-lg px-3 py-2.5"
+                >
+                  <div className="text-sm min-w-0">
+                    <span className="font-medium text-m3-on-surface">{candidate.patient_name}</span>
+                    <span className="text-m3-on-surface-variant ml-1 text-xs">
+                      · {candidate.ssn}
+                    </span>
+                    <div className="text-xs text-m3-on-surface-variant mt-0.5">
+                      {formatDate(candidate.procedure_date)} · {formatCurrency(candidate.amount)}
                     </div>
-                    <Button
-                      id={`fund-payment-match-not-found-${line.line_index}-link-${candidate.procedure_id}`}
-                      variant="outline"
-                      size="sm"
-                      icon={<Link size={13} />}
-                      onClick={() =>
-                        onAcceptCorrection(linkKey, buildLinkProcedureCorrection(candidate, line))
-                      }
-                    >
-                      {t("results.action.link")}
-                    </Button>
                   </div>
-                );
-              })}
+                  <Button
+                    id={`fund-payment-match-not-found-${line.line_index}-link-${candidate.procedure_id}`}
+                    variant="outline"
+                    size="sm"
+                    icon={<Link size={13} />}
+                    onClick={() =>
+                      candidate.is_other_patients ? setToConfirm(candidate) : link(candidate)
+                    }
+                  >
+                    {t("results.action.link")}
+                  </Button>
+                </div>
+              ))}
             </div>
           )}
         </div>
+      )}
+
+      {ssnHolder && toConfirm && (
+        <LinkConfirmation
+          lineIndex={line.line_index}
+          ssnHolder={ssnHolder}
+          candidate={toConfirm}
+          onConfirm={() => link(toConfirm)}
+          onCancel={() => setToConfirm(null)}
+        />
       )}
     </div>
   );

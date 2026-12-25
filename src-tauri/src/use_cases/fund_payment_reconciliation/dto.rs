@@ -45,6 +45,15 @@ pub struct NotFoundCandidate {
     #[specta(type = String)]
     pub procedure_date: NaiveDate,
     pub amount: i64,
+    /// Another patient than the procedure's holds the line's SSN (FPA-247).
+    pub is_other_patients: bool,
+}
+
+/// The patient who holds the SSN of a line no procedure was found for (FPA-247).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct LineSsnHolder {
+    /// `None` when their record has no name.
+    pub name: Option<String>,
 }
 
 /// A procedure a negative line may take back (REF-251, REF-252), as its card
@@ -119,6 +128,8 @@ pub enum ReconciliationMatch {
         pdf_line: NormalizedPdfLine,
         nearby_candidates: Vec<NotFoundCandidate>,
         refund_sources: LineRefundSources,
+        /// `None` when no record holds the line's SSN.
+        ssn_holder: Option<LineSsnHolder>,
     },
 }
 
@@ -292,6 +303,8 @@ pub enum AutoCorrection {
     },
     /// Link existing procedure to fund payment and correct patient SSN from PDF
     LinkProcedure {
+        /// The line's place in the statement (FPA-246).
+        line_index: u32,
         procedure_id: String,
         pdf_ssn: String,
         pdf_fund_label: String,

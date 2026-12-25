@@ -20,6 +20,7 @@ function renderCard(refundSources: LineRefundSources, staged: [string, AutoCorre
     <NotFoundCard
       line={line}
       nearbyCandidates={[]}
+      ssnHolder={null}
       refundSources={refundSources}
       acceptedKeys={new Set(staged.map(([key]) => key))}
       autoCorrections={new Map(staged)}

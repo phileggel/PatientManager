@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { AutoCorrection, NormalizedPdfLine } from "@/bindings";
+import type { AutoCorrection, NormalizedPdfLine, NotFoundCandidate } from "@/bindings";
 import { NO_SOURCES } from "../../shared/__fixtures__/refundSources";
 import { buildNotFoundKey } from "../../shared/correctionPresenter";
 import { NotFoundCard } from "./NotFoundCard";
@@ -24,6 +24,7 @@ const line: NormalizedPdfLine = {
 const baseProps = {
   line,
   nearbyCandidates: [],
+  ssnHolder: null,
   refundSources: NO_SOURCES,
   acceptedKeys: new Set<string>(),
   autoCorrections: new Map<string, AutoCorrection>(),
@@ -137,15 +138,15 @@ describe("NotFoundCard — split into procedures", () => {
   });
 
   it("FPA-254D: Cancel closes the editor and tells the parent", () => {
-    const onSplittingChange = vi.fn();
-    render(<NotFoundCard {...baseProps} onSplittingChange={onSplittingChange} />);
+    const onBusyChange = vi.fn();
+    render(<NotFoundCard {...baseProps} onBusyChange={onBusyChange} />);
     fireEvent.click(screen.getByRole("button", { name: "Split into several procedures" }));
-    expect(onSplittingChange).toHaveBeenLastCalledWith(true);
+    expect(onBusyChange).toHaveBeenLastCalledWith(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByRole("button", { name: "Validate the split" })).not.toBeInTheDocument();
-    expect(onSplittingChange).toHaveBeenLastCalledWith(false);
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
   });
 
   it("FPA-254A: a refused split shows its translated messages in the editor", async () => {
@@ -163,5 +164,109 @@ describe("NotFoundCard — split into procedures", () => {
       await screen.findByText("The amounts do not add up to the line's amount."),
     ).toBeInTheDocument();
     expect(screen.getByText("The date must be within the line's period.")).toBeInTheDocument();
+  });
+});
+
+describe("NotFoundCard — link to another patient's procedure (FPA-247)", () => {
+  const julies: NotFoundCandidate = {
+    procedure_id: "p-julie",
+    patient_name: "Julie Modèle",
+    ssn: "2850000000002",
+    procedure_date: "2026-09-14",
+    amount: 60000,
+    is_other_patients: true,
+  };
+  const claire = { name: "Claire Exemple" };
+  const linkOf = (candidate: NotFoundCandidate) => [
+    `LinkProcedure-4-${candidate.procedure_id}`,
+    {
+      LinkProcedure: {
+        line_index: 4,
+        procedure_id: candidate.procedure_id,
+        pdf_ssn: line.ssn,
+        pdf_fund_label: line.fund_name,
+        payment_date: line.payment_date,
+      },
+    },
+  ];
+
+  function renderCard(props: Partial<Parameters<typeof NotFoundCard>[0]>) {
+    const onAcceptCorrection = vi.fn();
+    const onBusyChange = vi.fn();
+    render(
+      <NotFoundCard
+        {...baseProps}
+        nearbyCandidates={[julies]}
+        onAcceptCorrection={onAcceptCorrection}
+        onBusyChange={onBusyChange}
+        {...props}
+      />,
+    );
+    return { onAcceptCorrection, onBusyChange };
+  }
+  const clickLink = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Link this procedure" }));
+
+  it("FPA-S18: names both patients, and links once confirmed", () => {
+    const { onAcceptCorrection, onBusyChange } = renderCard({ ssnHolder: claire });
+
+    clickLink();
+
+    const dialog = screen.getByRole("dialog", { name: "Link another patient's procedure?" });
+    expect(dialog).toHaveTextContent(
+      "The SSN of this line is Claire Exemple's. Julie Modèle's procedure will be linked to this line, but their record will not take this SSN.",
+    );
+    expect(onAcceptCorrection).not.toHaveBeenCalled();
+    expect(onBusyChange).toHaveBeenLastCalledWith(true);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Link this procedure" }));
+
+    expect(onAcceptCorrection.mock.calls).toEqual([linkOf(julies)]);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("links nothing when cancelled", () => {
+    const { onAcceptCorrection } = renderCard({ ssnHolder: claire });
+    clickLink();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(onAcceptCorrection).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Link this procedure" })).toBeInTheDocument();
+  });
+
+  it("says it without the names the records do not have", () => {
+    renderCard({
+      ssnHolder: { name: null },
+      nearbyCandidates: [{ ...julies, patient_name: "" }],
+    });
+
+    clickLink();
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "The SSN of this line is another patient's, whose record has no name. This procedure will be linked to this line, but its patient's record will not take this SSN.",
+    );
+  });
+
+  it("FPA-S19: asks nothing when nobody holds the SSN", () => {
+    const nobodys = { ...julies, is_other_patients: false };
+    const { onAcceptCorrection } = renderCard({ ssnHolder: null, nearbyCandidates: [nobodys] });
+
+    clickLink();
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onAcceptCorrection.mock.calls).toEqual([linkOf(julies)]);
+  });
+
+  it("asks nothing when the procedure's patient holds the SSN too", () => {
+    const own = { ...julies, ssn: line.ssn, is_other_patients: false };
+    const { onAcceptCorrection } = renderCard({ ssnHolder: claire, nearbyCandidates: [own] });
+
+    clickLink();
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onAcceptCorrection.mock.calls).toEqual([linkOf(own)]);
   });
 });

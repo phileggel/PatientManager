@@ -29,7 +29,7 @@ fn line(ssn: &str) -> NormalizedPdfLine {
 }
 
 #[test]
-fn line_ssns_are_those_of_the_creations_splits_and_linked_lines() {
+fn line_ssns_are_those_of_the_creations_splits_and_links() {
     let created = line("1111111111111");
     let corrections = [
         AutoCorrection::CreateProcedure {
@@ -51,6 +51,13 @@ fn line_ssns_are_those_of_the_creations_splits_and_linked_lines() {
             line: line(FREE),
             source_procedure_id: "source".to_string(),
         },
+        AutoCorrection::LinkProcedure {
+            line_index: 4,
+            procedure_id: "linked".to_string(),
+            pdf_ssn: "3333333333333".to_string(),
+            pdf_fund_label: "CPAM n° 75".to_string(),
+            payment_date: created.payment_date,
+        },
         AutoCorrection::AmountMismatch {
             procedure_id: "other".to_string(),
             pdf_amount: 1,
@@ -59,7 +66,7 @@ fn line_ssns_are_those_of_the_creations_splits_and_linked_lines() {
 
     assert_eq!(
         ValidationPlan::line_ssns(&corrections),
-        ["1111111111111", HELD, FREE]
+        ["1111111111111", HELD, FREE, "3333333333333"]
     );
 }
 

@@ -911,6 +911,7 @@ async fn a_validation_naming_a_deleted_procedure_says_which_and_writes_nothing()
         }
     };
     let link = AutoCorrection::LinkProcedure {
+        line_index: 0,
         procedure_id: "deleted".to_string(),
         pdf_ssn: "1111111111111".to_string(),
         pdf_fund_label: "CPAM n° 941".to_string(),
@@ -952,16 +953,20 @@ async fn a_validation_naming_a_deleted_procedure_says_which_and_writes_nothing()
 
 #[tokio::test]
 async fn pat_s1_an_erased_ssn_is_given_back_by_the_link() {
-    link_gives_the_ssn_of_the_statement(false).await;
+    assert_eq!(
+        ssn_after_the_link(false).await.as_deref(),
+        Some("2000000000001")
+    );
 }
 
-/// PAT-016 — the same when another patient holds the SSN: a link is not refused for it.
+/// FPA-245 — another patient holds the SSN: the link is made, the record stays without.
 #[tokio::test]
-async fn pat_016_a_link_gives_an_ssn_another_patient_holds() {
-    link_gives_the_ssn_of_the_statement(true).await;
+async fn fpa_245_a_link_does_not_give_an_ssn_another_patient_holds() {
+    assert_eq!(ssn_after_the_link(true).await, None);
 }
 
-async fn link_gives_the_ssn_of_the_statement(held_by_another: bool) {
+/// The SSN of Claire's record, erased, once her procedure is linked to a line with it.
+async fn ssn_after_the_link(held_by_another: bool) -> Option<String> {
     let pool = setup_pool().await;
     let ctx = build_ctx(&pool);
     let ssn = "2000000000001".to_string();
@@ -1042,6 +1047,7 @@ async fn link_gives_the_ssn_of_the_statement(held_by_another: bool) {
     let request = CreateFundPaymentWithAutoCorrectionsRequest {
         candidates: read.candidates,
         auto_corrections: vec![AutoCorrection::LinkProcedure {
+            line_index: 0,
             procedure_id: procedure.id,
             pdf_ssn: ssn.clone(),
             pdf_fund_label: fund_label,
@@ -1057,7 +1063,7 @@ async fn link_gives_the_ssn_of_the_statement(held_by_another: bool) {
     .unwrap();
 
     let linked = ctx.patient_service.read_patient(&erased.id).await.unwrap();
-    assert_eq!(linked.and_then(|p| p.ssn), Some(ssn));
+    linked.and_then(|p| p.ssn)
 }
 
 // ---------------------------------------------------------------------------

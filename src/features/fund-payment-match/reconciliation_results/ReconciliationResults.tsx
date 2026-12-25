@@ -74,17 +74,18 @@ export function ReconciliationResultsView({
     onReportUnresolvedGroupCount,
   );
 
-  // Whether the current card's split editor is open (FPA-251), reported by the card.
-  const [splitOpen, setSplitOpen] = useState(false);
+  // Whether the current card has its split editor (FPA-251) or a confirmation open,
+  // reported by the card.
+  const [cardBusy, setCardBusy] = useState(false);
 
   // Enter key = primary action on current card. A focused field or button keeps
-  // its own Enter, and an open split editor owns the card (FPA-251).
+  // its own Enter, and what the card has open owns it.
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== "Enter") return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON") return;
-      if (splitOpen) return;
+      if (cardBusy) return;
       e.preventDefault();
       if (!currentIssue || isResolved(currentIssue)) {
         goNext();
@@ -123,7 +124,7 @@ export function ReconciliationResultsView({
     onAcceptCorrection,
     acceptedKeys,
     autoCorrections,
-    splitOpen,
+    cardBusy,
   ]);
 
   if (sortedIssues.length === 0) {
@@ -217,11 +218,12 @@ export function ReconciliationResultsView({
               key={currentIssue.data.pdf_line.line_index}
               line={currentIssue.data.pdf_line}
               nearbyCandidates={currentIssue.data.nearby_candidates}
+              ssnHolder={currentIssue.data.ssn_holder}
               refundSources={offeredRefundSources(currentIssue.data, autoCorrections)}
               acceptedKeys={acceptedKeys}
               autoCorrections={autoCorrections}
               onAcceptCorrection={onAcceptCorrection}
-              onSplittingChange={setSplitOpen}
+              onBusyChange={setCardBusy}
             />
           )}
           {currentIssue.type === "SingleMatchIssue" && (

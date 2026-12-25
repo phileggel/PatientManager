@@ -61,8 +61,16 @@ function linkedLine(procedure_id: string, patient_name: string): ReconciliationM
     type: "NotFoundIssue",
     data: {
       pdf_line: { ...takenBackLine(3), patient_name, ssn, amount: 50000 },
+      ssn_holder: null,
       nearby_candidates: [
-        { procedure_id, patient_name, ssn: "", procedure_date: "2025-04-05", amount: 50000 },
+        {
+          procedure_id,
+          patient_name,
+          ssn: "",
+          procedure_date: "2025-04-05",
+          amount: 50000,
+          is_other_patients: false,
+        },
       ],
       refund_sources: NO_SOURCES,
     },
@@ -128,6 +136,7 @@ describe("buildCorrectionGroups — DisputeAmount variant (FPR-042)", () => {
         "LinkProcedure-gone",
         {
           LinkProcedure: {
+            line_index: 0,
             procedure_id: "gone",
             pdf_ssn: "5555555555555",
             pdf_fund_label: "CPAM 931",
@@ -231,6 +240,7 @@ describe("buildCorrectionGroups — LinkProcedure variant (FPR-042)", () => {
         "LinkProcedure-proc-2",
         {
           LinkProcedure: {
+            line_index: 0,
             procedure_id: "proc-2",
             pdf_ssn: "5555555555555",
             pdf_fund_label: "CPAM 931",
@@ -342,6 +352,7 @@ describe("buildCorrectionGroups — FPR-041 priority ordering", () => {
         "LinkProcedure-proc-l",
         {
           LinkProcedure: {
+            line_index: 0,
             procedure_id: "proc-l",
             pdf_ssn: "5555555555555",
             pdf_fund_label: "CPAM 931",

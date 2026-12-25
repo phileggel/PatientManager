@@ -184,6 +184,7 @@ mod tests {
             pdf_line: make_line(label, 1),
             nearby_candidates: vec![],
             refund_sources: Default::default(),
+            ssn_holder: None,
         };
         let result = ReconciliationResult {
             matches: labels.iter().rev().map(not_found).collect(),
@@ -284,6 +285,7 @@ mod tests {
                 pdf_line,
                 nearby_candidates: vec![],
                 refund_sources: Default::default(),
+                ssn_holder: None,
             }],
         };
         let candidates = PdfCandidateMapper::map(&result, &groups).unwrap();

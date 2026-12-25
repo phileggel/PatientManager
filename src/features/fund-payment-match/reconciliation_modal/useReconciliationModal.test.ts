@@ -338,6 +338,7 @@ describe("useReconciliationModal — handleAutoCorrectAll with two shared-candid
     act(() =>
       result.current.handleAcceptCorrection("LinkProcedure-0-proc-a", {
         LinkProcedure: {
+          line_index: 0,
           procedure_id: "proc-a",
           pdf_ssn: "123",
           pdf_fund_label: "CPAM",

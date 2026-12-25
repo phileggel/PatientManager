@@ -69,6 +69,7 @@ fn fpa_410_only_a_line_with_too_many_procedures_blocks() {
                 pdf_line: pdf_line(),
                 nearby_candidates: vec![],
                 refund_sources: LineRefundSources::default(),
+                ssn_holder: None,
             },
             ReconciliationMatch::PerfectGroupMatch {
                 pdf_line: pdf_line(),

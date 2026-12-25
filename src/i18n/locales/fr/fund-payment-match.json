@@ -173,6 +173,13 @@
       "disputed": "Contesté",
       "create_unlinked": "Créer sans lien"
     },
+    "link_confirm": {
+      "title": "Lier l'acte d'un autre patient ?",
+      "holder": "L'INS de cette ligne est celui de {{name}}.",
+      "holder_unnamed": "L'INS de cette ligne est celui d'un autre patient, dont la fiche n'a pas de nom.",
+      "effect": "L'acte de {{name}} sera lié à cette ligne, mais sa fiche ne prendra pas cet INS.",
+      "effect_unnamed": "Cet acte sera lié à cette ligne, mais la fiche de son patient ne prendra pas cet INS."
+    },
     "nearby": {
       "title": "Actes proches (INS différent)"
     },

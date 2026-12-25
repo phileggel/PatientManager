@@ -449,6 +449,8 @@ export type AutoCorrection =
 } }) & { AmountMismatch?: never; CreateProcedure?: never; DateMismatch?: never; DisputeAmount?: never; FundMismatch?: never; LinkProcedure?: never; LinkRefund?: never } | 
 /**  Link existing procedure to fund payment and correct patient SSN from PDF */
 ({ LinkProcedure: {
+	/**  The line's place in the statement (FPA-246). */
+	line_index: number,
 	procedure_id: string,
 	pdf_ssn: string,
 	pdf_fund_label: string,
@@ -1543,6 +1545,12 @@ export type LineRefundSources = {
 	nearby: LineRefundSource[],
 };
 
+/**  The patient who holds the SSN of a line no procedure was found for (FPA-247). */
+export type LineSsnHolder = {
+	/**  `None` when their record has no name. */
+	name: string | null,
+};
+
 /**  Request DTO for linking a negative line to the procedure it takes back (REF-250). */
 export type LinkRefundRequest = {
 	source_procedure_id: string,
@@ -1633,6 +1641,8 @@ export type NotFoundCandidate = {
 	ssn: string,
 	procedure_date: string,
 	amount: number,
+	/**  Another patient than the procedure's holds the line's SSN (FPA-247). */
+	is_other_patients: boolean,
 };
 
 /**
@@ -2266,6 +2276,8 @@ export type ReconciliationMatch =
 	pdf_line: NormalizedPdfLine,
 	nearby_candidates: NotFoundCandidate[],
 	refund_sources: LineRefundSources,
+	/**  `None` when no record holds the line's SSN. */
+	ssn_holder: LineSsnHolder | null,
 } };
 
 /**  Complete reconciliation result structured as unified matches */
