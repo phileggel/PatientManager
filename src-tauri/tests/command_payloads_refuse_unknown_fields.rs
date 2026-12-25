@@ -2,7 +2,7 @@
 //! know (`#[serde(deny_unknown_fields)]`): the WebView is outside the trust
 //! boundary, and a misspelt or extra field must fail loudly, not be dropped.
 //!
-//! Rule B48 (`docs/backend-rules.md`). The check reads the sources: each
+//! daneel's rule BE-7. The check reads the sources: each
 //! struct or enum a `#[tauri::command]` takes as an argument, or one holds at
 //! any depth, carries the attribute where it is defined.
 
