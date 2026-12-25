@@ -32,7 +32,7 @@ const baseProps = {
 };
 
 describe("NotFoundCard — split into procedures", () => {
-  it("FPA-251: offers the split beside the single creation, and opens the editor in the card", () => {
+  it("PDM-070: offers the split beside the single creation, and opens the editor in the card", () => {
     render(<NotFoundCard {...baseProps} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Split into several procedures" }));
@@ -41,7 +41,7 @@ describe("NotFoundCard — split into procedures", () => {
     expect(screen.queryByRole("button", { name: /Create/ })).not.toBeInTheDocument();
   });
 
-  it("FPA-254C: an accepted split says how many procedures it will create", () => {
+  it("PDM-099: an accepted split says how many procedures it will create", () => {
     const key = buildNotFoundKey(line);
     const split: AutoCorrection = {
       SplitIntoProcedures: {
@@ -64,7 +64,7 @@ describe("NotFoundCard — split into procedures", () => {
     expect(screen.getByText("2 procedures will be created")).toBeInTheDocument();
   });
 
-  it("FPA-254C: a split of one part reads in the singular", () => {
+  it("PDM-099: a split of one part reads in the singular", () => {
     const key = buildNotFoundKey(line);
     const split: AutoCorrection = {
       SplitIntoProcedures: {
@@ -82,7 +82,7 @@ describe("NotFoundCard — split into procedures", () => {
     expect(screen.getByText("1 procedure will be created")).toBeInTheDocument();
   });
 
-  it("FPA-254D: a card resolved another way closes its open editor", () => {
+  it("PDM-064: a card resolved another way closes its open editor", () => {
     const key = buildNotFoundKey(line);
     const { rerender } = render(<NotFoundCard {...baseProps} />);
     fireEvent.click(screen.getByRole("button", { name: "Split into several procedures" }));
@@ -118,7 +118,7 @@ describe("NotFoundCard — split into procedures", () => {
     ).toBeInTheDocument();
   });
 
-  it("FPA-254C: a check that accepts the split stages it under the line's key", async () => {
+  it("PDM-071: a check that accepts the split stages it under the line's key", async () => {
     const gateway = await import("../../gateway");
     vi.mocked(gateway.checkSplitIntoProcedures).mockResolvedValue({ success: true, data: null });
     const onAcceptCorrection = vi.fn();
@@ -137,7 +137,7 @@ describe("NotFoundCard — split into procedures", () => {
     );
   });
 
-  it("FPA-254D: Cancel closes the editor and tells the parent", () => {
+  it("PDM-072: Cancel closes the editor and tells the parent", () => {
     const onBusyChange = vi.fn();
     render(<NotFoundCard {...baseProps} onBusyChange={onBusyChange} />);
     fireEvent.click(screen.getByRole("button", { name: "Split into several procedures" }));
@@ -149,7 +149,7 @@ describe("NotFoundCard — split into procedures", () => {
     expect(onBusyChange).toHaveBeenLastCalledWith(false);
   });
 
-  it("FPA-254A: a refused split shows its translated messages in the editor", async () => {
+  it("PDM-076: a refused split shows its translated messages in the editor", async () => {
     const gateway = await import("../../gateway");
     vi.mocked(gateway.checkSplitIntoProcedures).mockResolvedValue({
       success: false,

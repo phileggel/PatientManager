@@ -37,7 +37,7 @@ describe("the sources offered for a negative line (REF-251)", () => {
     expect(chosenRefundSource(pdf_line, refund_sources, created)).toBeUndefined();
   });
 
-  it("FPA-460: the link is one of the keys a change of mind clears", () => {
+  it("PDM-062: the link is one of the keys a change of mind clears", () => {
     expect(correctionKeysForMatch(takenBackIssue(1))).toContain("LinkRefund-1");
   });
 });

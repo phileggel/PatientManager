@@ -153,24 +153,6 @@ impl ProcedureStatus {
             .filter(|status| status.is_paid_by_fund())
     }
 
-    /// True for a status that an automatic fund match may still pick up (FPA-010):
-    /// the non-final ones. No wildcard arm, so a new status must be decided here.
-    pub fn is_fund_match_candidate(self) -> bool {
-        match self {
-            ProcedureStatus::None
-            | ProcedureStatus::Created
-            | ProcedureStatus::Reconciled
-            | ProcedureStatus::PartiallyReconciled => true,
-            ProcedureStatus::DirectlyPaid
-            | ProcedureStatus::FundPaid
-            | ProcedureStatus::PartiallyFundPaid
-            | ProcedureStatus::ImportDirectlyPaid
-            | ProcedureStatus::ImportFundPaid
-            | ProcedureStatus::Overpaid
-            | ProcedureStatus::OverpaymentRefund => false,
-        }
-    }
-
     /// PRO-330 — a status on which an amount may still be awaited.
     ///
     /// NOTE: must stay in sync with `UNPAID_STATUSES` in the frontend

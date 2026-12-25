@@ -1,6 +1,6 @@
 /**
  * ReadingWarningsNotice — what of the fund's PDF statement could not be read
- * (FPA-020, FPA-030): the groups whose total does not match their lines, and the
+ * (FPA-020, FPA-031): the groups whose total does not match their lines, and the
  * unparsed lines with their samples. It informs; it never blocks the validation.
  */
 import { useTranslation } from "react-i18next";

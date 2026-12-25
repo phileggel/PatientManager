@@ -86,12 +86,12 @@ impl ProcedurePoolBuilder {
             "Fetched procedures from database"
         );
 
-        // Group by SSN, keeping the candidates of an automatic fund match only (FPA-010);
-        // a negative procedure is for a negative line only (FPA-042).
+        // Group by SSN the procedures read, all `Created` (FPA-010); a negative one is for a
+        // negative line only (FPA-042).
         let mut pool: HashMap<String, Vec<Procedure>> = HashMap::new();
         let mut excluded_count = 0;
         for (ssn, proc) in all_procedures {
-            if proc.payment_status.is_fund_match_candidate() && proc.billed_amount >= 0 {
+            if proc.billed_amount >= 0 {
                 pool.entry(ssn).or_default().push(proc);
             } else {
                 excluded_count += 1;
@@ -255,60 +255,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_filters_paid_procedures() {
-        let procs = vec![
-            create_procedure("111111111", ProcedureStatus::None),
-            create_procedure("111111111", ProcedureStatus::DirectlyPaid),
-            create_procedure("111111111", ProcedureStatus::FundPaid),
-            create_procedure("111111111", ProcedureStatus::Reconciled),
-        ];
-
-        let repo = Arc::new(MockProcedureRepository { procedures: procs });
-        let builder = ProcedurePoolBuilder::new(repo);
-        let line = create_pdf_line("111111111");
-        let result = builder.build(&[&line]).await;
-
-        assert!(result.is_ok());
-        let pool = result.unwrap();
-        assert_eq!(pool.len(), 1);
-        // Should have 2 procedures: None + Reconciled (DirectlyPaid and FundPaid are excluded)
-        assert_eq!(pool["111111111"].len(), 2);
-    }
-
-    /// FPA-010: the pool holds a procedure of every candidate status and of no other.
-    #[tokio::test]
-    async fn debt_032_the_pool_holds_exactly_the_candidate_statuses() {
-        let procs = ProcedureStatus::ALL
-            .into_iter()
-            .map(|status| create_procedure("111111111", status))
-            .collect();
-        let repo = Arc::new(MockProcedureRepository { procedures: procs });
-        let builder = ProcedurePoolBuilder::new(repo);
-        let line = create_pdf_line("111111111");
-
-        let pool = builder.build(&[&line]).await.unwrap();
-
-        let pooled: Vec<ProcedureStatus> = pool["111111111"]
-            .iter()
-            .map(|procedure| procedure.payment_status)
-            .collect();
-        assert_eq!(
-            pooled,
-            [
-                ProcedureStatus::None,
-                ProcedureStatus::Created,
-                ProcedureStatus::Reconciled,
-                ProcedureStatus::PartiallyReconciled,
-            ]
-        );
-    }
-
-    #[tokio::test]
     async fn test_groups_by_ssn() {
         let procs = vec![
-            create_procedure("111111111", ProcedureStatus::None),
-            create_procedure("222222222", ProcedureStatus::None),
-            create_procedure("111111111", ProcedureStatus::Reconciled),
+            create_procedure("111111111", ProcedureStatus::Created),
+            create_procedure("222222222", ProcedureStatus::Created),
+            create_procedure("111111111", ProcedureStatus::Created),
         ];
 
         let repo = Arc::new(MockProcedureRepository { procedures: procs });

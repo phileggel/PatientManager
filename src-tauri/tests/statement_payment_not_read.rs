@@ -198,7 +198,7 @@ async fn fpa_s13_the_line_gives_a_part_of_the_fund_s_name_only() -> anyhow::Resu
 
     assert_eq!(unread(&read), [("MGEN PARIS", day(5, 2), 60_000)]);
     assert!(read.candidates.is_empty());
-    assert!(!read.already_imported, "FPA-072");
+    assert!(!read.already_imported, "FPA-059");
     Ok(())
 }
 
@@ -224,7 +224,7 @@ async fn fpa_s14_the_same_statement_is_imported_again() -> anyhow::Result<()> {
     let alone = read(&ctx, CLAIRE_READ).await?;
     assert!(
         alone.already_imported,
-        "FPA-050, once every payment is read"
+        "FPA-058, once every payment is read"
     );
     Ok(())
 }

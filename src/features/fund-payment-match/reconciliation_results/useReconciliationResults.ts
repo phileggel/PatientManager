@@ -102,7 +102,7 @@ export function useReconciliationResults(
             return acceptedKeys.has(buildCorrectionKey(a, m.procedure_id));
           }),
         );
-        // FPA-141D: a disputed procedure counts with its paid amount.
+        // PDM-036: a disputed procedure counts with its paid amount.
         const currentTotal = db_matches.reduce((sum, m) => {
           const dispute = autoCorrections.get(buildDisputeKey(m.procedure_id));
           if (dispute?.DisputeAmount) return sum + dispute.DisputeAmount.paid_amount;

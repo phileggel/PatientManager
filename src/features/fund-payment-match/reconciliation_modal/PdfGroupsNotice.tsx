@@ -1,6 +1,6 @@
 /**
  * PdfGroupsNotice — names the groups of the statement that are not reconciled: not
- * read (FPA-074), left out (FPA-071) or already imported (FPA-051).
+ * read (FPA-074), left out (PDM-087) or already imported (FPA-051).
  * Presentational: the list comes from the backend, nothing is decided here.
  */
 import type { AlreadyImportedPdfGroup, LeftOutPdfGroup, UnreadPdfGroup } from "@/bindings";

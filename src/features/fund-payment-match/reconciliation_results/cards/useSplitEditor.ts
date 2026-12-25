@@ -1,6 +1,6 @@
 /**
- * useSplitEditor — the rows of a split of a not-found PDF line (FPA-252, FPA-252A, FPA-253) and
- * the backend's answer when the card validates them (FPA-254A, FPA-258).
+ * useSplitEditor — the rows of a split of a not-found PDF line (PDM-073, PDM-074, PDM-078, PDM-079) and
+ * the backend's answer when the card validates them (PDM-076, FPA-258).
  *
  * The screen never judges the split (F30): the total is display only, and the
  * backend's refusals come back as messages under the total and each row.
@@ -75,7 +75,7 @@ export function useSplitEditor(line: NormalizedPdfLine, onAccept: (parts: SplitP
     setErrors(NO_ERRORS);
   }, []);
 
-  // Display only (FPA-252, FPA-253): the backend judges whether it adds up.
+  // Display only (PDM-079): the backend judges whether it adds up.
   const total = useMemo(
     () => rows.reduce((sum, row) => sum + toThousandths(row.amount ?? 0), 0),
     [rows],

@@ -384,7 +384,7 @@ describe("useReconciliationResults — two NotFound lines sharing candidates (#6
   });
 });
 
-// Ticket #422 (FPA-141, FPA-141D): a group resolves once its total, disputed paid amounts
+// Ticket #422 (PDM-034, PDM-036): a group resolves once its total, disputed paid amounts
 // included, equals the PDF amount and every procedure paid less has its choice.
 describe("useReconciliationResults — a group with procedures paid less (#422)", () => {
   const groupResult = (): ReconciliationResult => ({
@@ -414,15 +414,15 @@ describe("useReconciliationResults — a group with procedures paid less (#422)"
     return onReport.mock.lastCall?.[0];
   };
 
-  it("FPA-141D: counts a disputed group unresolved while the paid amounts do not add up", () => {
+  it("PDM-036: counts a disputed group unresolved while the paid amounts do not add up", () => {
     expect(resolvedCount(disputes(4000))).toBe(0);
   });
 
-  it("FPA-141D: counts a disputed group resolved once the paid amounts add up", () => {
+  it("PDM-036: counts a disputed group resolved once the paid amounts add up", () => {
     expect(resolvedCount(disputes(5000))).toBe(1);
   });
 
-  it("FPA-141: counts a group unresolved while a procedure paid less has no choice", () => {
+  it("PDM-038: counts a group unresolved while a procedure paid less has no choice", () => {
     const typed = new Map(
       ["pa", "pb"].map((id) => [
         `AmountMismatch-${id}`,

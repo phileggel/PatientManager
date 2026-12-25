@@ -4,7 +4,7 @@ import type {
   SplitPartInvalidReason,
 } from "@/bindings";
 
-/** The messages of a refused split (FPA-254A): one for the split, one per row field. */
+/** The messages of a refused split (PDM-076): one for the split, one per row field. */
 export interface SplitFieldErrorKeys {
   split?: string;
   parts: { date?: string; amount?: string }[];
@@ -19,7 +19,7 @@ const SPLIT_PART_KEYS: Record<SplitPartInvalidReason, ["date" | "amount", string
 };
 
 /**
- * The i18n keys to show for a refused split (FPA-254A): under the total for the
+ * The i18n keys to show for a refused split (PDM-076): under the total for the
  * split's own reason, under each row's date or amount for that row's; null when
  * the error is not a split refusal (it then goes to a snackbar).
  */
@@ -84,7 +84,7 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     // FPA-052 — imported since the statement was read.
     case "PaymentAlreadyImported":
       return { key: "fund-payment-match:errors.payment_already_imported" };
-    // #378 — a procedure of the statement was deleted since it was read.
+    // FPA-249 (#378) — a procedure of the statement was deleted since it was read.
     case "ProcedureNotFound":
       return { key: "fund-payment-match:errors.procedure_gone" };
     case "NoValidCandidatesAfterCorrections":
@@ -104,10 +104,10 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
       return { key: "fund-payment-match:errors.no_valid_candidates" };
     case "SplitInvalid":
       return { key: "fund-payment-match:errors.split_invalid" };
-    // FPA-211 — the screen never stages a dispute with an amount correction (FPA-141A).
+    // FPA-211 — the screen never stages a dispute with an amount correction (PDM-030).
     case "DisputedAmountCorrected":
       return { key: "fund-payment-match:errors.unexpected" };
-    // FPA-212A — a group dispute can type one procedure's paid amount out of range.
+    // PDM-082 — a group dispute can type one procedure's paid amount out of range.
     case "DisputedAmountOutOfRange":
       return { key: "fund-payment-match:errors.disputed_amount_out_of_range" };
     // FPA-243 — a source may have been refunded since the statement was read.

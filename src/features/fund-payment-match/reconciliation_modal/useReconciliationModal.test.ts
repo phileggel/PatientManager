@@ -149,7 +149,7 @@ describe("useReconciliationModal — direct state setters", () => {
     expect(result.current.autoCorrections.get("FundMismatch-proc-1")).toEqual(correction);
   });
 
-  // Ticket #422 (FPA-141): an amount typed below the billed one waits for the user's choice.
+  // Ticket #422 (PDM-034): an amount typed below the billed one waits for the user's choice.
   it("handleStageCorrection stores the correction without accepting it", async () => {
     const { result } = renderHook(() => useReconciliationModal("/test.pdf", onClose));
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -206,7 +206,7 @@ describe("useReconciliationModal — validating a PDF that covers no date closes
 
     const { result } = renderHook(() => useReconciliationModal("/test.pdf", onClose));
 
-    // FPA-460 — validation is explicit; trigger it once the data has loaded.
+    // PDM-063 — validation is explicit; trigger it once the data has loaded.
     await waitFor(() => expect(result.current.canValidate).toBe(true));
     await act(async () => {
       await result.current.handleValidate();
@@ -356,7 +356,7 @@ describe("useReconciliationModal — handleAutoCorrectAll with two shared-candid
   });
 });
 
-describe("useReconciliationModal — the automatic correction of negative lines (FPA-450)", () => {
+describe("useReconciliationModal — the automatic correction of negative lines (PDM-064)", () => {
   async function autoCorrect(matches: ReconciliationMatch[], link = false) {
     vi.clearAllMocks();
     mockExtract.mockResolvedValue({ success: true, data: "PDF text" });
@@ -426,7 +426,7 @@ describe("useReconciliationModal — typed gateway error surfaces a message (F27
     mockExtract.mockResolvedValue({ success: true, data: "PDF text" });
     // biome-ignore lint/suspicious/noExplicitAny: test fixture
     mockParse.mockResolvedValue(PDF_WITH_LINE as any); // valid date range
-    // No anomalies → canValidate=true; FPA-460 makes validation explicit.
+    // No anomalies → canValidate=true; PDM-063 makes validation explicit.
     // biome-ignore lint/suspicious/noExplicitAny: discriminated-union widening
     mockReconcile.mockResolvedValue({ success: true, data: RECONCILE_NO_ANOMALIES } as any);
     vi.mocked(gateway.createFundPaymentWithAutoCorrections).mockResolvedValue({
@@ -455,7 +455,7 @@ describe("useReconciliationModal — typed gateway error surfaces a message (F27
   });
 });
 
-// #392 (FPA-211, FPA-450): a procedure with a dispute staged takes no amount correction from
+// #392 (FPA-211, PDM-064): a procedure with a dispute staged takes no amount correction from
 // "Auto-correct all"; the line's other anomalies are still corrected.
 describe("useReconciliationModal — handleAutoCorrectAll keeps a disputed amount (#392)", () => {
   const onClose = vi.fn();
@@ -503,8 +503,8 @@ describe("useReconciliationModal — handleAutoCorrectAll keeps a disputed amoun
   });
 });
 
-// FPA-212A (ticket #424): a dispute the backend refuses is said, and the staged corrections stay.
-describe("useReconciliationModal — a refused dispute amount (FPA-212A)", () => {
+// PDM-082 (ticket #424): a dispute the backend refuses is said, and the staged corrections stay.
+describe("useReconciliationModal — a refused dispute amount (PDM-082)", () => {
   it("ticket #424: surfaces DisputedAmountOutOfRange and keeps the staged corrections", async () => {
     vi.clearAllMocks();
     mockExtract.mockResolvedValue({ success: true, data: "PDF text" });

@@ -1,7 +1,7 @@
 /**
  * SplitEditor — the rows of a split of a not-found PDF line, inside its card
- * (FPA-252, FPA-252A, FPA-253): a date and an amount per procedure, the total for display, and
- * the backend's refusals under the total and each row (FPA-254A).
+ * (PDM-073, PDM-074, PDM-078, PDM-079): a date and an amount per procedure, the total for display, and
+ * the backend's refusals under the total and each row (PDM-076).
  *
  * Sources: useSplitEditor (rows, answer of `check_split_into_procedures`).
  */

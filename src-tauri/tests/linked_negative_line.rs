@@ -211,7 +211,7 @@ async fn read_statement(ctx: &Ctx, lines: Vec<NormalizedPdfLine>) -> anyhow::Res
                 nearby_candidates,
                 ..
             } => {
-                assert!(nearby_candidates.is_empty(), "FPA-160: sources instead");
+                assert!(nearby_candidates.is_empty(), "FPA-161: sources instead");
                 Some(refund_sources)
             }
             _ => None,
@@ -477,7 +477,7 @@ async fn fpa_242_the_first_line_of_an_unknown_ssn_names_its_patient() -> anyhow:
         sqlx::query_scalar("SELECT patient_id FROM \"procedure\" WHERE billed_amount = 30000")
             .fetch_one(&ctx.pool)
             .await?;
-    assert_eq!(created_for, claire, "FPA-250: after the linked lines");
+    assert_eq!(created_for, claire, "FPA-259: after the linked lines");
     assert_eq!(count(&ctx, "patient").await?, records);
     Ok(())
 }

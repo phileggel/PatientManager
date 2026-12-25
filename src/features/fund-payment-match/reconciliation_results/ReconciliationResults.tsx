@@ -2,7 +2,7 @@
  * ReconciliationResults - Step-by-step anomaly review with M3 design.
  *
  * Displays one issue at a time with ← → navigation.
- * Issues follow the order of FPA-400: TooMany first, then the PDF's.
+ * Issues follow the order of PDM-040: TooMany first, then the PDF's.
  * Resolved count tracked by useReconciliationResults and reported via onReportResolvedCount.
  */
 
@@ -74,7 +74,7 @@ export function ReconciliationResultsView({
     onReportUnresolvedGroupCount,
   );
 
-  // Whether the current card has its split editor (FPA-251) or a confirmation open,
+  // Whether the current card has its split editor (PDM-070) or a confirmation open,
   // reported by the card.
   const [cardBusy, setCardBusy] = useState(false);
 
@@ -92,7 +92,7 @@ export function ReconciliationResultsView({
         return;
       }
       if (currentIssue.type === "NotFoundIssue") {
-        if (hasRefundSource(currentIssue.data, autoCorrections)) return; // FPA-440B
+        if (hasRefundSource(currentIssue.data, autoCorrections)) return; // PDM-053
         const key = buildNotFoundKey(currentIssue.data.pdf_line);
         onAcceptCorrection(key, buildNotFoundCorrection(currentIssue.data.pdf_line));
       } else if (currentIssue.type === "SingleMatchIssue") {
@@ -179,7 +179,7 @@ export function ReconciliationResultsView({
           {currentIssue && isResolved(currentIssue) && (
             <>
               <Check size={14} className="text-m3-success" />
-              {/* FPA-460 — un-handle / modify a resolved anomaly (corrections are
+              {/* PDM-062 — un-handle / modify a resolved anomaly (corrections are
                   staged + reversible until explicit Validate). */}
               {/* reviewer-frontend FP: fixed id is unambiguous — the step navigator
                   renders only the current issue, so at most one undo button is in

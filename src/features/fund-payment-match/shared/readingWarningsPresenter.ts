@@ -8,7 +8,7 @@ export interface MismatchedGroup {
   linesSum: number;
 }
 
-/** FPA-020, FPA-030 — what of the fund's PDF statement could not be read. */
+/** FPA-020, FPA-031 — what of the fund's PDF statement could not be read. */
 export interface ReadingWarnings {
   mismatched: MismatchedGroup[];
   unparsedCount: number;

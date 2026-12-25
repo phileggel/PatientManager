@@ -6,7 +6,7 @@ use chrono::{Duration, NaiveDate};
 use super::procedure::Procedure;
 use super::procedure_status::ProcedureStatus;
 
-/// FPA-160 — the days looked at around a line, on each side.
+/// FPA-161 — the days looked at around a line, on each side.
 const WINDOW_DAYS: i64 = 1;
 
 /// A negative line whose source is looked for.
@@ -24,7 +24,7 @@ pub struct NegativeLine {
 }
 
 impl NegativeLine {
-    /// FPA-160 — the first and the last day a nearby source may be dated.
+    /// FPA-161 — the first and the last day a nearby source may be dated.
     pub fn window(&self) -> (NaiveDate, NaiveDate) {
         (
             self.first_day - Duration::days(WINDOW_DAYS),

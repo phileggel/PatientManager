@@ -37,8 +37,8 @@ const rowControls = () =>
     (id) => document.getElementById(`fund-payment-match-split-3-${id}`) as HTMLInputElement,
   );
 
-// FPA-254 (ticket #464): the rows are locked while the split is being checked.
-describe("SplitEditor — rows locked while checking (FPA-254)", () => {
+// PDM-075 (ticket #464): the rows are locked while the split is being checked.
+describe("SplitEditor — rows locked while checking (PDM-075)", () => {
   it("locks every row control while a check runs", () => {
     editor.checking = true;
     render(<SplitEditor line={line} onAccept={vi.fn()} onCancel={vi.fn()} />);

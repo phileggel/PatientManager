@@ -53,24 +53,6 @@ fn debt_031_all_lists_every_status_once() {
     }
 }
 
-/// FPA-010: only a non-final status is a candidate for an automatic fund match.
-#[test]
-fn debt_032_fund_match_candidates_are_the_four_non_final_statuses() {
-    let candidates: Vec<ProcedureStatus> = ProcedureStatus::ALL
-        .into_iter()
-        .filter(|status| status.is_fund_match_candidate())
-        .collect();
-    assert_eq!(
-        candidates,
-        [
-            ProcedureStatus::None,
-            ProcedureStatus::Created,
-            ProcedureStatus::Reconciled,
-            ProcedureStatus::PartiallyReconciled,
-        ]
-    );
-}
-
 #[test]
 fn debt_031_blocking_lists_the_seven_blocking_statuses() {
     let blocking: Vec<ProcedureStatus> = ProcedureStatus::blocking().collect();

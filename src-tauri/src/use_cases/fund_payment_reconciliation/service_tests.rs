@@ -388,10 +388,10 @@ async fn reconcile_two_unmatched_lines_same_group_produces_two_not_found() {
     );
 }
 
-/// FPA-160: a line not found is offered the unreconciled procedures dated within one day of it,
+/// FPA-161: a line not found is offered the unreconciled procedures dated within one day of it,
 /// minus those already matched in this pass.
 #[tokio::test]
-async fn test_fpa_160_nearby_candidates_window_and_matched_exclusion() {
+async fn fpa_161_nearby_candidates_window_and_matched_exclusion() {
     use crate::context::procedure::ProcedureStatus;
 
     let matched =

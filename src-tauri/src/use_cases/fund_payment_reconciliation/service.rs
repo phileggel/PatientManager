@@ -70,7 +70,7 @@ impl ReconciliationService {
             "Starting full reconciliation workflow"
         );
 
-        // FPA-053, FPA-070, FPA-074 — read before any group is set aside: their lines count too.
+        // FPA-053, FPA-079, FPA-074 — read before any group is set aside: their lines count too.
         let pdf_date_range = PdfDateRange::of(&parse_result);
 
         // FPA-070 — groups that can never become a fund-payment group leave before matching.
@@ -100,7 +100,7 @@ impl ReconciliationService {
             blocking_issue_count: reconciliation.blocking_issue_count() as u32,
             pdf_date_range,
             reconciliation,
-            // FPA-050 — nothing is left to reconcile beside them, nor to enter by hand (FPA-054).
+            // FPA-058 — nothing is left to reconcile beside them, nor to enter by hand (FPA-054).
             already_imported: unread_groups.is_empty()
                 && !already_imported_groups.is_empty()
                 && groups.iter().all(|group| group.lines.is_empty()),
@@ -237,7 +237,7 @@ impl ReconciliationService {
                         fund_identifier = loggable_fund_identifier(&normalized_line.fund_name),
                         "Procedure not found in database"
                     );
-                    // FPA-160 — a negative line is offered what it may take back instead.
+                    // FPA-161 — a negative line is offered what it may take back instead.
                     let (nearby_candidates, refund_sources) = if normalized_line.amount < 0 {
                         let sources = self.refund_sources(&normalized_line, fund_cache).await?;
                         (Vec::new(), sources)
@@ -421,7 +421,7 @@ pub(super) fn ensure_has_text(text: String) -> Result<String, FundPaymentReconci
 
 /// A group whose stated total is not positive — the fund takes money back —
 /// cannot become a fund-payment group. It leaves the import before matching, so
-/// it blocks nothing, and is handed back to be named to the user (FPA-070).
+/// it blocks nothing, and is handed back to be named to the user (FPA-070, FPA-078).
 fn split_out_groups_without_positive_total(
     parse_result: PdfParseResult,
 ) -> (PdfParseResult, Vec<LeftOutPdfGroup>) {

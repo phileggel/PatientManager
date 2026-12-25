@@ -5,7 +5,7 @@
  * Uses AmountField for locale-aware decimal input (fr-FR: comma as separator).
  *
  * A procedure whose typed amount is below its billed amount asks the user to correct or to
- * dispute it (FPA-141, FPA-141A). Until the choice, the typed amount is held as an amount
+ * dispute it (PDM-034, PDM-030, PDM-031). Until the choice, the typed amount is held as an amount
  * correction staged but not accepted; correcting accepts it, disputing replaces it with a dispute
  * whose paid amount is the typed amount, the billed amount being kept.
  *
@@ -60,7 +60,7 @@ export function GroupMatchCard({
   const isUnread = (m: DbMatch) => unreadAmounts.has(m.procedure_id);
   const isDisputed = (m: DbMatch) => acceptedKeys.has(buildDisputeKey(m.procedure_id));
 
-  // FPA-141D: a disputed procedure counts with its paid amount.
+  // PDM-036: a disputed procedure counts with its paid amount.
   const lastReadAmount = (m: DbMatch): number => {
     const dispute = autoCorrections.get(buildDisputeKey(m.procedure_id));
     if (dispute?.DisputeAmount) return dispute.DisputeAmount.paid_amount;
@@ -72,12 +72,12 @@ export function GroupMatchCard({
   const getAmount = (m: DbMatch) => (isUnread(m) ? 0 : lastReadAmount(m));
 
   const paidLess = (m: DbMatch) => !isUnread(m) && getAmount(m) < billed(m);
-  // From the last amount read: an unread one leaves the choice as it is (FPA-141B).
+  // From the last amount read: an unread one leaves the choice as it is (PDM-035).
   const isCorrected = (m: DbMatch) =>
     lastReadAmount(m) < billed(m) && acceptedKeys.has(amountKey(m));
   const hasChoice = (m: DbMatch) => isDisputed(m) || isCorrected(m);
 
-  // FPA-141B: below the billed amount the choice is kept; at or above it the amount is corrected.
+  // PDM-035: below the billed amount the choice is kept; at or above it the amount is corrected.
   const setAmount = (m: DbMatch, amount: number) => {
     const correction = buildAutoCorrection("AmountMismatch", pdfLine, m, amount);
     if (amount >= billed(m)) {
@@ -95,7 +95,7 @@ export function GroupMatchCard({
     }
   };
 
-  // FPA-141A: correcting accepts the typed amount; disputing records it as paid instead.
+  // PDM-030, PDM-031: correcting accepts the typed amount; disputing records it as paid instead.
   const correct = (m: DbMatch) => {
     const amount = getAmount(m);
     if (isDisputed(m)) onUnacceptCorrection([buildDisputeKey(m.procedure_id)]);
@@ -121,7 +121,7 @@ export function GroupMatchCard({
   );
   const isResolved = allRead && amountOk && allAnomaliesAccepted;
   const diff = pdfLine.amount - currentTotal;
-  // FPA-141C: the distribution can be validated once every amount is read, it adds up and every
+  // PDM-037: the distribution can be validated once every amount is read, it adds up and every
   // choice is made.
   const canValidate = allRead && amountOk && dbMatches.every((m) => !paidLess(m) || hasChoice(m));
 
@@ -248,7 +248,7 @@ export function GroupMatchCard({
           disabled={!canValidate}
           onClick={() => {
             for (const m of dbMatches) {
-              // FPA-141C: a disputed procedure keeps its billed amount.
+              // PDM-032: a disputed procedure keeps its billed amount.
               for (const anomaly of [
                 ...(isDisputed(m) ? [] : ["AmountMismatch" as const]),
                 ...m.anomalies.filter((a) => a !== "AmountMismatch"),

@@ -27,12 +27,12 @@ const onAccept = vi.fn();
 describe("useSplitEditor", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("FPA-252: opens with one row at the line's start date and no amount", () => {
+  it("PDM-073: opens with one row at the line's start date and no amount", () => {
     const { result } = renderHook(() => useSplitEditor(LINE, onAccept));
     expect(result.current.rows).toEqual([{ date: "2026-09-01", amount: null }]);
   });
 
-  it("FPA-253: the total is the sum of the rows, for display only", () => {
+  it("PDM-079: the total is the sum of the rows, for display only", () => {
     const { result } = renderHook(() => useSplitEditor(LINE, onAccept));
     act(() => {
       result.current.setAmount(0, 45);
@@ -56,7 +56,7 @@ describe("useSplitEditor", () => {
     expect(onAccept).toHaveBeenCalledWith(parts);
   });
 
-  it("FPA-254A: a refused split shows the total's and each row's messages, accepts nothing", async () => {
+  it("PDM-076: a refused split shows the total's and each row's messages, accepts nothing", async () => {
     vi.mocked(gateway.checkSplitIntoProcedures).mockResolvedValue({
       success: false,
       error: { code: "SplitInvalid", reasons: ["TotalMismatch"], parts: [[], ["DateOutOfRange"]] },
@@ -75,7 +75,7 @@ describe("useSplitEditor", () => {
     expect(onAccept).not.toHaveBeenCalled();
   });
 
-  it("FPA-254B: editing a row's date clears that date's message only", async () => {
+  it("PDM-077: editing a row's date clears that date's message only", async () => {
     vi.mocked(gateway.checkSplitIntoProcedures).mockResolvedValue({
       success: false,
       error: {
@@ -96,7 +96,7 @@ describe("useSplitEditor", () => {
     });
   });
 
-  it("FPA-254B: an amount edit clears the total's message, a removed row every message", async () => {
+  it("PDM-077: an amount edit clears the total's message, a removed row every message", async () => {
     vi.mocked(gateway.checkSplitIntoProcedures).mockResolvedValue({
       success: false,
       error: { code: "SplitInvalid", reasons: ["TotalMismatch"], parts: [["DateOutOfRange"], []] },
@@ -116,7 +116,7 @@ describe("useSplitEditor", () => {
     expect(result.current.rows).toHaveLength(1);
   });
 
-  it("FPA-254A: a failure that is not a split refusal goes to the snackbar", async () => {
+  it("PDM-076: a failure that is not a split refusal goes to the snackbar", async () => {
     const { toastService } = await import("@/ui/components/snackbar");
     vi.mocked(gateway.checkSplitIntoProcedures).mockResolvedValue({
       success: false,
