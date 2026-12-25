@@ -68,6 +68,9 @@ export function NativeDialog({
       // page showed through every window.
       className={`m-auto p-0 [&::backdrop]:bg-m3-scrim/50 [&::backdrop]:backdrop-blur-[2px] ${className}`}
       onCancel={(e) => {
+        // #1097 — React also passes on the `cancel` of a dialog rendered inside
+        // this one: Escape closes the window on top only.
+        if (e.target !== e.currentTarget) return;
         // Escape — keep React state authoritative instead of letting the
         // platform close the element out from under the `isOpen` prop.
         e.preventDefault();
