@@ -1778,8 +1778,8 @@ export type PatientError =
 { code: "NonAnonymousRequiresName" } | 
 /**
  *  SSN payload does not match the 13-ASCII-digit format. The SSN value is
- *  intentionally NOT carried as a payload: patient data must not
- *  appear on the wire.
+ *  intentionally NOT carried as a payload: an error holds no
+ *  patient data.
  */
 { code: "InvalidSsn" } | 
 /**  The patient an edit names is not stored (deleted meanwhile, or never there). */

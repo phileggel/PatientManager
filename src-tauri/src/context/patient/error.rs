@@ -18,8 +18,8 @@ pub enum PatientError {
     NonAnonymousRequiresName,
 
     /// SSN payload does not match the 13-ASCII-digit format. The SSN value is
-    /// intentionally NOT carried as a payload: patient data must not
-    /// appear on the wire.
+    /// intentionally NOT carried as a payload: an error holds no
+    /// patient data.
     #[error("SSN must be 13 numeric digits")]
     InvalidSsn,
 

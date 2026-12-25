@@ -78,7 +78,7 @@ Each context exposes its public surface via `api.rs` (B0). External callers (oth
 
 ## Use cases (cross-context orchestrators)
 
-Use cases may import from contexts; never from another use case. An event only refreshes the window (`app.rs` forwards it): no context reacts to another's.
+Use cases may import from contexts; never from another use case. Today only `app.rs` subscribes to the events, to refresh the window; ADR-011 says what may cross contexts.
 
 - **`procedure_orchestration`** — Procedure CRUD + patient tracking, written as one (#705) + FK validation; the deletion of a procedure type, a fund or a patient, refused while procedures use it. (spec: `docs/spec/core/procedure-orchestration.md`)
 - **`excel_import`** — Procedure + Patient + Fund + ProcedureType from `.xlsx`. A refused month names what blocks it, read across Fund, Bank and Procedure (`blocked_months.rs`). (spec: `docs/spec/core/excel-import.md`)
