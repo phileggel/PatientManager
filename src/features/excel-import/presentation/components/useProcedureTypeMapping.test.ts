@@ -14,15 +14,16 @@ const created = { id: "type-new", name: "Bilan", default_amount: 55000, category
 
 function renderMapping() {
   const onMappingComplete = vi.fn();
-  const { result } = renderHook(() =>
-    useProcedureTypeMapping({
-      procedureMappings: [known, unknown],
-      savedMappingsRead: true,
-      procedureTypes,
-      onMappingComplete,
-    }),
-  );
-  return { result, onMappingComplete };
+  const input = {
+    procedureMappings: [known, unknown],
+    savedMappingsRead: true,
+    procedureTypes,
+    onMappingComplete,
+  };
+  const { result, rerender } = renderHook((props) => useProcedureTypeMapping(props), {
+    initialProps: input,
+  });
+  return { result, onMappingComplete, input, rerender };
 }
 
 describe("useProcedureTypeMapping", () => {
@@ -37,6 +38,16 @@ describe("useProcedureTypeMapping", () => {
     expect(result.current.availableTypes).toContainEqual(created);
     act(() => result.current.handleConfirm());
     expect(onMappingComplete).toHaveBeenCalledWith({ "tmp-1": "type-1", "tmp-2": "type-new" });
+  });
+
+  it("lists a created type once when the page's list comes to hold it", () => {
+    const { result, input, rerender } = renderMapping();
+    act(() => result.current.chooseType(unknown, CREATE_NEW_TYPE));
+    act(() => result.current.handleTypeCreated(created));
+
+    rerender({ ...input, procedureTypes: [...procedureTypes, created] });
+
+    expect(result.current.availableTypes).toEqual([...procedureTypes, created]);
   });
 
   it("keeps the proposed type when the creation is given up", () => {

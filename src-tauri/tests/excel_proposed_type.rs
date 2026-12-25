@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use patient_manager_app::{
     shared::import_memory::{SaveExcelAmountMappingRequest, SqliteExcelAmountMappingRepository},
-    use_cases::excel_import::{AmountMappingOrchestrator, ExcelProcedure},
+    use_cases::excel_import::{AmountMappingOrchestrator, ExcelImportError, ExcelProcedure},
 };
 use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 
@@ -108,4 +108,18 @@ async fn exi_s13_a_deleted_type_is_not_proposed() {
     let (types, _) = proposed(&step, &[40_000]).await;
 
     assert_eq!(types, ["import-pdf"]);
+}
+
+#[tokio::test]
+async fn a_mapping_that_cannot_be_saved_is_answered_as_a_database_error() {
+    let (step, pool) = remembered().await;
+    run(&pool, "DROP TABLE excel_amount_type_mapping").await;
+
+    let mapping = SaveExcelAmountMappingRequest {
+        amount: 55_000,
+        procedure_type_id: "type-2".to_string(),
+    };
+    let result = step.save_mappings(vec![mapping]).await;
+
+    assert!(matches!(result, Err(ExcelImportError::DatabaseError)));
 }

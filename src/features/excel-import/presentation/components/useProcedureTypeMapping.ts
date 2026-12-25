@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { AmountToMap, ProcedureType } from "@/bindings";
 import { saveExcelAmountMappings } from "../../api/gateway";
 
@@ -22,11 +22,12 @@ export function useProcedureTypeMapping({
   const [chosenTypes, setChosenTypes] = useState<Record<string, string>>({});
   // The amount a new type is being created for.
   const [newTypeFor, setNewTypeFor] = useState<AmountToMap | null>(null);
-  const [availableTypes, setAvailableTypes] = useState<ProcedureType[]>(procedureTypes);
-
-  useEffect(() => {
-    setAvailableTypes(procedureTypes);
-  }, [procedureTypes]);
+  // Shown at once; the list the page gives holds them once it is read again.
+  const [createdTypes, setCreatedTypes] = useState<ProcedureType[]>([]);
+  const availableTypes = [
+    ...procedureTypes,
+    ...createdTypes.filter((created) => !procedureTypes.some((type) => type.id === created.id)),
+  ];
 
   const typeOf = (row: AmountToMap) =>
     chosenTypes[row.procedure_type_tmp_id] ?? row.proposed_type_id;
@@ -43,7 +44,7 @@ export function useProcedureTypeMapping({
   };
 
   const handleTypeCreated = (newType: ProcedureType) => {
-    setAvailableTypes((prev) => [...prev, newType]);
+    setCreatedTypes((prev) => [...prev, newType]);
     if (newTypeFor !== null) {
       choose(newTypeFor, newType.id);
     }
