@@ -5,7 +5,7 @@ use sqlx::SqlitePool;
 use uuid::Uuid;
 
 /// A saved mapping between a procedure amount (thousandths of a euro) and a procedure type id
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone)]
 pub struct ExcelAmountMapping {
     pub amount: i64,
     pub procedure_type_id: String,

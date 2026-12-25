@@ -22,7 +22,7 @@ mod sqlx_uow;
 mod uow;
 mod workbook_file;
 
-pub use amounts_to_map::amounts_to_map;
+pub use amounts_to_map::AmountMappingOrchestrator;
 #[cfg(feature = "app")]
 pub use api::*;
 pub use blocked_months::BlockedMonthReader;

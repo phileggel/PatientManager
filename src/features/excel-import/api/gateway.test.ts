@@ -12,7 +12,6 @@ vi.mock("@/bindings", () => ({
     parseExcelFile: vi.fn(),
     readExcelAmountsToMap: vi.fn(),
     executeExcelImport: vi.fn(),
-    getExcelAmountMappings: vi.fn(),
     saveExcelAmountMappings: vi.fn(),
   },
 }));
@@ -45,7 +44,10 @@ const baseExecutionResult: ImportExecutionResult = {
 
 describe("excel-import gateway — readExcelAmountsToMap", () => {
   it("asks for the amounts of the selected sheets and returns them unchanged", async () => {
-    const amounts = [{ procedure_type_tmp_id: "tmp-1", amount: 50000 }];
+    const amounts = {
+      amounts: [{ procedure_type_tmp_id: "tmp-1", amount: 50000, proposed_type_id: "type-1" }],
+      saved_mappings_read: true,
+    };
     vi.mocked(commands.readExcelAmountsToMap).mockResolvedValue({ status: "ok", data: amounts });
 
     const result = await gateway.readExcelAmountsToMap(minimalParsedData, ["Jan"]);

@@ -61,7 +61,7 @@ pub enum ExcelImportError {
     #[error("The import could not be completed")]
     ImportFailed,
 
-    /// `get_excel_amount_mappings` / `save_excel_amount_mappings` — a failure
+    /// `save_excel_amount_mappings` — a failure
     /// from the amount-mapping repository. Logged at the call site.
     #[error("An unexpected database error occurred")]
     DatabaseError,

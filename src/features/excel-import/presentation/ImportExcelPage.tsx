@@ -31,6 +31,7 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
     importError,
     parsed,
     amountsToMap,
+    savedMappingsRead,
     procedureTypes,
     importResult,
     retry,
@@ -111,6 +112,7 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
           {parsed && (
             <ProcedureTypeMappingStep
               procedureMappings={amountsToMap}
+              savedMappingsRead={savedMappingsRead}
               procedureTypes={procedureTypes}
               onMappingComplete={handleMappingComplete}
               isLoading={isLoading}

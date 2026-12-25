@@ -1,7 +1,7 @@
 # Contract — Excel Import
 
 > Domain: excel-import
-> Last updated by: #1039, 2026-12-24
+> Last updated by: #1075, 2026-12-25
 
 ## Commands
 
@@ -15,17 +15,17 @@ Parses the Excel file at the given path, which must be an existing `.xlsx` file 
 
 ---
 
-### `read_excel_amounts_to_map`
+### `read_excel_amounts_to_map` — EXI-110, EXI-231, EXI-250, EXI-252
 
-The distinct amounts of the selected sheets, by sheet in month order, then by row: what the user maps to a procedure type before the import. An amount only another sheet holds is left out, since its rows are not imported (EXI-110). Read-only.
+The distinct amounts of the selected sheets, by sheet in month order, then by row: what the user maps to a procedure type before the import. An amount only another sheet holds is left out, since its rows are not imported (EXI-110). Each comes with its proposed type: the one of its saved mapping, unless that type is deleted (EXI-250), else the reserved type (EXI-252). Saved mappings that cannot be read are no error: the answer says so, and that import then calls `save_excel_amount_mappings` for none (EXI-231). Read-only.
 
 - **Args:** `parsed_data: ParseExcelResponse, selected_sheets: Vec<String>` — as for `execute_excel_import`.
-- **Returns:** `Vec<AmountToMap>`
-- **Errors:** none — it computes over its arguments, with no read of a file or of the database.
+- **Returns:** `AmountsToMap`
+- **Errors:** none — a failed read of the saved mappings is answered by `saved_mappings_read`.
 
 ---
 
-### `execute_excel_import` — R8, R9, R10, R15, R16, R17, R18, R19, R20, R24, R25, PRO-300, EXI-110, EXI-130, EXI-131, EXI-151, EXI-161, EXI-162, EXI-163, EXI-164, EXI-165, EXI-166, EXI-167, EXI-171, EXI-172, EXI-175, EXI-176, EXI-177, EXI-178, EXI-179, EXI-210, EXI-211, EXI-220, EXI-270, EXI-280, EXI-281, EXI-282, EXI-290
+### `execute_excel_import` — R8, R9, R10, R15, R16, R17, R18, R19, R20, R25, PRO-300, EXI-110, EXI-130, EXI-131, EXI-151, EXI-161, EXI-162, EXI-163, EXI-164, EXI-165, EXI-166, EXI-167, EXI-171, EXI-172, EXI-175, EXI-176, EXI-177, EXI-178, EXI-179, EXI-210, EXI-211, EXI-220, EXI-240, EXI-270, EXI-280, EXI-281, EXI-282, EXI-290
 
 Executes the import from a previously parsed response. Resolves and creates patients (R8) and funds (R9: a fund already recorded, or created by an earlier row, is recognised whatever its case and accents, EXI-090). Selection is by sheet (EXI-270): the backend filters rows by `ExcelProcedure.sheet_month` equality against `selected_sheets`. For each selected sheet, checks blocking (R15) on the sheet's nominal month — in the workbook's year, the one the greatest number of the parsed rows are dated in, selected or not, the latest on a tie (EXI-282): a blocking status, a procedure a fund payment line, a bank entry or a procedure refund names (EXI-161), or a written-off one (EXI-162) — and lists the non-blocked months to replace (R16), those no row was accepted for excepted (EXI-172); under EXI-171 no month is blocked or replaced; their procedures are deleted before any procedure is created, in one transaction with every other write (EXI-175). Before any write, a mapping naming a type that does not exist (deleted since, or never created) refuses the import, whatever rows use it (EXI-151). For each procedure row in a selected sheet, the orchestrator applies the execute-time validation gates before creation: `procedure_date` and `confirmed_payment_date` must parse (EXI-280), and `procedure_date` must fall in the sheet's nominal month of the workbook's year (EXI-281). Rows of a blocked month, then rows whose patient is not resolved, then those whose amount has no mapping, then those that fail a gate are added — one entry each, the first cause in that order — to `ImportExecutionResult.skipped_rows` (EXI-290) with the source sheet, row number, and a typed reason (`SkipReason`); the import continues with the remaining rows. Accepted procedures are created in the correct initial status (R19) and patient tracking fields are updated (R18). Procedures whose `procedure_type_tmp_id` is absent from `procedure_type_mapping` are skipped and reported (R25); one mapped to `imported-from-excel` is created with the reserved `import-pdf` type (EXI-131). Returns a detailed result report (R20).
 
@@ -37,19 +37,9 @@ Executes the import from a previously parsed response. Resolves and creates pati
 
 ---
 
-### `get_excel_amount_mappings` — R23, R24
+### `save_excel_amount_mappings` — EXI-230, EXI-231
 
-Returns the user's saved amount → procedure type preferences. Excludes mappings whose procedure type no longer exists (soft-deleted), unless the mapped type is `imported-from-excel` (R24). Used to pre-fill the mapping screen on subsequent imports.
-
-- **Args:** —
-- **Returns:** `Vec<ExcelAmountMapping>`
-- **Errors:** `DatabaseError` — infrastructure-only; no domain rejection.
-
----
-
-### `save_excel_amount_mappings` — R22
-
-Persists the user's amount → procedure type choices. Upserted keyed on `amount`. Called when the user confirms the mapping step.
+Persists the user's amount → procedure type choices, one per `amount`, a later save replacing it. Called when the user confirms the mapping step, unless `read_excel_amounts_to_map` could not read the saved ones (EXI-231).
 
 - **Args:** `mappings: Vec<SaveExcelAmountMappingRequest>`
 - **Returns:** `()`
@@ -73,6 +63,12 @@ struct ParseExcelResponse {
 struct AmountToMap {
     procedure_type_tmp_id: String,   // the key of the import's `procedure_type_mapping`
     amount: i64,                     // in thousandths of a euro
+    proposed_type_id: String,        // EXI-252 — the saved type, which may be the default type "imported-from-excel" (EXI-250), else the reserved type "import-pdf"
+}
+
+struct AmountsToMap {
+    amounts: Vec<AmountToMap>,
+    saved_mappings_read: bool,       // EXI-231 — when false, the import saves no mapping
 }
 
 struct ExcelPatient {
@@ -224,12 +220,7 @@ struct ImportExecutionResult {
     skipped_rows: Vec<SkippedRow>,      // EXI-220 — the parse's, and every skipped row of a selected sheet (EXI-290); by sheet in month order, then row; `Patiente` and `Secu` last
 }
 
-// R22, R23 — a single saved amount → procedure type preference
-struct ExcelAmountMapping {
-    amount: i64,              // in thousandths of a euro
-    procedure_type_id: String,
-}
-
+// EXI-230 — one amount → procedure type choice to save
 struct SaveExcelAmountMappingRequest {
     amount: i64,
     procedure_type_id: String,
@@ -248,6 +239,7 @@ Each is raised after the commit, at most once per import; a failed import raises
 
 ## Changelog
 
+- 2026-12-25 — #1075, EXI-231, EXI-252: `read_excel_amounts_to_map` returns `AmountsToMap`, each amount with its proposed type; `get_excel_amount_mappings` and `ExcelAmountMapping`, which the mapping step proposed from, are removed.
 - 2026-12-24 — #1039, EXI-090: a fund is recognised whatever its case and accents, in the `Secu` sheet and in a monthly row; no signature change.
 - 2026-12-13 — #881: `ImportExecutionResult.blocked_months` names the procedures that block each month and what to undo on each (EXI-163 to EXI-167, EXI-220); `refused_sheets` lists a sheet the parse skipped whole (EXI-211).
 - 2026-12-12 — #865: `ImportExecutionResult.blocked_months` replaced by `months_imported` and `refused_sheets` (EXI-210); `execute_excel_import` blocks a month holding a write-off (EXI-162), keeps a month no row was accepted for (EXI-172), and reads every month in the workbook's year (EXI-281, EXI-282).

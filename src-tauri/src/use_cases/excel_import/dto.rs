@@ -50,6 +50,16 @@ pub struct AmountToMap {
     pub procedure_type_tmp_id: String,
     /// In thousandths of a euro.
     pub amount: i64,
+    /// EXI-252 — the type chosen for this amount at an earlier import, else the reserved type.
+    pub proposed_type_id: String,
+}
+
+/// The amounts the user maps before an import, each with its proposed type.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct AmountsToMap {
+    pub amounts: Vec<AmountToMap>,
+    /// EXI-231 — when false, this import saves no mapping.
+    pub saved_mappings_read: bool,
 }
 
 /// Why the month of a selected sheet was not imported (EXI-210).

@@ -581,6 +581,37 @@ async fn test_581_exi_131_the_default_type_imports_under_the_reserved_type() {
     );
 }
 
+#[tokio::test]
+async fn exi_240_an_import_applies_the_mapping_it_is_given_not_the_saved_one() {
+    let pool = seeded_pool().await;
+    let given = row("Jan", "2026-01-15");
+    sqlx::query(
+        "INSERT INTO excel_amount_type_mapping (id, amount, procedure_type_id)
+         VALUES ('saved', ?, 'import-pdf')",
+    )
+    .bind(given.amount)
+    .execute(&pool)
+    .await
+    .expect("saved mapping");
+
+    orchestrator(&pool)
+        .execute_import(
+            workbook(vec![given]),
+            mapping("type-1"),
+            vec!["Jan".to_string()],
+        )
+        .await
+        .expect("the import succeeds");
+
+    let (type_id,): (String,) = sqlx::query_as(
+        r#"SELECT procedure_type_id FROM "procedure" WHERE procedure_date = '2026-01-15'"#,
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("the imported procedure");
+    assert_eq!(type_id, "type-1");
+}
+
 async fn procedure_types(pool: &SqlitePool) -> i64 {
     let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM procedure_type")
         .fetch_one(pool)

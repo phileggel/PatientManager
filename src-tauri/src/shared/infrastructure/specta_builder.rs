@@ -37,7 +37,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<bank::BankAccount>()
         .typ::<excel_import::ParseExcelResponse>()
         .typ::<excel_import::ImportExecutionResult>()
-        .typ::<import_memory::ExcelAmountMapping>()
         .typ::<import_memory::SaveExcelAmountMappingRequest>()
         .typ::<fund_payment_reconciliation::PdfParseResult>()
         .typ::<fund_payment_reconciliation::ReconciliationResult>()
@@ -101,7 +100,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             excel_import::parse_excel_file,
             excel_import::read_excel_amounts_to_map,
             excel_import::execute_excel_import,
-            excel_import::get_excel_amount_mappings,
             excel_import::save_excel_amount_mappings,
             fund_payment_reconciliation::extract_pdf_text,
             fund_payment_reconciliation::parse_pdf_text,

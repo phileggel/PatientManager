@@ -104,13 +104,18 @@ beforeEach(() => {
   serviceModule.executeExcelImport = mockExecuteExcelImport;
   mockReadAmountsToMap.mockResolvedValue({
     success: true,
-    data: [{ procedure_type_tmp_id: "temp_proc_type_1", amount: 100.5 }],
+    data: {
+      amounts: [
+        {
+          procedure_type_tmp_id: "temp_proc_type_1",
+          amount: 100.5,
+          proposed_type_id: "type-1",
+        },
+      ],
+      saved_mappings_read: true,
+    },
   });
   serviceModule.readExcelAmountsToMap = mockReadAmountsToMap;
-  // ProcedureTypeMappingStep calls these on mount — keep them resolved-empty
-  // so its useEffect doesn't blow up when the test transitions into the
-  // mapping step.
-  serviceModule.getExcelAmountMappings = vi.fn().mockResolvedValue({ success: true, data: [] });
   serviceModule.saveExcelAmountMappings = vi
     .fn()
     .mockResolvedValue({ success: true, data: undefined });
@@ -296,6 +301,28 @@ describe("ImportExcelPage", () => {
     expect(
       document.getElementById("excel-import-mapping-type-temp_proc_type_1"),
     ).toBeInTheDocument();
+  });
+
+  it("EXI-231: imports and saves no mapping when the saved ones could not be read", async () => {
+    mockReadAmountsToMap.mockResolvedValue({
+      success: true,
+      data: {
+        amounts: [
+          { procedure_type_tmp_id: "temp_proc_type_1", amount: 100.5, proposed_type_id: "type-1" },
+        ],
+        saved_mappings_read: false,
+      },
+    });
+    render(<ImportExcelPage {...defaultProps} />);
+    await userEvent.click(await screen.findByRole("button", { name: /continue/i }));
+    await screen.findByText("Map Procedure Types");
+
+    await userEvent.click(
+      document.getElementById("excel-import-mapping-continue") as HTMLButtonElement,
+    );
+
+    await waitFor(() => expect(mockExecuteExcelImport).toHaveBeenCalledOnce());
+    expect(excelImportService.saveExcelAmountMappings).not.toHaveBeenCalled();
   });
 
   it("stays on the sheets and says so when their amounts cannot be read", async () => {
