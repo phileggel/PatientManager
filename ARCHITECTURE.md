@@ -78,7 +78,7 @@ Each context exposes its public surface via `api.rs` (B0). External callers (oth
 
 ## Use cases (cross-context orchestrators)
 
-Use cases may import from contexts; never from another use case. No domain events.
+Use cases may import from contexts; never from another use case. An event only refreshes the window (`app.rs` forwards it): no context reacts to another's.
 
 - **`procedure_orchestration`** — Procedure CRUD + patient tracking, written as one (#705) + FK validation; the deletion of a procedure type, a fund or a patient, refused while procedures use it. (spec: `docs/spec/core/procedure-orchestration.md`)
 - **`excel_import`** — Procedure + Patient + Fund + ProcedureType from `.xlsx`. A refused month names what blocks it, read across Fund, Bank and Procedure (`blocked_months.rs`). (spec: `docs/spec/core/excel-import.md`)
@@ -102,7 +102,7 @@ The non-obvious facts that constrain future work — things you'd never guess fr
 
 - **`src/bindings.ts` is auto-generated** from Rust types via Specta. Never edit by hand. Regenerate with `just generate-types`.
 - **`src-tauri/src/shared/domain/` holds the domain rules several contexts share**: the date a form sends (`iso_date`, PRO-125, FPM-200, REF-045, BSM-020), and a text folded for comparing and ordering (`folded_text`, PDU-010, BAS-041A).
-- **`src-tauri/src/shared/infrastructure/import_memory/` holds what the imports remember** (ADR-011, B51): the procedure type of an Excel amount (`excel_amount_type_mapping`) and the fund of a bank statement label (`bank_fund_label_mapping`). `app.rs` starts its cleanup, which removes the rows naming a deleted type or fund (EXI-251, BAS-041E); a deleted bank account takes its labels at once (BAS-046).
+- **`src-tauri/src/shared/infrastructure/import_memory/` holds what the imports remember** (ADR-011): the procedure type of an Excel amount (`excel_amount_type_mapping`) and the fund of a bank statement label (`bank_fund_label_mapping`). `app.rs` starts its cleanup, which removes the rows naming a deleted type or fund (EXI-251, BAS-041E); a deleted bank account takes its labels at once (BAS-046).
 - **`src-tauri/src/shared/infrastructure/specta_builder.rs` is the ONLY Tauri command registry.** A `#[tauri::command]` not collected here is invisible to the FE.
 - **The application core builds without Tauri** (B47). Tauri is the `app` feature of the crate, on by default: the `api.rs` adapters, `src-tauri/src/app.rs` (the window's composition root) and the command registry. Contexts, use cases and persistence build without it (`bash scripts/core-without-tauri.sh`); a type both sides use lives in the module's `dto.rs`.
 - **`context/{bc}/api.rs` is the gateway for each BC** (B0). External callers go through `api.rs`; nothing reaches into `domain/` or `infrastructure/` from outside the BC.

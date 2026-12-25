@@ -1,6 +1,6 @@
 # Backend Rules
 
-What this project adds to daneel's common rules (`rules/backend.md` of `app@daneel`, BE-n), read first. A rule marked `except` departs from the one it names. For the DDD concepts, see [ddd-reference.md](ddd-reference.md).
+What this project adds to daneel's common rules (`rules/backend.md` of `app@daneel`, BE-n), read first. A rule marked `except` departs from the one it names. A rule is generic: what an ADR decides stays in the ADR (owner, 2026-12-25). For the DDD concepts, see [ddd-reference.md](ddd-reference.md).
 
 Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A rule that became common keeps its number in § Common rules, with the rule that replaces it.
 
@@ -35,8 +35,6 @@ Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A 
 **B49** — A migration is reviewed in the range that adds it (the branch, or a batch sweep's tag range); one already merged is not judged again (owner, 2026-10-10).
 
 **B50** — The repair BE-27 asks for is a `PreMigrationStep` (`shared/infrastructure/db.rs`): it repairs the rows, or logs, before the migration runs, which rows would fail and why, within B44.
-
-**B51** — No table has a trigger or a cascade (ADR-011). A support table has no foreign key either: every read leaves out a row whose object is gone, and the cleanup of the table's shared module removes that row at the next start. A cleanup that fails is logged and does not stop the start. A row that belongs to an object, a label to its bank account, is deleted in the transaction that deletes the object.
 
 ## Logging
 

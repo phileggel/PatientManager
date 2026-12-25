@@ -6,7 +6,8 @@ it is written in the spec or the glossary (owner, 2026-10-18). ADRs are rare.
 
 **The gate** — all three hold, or no ADR: (1) genuinely complex, real trade-offs with no
 obvious answer; (2) not obvious from the code or the spec; (3) costly to reverse,
-significant rework across the codebase. The owner confirms before one is written.
+significant rework across the codebase. The owner reads its exact text in
+the chat and says yes before the file is written (owner, 2026-12-25).
 
 **Writing one** — `docs/adr/{NNN}-{slug}.md`, the next number (never reused), one decision,
 what was chosen and why, never how it is implemented; then its row below. An ADR is never
