@@ -165,7 +165,7 @@ ci-e2e:
 
 # E2E job on Windows (Rust, Node, SQLX_OFFLINE, the Edge WebDriver of the WebView2 runtime on PATH, tauri-driver):
 # the same in the runner's session, stopped at the first failing file (a session that cannot be created fails them all);
-# on failure, the screenshots and the E2E build's log (E13, no patient data: B44) to e2e-output/. CI only: run by Git Bash's sh.
+# on failure, the screenshots and the E2E build's log (E13, no patient data) to e2e-output/. CI only: run by Git Bash's sh.
 [windows]
 ci-e2e:
     E2E_BAIL=1 npm run test:e2e || { mkdir -p e2e-output; cp -R screenshots/e2e-failures e2e-output/ 2>/dev/null; cp "$LOCALAPPDATA/com.projectsf.patient-manager.e2e/logs/app.log" e2e-output/ 2>/dev/null; exit 1; }

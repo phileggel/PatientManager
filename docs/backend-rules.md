@@ -34,13 +34,11 @@ Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A 
 
 **B49** — A migration is reviewed in the range that adds it (the branch, or a batch sweep's tag range); one already merged is not judged again (owner, 2026-10-10).
 
-**B50** — The repair BE-27 asks for is a `PreMigrationStep` (`shared/infrastructure/db.rs`): it repairs the rows, or logs, before the migration runs, which rows would fail and why, within B44.
+**B50** — The repair BE-27 asks for is a `PreMigrationStep` (`shared/infrastructure/db.rs`): it repairs the rows, or logs, before the migration runs, which rows would fail and why, without patient data (`CLAUDE.md`).
 
 ## Logging
 
 **B30** — The `target:` of a log call (BE-29) is a constant of `shared/infrastructure/logger.rs` (`BACKEND`, `FRONTEND`).
-
-**B44** — What BE-30 forbids here: a log call's field values hold nothing DGR-032 forbids: no name, no SSN, no IBAN beyond its last four, no amount. Naming the field in the message (`"Fetching patient by SSN"`) is fine; log a presence boolean (`has_ssn = ssn.is_some()`), the last four characters of an IBAN, an id, a count, or nothing. Nor a parsed document line or row, Debug-formatted: its text can name the payer. `scripts/privacy-check.py` checks `tracing::*!`, `logger.*` and `console.*` in the hooks and CI for an SSN, an IBAN, a patient's name and (in Rust) a line or row named `l`, `line(s)`, `row(s)`, `*_line(s)`, `*_row(s)`; it also rejects an SSN or IBAN with valid check digits anywhere in the tree. An amount, a balance or any other name in a log call is the backend reviewer lane's to find: no pattern tells it from a count or a column index.
 
 ## Common rules
 

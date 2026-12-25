@@ -77,7 +77,7 @@ fn unreadable(sheet: &str, cause: &XlsxError) -> ExcelImportError {
     }
 }
 
-/// The name of the error alone: what it holds may be a cell's text, a patient's name (B44).
+/// The name of the error alone: what it holds may be a cell's text, a patient's name.
 fn kind(cause: &XlsxError) -> String {
     format!("{cause:?}")
         .chars()

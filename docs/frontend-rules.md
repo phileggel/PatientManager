@@ -26,7 +26,7 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 
 ## Logging
 
-**F15** — The logger is `@/infra/logger` (FE-24). A text passed to it is a literal (a constant tag, a message); a value goes in an object, whose texts the logger redacts except under the keys `logger.ts` allows (B44). The compiler refuses a computed text.
+**F15** — The logger is `@/infra/logger` (FE-24). A text passed to it is a literal (a constant tag, a message); a value goes in an object, whose texts the logger redacts except under the keys `logger.ts` allows. The compiler refuses a computed text.
 
 ## Tests
 

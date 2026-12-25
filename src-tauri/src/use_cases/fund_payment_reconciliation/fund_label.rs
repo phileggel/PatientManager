@@ -1,8 +1,8 @@
 //! What may be said of a fund label read from a statement.
 //!
 //! On a line whose names could not be told apart (FPA-073), the label is the fund
-//! followed by the patient's name. A label is therefore never written to a log
-//! (B44): a log call names the fund by its identifier.
+//! followed by the patient's name. A label is therefore never written to a log:
+//! a log call names the fund by its identifier.
 
 use regex::Regex;
 use std::sync::OnceLock;

@@ -52,7 +52,7 @@ pub(super) fn new_support_code() -> String {
 }
 
 /// DGR-030 — empty the log when another version wrote it, so the report's log
-/// lines only ever come from code that never logs patient data (B44). Runs
+/// lines only ever come from code that never logs patient data. Runs
 /// before logging starts, so it reports failures to the caller instead.
 pub fn reset_log_on_version_change(log_dir: &Path, version: &str) -> std::io::Result<()> {
     let marker = log_dir.join(LOG_VERSION_MARKER);
@@ -181,7 +181,7 @@ fn section(out: &mut String, title: &str, lines: anyhow::Result<Vec<String>>) {
 }
 
 /// DGR-022 — whether one of `targets` wrote the line. A dependency's line can carry
-/// a file name or a message, so it never reaches a report; the backend's lines (B44)
+/// a file name or a message, so it never reaches a report; the backend's lines (DGR-032)
 /// and the screens' (DGR-033) carry no patient data. The line format is tracing's:
 /// `<time> <LEVEL> <target>: <message>`.
 fn is_written_by(line: &str, targets: &[&str]) -> bool {

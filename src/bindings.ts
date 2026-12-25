@@ -1750,7 +1750,7 @@ export type PatientDuplicatesError = PatientError | ProcedureError | PatientDupl
 
 /**
  *  Guards and catch-all of the patient duplicates use case. Tagged with `code`;
- *  no variant carries a payload (B44).
+ *  no variant carries a payload.
  */
 export type PatientDuplicatesTask = 
 /**  PDU-025, PDU-032 — the two identifiers name the same patient. */
@@ -1778,8 +1778,8 @@ export type PatientError =
 { code: "NonAnonymousRequiresName" } | 
 /**
  *  SSN payload does not match the 13-ASCII-digit format. The SSN value is
- *  intentionally NOT carried as a payload — see B44 in
- *  docs/backend-rules.md (PII must not appear on the wire).
+ *  intentionally NOT carried as a payload: patient data must not
+ *  appear on the wire.
  */
 { code: "InvalidSsn" } | 
 /**  The patient an edit names is not stored (deleted meanwhile, or never there). */

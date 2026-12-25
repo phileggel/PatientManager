@@ -8,7 +8,7 @@ const MAX_DEPTH = 3;
 /**
  * The keys whose text may be written: an identifier, a code, a kind. Any other
  * text held by a logged object may be a person's name, an SSN or an IBAN, and
- * the backend writes every line it receives to the log file (B44).
+ * the backend writes every line it receives to the log file.
  */
 const WRITABLE_TEXT_KEY = /^(id|.*(Id|_id)|code|kind|type|status|mode|version)$/;
 
@@ -102,7 +102,7 @@ function format(...args: unknown[]): string {
 /**
  * A log call's arguments as the compiler accepts them: a text must be a literal
  * the caller wrote (a constant tag, a message), never a value computed at run
- * time, which could carry what the user typed (B44, #465). Data goes in an
+ * time, which could carry what the user typed (#465). Data goes in an
  * object, whose texts `redact` hides.
  */
 type LogArgs<T extends unknown[]> = {
