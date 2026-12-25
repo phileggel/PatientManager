@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -53,7 +53,12 @@ describe("ReconciliationResults interactions", () => {
       matches: [
         {
           type: "NotFoundIssue",
-          data: { pdf_line: mockPdfLine, nearby_candidates: [], refund_sources: NO_SOURCES },
+          data: {
+            pdf_line: mockPdfLine,
+            nearby_candidates: [],
+            ssn_holder: null,
+            refund_sources: NO_SOURCES,
+          },
         } as ReconciliationMatch,
       ],
     };
@@ -87,7 +92,12 @@ describe("ReconciliationResults interactions", () => {
       matches: [
         {
           type: "NotFoundIssue",
-          data: { pdf_line: mockPdfLine, nearby_candidates: [], refund_sources: NO_SOURCES },
+          data: {
+            pdf_line: mockPdfLine,
+            nearby_candidates: [],
+            ssn_holder: null,
+            refund_sources: NO_SOURCES,
+          },
         } as ReconciliationMatch,
       ],
     };
@@ -181,6 +191,41 @@ describe("ReconciliationResults interactions", () => {
     });
   });
 
+  it("FPA-247: with the link's confirmation open, Enter does not create a procedure", async () => {
+    const user = userEvent.setup();
+    const onAcceptCorrection = vi.fn();
+    const candidate = {
+      procedure_id: "proc-nearby",
+      patient_name: "Julie Modèle",
+      ssn: "2850000000002",
+      procedure_date: "2025-02-06",
+      amount: 50000,
+      is_other_patients: true,
+    };
+    const issue: ReconciliationMatch = {
+      type: "NotFoundIssue",
+      data: {
+        pdf_line: mockPdfLine,
+        refund_sources: NO_SOURCES,
+        ssn_holder: { name: "Claire Exemple" },
+        nearby_candidates: [candidate],
+      },
+    };
+    render(
+      <ReconciliationResultsView
+        result={{ matches: [issue] }}
+        {...defaultProps}
+        onAcceptCorrection={onAcceptCorrection}
+      />,
+    );
+    await user.click(screen.getByText(/Link this procedure/));
+
+    fireEvent.keyDown(document.body, { key: "Enter" });
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(onAcceptCorrection).not.toHaveBeenCalled();
+  });
+
   it("clicking Link on NotFoundIssue with nearby candidate calls onAcceptCorrection with LinkProcedure", async () => {
     const user = userEvent.setup();
     const onAcceptCorrection = vi.fn();
@@ -192,6 +237,7 @@ describe("ReconciliationResults interactions", () => {
           data: {
             pdf_line: mockPdfLine,
             refund_sources: NO_SOURCES,
+            ssn_holder: null,
             nearby_candidates: [
               {
                 procedure_id: "proc-nearby",
@@ -199,6 +245,7 @@ describe("ReconciliationResults interactions", () => {
                 ssn: "9876543210000",
                 procedure_date: "2025-02-06",
                 amount: 50000,
+                is_other_patients: false,
               },
             ],
           },
@@ -219,6 +266,7 @@ describe("ReconciliationResults interactions", () => {
     // Key is line-scoped (#61): LinkProcedure-{line_index}-{procedure_id}.
     expect(onAcceptCorrection).toHaveBeenCalledWith("LinkProcedure-1-proc-nearby", {
       LinkProcedure: {
+        line_index: 1,
         procedure_id: "proc-nearby",
         pdf_ssn: "9876543210987",
         pdf_fund_label: "MGEN",
@@ -240,6 +288,7 @@ describe("ReconciliationResults interactions", () => {
           data: {
             pdf_line: mockPdfLine,
             refund_sources: NO_SOURCES,
+            ssn_holder: null,
             nearby_candidates: [
               {
                 procedure_id: "proc-nearby",
@@ -247,6 +296,7 @@ describe("ReconciliationResults interactions", () => {
                 ssn: "9876543210000",
                 procedure_date: "2025-02-06",
                 amount: 50000,
+                is_other_patients: false,
               },
             ],
           },
@@ -284,6 +334,7 @@ describe("ReconciliationResults interactions", () => {
           data: {
             pdf_line: mockPdfLine, // line_index 1
             refund_sources: NO_SOURCES,
+            ssn_holder: null,
             nearby_candidates: [
               {
                 procedure_id: "proc-nearby",
@@ -291,6 +342,7 @@ describe("ReconciliationResults interactions", () => {
                 ssn: "9876543210000",
                 procedure_date: "2025-02-06",
                 amount: 50000,
+                is_other_patients: false,
               },
             ],
           },
@@ -552,6 +604,7 @@ describe("ReconciliationResults — Enter on each card kind (FPA-440)", () => {
       data: {
         pdf_line: { ...mockPdfLine, line_index },
         nearby_candidates: [],
+        ssn_holder: null,
         refund_sources: NO_SOURCES,
       },
     }) as ReconciliationMatch;

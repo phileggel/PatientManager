@@ -1223,6 +1223,7 @@ mod tests {
     #[tokio::test]
     async fn test_fpa_240_fpa_230_a_link_gives_the_ssn_and_a_date_correction_the_date(
     ) -> anyhow::Result<()> {
+        use crate::context::patient::test_helpers::make_patient_with_id;
         use crate::context::patient::{MockPatientRepository, PatientService};
         let mut fund_repo = MockFundRepository::new();
         fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
@@ -1234,18 +1235,12 @@ mod tests {
             .expect_read_procedure()
             .returning(|_| Ok(None));
         let mut patient_repo = MockPatientRepository::new();
-        patient_repo.expect_read_patient().returning(|id| {
-            Ok(Some(Patient::restore(
-                id.to_string(),
-                false,
-                Some("Nom Prenom".to_string()),
-                None,
-                None,
-                None,
-                None,
-                None,
-            )))
-        });
+        patient_repo
+            .expect_read_patients_by_ids()
+            .returning(|ids| Ok(ids.iter().map(|id| make_patient_with_id(id)).collect()));
+        patient_repo
+            .expect_find_patients_by_ssns()
+            .returning(|_| Ok(vec![]));
         let patient_service = Arc::new(PatientService::new(
             Arc::new(patient_repo),
             Arc::new(EventBus::new()),
@@ -1268,8 +1263,9 @@ mod tests {
                         pdf_date,
                     },
                     AutoCorrection::LinkProcedure {
+                        line_index: 1,
                         procedure_id: "linked".to_string(),
-                        pdf_ssn: "1234567890123".to_string(),
+                        pdf_ssn: "2222222222222".to_string(),
                         pdf_fund_label: "CPAM n° 75".to_string(),
                         payment_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
                     },
@@ -1282,7 +1278,7 @@ mod tests {
         assert_eq!(written.patients_updated.len(), 1);
         assert_eq!(
             written.patients_updated[0].ssn.as_deref(),
-            Some("1234567890123")
+            Some("2222222222222")
         );
         let lines: Vec<&str> = written.groups[0]
             .lines

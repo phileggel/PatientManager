@@ -31,7 +31,7 @@ pub mod error;
 mod fund_label;
 /// Finding or creating the fund a label names (FPA-055 to FPA-057, FPA-260).
 mod fund_resolution;
-/// Linking a procedure to a line, or a negative line to its source (FPA-240 to FPA-243).
+/// Linking a procedure to a line, or a negative line to its source (FPA-240 to FPA-246).
 mod link_corrections;
 /// The procedure a negative line finds already there (FPA-041).
 mod negative_lines;
@@ -43,6 +43,8 @@ pub mod service;
 mod split;
 /// The validation's unit of work over SQLite (ADR-003).
 mod sqlx_uow;
+/// Who holds the SSN of a line no procedure was found for (FPA-247).
+mod ssn_holders;
 /// The groups of the PDF that could not be read (FPA-073).
 mod unread_groups;
 /// The validation's unit of work, as the orchestrator sees it (FPA-076).

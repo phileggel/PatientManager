@@ -115,6 +115,7 @@ export function buildLinkProcedureCorrection(
 ): AutoCorrection {
   return {
     LinkProcedure: {
+      line_index: pdfLine.line_index,
       procedure_id: candidate.procedure_id,
       pdf_ssn: pdfLine.ssn,
       pdf_fund_label: pdfLine.fund_name,

@@ -98,6 +98,7 @@ describe("buildLinkProcedureCorrection", () => {
     const result = buildLinkProcedureCorrection(candidate, line);
     expect(result).toEqual({
       LinkProcedure: {
+        line_index: 0,
         procedure_id: "p-2",
         pdf_ssn: "1234567890123",
         pdf_fund_label: "CPAM",
@@ -153,6 +154,7 @@ describe("correctionKeysForMatch", () => {
       data: {
         pdf_line: makePdfLine(2),
         refund_sources: NO_SOURCES,
+        ssn_holder: null,
         nearby_candidates: [
           {
             procedure_id: "p-near",

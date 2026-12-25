@@ -38,7 +38,12 @@ describe("sortIssuesByPriority", () => {
       } as ReconciliationMatch,
       {
         type: "NotFoundIssue",
-        data: { pdf_line: makePdfLine(0), nearby_candidates: [], refund_sources: NO_SOURCES },
+        data: {
+          pdf_line: makePdfLine(0),
+          nearby_candidates: [],
+          ssn_holder: null,
+          refund_sources: NO_SOURCES,
+        },
       } as ReconciliationMatch,
       {
         type: "GroupMatchIssue",
@@ -66,7 +71,12 @@ describe("sortIssuesByPriority", () => {
       } as ReconciliationMatch,
       {
         type: "NotFoundIssue",
-        data: { pdf_line: makePdfLine(0), nearby_candidates: [], refund_sources: NO_SOURCES },
+        data: {
+          pdf_line: makePdfLine(0),
+          nearby_candidates: [],
+          ssn_holder: null,
+          refund_sources: NO_SOURCES,
+        },
       } as ReconciliationMatch,
     ];
 

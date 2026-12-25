@@ -1,6 +1,6 @@
 use super::*;
 use crate::context::fund::{MockFundPaymentRepository, MockFundRepository};
-use crate::context::patient::MockPatientRepository;
+use crate::context::patient::{test_helpers::make_patient_with_id, MockPatientRepository};
 use crate::context::procedure::{
     MockProcedureRefundRepository, MockProcedureRepository,
     UnreconciledProcedure as DomainUnreconciled,
@@ -14,11 +14,23 @@ fn make_service(
     proc_repo: MockProcedureRepository,
     fund_repo: MockFundRepository,
 ) -> ReconciliationService {
+    let mut patients = MockPatientRepository::new();
+    patients
+        .expect_find_patients_by_ssns()
+        .returning(|_| Ok(vec![]));
+    make_service_on(proc_repo, fund_repo, patients)
+}
+
+fn make_service_on(
+    proc_repo: MockProcedureRepository,
+    fund_repo: MockFundRepository,
+    patients: MockPatientRepository,
+) -> ReconciliationService {
     ReconciliationService::new(
         Arc::new(proc_repo),
         Arc::new(fund_repo),
         Arc::new(MockFundPaymentRepository::new()),
-        Arc::new(MockPatientRepository::new()),
+        Arc::new(patients),
         Arc::new(MockProcedureRefundRepository::new()),
     )
 }
@@ -515,4 +527,89 @@ async fn reconcile_single_match_with_amount_issue_detected() {
         "Expected SingleMatchIssue or NotFoundIssue, got {:?}",
         m
     );
+}
+
+/// A line with the SSN of `make_patient_with_id`, which finds no procedure, read beside
+/// these ones, each of a patient with this SSN.
+async fn read_a_line_beside(
+    nearby_ssns: &'static [&'static str],
+    patients: MockPatientRepository,
+) -> Result<ReconcileAndCandidatesResponse, FundPaymentReconciliationError> {
+    let mut procedures = MockProcedureRepository::new();
+    procedures
+        .expect_find_procedures_by_ssns_and_date_range_with_ssn()
+        .returning(|_, _, _| Ok(vec![]));
+    procedures
+        .expect_find_unreconciled_by_date_range()
+        .returning(|_, _| {
+            Ok((nearby_ssns.iter())
+                .map(|ssn| DomainUnreconciled {
+                    procedure_id: format!("of {ssn}"),
+                    patient_name: None,
+                    patient_ssn: Some(ssn.to_string()),
+                    procedure_date: NaiveDate::from_ymd_opt(2026, 1, 16).unwrap(),
+                    amount: Some(30_000),
+                    written_off: false,
+                })
+                .collect())
+        });
+    let mut funds = MockFundRepository::new();
+    funds.expect_read_all_funds().returning(|| Ok(vec![]));
+    make_service_on(procedures, funds, patients)
+        .reconcile(PdfParseResult {
+            groups: vec![make_group("1234567890123", 80_000, "2026-01-15")],
+            unparsed_line_count: 0,
+            unparsed_lines: vec![],
+        })
+        .await
+}
+
+/// FPA-247 — a patient whose own record holds the line's SSN is never another one, though
+/// a second record holds it too.
+#[tokio::test]
+async fn fpa_247_only_a_patient_with_another_ssn_is_another_patient() {
+    let mut patients = MockPatientRepository::new();
+    patients
+        .expect_find_patients_by_ssns()
+        .times(1)
+        .returning(|_| {
+            Ok(vec![
+                make_patient_with_id("claire"),
+                make_patient_with_id("julie"),
+            ])
+        });
+
+    let read = read_a_line_beside(&["1234567890123", "2222222222222"], patients)
+        .await
+        .expect("the statement is read");
+
+    let ReconciliationMatch::NotFoundIssue {
+        nearby_candidates, ..
+    } = &read.reconciliation.matches[0]
+    else {
+        panic!("the line finds no procedure");
+    };
+    let others: Vec<bool> = nearby_candidates
+        .iter()
+        .map(|candidate| candidate.is_other_patients)
+        .collect();
+    assert_eq!(others, [false, true]);
+}
+
+/// Who holds the SSN cannot be read: an error, never a line said to be nobody's.
+#[tokio::test]
+async fn fpa_247_a_holder_that_cannot_be_read_is_an_error() {
+    let mut patients = MockPatientRepository::new();
+    patients
+        .expect_find_patients_by_ssns()
+        .returning(|_| Err(anyhow::anyhow!("the disk is gone")));
+
+    let result = read_a_line_beside(&[], patients).await;
+
+    assert!(matches!(
+        result,
+        Err(FundPaymentReconciliationError::Task(
+            FundPaymentReconciliationTask::DatabaseError
+        ))
+    ));
 }

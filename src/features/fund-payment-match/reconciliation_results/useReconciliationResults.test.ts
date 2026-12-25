@@ -36,7 +36,12 @@ const makeResult = (types: string[]): ReconciliationResult => ({
     if (type === "NotFoundIssue")
       return {
         type,
-        data: { pdf_line: makePdfLine(i), nearby_candidates: [], refund_sources: NO_SOURCES },
+        data: {
+          pdf_line: makePdfLine(i),
+          nearby_candidates: [],
+          ssn_holder: null,
+          refund_sources: NO_SOURCES,
+        },
       } as ReconciliationMatch;
     if (type === "GroupMatchIssue")
       return {

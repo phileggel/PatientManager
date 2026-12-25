@@ -237,6 +237,7 @@ mod tests {
             pdf_line: pdf_line("missing"),
             nearby_candidates: vec![],
             refund_sources: Default::default(),
+            ssn_holder: None,
         };
 
         assert!(!perfect_single.is_issue());
@@ -263,6 +264,7 @@ mod tests {
                     pdf_line: pdf_line("missing"),
                     nearby_candidates: vec![],
                     refund_sources: Default::default(),
+                    ssn_holder: None,
                 },
             ],
         };

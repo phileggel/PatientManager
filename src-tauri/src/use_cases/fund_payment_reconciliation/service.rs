@@ -252,6 +252,7 @@ impl ReconciliationService {
                         pdf_line: normalized_line,
                         nearby_candidates,
                         refund_sources,
+                        ssn_holder: None,
                     });
                 }
                 Some(db_matches_vec) => {
@@ -266,6 +267,7 @@ impl ReconciliationService {
             }
         }
 
+        self.name_ssn_holders(&mut matches).await?;
         log_outcome(&matches);
 
         Ok(ReconciliationResult { matches })
@@ -297,6 +299,7 @@ impl ReconciliationService {
                 ssn: r.patient_ssn.unwrap_or_default(),
                 procedure_date: r.procedure_date,
                 amount: r.amount.unwrap_or(0),
+                is_other_patients: false,
             })
             .collect()
     }

@@ -129,6 +129,7 @@ export const mockAutoCorrections: Map<string, AutoCorrection> = new Map([
     "LinkProcedure-proc-link",
     {
       LinkProcedure: {
+        line_index: 0,
         procedure_id: "proc-link",
         pdf_ssn: "9999999999999",
         pdf_fund_label: "CPAM 75",

@@ -173,6 +173,13 @@
       "disputed": "Disputed",
       "create_unlinked": "Create with no link"
     },
+    "link_confirm": {
+      "title": "Link another patient's procedure?",
+      "holder": "The SSN of this line is {{name}}'s.",
+      "holder_unnamed": "The SSN of this line is another patient's, whose record has no name.",
+      "effect": "{{name}}'s procedure will be linked to this line, but their record will not take this SSN.",
+      "effect_unnamed": "This procedure will be linked to this line, but its patient's record will not take this SSN."
+    },
     "nearby": {
       "title": "Nearby procedures (different SSN)"
     },

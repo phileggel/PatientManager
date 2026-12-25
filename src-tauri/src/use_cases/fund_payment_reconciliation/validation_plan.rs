@@ -22,17 +22,18 @@ pub(super) struct ValidationPlan {
     pub(super) patients_to_update: Vec<Patient>,
     pub(super) new_procedures: Vec<Procedure>,
     pub(super) procedures_to_update: HashMap<String, Procedure>,
-    /// The patient this validation gives an SSN no stored patient holds (FPA-242).
+    /// The patient this validation gives an SSN no stored patient holds (FPA-242, FPA-246).
     pub(super) patient_of_ssn: HashMap<String, String>,
-    /// The stored holder of each SSN read in one batch (BE-28), `None` when nobody
-    /// holds it; an SSN not in it was not read.
-    pub(super) holder_of_ssn: HashMap<String, Option<String>>,
+    /// The stored holders of each SSN read in one batch (BE-28), in the order read,
+    /// none when nobody holds it; an SSN not in it was not read.
+    pub(super) holders_of_ssn: HashMap<String, Vec<String>>,
     pub(super) refund_links: Vec<PlannedRefundLink>,
     pub(super) refunds: Vec<ProcedureRefund>,
 }
 
 impl ValidationPlan {
-    /// The SSNs of the lines a validation creates or links (FPA-250, FPA-257, FPA-241).
+    /// The SSNs of the lines a validation creates or links (FPA-250, FPA-257, FPA-240,
+    /// FPA-241).
     pub(super) fn line_ssns(corrections: &[AutoCorrection]) -> Vec<&str> {
         corrections
             .iter()
@@ -40,6 +41,7 @@ impl ValidationPlan {
                 AutoCorrection::CreateProcedure { ssn, .. } => Some(ssn.as_str()),
                 AutoCorrection::SplitIntoProcedures { line, .. }
                 | AutoCorrection::LinkRefund { line, .. } => Some(line.ssn.as_str()),
+                AutoCorrection::LinkProcedure { pdf_ssn, .. } => Some(pdf_ssn.as_str()),
                 _ => None,
             })
             .collect()
@@ -52,7 +54,7 @@ impl ValidationPlan {
         patient_service: &PatientService,
     ) -> Result<(), PatientError> {
         let mut unread: Vec<String> = (ssns.into_iter())
-            .filter(|ssn| !self.holder_of_ssn.contains_key(*ssn))
+            .filter(|ssn| !self.holders_of_ssn.contains_key(*ssn))
             .map(str::to_string)
             .collect();
         unread.sort_unstable();
@@ -60,34 +62,44 @@ impl ValidationPlan {
         if unread.is_empty() {
             return Ok(());
         }
-        // Two holders of one SSN: the first row read keeps it, as `find_patient_by_ssn` did.
-        let mut holders: HashMap<String, String> = HashMap::new();
+        let mut holders: HashMap<String, Vec<String>> = HashMap::new();
         for patient in patient_service.find_patients_by_ssns(&unread).await? {
             if let Some(ssn) = patient.ssn {
-                holders.entry(ssn).or_insert(patient.id);
+                holders.entry(ssn).or_default().push(patient.id);
             }
         }
         for ssn in unread {
-            let holder = holders.get(&ssn).cloned();
-            self.holder_of_ssn.insert(ssn, holder);
+            let holders = holders.remove(&ssn).unwrap_or_default();
+            self.holders_of_ssn.insert(ssn, holders);
         }
         Ok(())
     }
 
     /// The stored patient holding an SSN: from the batch read when it was read
-    /// (BE-28), else read now, for a caller that read nothing first.
+    /// (BE-28), else read now, for a caller that read nothing first. Of several, it is
+    /// the first row read.
     pub(super) async fn stored_holder(
         &self,
         ssn: &str,
         patient_service: &PatientService,
     ) -> Result<Option<String>, PatientError> {
-        match self.holder_of_ssn.get(ssn) {
-            Some(holder) => Ok(holder.clone()),
+        match self.holders_of_ssn.get(ssn) {
+            Some(holders) => Ok(holders.first().cloned()),
             None => Ok(patient_service
                 .find_patient_by_ssn(ssn)
                 .await?
                 .map(|p| p.id)),
         }
+    }
+
+    /// FPA-245, FPA-246 — whether a link may give an SSN to this patient: no other record
+    /// held it before the validation, no earlier link gave it to another patient.
+    pub(super) fn may_link_give(&self, ssn: &str, patient_id: &str) -> bool {
+        let held_by_another = (self.holders_of_ssn.get(ssn))
+            .is_some_and(|holders| holders.iter().any(|holder| holder != patient_id));
+        let given_to_another =
+            (self.patient_of_ssn.get(ssn)).is_some_and(|given| given != patient_id);
+        !held_by_another && !given_to_another
     }
 
     /// The procedures of the groups the plan does not hold yet; the others carry their

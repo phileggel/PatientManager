@@ -1,5 +1,5 @@
 //! What a validation does of the links the user chose: an existing procedure to a
-//! line of the statement (FPA-240), a negative line to the procedure it takes back
+//! line of the statement (FPA-240, FPA-245, FPA-246), a negative line to the procedure it takes back
 //! (FPA-241 to FPA-243).
 
 use std::collections::{HashMap, HashSet};
@@ -22,9 +22,40 @@ pub(super) struct PlannedRefundLink {
     line_procedure_id: String,
 }
 
+/// An existing procedure linked to a line of the statement (FPA-240).
+struct ProcedureLink<'a> {
+    line_index: u32,
+    procedure_id: &'a str,
+    ssn: &'a str,
+    fund_label: &'a str,
+    payment_date: NaiveDate,
+}
+
+impl<'a> ProcedureLink<'a> {
+    fn of(correction: &'a AutoCorrection) -> Option<Self> {
+        match correction {
+            AutoCorrection::LinkProcedure {
+                line_index,
+                procedure_id,
+                pdf_ssn,
+                pdf_fund_label,
+                payment_date,
+            } => Some(Self {
+                line_index: *line_index,
+                procedure_id,
+                ssn: pdf_ssn,
+                fund_label: pdf_fund_label,
+                payment_date: *payment_date,
+            }),
+            _ => None,
+        }
+    }
+}
+
 impl FundPaymentReconciliationOrchestrator {
-    /// Plan the link corrections: the patient of a linked procedure takes the
-    /// SSN of the PDF (the PDF is always right).
+    /// Plan the link corrections, in the statement's order (FPA-246): the patient of a
+    /// linked procedure takes the first SSN of its lines that they may (FPA-245), the
+    /// statement being right. The holders of these SSNs are read before.
     ///
     /// Returns (fund_label, payment_date, procedure_id) for each linked procedure.
     pub(super) async fn plan_link_corrections(
@@ -33,38 +64,57 @@ impl FundPaymentReconciliationOrchestrator {
         auto_corrections: &[AutoCorrection],
         patient_service: &PatientService,
     ) -> Result<Vec<(String, NaiveDate, String)>, FundPaymentReconciliationError> {
-        let mut result = Vec::new();
+        let mut links: Vec<ProcedureLink> = auto_corrections
+            .iter()
+            .filter_map(ProcedureLink::of)
+            .collect();
+        if links.is_empty() {
+            return Ok(Vec::new());
+        }
+        links.sort_by_key(|link| link.line_index);
 
-        for correction in auto_corrections {
-            if let AutoCorrection::LinkProcedure {
-                procedure_id,
-                pdf_ssn,
-                pdf_fund_label,
-                payment_date,
-            } = correction
-            {
-                let procedures = self
-                    .procedure_service
-                    .read_procedures_by_ids(vec![procedure_id.clone()])
-                    .await?;
+        let procedure_ids = links.iter().map(|l| l.procedure_id.to_string()).collect();
+        let patient_of: HashMap<String, String> = self
+            .procedure_service
+            .read_procedures_by_ids(procedure_ids)
+            .await?
+            .into_iter()
+            .map(|procedure| (procedure.id, procedure.patient_id))
+            .collect();
+        let patient_ids: Vec<String> = patient_of.values().cloned().collect();
+        // The patients still to take an SSN: one who took theirs leaves.
+        let mut patients: HashMap<String, Patient> = patient_service
+            .read_patients_by_ids(&patient_ids)
+            .await?
+            .into_iter()
+            .map(|patient| (patient.id.clone(), patient))
+            .collect();
 
-                if let Some(procedure) = procedures.into_iter().next() {
-                    if let Some(mut patient) =
-                        patient_service.read_patient(&procedure.patient_id).await?
-                    {
-                        patient.correct_ssn(pdf_ssn.clone());
-                        plan.patient_of_ssn
-                            .entry(pdf_ssn.clone())
-                            .or_insert_with(|| patient.id.clone());
-                        plan.patients_to_update.push(patient);
-                    }
-                }
-
-                result.push((pdf_fund_label.clone(), *payment_date, procedure_id.clone()));
+        for link in &links {
+            let Some(patient_id) = patient_of.get(link.procedure_id) else {
+                continue;
+            };
+            if !plan.may_link_give(link.ssn, patient_id) {
+                continue;
+            }
+            if let Some(mut patient) = patients.remove(patient_id) {
+                patient.correct_ssn(link.ssn.to_string());
+                plan.patient_of_ssn
+                    .insert(link.ssn.to_string(), patient.id.clone());
+                plan.patients_to_update.push(patient);
             }
         }
 
-        Ok(result)
+        Ok(links
+            .into_iter()
+            .map(|link| {
+                (
+                    link.fund_label.to_string(),
+                    link.payment_date,
+                    link.procedure_id.to_string(),
+                )
+            })
+            .collect())
     }
 
     /// Plan the linked negative lines, in the statement's order: the procedure of
@@ -189,7 +239,7 @@ fn name_patient_of_line(
     source_patient_id: &str,
     patients: &HashMap<String, Patient>,
 ) {
-    let held = matches!(plan.holder_of_ssn.get(ssn), Some(Some(_)));
+    let held = (plan.holders_of_ssn.get(ssn)).is_some_and(|holders| !holders.is_empty());
     if plan.patient_of_ssn.contains_key(ssn) || held {
         return;
     }

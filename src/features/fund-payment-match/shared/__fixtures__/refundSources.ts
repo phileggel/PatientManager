@@ -46,6 +46,11 @@ export function takenBackIssue(
 ): Extract<ReconciliationMatch, { type: "NotFoundIssue" }> {
   return {
     type: "NotFoundIssue",
-    data: { pdf_line: takenBackLine(line_index), nearby_candidates: [], refund_sources },
+    data: {
+      pdf_line: takenBackLine(line_index),
+      nearby_candidates: [],
+      ssn_holder: null,
+      refund_sources,
+    },
   };
 }
