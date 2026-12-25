@@ -30,6 +30,15 @@ impl LatestProcedure {
     }
 }
 
+/// PAT-015, FPA-245 — of the patients holding an SSN, the first who is not this one: the
+/// SSN is then another patient's, and this one may not take it.
+pub fn other_ssn_holder<'a>(
+    holder_ids: impl IntoIterator<Item = &'a String>,
+    patient_id: &str,
+) -> Option<&'a String> {
+    holder_ids.into_iter().find(|holder| *holder != patient_id)
+}
+
 /// Patient aggregate root
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]

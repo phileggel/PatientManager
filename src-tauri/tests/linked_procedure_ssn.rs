@@ -417,10 +417,10 @@ async fn fpa_247_the_holder_given_is_the_one_a_creation_uses() -> anyhow::Result
     validate(&ctx, &lines, vec![create(&lines[0]), create(&lines[1])]).await?;
 
     let of = patients_of_others(&ctx, &[]).await?;
-    let holder = if of[0] == claire {
-        "Claire Exemple"
-    } else {
-        "Julie Modèle"
+    let holder = match &of[0] {
+        id if *id == claire => "Claire Exemple",
+        id if *id == julie => "Julie Modèle",
+        id => panic!("the creation went to neither holder, but to {id}"),
     };
     assert_eq!(
         read.holders,
