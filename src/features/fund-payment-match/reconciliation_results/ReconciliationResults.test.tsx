@@ -85,7 +85,7 @@ describe("ReconciliationResults interactions", () => {
     });
   });
 
-  it("FPA-251: with the split editor open, Enter does not create a procedure", async () => {
+  it("PDM-056: with the split editor open, Enter does not create a procedure", async () => {
     const user = userEvent.setup();
     const onAcceptCorrection = vi.fn();
     const result: ReconciliationResult = {
@@ -521,7 +521,7 @@ describe("an amount of a distribution that cannot be read (#1048)", () => {
   });
 });
 
-describe("FPA-460 — un-handle a resolved anomaly", () => {
+describe("PDM-062 — un-handle a resolved anomaly", () => {
   it("shows Undo on a resolved issue and clears all of that issue's correction keys", async () => {
     const user = userEvent.setup();
     const onUnacceptCorrection = vi.fn();
@@ -585,8 +585,8 @@ describe("FPA-460 — un-handle a resolved anomaly", () => {
   });
 });
 
-// FPA-440A to FPA-440D (ticket #420): what Enter does on each card kind.
-describe("ReconciliationResults — Enter on each card kind (FPA-440)", () => {
+// PDM-050, PDM-053 to PDM-055 (ticket #420): what Enter does on each card kind.
+describe("ReconciliationResults — Enter on each card kind (PDM-050, PDM-053 to PDM-055)", () => {
   const pressEnter = () =>
     act(() => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));

@@ -1,4 +1,4 @@
-//! What a negative line may take back, offered on its card (FPA-160, FPA-244).
+//! What a negative line may take back, offered on its card (FPA-161, FPA-244).
 
 use crate::context::procedure::{NegativeLine, PaidProcedure, RefundSources};
 

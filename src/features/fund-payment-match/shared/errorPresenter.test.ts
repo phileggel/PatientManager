@@ -86,7 +86,7 @@ describe("formatReportPdfError", () => {
   });
 });
 
-describe("formatReconciliationError — FPA-212A (ticket #424)", () => {
+describe("formatReconciliationError — PDM-082 (ticket #424)", () => {
   it("names a disputed amount out of range with its own message", () => {
     expect(
       formatReconciliationError({ code: "DisputedAmountOutOfRange", procedure_id: "p-1" }).key,

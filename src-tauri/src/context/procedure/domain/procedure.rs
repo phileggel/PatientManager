@@ -468,7 +468,7 @@ pub struct UnreconciledProcedure {
     pub procedure_date: NaiveDate,
     pub amount: Option<i64>,
     /// PRO-340 — its awaited amount was written off: the FPA-500 report
-    /// leaves it out, FPA-160's candidates keep it (PRO-342A).
+    /// leaves it out, FPA-161's candidates keep it (PRO-342A).
     pub written_off: bool,
 }
 
@@ -512,6 +512,8 @@ pub trait ProcedureRepository: Send + Sync {
     /// PRO-030 — false when a payment record still refers to it, or no row matched.
     async fn delete_procedure(&self, id: &str) -> anyhow::Result<bool>;
 
+    /// FPA-010 — the `Created` procedures of the patients holding these SSNs, dated in the
+    /// range, each with its patient's SSN: those a statement's lines may take.
     async fn find_procedures_by_ssns_and_date_range_with_ssn(
         &self,
         ssns: &[String],

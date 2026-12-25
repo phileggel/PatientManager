@@ -256,7 +256,7 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
                         {t("modal.footer.auto_correct")}
                       </Button>
                     )}
-                  {/* FPA-460 — explicit batch apply; enabled once every anomaly is resolved. */}
+                  {/* PDM-060 — explicit batch apply; enabled once every anomaly is resolved. */}
                   <Button
                     id="reconciliation-modal-validate"
                     variant="primary"

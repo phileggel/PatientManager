@@ -57,7 +57,7 @@ fn fpa_500_the_dates_of_a_pdf_go_from_its_first_start_to_its_last_end() {
 }
 
 #[test]
-fn fpa_410_only_a_line_with_too_many_procedures_blocks() {
+fn pdm_061_only_a_line_with_too_many_procedures_blocks() {
     let pdf_line = || line(day(4, 28), day(4, 28));
     let result = ReconciliationResult {
         matches: vec![

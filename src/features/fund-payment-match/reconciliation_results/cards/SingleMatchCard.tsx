@@ -3,7 +3,7 @@
  *
  * Displays a side-by-side comparison table (PDF vs recorded procedure).
  * One action button per unresolved anomaly (amount, fund, date); the amount dispute only
- * when the fund paid less than billed (FPA-210).
+ * when the fund paid less than billed (PDM-021).
  *
  * Sources: acceptedKeys, autoCorrections (parent correction state), onAcceptCorrection callback.
  */
@@ -69,7 +69,7 @@ export function SingleMatchCard({
     ? corrAmount.AmountMismatch.pdf_amount
     : dbMatch.amount || 0;
   const amountOk = disputed || pdfLine.amount === effectiveAmount;
-  // FPA-210: a dispute records that the fund paid less than billed.
+  // PDM-021: a dispute records that the fund paid less than billed.
   const disputable = pdfLine.amount < (dbMatch.amount || 0);
   const isResolved = allAnomaliesResolved && amountOk;
 

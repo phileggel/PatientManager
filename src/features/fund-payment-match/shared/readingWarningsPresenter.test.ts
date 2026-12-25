@@ -22,7 +22,7 @@ const parsed = (overrides: Partial<PdfParseResult>): PdfParseResult => ({
   ...overrides,
 });
 
-describe("toReadingWarnings (FPA-020, FPA-030)", () => {
+describe("toReadingWarnings (FPA-020, FPA-031)", () => {
   it("test_662_a_statement_read_whole_has_no_warning", () => {
     expect(toReadingWarnings(parsed({}))).toBeNull();
     expect(toReadingWarnings(null)).toBeNull();
@@ -64,7 +64,7 @@ describe("toReadingWarnings (FPA-020, FPA-030)", () => {
     expect(warnings?.unparsedCount).toBe(0);
   });
 
-  it("test_662_fpa_030_gives_the_count_and_the_samples_of_unparsed_lines", () => {
+  it("test_662_fpa_031_gives_the_count_and_the_samples_of_unparsed_lines", () => {
     const warnings = toReadingWarnings(
       parsed({ unparsed_line_count: 7, unparsed_lines: ["a", "b", "c", "d", "e"] }),
     );

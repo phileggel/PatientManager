@@ -7,7 +7,7 @@
  * The commands the card calls go through the real IPC to the real binary: what
  * this adds over the Rust tests is the typed `SplitInvalid` payload and the
  * `SplitIntoProcedures` correction crossing the real serialization. The card
- * itself (FPA-251 to FPA-254E) is covered by its Vitest tests.
+ * itself (PDM-070 to PDM-079) is covered by its Vitest tests.
  *
  * Coverage:
  *   - a split that does not add up is refused, its reasons per part

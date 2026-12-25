@@ -7,7 +7,7 @@ function getLineIndex(match: ReconciliationMatch): number {
 }
 
 /**
- * FPA-400 — sort issues: TooManyMatchIssue first (blocking, must be seen immediately),
+ * PDM-040 — sort issues: TooManyMatchIssue first (blocking, must be seen immediately),
  * then all other issues in PDF document order (line_index ascending).
  */
 export function sortIssuesByPriority(matches: ReconciliationMatch[]): ReconciliationMatch[] {

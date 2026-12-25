@@ -33,7 +33,7 @@ export function offeredRefundSources(
   };
 }
 
-/** FPA-440B, FPA-450 — the user chooses: nothing is staged for this line in their place. */
+/** PDM-053, PDM-064 — the user chooses: nothing is staged for this line in their place. */
 export function hasRefundSource(
   data: NotFoundData,
   autoCorrections: ReadonlyMap<string, AutoCorrection>,

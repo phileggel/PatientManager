@@ -117,7 +117,7 @@ impl ValidationPlan {
             .collect()
     }
 
-    /// Hold the procedures read. One that is missing was deleted since the statement was
+    /// FPA-249 — hold the procedures read. One that is missing was deleted since the statement was
     /// read: the validation is refused, before its first write.
     pub(super) fn hold_read(
         &mut self,

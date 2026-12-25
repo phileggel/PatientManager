@@ -10,7 +10,7 @@ use super::service::{db_error, ReconciliationService};
 impl ReconciliationService {
     /// Gives each such line the patient holding its SSN, read in one query (BE-28), and
     /// tells the procedures offered that are another patient's. Of several holders, it is
-    /// the first row read, as for a created procedure (FPA-250).
+    /// the first row read, as for a created procedure (FPA-259).
     pub(super) async fn name_ssn_holders(
         &self,
         matches: &mut [ReconciliationMatch],

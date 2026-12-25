@@ -79,9 +79,9 @@ describe("SingleMatchCard — AmountMismatch comparison row", () => {
   });
 });
 
-// FPA-210A (#392): the card offers the amount correction or the dispute, never both
+// PDM-021 (#392): the card offers the amount correction or the dispute, never both
 // once one is staged; a second anomaly keeps the card unresolved.
-describe("SingleMatchCard — correct or dispute, not both (FPA-210A)", () => {
+describe("SingleMatchCard — correct or dispute, not both (PDM-021)", () => {
   const dbMatch: DbMatch = {
     ...dbMatchAmountMismatch,
     anomalies: ["AmountMismatch", "DateMismatch"],
@@ -121,8 +121,8 @@ describe("SingleMatchCard — correct or dispute, not both (FPA-210A)", () => {
   });
 });
 
-// FPA-210 (ticket #424): a dispute is offered only when the fund paid less than billed.
-describe("SingleMatchCard — dispute only when paid less (FPA-210)", () => {
+// PDM-021 (ticket #424): a dispute is offered only when the fund paid less than billed.
+describe("SingleMatchCard — dispute only when paid less (PDM-021)", () => {
   it("ticket #424: offers the correction, not the dispute, when the PDF amount is above the billed one", () => {
     render(<SingleMatchCard {...baseProps} dbMatch={{ ...dbMatchAmountMismatch, amount: 2500 }} />);
 
@@ -131,8 +131,8 @@ describe("SingleMatchCard — dispute only when paid less (FPA-210)", () => {
   });
 });
 
-// FPA-210 (ticket #464): disputing stages a dispute whose paid amount is the PDF amount.
-describe("SingleMatchCard — what a dispute stages (FPA-210)", () => {
+// PDM-021 (ticket #464): disputing stages a dispute whose paid amount is the PDF amount.
+describe("SingleMatchCard — what a dispute stages (PDM-021)", () => {
   it("stages a dispute of the PDF amount, and no amount correction", () => {
     const onAcceptCorrection = vi.fn();
     render(

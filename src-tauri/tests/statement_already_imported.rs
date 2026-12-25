@@ -1,5 +1,5 @@
 //! Integration tests for a statement that holds what the application already has
-//! (`docs/spec/core/fund-payment-auto-match.md`, FPA-041, FPA-042, FPA-050 to FPA-052),
+//! (`docs/spec/core/fund-payment-auto-match.md`, FPA-041, FPA-042, FPA-044, FPA-050 to FPA-058),
 //! against an in-memory SQLite database: read, corrected, validated.
 
 use std::sync::Arc;
@@ -329,9 +329,9 @@ async fn fpa_053_a_payment_already_imported_counts_in_the_dates_not_in_the_issue
     Ok(())
 }
 
-/// FPA-050 — With nothing new in it, the statement is refused entirely.
+/// FPA-058 — With nothing new in it, the statement is refused entirely.
 #[tokio::test]
-async fn fpa_050_a_statement_whose_every_payment_is_imported_has_nothing_to_match(
+async fn fpa_058_a_statement_whose_every_payment_is_imported_has_nothing_to_match(
 ) -> anyhow::Result<()> {
     let ctx = build_ctx().await?;
     import(&ctx, vec![first_payment(), second_payment()]).await?;
@@ -478,9 +478,9 @@ async fn fpa_041_a_negative_line_takes_no_procedure_of_another_payment() -> anyh
     Ok(())
 }
 
-/// FPA-041 — Two lines alike and one procedure: the first of the PDF takes it.
+/// FPA-044 — Two lines alike and one procedure: the first of the PDF takes it.
 #[tokio::test]
-async fn fpa_041_a_waiting_procedure_is_taken_by_one_line_only() -> anyhow::Result<()> {
+async fn fpa_044_a_waiting_procedure_is_taken_by_one_line_only() -> anyhow::Result<()> {
     let ctx = build_ctx().await?;
     let claire = patient(&ctx, CLAIRE).await?;
     let on = day(9, 14);

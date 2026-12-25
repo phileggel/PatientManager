@@ -99,7 +99,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
   const totalAnomalies = reconciliationData?.issue_count ?? 0;
   const blockingCount = reconciliationData?.blocking_issue_count ?? 0;
 
-  // FPA-070 — a statement whose every group was left out has nothing to validate.
+  // FPA-072 — a statement whose every group was left out has nothing to validate.
   const canValidate =
     reconciliationData !== null &&
     reconciliationData.candidates.length > 0 &&
@@ -110,7 +110,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
     setAutoCorrections((prev) => new Map(prev).set(key, correction));
   }, []);
 
-  // FPA-141 — an amount typed below the billed one is held, not accepted, until the user's choice.
+  // PDM-034 — an amount typed below the billed one is held, not accepted, until the user's choice.
   const handleStageCorrection = useCallback((key: string, correction: AutoCorrection) => {
     setAcceptedKeys((prev) => {
       const next = new Set(prev);
@@ -120,7 +120,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
     setAutoCorrections((prev) => new Map(prev).set(key, correction));
   }, []);
 
-  // FPA-460 — un-handle: drop all staged corrections for an issue so it returns
+  // PDM-062 — un-handle: drop all staged corrections for an issue so it returns
   // to its unresolved, editable state. Nothing is persisted until handleValidate,
   // so this is a pure in-memory revert with no backend round-trip.
   const handleUnacceptCorrection = useCallback((keys: string[]) => {
@@ -158,7 +158,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
             buildLinkProcedureKey(match.data.pdf_line.line_index, c.procedure_id),
           ),
         );
-        // FPA-450 — a negative line with a source to offer is the user's choice.
+        // PDM-064 — a negative line with a source to offer is the user's choice.
         const isLeftToUser =
           newAcceptedKeys.has(buildRefundLinkKey(match.data.pdf_line)) ||
           hasRefundSource(match.data, newAutoCorrections);
@@ -243,7 +243,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
     }
   }, [reconciliationData, autoCorrections, onClose, t]);
 
-  // FPA-020, FPA-030 — what of the statement could not be read (#662).
+  // FPA-020, FPA-031 — what of the statement could not be read (#662).
   const readingWarnings = useMemo(() => toReadingWarnings(parsedData), [parsedData]);
 
   return {

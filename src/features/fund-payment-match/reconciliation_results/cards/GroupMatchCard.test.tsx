@@ -93,8 +93,8 @@ const typedBelow = (accepted: string[] = []) => ({
   accepted: new Set(accepted),
 });
 
-// Ticket #422 (FPA-141): a procedure paid less asks for a choice, nothing chosen by default.
-describe("GroupMatchCard — a procedure paid less asks for a choice (FPA-141)", () => {
+// Ticket #422 (PDM-034): a procedure paid less asks for a choice, nothing chosen by default.
+describe("GroupMatchCard — a procedure paid less asks for a choice (PDM-034)", () => {
   it("shows each procedure's billed amount", () => {
     renderCard(new Map());
 
@@ -131,8 +131,8 @@ describe("GroupMatchCard — a procedure paid less asks for a choice (FPA-141)",
   });
 });
 
-// Ticket #422 (FPA-141A): correcting or disputing one procedure.
-describe("GroupMatchCard — correct or dispute a procedure (FPA-141A)", () => {
+// Ticket #422 (PDM-030, PDM-031): correcting or disputing one procedure.
+describe("GroupMatchCard — correct or dispute a procedure (PDM-030, PDM-031)", () => {
   it("stages an amount typed below the billed one without accepting it", () => {
     const { onAcceptCorrection, onStageCorrection } = renderCard(new Map());
 
@@ -183,8 +183,8 @@ describe("GroupMatchCard — correct or dispute a procedure (FPA-141A)", () => {
   });
 });
 
-// Ticket #422 (FPA-141B): an amount typed after a choice.
-describe("GroupMatchCard — an amount typed after a choice (FPA-141B)", () => {
+// Ticket #422 (PDM-035): an amount typed after a choice.
+describe("GroupMatchCard — an amount typed after a choice (PDM-035)", () => {
   it("changes the paid amount, not the billed one, of a disputed procedure", () => {
     const { onAcceptCorrection } = renderCard(
       new Map<string, AutoCorrection>([["DisputeAmount-proc-a", dispute("proc-a", 30000)]]),
@@ -214,7 +214,7 @@ describe("GroupMatchCard — an amount typed after a choice (FPA-141B)", () => {
     expect(onStageCorrection).not.toHaveBeenCalled();
   });
 
-  it("keeps a corrected procedure corrected after its amount could not be read (FPA-141B)", () => {
+  it("keeps a corrected procedure corrected after its amount could not be read (PDM-035)", () => {
     const { staged } = typedBelow();
     const { onAcceptCorrection, onStageCorrection } = renderCard(staged, {
       accepted: new Set(["AmountMismatch-proc-a"]),
@@ -261,8 +261,8 @@ describe("GroupMatchCard — an amount typed after a choice (FPA-141B)", () => {
   });
 });
 
-// Ticket #422 (FPA-141C): "Validate distribution" waits for the total and every choice.
-describe("GroupMatchCard — validate distribution (FPA-141C)", () => {
+// Ticket #422 (PDM-037): "Validate distribution" waits for the total and every choice.
+describe("GroupMatchCard — validate distribution (PDM-037)", () => {
   const withDate: DbMatch[] = [
     { ...dbMatches[0], anomalies: ["AmountMismatch", "DateMismatch"] } as DbMatch,
     dbMatches[1] as DbMatch,
@@ -304,8 +304,8 @@ describe("GroupMatchCard — validate distribution (FPA-141C)", () => {
   });
 });
 
-// Ticket #422 (FPA-141D): a disputed procedure counts with its paid amount.
-describe("GroupMatchCard — a disputed group resolves once its amounts add up (FPA-141D)", () => {
+// Ticket #422 (PDM-036): a disputed procedure counts with its paid amount.
+describe("GroupMatchCard — a disputed group resolves once its amounts add up (PDM-036)", () => {
   it("stays unresolved while the paid amounts do not add up to the PDF amount", () => {
     renderCard(
       new Map<string, AutoCorrection>([
@@ -329,8 +329,8 @@ describe("GroupMatchCard — a disputed group resolves once its amounts add up (
   });
 });
 
-// FPA-140 (ticket #464): each procedure shows its date and fund differences as chips.
-describe("GroupMatchCard — date and fund chips (FPA-140)", () => {
+// FPA-110 (ticket #464): each procedure shows its date and fund differences as chips.
+describe("GroupMatchCard — date and fund chips (FPA-110)", () => {
   it("shows a chip for each date or fund difference, none for the amount", () => {
     renderCard(new Map(), {
       matches: [

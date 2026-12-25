@@ -2223,19 +2223,19 @@ export type ReconcileAndCandidatesResponse = {
 	reconciliation: ReconciliationResult,
 	/**  How many issues wait for the user, the blocking ones included. */
 	issue_count: number,
-	/**  How many of them no correction resolves (FPA-410). */
+	/**  How many of them no correction resolves (PDM-061). */
 	blocking_issue_count: number,
 	/**  The dates of the unreconciled-procedures report (FPA-500). */
 	pdf_date_range: PdfDateRange | null,
 	/**
-	 *  `true` when every group left to reconcile is already imported (FPA-050), and every
+	 *  `true` when every group left to reconcile is already imported (FPA-058), and every
 	 *  one could be read (FPA-054): the
 	 *  frontend shows an "already imported" empty state, with nothing to validate.
 	 */
 	already_imported: boolean,
 	/**  Groups already imported (FPA-051), in the order of the PDF. */
 	already_imported_groups: AlreadyImportedPdfGroup[],
-	/**  Groups left out of the import (FPA-070), in the order of the PDF. */
+	/**  Groups left out of the import (FPA-070), in the order of the PDF (FPA-078). */
 	left_out_groups: LeftOutPdfGroup[],
 	/**  Groups that could not be read (FPA-074), in the order of the PDF. */
 	unread_groups: UnreadPdfGroup[],
@@ -2270,7 +2270,7 @@ export type ReconciliationMatch =
 } } | 
 /**
  *  PDF line not found in database; nearby_candidates are unreconciled procedures within ±1 day,
- *  none for a negative line, which is offered its refund_sources instead (FPA-160)
+ *  none for a negative line, which is offered its refund_sources instead (FPA-161)
  */
 { type: "NotFoundIssue"; data: {
 	pdf_line: NormalizedPdfLine,

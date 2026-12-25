@@ -3,7 +3,7 @@
  *
  * Actions:
  * - Create a new procedure (default)
- * - Split the line into several procedures (FPA-251, FPA-252)
+ * - Split the line into several procedures (PDM-070 to PDM-079)
  * - Link to a nearby existing procedure (if nearby_candidates available and not yet linked),
  *   confirmed first when another patient holds the line's SSN (FPA-247)
  * - For a negative line, link to the procedure it takes back (FPA-241)
@@ -49,7 +49,7 @@ interface NotFoundCardProps {
   acceptedKeys: Set<string>;
   autoCorrections: Map<string, AutoCorrection>;
   onAcceptCorrection: (key: string, correction: AutoCorrection) => void;
-  /** Tells the parent whether the split editor (FPA-251) or the link's confirmation is open. */
+  /** Tells the parent whether the split editor (PDM-070) or the link's confirmation is open. */
   onBusyChange?: (open: boolean) => void;
 }
 
@@ -94,7 +94,7 @@ export function NotFoundCard({
       buildLinkProcedureCorrection(candidate, line),
     );
   const accepted = autoCorrections.get(createKey);
-  // FPA-254C: an accepted split says how many procedures it will create.
+  // PDM-099: an accepted split says how many procedures it will create.
   const createLabel = accepted?.SplitIntoProcedures
     ? t("split.will_create", { count: accepted.SplitIntoProcedures.parts.length })
     : t("results.action.will_create");

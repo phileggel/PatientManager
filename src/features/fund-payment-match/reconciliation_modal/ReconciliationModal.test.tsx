@@ -184,7 +184,7 @@ describe("ReconciliationModal", () => {
     });
   });
 
-  // FPA-460 — validation is never automatic: Validate is disabled while any
+  // PDM-060, PDM-063 — validation is never automatic: Validate is disabled while any
   // anomaly is unresolved and nothing is committed without the explicit click.
   it("does not validate (and keeps Validate disabled) while unresolved anomalies exist", async () => {
     (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -202,7 +202,7 @@ describe("ReconciliationModal", () => {
     expect(gateway.createFundPaymentWithAutoCorrections).not.toHaveBeenCalled();
   });
 
-  // FPA-460 — auto-correcting only STAGES corrections; the backend is not hit
+  // PDM-063 — auto-correcting only STAGES corrections; the backend is not hit
   // until the user explicitly clicks Validate.
   it("stages corrections on auto-correct, then commits only on explicit Validate", async () => {
     const user = userEvent.setup();
@@ -234,7 +234,7 @@ describe("ReconciliationModal", () => {
     });
   });
 
-  // FPA-460 — un-handle: a resolved anomaly can be reverted, which re-disables
+  // PDM-062 — un-handle: a resolved anomaly can be reverted, which re-disables
   // Validate and re-exposes the correction action.
   it("un-handles a resolved anomaly so it can be corrected again", async () => {
     const user = userEvent.setup();
@@ -487,7 +487,7 @@ describe("ReconciliationModal", () => {
 
     expect(mockOnClose).not.toHaveBeenCalled();
   });
-  // FPA-070 — a group the fund takes back is named, and the rest stays reviewable.
+  // FPA-078 — a group the fund takes back is named, and the rest stays reviewable.
   it("names the groups left out of the import", async () => {
     (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
       success: true,
@@ -606,7 +606,7 @@ describe("ReconciliationModal", () => {
     expect(screen.getByRole("button", { name: "Validate" })).toBeDisabled();
   });
 
-  it("FPA-410: a line with too many procedures alone keeps Validate disabled", async () => {
+  it("PDM-061: a line with too many procedures alone keeps Validate disabled", async () => {
     (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
       success: true,
       data: {
@@ -677,7 +677,7 @@ describe("ReconciliationModal", () => {
     expect(screen.getByText("Modify")).toBeInTheDocument();
   });
 
-  // FPA-450 (ticket #464): auto-correct-all is hidden while manual work remains.
+  // PDM-065 (ticket #464): auto-correct-all is hidden while manual work remains.
   it.each([
     [
       "a TooManyMatchIssue",

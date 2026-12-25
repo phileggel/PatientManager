@@ -99,7 +99,7 @@ fn ref_010_251_a_procedure_already_overpaid_is_not_offered() {
 }
 
 #[test]
-fn fpa_160_a_line_over_a_period_is_searched_around_both_ends() {
+fn fpa_161_a_line_over_a_period_is_searched_around_both_ends() {
     let period = NegativeLine {
         patient_id: None,
         last_day: day(18),

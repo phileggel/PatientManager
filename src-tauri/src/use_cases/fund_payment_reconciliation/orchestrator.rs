@@ -521,7 +521,7 @@ impl FundPaymentReconciliationOrchestrator {
     /// Plan the creation corrections: a procedure for each created one and for
     /// each part of a split line (FPA-250, FPA-257), with its patient (found
     /// by SSN, already planned, or new) and its fund. A split is read again
-    /// here: the backend judges it at confirmation too (FPA-258).
+    /// here: the backend judges it at validation too (FPA-258).
     ///
     /// Returns (fund_label, payment_date, procedure_id) for each planned procedure.
     async fn plan_create_corrections(
@@ -591,7 +591,7 @@ impl FundPaymentReconciliationOrchestrator {
         Ok(result)
     }
 
-    /// Plan one "Import" procedure of a PDF line (FPA-250): its patient found
+    /// Plan one "Import" procedure of a PDF line (FPA-250, FPA-259): its patient found
     /// by SSN, already planned, or new; its fund from the line's label.
     pub(super) async fn plan_procedure(
         &self,
@@ -1051,10 +1051,10 @@ mod tests {
         Ok(())
     }
 
-    /// FPA-250 — two procedures created for the same unknown SSN share one new
+    /// FPA-259 — two procedures created for the same unknown SSN share one new
     /// patient, and each is an "Import" procedure.
     #[tokio::test]
-    async fn test_fpa_250_two_created_procedures_of_one_unknown_ssn_share_one_patient(
+    async fn fpa_259_two_created_procedures_of_one_unknown_ssn_share_one_patient(
     ) -> anyhow::Result<()> {
         let mut fund_repo = MockFundRepository::new();
         fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
@@ -1178,10 +1178,10 @@ mod tests {
         Ok(())
     }
 
-    /// FPA-258 — a split that does not add up is refused at confirmation too,
+    /// FPA-258 — a split that does not add up is refused at validation too,
     /// and nothing is written.
     #[tokio::test]
-    async fn test_fpa_258_an_unbalanced_split_is_refused_at_confirmation() {
+    async fn fpa_258_an_unbalanced_split_is_refused_at_validation() {
         let mut fund_repo = MockFundRepository::new();
         fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
         let mut procedure_repo = MockProcedureRepository::new();

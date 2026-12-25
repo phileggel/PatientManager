@@ -123,7 +123,7 @@ pub enum ReconciliationMatch {
         candidate_ids: Vec<String>,
     },
     /// PDF line not found in database; nearby_candidates are unreconciled procedures within ±1 day,
-    /// none for a negative line, which is offered its refund_sources instead (FPA-160)
+    /// none for a negative line, which is offered its refund_sources instead (FPA-161)
     NotFoundIssue {
         pdf_line: NormalizedPdfLine,
         nearby_candidates: Vec<NotFoundCandidate>,
@@ -160,7 +160,7 @@ impl ReconciliationResult {
         self.matches.iter().filter(|m| m.is_issue()).count()
     }
 
-    /// How many issues no correction resolves (FPA-410): they block the validation.
+    /// How many issues no correction resolves (PDM-061): they block the validation.
     pub(crate) fn blocking_issue_count(&self) -> usize {
         self.matches
             .iter()
@@ -180,7 +180,7 @@ pub struct PdfDateRange {
 
 impl PdfDateRange {
     /// The dates every line of the PDF covers, those of a group left out, not read
-    /// or already imported included (FPA-053, FPA-070, FPA-074); `None` when no group has a line.
+    /// or already imported included (FPA-053, FPA-079, FPA-074); `None` when no group has a line.
     pub(crate) fn of(parse_result: &PdfParseResult) -> Option<Self> {
         let dates = parse_result
             .groups
@@ -248,17 +248,17 @@ pub struct ReconcileAndCandidatesResponse {
     pub reconciliation: ReconciliationResult,
     /// How many issues wait for the user, the blocking ones included.
     pub issue_count: u32,
-    /// How many of them no correction resolves (FPA-410).
+    /// How many of them no correction resolves (PDM-061).
     pub blocking_issue_count: u32,
     /// The dates of the unreconciled-procedures report (FPA-500).
     pub pdf_date_range: Option<PdfDateRange>,
-    /// `true` when every group left to reconcile is already imported (FPA-050), and every
+    /// `true` when every group left to reconcile is already imported (FPA-058), and every
     /// one could be read (FPA-054): the
     /// frontend shows an "already imported" empty state, with nothing to validate.
     pub already_imported: bool,
     /// Groups already imported (FPA-051), in the order of the PDF.
     pub already_imported_groups: Vec<AlreadyImportedPdfGroup>,
-    /// Groups left out of the import (FPA-070), in the order of the PDF.
+    /// Groups left out of the import (FPA-070), in the order of the PDF (FPA-078).
     pub left_out_groups: Vec<LeftOutPdfGroup>,
     /// Groups that could not be read (FPA-074), in the order of the PDF.
     pub unread_groups: Vec<UnreadPdfGroup>,

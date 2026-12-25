@@ -643,61 +643,39 @@ async fn find_procedures_by_ssns_and_date_range_with_ssn_empty_returns_empty() {
     assert!(result.is_empty());
 }
 
+/// FPA-010 — the lines of a statement take only `Created` procedures.
 #[tokio::test]
-async fn find_procedures_by_ssns_and_date_range_with_ssn_excludes_already_reconciled() {
+async fn fpa_010_only_the_created_procedures_are_read_for_a_statement() {
     let repo = setup().await;
     seed_patient(&repo.pool, "patient-1", "444444444444").await;
-    repo.create_procedure(
-        "patient-1".into(),
-        None,
-        "t1".into(),
-        d("2026-04-10"),
-        3000,
-        PaymentMethod::None,
-        None,
-        None,
-        None,
-        ProcedureStatus::Created,
-    )
-    .await
-    .unwrap();
-    repo.create_procedure(
-        "patient-1".into(),
-        None,
-        "t1".into(),
-        d("2026-04-15"),
-        5000,
-        PaymentMethod::None,
-        None,
-        None,
-        None,
-        ProcedureStatus::Reconciled,
-    )
-    .await
-    .unwrap();
-    repo.create_procedure(
-        "patient-1".into(),
-        None,
-        "t1".into(),
-        d("2026-04-20"),
-        7000,
-        PaymentMethod::None,
-        None,
-        None,
-        None,
-        ProcedureStatus::PartiallyReconciled,
-    )
-    .await
-    .unwrap();
+    for status in ProcedureStatus::ALL {
+        repo.create_procedure(
+            "patient-1".into(),
+            None,
+            "t1".into(),
+            d("2026-04-10"),
+            3000,
+            PaymentMethod::None,
+            None,
+            None,
+            None,
+            status,
+        )
+        .await
+        .unwrap();
+    }
 
-    let ssns = vec!["444444444444".to_string()];
-    let result = repo
-        .find_procedures_by_ssns_and_date_range_with_ssn(&ssns, d("2026-04-01"), d("2026-04-30"))
+    let read = repo
+        .find_procedures_by_ssns_and_date_range_with_ssn(
+            &["444444444444".to_string()],
+            d("2026-04-01"),
+            d("2026-04-30"),
+        )
         .await
         .unwrap();
 
-    assert_eq!(result.len(), 1, "only the Created procedure should match");
-    assert_eq!(result[0].1.billed_amount, 3000);
+    let statuses: Vec<ProcedureStatus> = read.iter().map(|(_, p)| p.payment_status).collect();
+    assert_eq!(statuses, [ProcedureStatus::Created]);
 }
 
 #[tokio::test]
@@ -975,7 +953,7 @@ async fn pro_170_the_written_off_procedures_of_one_date_keep_the_order_they_were
 }
 
 #[tokio::test]
-async fn fpa_500_fpa_160_a_written_off_procedure_is_read_flagged() {
+async fn fpa_500_fpa_161_a_written_off_procedure_is_read_flagged() {
     let repo = setup().await;
     seed_patient(&repo.pool, "patient-1", "444444444444").await;
     let written_off = written_off(&repo, "2026-09-10").await;
@@ -989,7 +967,7 @@ async fn fpa_500_fpa_160_a_written_off_procedure_is_read_flagged() {
         .map(|p| (p.procedure_id, p.written_off))
         .collect();
 
-    // FPA-160 keeps it as a candidate (PRO-342A); the FPA-500 report drops it (FPA-500a).
+    // FPA-161 keeps it as a candidate (PRO-342A); the FPA-500 report drops it (FPA-500a).
     assert_eq!(read, vec![(written_off.id, true), (open.id, false)]);
 }
 
