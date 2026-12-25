@@ -76,5 +76,14 @@ class ClippyRuns(unittest.TestCase):
             self.assertEqual((metric, len(runs)), (check.STATUS_PENDING, 2), name)
 
 
+class FormatRecipe(unittest.TestCase):
+    def test_1090_just_format_fixes_what_each_clippy_run_reads(self):
+        recipe = (Path(__file__).resolve().parents[2] / "justfile").read_text(encoding="utf-8").split("\nformat:")[1].split("\n\n")[0]
+        fixes = [set(run.split(";")[0].split()) for run in recipe.split("cargo clippy --fix")[1:]]
+        for name, command in check.CLIPPY_RUNS:
+            scope = set(command[2 : command.index("--")])
+            self.assertTrue(any(scope == fix - {"--allow-dirty", "--quiet", "&&"} for fix in fixes), name)
+
+
 if __name__ == "__main__":
     unittest.main()

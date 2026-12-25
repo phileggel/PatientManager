@@ -82,7 +82,7 @@ prepare-sqlx: (_used "prepare-sqlx")
 # Auto-fix formatting and linting
 format: (_used "format")
     @if [ -d src-tauri ]; then cd src-tauri && cargo fmt; else echo "ℹ skipping cargo fmt (no src-tauri/)"; fi
-    @if [ -d src-tauri ]; then cd src-tauri && cargo clippy --fix --allow-dirty --quiet; else echo "ℹ skipping clippy (no src-tauri/)"; fi
+    @if [ -d src-tauri ]; then cd src-tauri && cargo clippy --fix --allow-dirty --quiet --all-targets && cargo clippy --fix --allow-dirty --quiet --all-targets --features dev-fixtures; else echo "ℹ skipping clippy (no src-tauri/)"; fi
     @if [ -f package.json ]; then npm run format:fix; else echo "ℹ skipping format:fix (no package.json)"; fi
     @if [ -f package.json ]; then npm run format:docs; else echo "ℹ skipping format:docs (no package.json)"; fi
 

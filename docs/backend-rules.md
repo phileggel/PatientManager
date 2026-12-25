@@ -2,7 +2,7 @@
 
 What this project adds to daneel's common rules (`rules/backend.md` of `app@daneel`, BE-n), read first. A rule marked `except` departs from the one it names. A rule is generic: what an ADR decides stays in the ADR (owner, 2026-12-25). For the DDD concepts, see [ddd-reference.md](ddd-reference.md).
 
-Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A rule that became common keeps its number in § Common rules, with the rule that replaces it.
+Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A rule that became common keeps its number in § Common rules, with the rule that replaces it. Retired: B26 (a use case's unit of work), B44 (what a log call may hold), B50 (the repair before a migration), B51 (no trigger, no cascade) (#1081).
 
 ## Structure
 
