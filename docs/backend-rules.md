@@ -22,7 +22,7 @@ Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A 
 
 ## Persistence
 
-**B27** — An identifier known only at run time is wrapped in `AssertSqlSafe`, never built from user input (BE-25). `just clean-db` wipes and re-migrates the dev database.
+**B27** — An identifier known only at run time is wrapped in `AssertSqlSafe`, never built from user input (BE-25).
 
 **B49** — A migration is reviewed in the range that adds it (the branch, or a batch sweep's tag range); one already merged is not judged again (owner, 2026-10-10).
 

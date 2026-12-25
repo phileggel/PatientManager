@@ -1,7 +1,6 @@
 # Frontend Visual Proof Rules
 
-> Required by [`CLAUDE.md`](../CLAUDE.md) § Standards. `/app:visual-proof` runs
-> the capture; this document owns what it must produce.
+> `/app:visual-proof` runs the capture; this document owns what it must produce.
 
 Any change that touches a `.tsx`, `.css` or visual asset file **MUST** include committed
 screenshots in `screenshots/` before merging, in **light and dark mode** both.
@@ -64,10 +63,3 @@ panel-only pattern), and Chromium instead of the platform WebView, so the captur
 Windows build only. A layout fault of the Linux WebView does not show in them; only an E2E
 assertion catches it, as `e2e/shell/form-windows.test.ts` does for the form windows' height.
 A change to modal chrome or backdrop blur says so in the PR body.
-
-## Never do
-
-- Merge a frontend change without committed screenshots, light and dark.
-- Call `invoke()` in a preview — hard-coded props or mocked stores.
-- Leave `preview.html` or `src/__preview__/` committed.
-- Hard-code the preview port or import paths — `.claude/daneel.json` has them.
