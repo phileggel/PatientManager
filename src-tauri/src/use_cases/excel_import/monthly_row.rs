@@ -17,9 +17,9 @@ struct RowCells {
     /// Trimmed; empty for a patient without a fund.
     fund_identifier: String,
     amount_str: String,
-    date_cell: String,
+    date: DateCell,
     payment_method: Option<String>,
-    confirmed_payment_date_cell: String,
+    confirmed_payment_date: DateCell,
     paid_amount: Option<i64>,
     awaited_amount: Option<i64>,
 }
@@ -41,7 +41,7 @@ impl RowCells {
             .get(idx.amount)
             .map(|c| c.to_string())
             .unwrap_or_default();
-        let date_cell = row.get(idx.date).map(|c| c.to_string()).unwrap_or_default();
+        let date = DateCell::read(row.get(idx.date));
 
         // Extract payment fields using dynamic indices
         let payment_method = row
@@ -55,10 +55,7 @@ impl RowCells {
                     Some(trimmed.to_string())
                 }
             });
-        let confirmed_payment_date_cell = row
-            .get(idx.confirmed_payment_date)
-            .map(|c| c.to_string())
-            .unwrap_or_default();
+        let confirmed_payment_date = DateCell::read(row.get(idx.confirmed_payment_date));
         let paid_amount = row
             .get(idx.paid_amount)
             .map(|c| c.to_string())
@@ -74,12 +71,40 @@ impl RowCells {
             patient_name,
             fund_identifier,
             amount_str,
-            date_cell,
+            date,
             payment_method,
-            confirmed_payment_date_cell,
+            confirmed_payment_date,
             paid_amount,
             awaited_amount,
         }
+    }
+}
+
+/// A date cell of a row.
+#[derive(Default)]
+struct DateCell {
+    /// Trimmed; empty for an empty cell.
+    typed: String,
+    /// `None` when the cell holds no valid date.
+    iso: Option<String>,
+}
+
+impl DateCell {
+    /// EXI-022 — a cell Excel holds as a date is one, and so is a text in a date's
+    /// shape; digits alone, a text or a number, are none.
+    fn read(cell: Option<&calamine::Data>) -> Self {
+        use calamine::Data;
+        let Some(cell) = cell else {
+            return Self::default();
+        };
+        let typed = cell.to_string().trim().to_string();
+        let iso = match cell {
+            Data::DateTime(date) => convert_excel_date_to_iso(date),
+            Data::DateTimeIso(date) => date.get(..10).and_then(parse_text_date_to_iso),
+            Data::String(_) => parse_text_date_to_iso(&typed),
+            _ => None,
+        };
+        Self { typed, iso }
     }
 }
 
@@ -173,14 +198,6 @@ impl RowLookups<'_> {
         let is_same = |fund: &&ExcelFund| is_same_identifier(&fund.fund_identifier, identifier);
         (self.funds.iter().find(is_spelled_so)).or_else(|| self.funds.iter().find(is_same))
     }
-}
-
-/// A date cell in ISO: an Excel serial number first, then a text date.
-fn iso_date(cell: &str) -> Option<String> {
-    cell.parse::<f64>()
-        .ok()
-        .and_then(convert_excel_date_to_iso)
-        .or_else(|| parse_text_date_to_iso(cell))
 }
 
 /// Check if a string is an Excel error value (e.g., #N/A, #DIV/0!, #REF!)
@@ -292,16 +309,15 @@ pub(super) fn procedure_from_row(
         patient_name,
         fund_identifier,
         amount_str,
-        date_cell,
+        date,
         payment_method,
-        confirmed_payment_date_cell,
+        confirmed_payment_date,
         paid_amount,
         awaited_amount,
     } = RowCells::read(row, idx);
 
     // EXI-220 — an empty row, or one whose patient is `#N/A`, is dropped unreported.
-    let trimmed_date = date_cell.trim();
-    if [patient_name.as_str(), amount_str.as_str(), trimmed_date]
+    if [patient_name.as_str(), amount_str.as_str(), &date.typed]
         .iter()
         .all(|s| s.trim().is_empty())
         || is_n_a(&patient_name)
@@ -309,16 +325,12 @@ pub(super) fn procedure_from_row(
         return None;
     }
 
-    let procedure_date = iso_date(trimmed_date);
-
     // EXI-020 — a missing or unparseable date skips the row, reported.
-    let Some(procedure_date) = procedure_date else {
-        let reason = if trimmed_date.is_empty() {
+    let Some(procedure_date) = date.iso else {
+        let reason = if date.typed.is_empty() {
             SkipReason::MissingDate
         } else {
-            SkipReason::UnrecognizedDateFormat {
-                value: trimmed_date.to_string(),
-            }
+            SkipReason::UnrecognizedDateFormat { value: date.typed }
         };
         skip_row(parsing_issues, canonical_month, row_number, reason);
         return None;
@@ -326,9 +338,8 @@ pub(super) fn procedure_from_row(
 
     // A confirmed payment date that cannot be read is kept verbatim, so that
     // the import's EXI-280 gate reports it.
-    let trimmed_cpd = confirmed_payment_date_cell.trim();
-    let confirmed_payment_date = iso_date(trimmed_cpd)
-        .or_else(|| (!trimmed_cpd.is_empty()).then(|| trimmed_cpd.to_string()));
+    let DateCell { typed, iso } = confirmed_payment_date;
+    let confirmed_payment_date = iso.or_else(|| (!typed.is_empty()).then_some(typed));
 
     let row_ssn = row.first().map(|c| c.to_string()).unwrap_or_default();
     let patient_temp_id = patient_temp_id(row_ssn.trim(), &patient_name, lookups);
