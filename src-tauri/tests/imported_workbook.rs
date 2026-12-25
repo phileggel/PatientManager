@@ -103,6 +103,12 @@ const HEADER: [&str; 10] = [
     "CODE", "NOM", "NOM SECU", "CAISSE", "ADRESSE", "TARIF", "DATE", "ENVOI", "T", "REMBSE",
 ];
 
+/// Before a value: the cell holds it as a number with no date format, not as a text.
+const NUMBER: &str = "number:";
+
+/// Before a serial number: the cell holds it as a date, in the format after the `|`.
+const DATE: &str = "date:";
+
 /// A row of a monthly sheet: its fund, its date and its payment date, as typed.
 struct Row {
     fund: String,
@@ -149,7 +155,17 @@ async fn workbook(secu: &[&str], months: &[(&str, &[Row])]) -> anyhow::Result<Pa
                 &row.paid_on,
             ];
             for (column, cell) in (0..).zip(cells) {
-                month.write_string(line, column, cell)?;
+                if let Some(number) = cell.strip_prefix(NUMBER) {
+                    month.write_number(line, column, number.parse::<f64>()?)?;
+                } else if let Some((serial, format)) = cell
+                    .strip_prefix(DATE)
+                    .and_then(|date| date.split_once('|'))
+                {
+                    let format = rust_xlsxwriter::Format::new().set_num_format(format);
+                    month.write_with_format(line, column, serial.parse::<f64>()?, &format)?;
+                } else {
+                    month.write_string(line, column, cell)?;
+                }
             }
         }
     }
@@ -327,6 +343,82 @@ async fn exi_s15_a_month_of_short_years_is_refused_and_the_other_imported() -> a
     assert_eq!(january_before.len(), 14);
     assert_eq!(dates_of(&ctx, "2026-01").await?, january_before);
     assert_eq!(dates_of(&ctx, "2026-02").await?.len(), 10);
+    Ok(())
+}
+
+/// EXI-S16 — a payment date of digits alone, a text or a number, refuses its row.
+#[tokio::test]
+async fn exi_s16_a_payment_date_of_digits_alone_refuses_its_row() -> anyhow::Result<()> {
+    for typed in ["240226".to_string(), format!("{NUMBER}240226")] {
+        let ctx = build_ctx().await?;
+        let mut january = rows_dated(14, |day| format!("{day:02}/01/2026"));
+        january[2].paid_on = typed;
+
+        let parsed = workbook(&[], &[("Jan", &january)]).await?;
+        let result = import_sheets(&ctx, parsed, &["Jan"]).await?;
+
+        let refused = SkippedRow {
+            sheet: "Jan".to_string(),
+            row_number: 4,
+            reason: SkipReason::InvalidConfirmedPaymentDate {
+                value: "240226".to_string(),
+            },
+        };
+        assert_eq!(result.skipped_rows, [refused]);
+        let kept = dates_of(&ctx, "2026-01").await?;
+        assert_eq!(kept.len(), 13);
+        assert!(!kept.contains(&"2026-01-03".to_string()));
+    }
+    Ok(())
+}
+
+/// EXI-S17 — a procedure date that lost its date format is refused, until it has it back.
+#[tokio::test]
+async fn exi_s17_a_procedure_date_without_its_format_refuses_its_row() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let mut january = rows_dated(14, |day| format!("{day:02}/01/2026"));
+    january[11].date = format!("{NUMBER}46034");
+
+    let parsed = workbook(&[], &[("Jan", &january)]).await?;
+    let result = import_sheets(&ctx, parsed, &["Jan"]).await?;
+
+    let refused = SkippedRow {
+        sheet: "Jan".to_string(),
+        row_number: 13,
+        reason: SkipReason::UnrecognizedDateFormat {
+            value: "46034".to_string(),
+        },
+    };
+    assert_eq!(result.skipped_rows, [refused]);
+    let kept = dates_of(&ctx, "2026-01").await?;
+    assert_eq!(kept.len(), 13);
+    assert!(!kept.contains(&"2026-01-12".to_string()));
+
+    january[11].date = format!("{DATE}46034|dd/mm/yyyy");
+    let corrected = workbook(&[], &[("Jan", &january)]).await?;
+    import_sheets(&ctx, corrected, &["Jan"]).await?;
+    assert_eq!(dates_of(&ctx, "2026-01").await?.len(), 14);
+    Ok(())
+}
+
+/// EXI-022 — a cell Excel holds as a date is read as that date, whatever its date format.
+#[tokio::test]
+async fn exi_022_a_cell_held_as_a_date_is_imported() -> anyhow::Result<()> {
+    for format in ["dd/mm/yyyy", "d/m/yy", "[$-40C]d mmmm yyyy;@"] {
+        let ctx = build_ctx().await?;
+        // 46023 is 01/01/2026.
+        let mut january = rows_dated(14, |day| format!("{DATE}{}|{format}", 46022 + day));
+        january[2].paid_on = format!("{DATE}46077|{format}");
+
+        let parsed = workbook(&[], &[("Jan", &january)]).await?;
+        let paid_on = parsed.procedures[2].confirmed_payment_date.clone();
+        let result = import_sheets(&ctx, parsed, &["Jan"]).await?;
+
+        assert_eq!(paid_on.as_deref(), Some("2026-02-24"), "{format}");
+        assert_eq!(result.skipped_rows, []);
+        let expected: Vec<String> = (1..=14).map(|day| format!("2026-01-{day:02}")).collect();
+        assert_eq!(dates_of(&ctx, "2026-01").await?, expected);
+    }
     Ok(())
 }
 

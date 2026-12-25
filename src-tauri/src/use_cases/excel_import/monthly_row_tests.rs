@@ -204,6 +204,76 @@ fn test_621_exi_220_an_empty_row_and_an_n_a_row_are_not_reported() {
     assert!(empty_skips.is_empty() && n_a_skips.is_empty());
 }
 
+/// A cell Excel holds as a date, or as an elapsed time.
+fn dated(serial: f64, kind: calamine::ExcelDateTimeType) -> calamine::Data {
+    calamine::Data::DateTime(calamine::ExcelDateTime::new(serial, kind, false))
+}
+
+#[test]
+fn exi_022_a_cell_held_as_a_date_is_read_whatever_its_year() {
+    use calamine::ExcelDateTimeType::DateTime;
+    let cells = [
+        (dated(46034.0, DateTime), "2026-01-12"),
+        (dated(46034.75, DateTime), "2026-01-12"),
+        (dated(240226.0, DateTime), "2557-09-17"),
+        (
+            calamine::Data::DateTimeIso("2026-01-12T00:00:00".to_string()),
+            "2026-01-12",
+        ),
+        // The same day in a workbook that counts from 1904.
+        (
+            calamine::Data::DateTime(calamine::ExcelDateTime::new(44572.0, DateTime, true)),
+            "2026-01-12",
+        ),
+    ];
+    for (cell, expected) in cells {
+        let mut row = monthly_row("Marie Dupont", "50", "", "");
+        row[6] = cell.clone();
+        row[9] = cell;
+
+        let (procedure, skipped) = parse_row(&row);
+
+        assert_eq!(skipped, vec![]);
+        let procedure = procedure.expect("parsed");
+        assert_eq!(procedure.procedure_date, expected);
+        assert_eq!(procedure.confirmed_payment_date.as_deref(), Some(expected));
+    }
+}
+
+#[test]
+fn exi_022_a_cell_of_digits_alone_or_of_a_time_is_not_a_date() {
+    use calamine::ExcelDateTimeType::{DateTime, TimeDelta};
+    let cells = [
+        (s("240226"), "240226"),
+        (s(" 46034 "), "46034"),
+        (calamine::Data::Int(46034), "46034"),
+        (calamine::Data::Float(46034.0), "46034"),
+        (calamine::Data::Float(46034.5), "46034.5"),
+        (dated(46034.0, TimeDelta), "46034"),
+        (dated(0.5, DateTime), "0.5"),
+    ];
+    for (cell, value) in cells {
+        let mut row = monthly_row("Marie Dupont", "50", "", "");
+        row[6] = cell.clone();
+        let (procedure, skipped) = parse_row(&row);
+        assert!(procedure.is_none(), "{value}");
+        let value = value.to_string();
+        assert_eq!(
+            skipped[0].reason,
+            SkipReason::UnrecognizedDateFormat {
+                value: value.clone()
+            }
+        );
+
+        // The payment date reaches the import as typed, which refuses it (EXI-280).
+        let mut row = monthly_row("Marie Dupont", "50", "15/01/2026", "");
+        row[9] = cell;
+        let (procedure, _) = parse_row(&row);
+        let procedure = procedure.expect("parsed");
+        assert_eq!(procedure.confirmed_payment_date, Some(value));
+    }
+}
+
 #[test]
 fn test_621_exi_280_a_malformed_rembse_reaches_the_import_verbatim() {
     let (procedure, skipped) = parse_row(&monthly_row(
