@@ -44,7 +44,7 @@ class HarnessCoverage(unittest.TestCase):
         just.chmod(just.stat().st_mode | stat.S_IEXEC)
         cargo = bin_dir / "cargo"
         cargo.write_text(
-            '#!/bin/sh\necho "${PWD##*/} SQLX_OFFLINE=$SQLX_OFFLINE cargo $*" >> "$CALLS"\nexit "${CARGO_EXIT:-0}"\n',
+            '#!/bin/sh\necho "${PWD##*/} SQLX_OFFLINE=$SQLX_OFFLINE cargo $*" >> "$CALLS"\n',
             encoding="utf-8",
         )
         cargo.chmod(cargo.stat().st_mode | stat.S_IEXEC)
@@ -96,21 +96,10 @@ class HarnessCoverage(unittest.TestCase):
             ["check.py --backend --skip-tests", "core-without-tauri", "just coverage-be", "coverage-gate.py --backend"],
         )
 
-    def test_1064_a_backend_change_compiles_the_feature_gated_tests(self):
-        gated = "src-tauri SQLX_OFFLINE=true cargo check --tests --features dev-fixtures"
+    def test_1080_the_harness_leaves_the_feature_gated_tests_to_clippy(self):
         result, calls = self.harness("src-tauri/a.rs")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(gated, calls)
-        self.calls.unlink()
-        # Coverage compiles them itself.
-        _, measured = self.harness("src-tauri/a.rs", "--coverage")
-        self.assertNotIn(gated, measured)
-
-    def test_1064_a_feature_gated_test_that_does_not_compile_fails_the_harness(self):
-        self.env["CARGO_EXIT"] = "101"
-        result, _ = self.harness("src-tauri/a.rs")
-        self.assertEqual(result.returncode, 101, result.stdout)
-        self.assertNotIn("Harness green", result.stdout)
+        self.assertFalse([c for c in calls if "dev-fixtures" in c], calls)
 
     def test_1064_a_frontend_change_compiles_no_rust(self):
         result, calls = self.harness("src/a.ts")

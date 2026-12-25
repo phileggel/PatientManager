@@ -230,8 +230,8 @@ async fn count_bank_transfers(pool: &SqlitePool, account_id: &str) -> i64 {
 /// - CPAM01  → mapping + exact eligible group        → Matched (auto-match)
 /// - MUTUELLE → no mapping                            → NeedsLink
 /// - HDS      → mapping + two non-exact candidate groups (within tolerance,
-///              each < line amount) → NeedsGroup (a candidate exists but no
-///              exact-amount group, so auto-match cannot fire).
+///   each < line amount) → NeedsGroup (a candidate exists but no
+///   exact-amount group, so auto-match cannot fire).
 async fn seed_scenario(pool: &SqlitePool) {
     insert_bank_account_with_iban(pool, ACCOUNT_ID, FIXTURE_IBAN).await;
 
