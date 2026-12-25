@@ -78,7 +78,7 @@ Each context exposes its public surface via `api.rs` (B0). External callers (oth
 
 ## Use cases (cross-context orchestrators)
 
-Use cases may import from contexts; never from another use case. No domain events.
+Use cases may import from contexts; never from another use case. Today only `app.rs` subscribes to the events, to refresh the window; ADR-011 says what may cross contexts.
 
 - **`procedure_orchestration`** — Procedure CRUD + patient tracking, written as one (#705) + FK validation; the deletion of a procedure type, a fund or a patient, refused while procedures use it. (spec: `docs/spec/core/procedure-orchestration.md`)
 - **`excel_import`** — Procedure + Patient + Fund + ProcedureType from `.xlsx`. A refused month names what blocks it, read across Fund, Bank and Procedure (`blocked_months.rs`). (spec: `docs/spec/core/excel-import.md`)
@@ -102,10 +102,9 @@ The non-obvious facts that constrain future work — things you'd never guess fr
 
 - **`src/bindings.ts` is auto-generated** from Rust types via Specta. Never edit by hand. Regenerate with `just generate-types`.
 - **`src-tauri/src/shared/domain/` holds the domain rules several contexts share**: the date a form sends (`iso_date`, PRO-125, FPM-200, REF-045, BSM-020), and a text folded for comparing and ordering (`folded_text`, PDU-010, BAS-041A).
-- **`src-tauri/src/shared/infrastructure/import_memory/` holds what the imports remember** (ADR-011, B51): the procedure type of an Excel amount (`excel_amount_type_mapping`) and the fund of a bank statement label (`bank_fund_label_mapping`). `app.rs` starts its cleanup, which removes the rows naming a deleted type or fund (EXI-251, BAS-041E); a deleted bank account takes its labels at once (BAS-046).
+- **`src-tauri/src/shared/infrastructure/import_memory/` holds what the imports remember** (ADR-011): the procedure type of an Excel amount (`excel_amount_type_mapping`) and the fund of a bank statement label (`bank_fund_label_mapping`). `app.rs` starts its cleanup, which removes the rows naming a deleted type or fund (EXI-251, BAS-041E); a deleted bank account takes its labels at once (BAS-046).
 - **`src-tauri/src/shared/infrastructure/specta_builder.rs` is the ONLY Tauri command registry.** A `#[tauri::command]` not collected here is invisible to the FE.
 - **The application core builds without Tauri** (B47). Tauri is the `app` feature of the crate, on by default: the `api.rs` adapters, `src-tauri/src/app.rs` (the window's composition root) and the command registry. Contexts, use cases and persistence build without it (`bash scripts/core-without-tauri.sh`); a type both sides use lives in the module's `dto.rs`.
-- **`context/{bc}/api.rs` is the gateway for each BC** (B0). External callers go through `api.rs`; nothing reaches into `domain/` or `infrastructure/` from outside the BC.
 - **Procedure lifecycle**:
   `None → Created → {Reconciled, PartiallyReconciled, DirectlyPaid} → {FundPaid, PartiallyFundPaid}`,
   plus refund branches `Overpaid` / `OverpaymentRefund` (REF-160 / REF-090) and import variants `ImportDirectlyPaid` / `ImportFundPaid`.
@@ -113,9 +112,8 @@ The non-obvious facts that constrain future work — things you'd never guess fr
 - **Patient name dedup is Unicode-aware** (since 2026-05-18 fix `1a4a4d6`): comparison happens in Rust via `str::to_lowercase()`, not SQLite `LOWER()` which is ASCII-only. EXI-080 symmetry holds across accented characters.
 - **Reserved sentinel `procedure_type.id = "import-pdf"`** (displayed as "Import" in the UI). Hidden from the type-management UI, protected against add/update/delete. Used when the fund-PDF reconciliation flow has to create a procedure for an unmatched line, and for an Excel procedure mapped to the default type `imported-from-excel` (EXI-131).
 - **Technical accounts**: `cash-account-default`, `check-account-default`, `card-account-default` — the accounts a patient's direct payment of each type is recorded on, never listed or chosen (`BankAccountType`, BAC-050A to BAC-056, BSM-026).
-- **Typed error model is the wire shape.** One flat `{BC}Error` per bounded context + one `{UseCase}Error` composite per use case with `#[serde(untagged)]` + `#[from]`. Per-BC `*ApplicationError` / `*DomainError` splits are an explicit anti-pattern. See [`docs/error-model.md`](docs/error-model.md).
+- **Typed errors**: [`docs/error-model.md`](docs/error-model.md).
 - **`sqlx-mysql` is compiled in** via `sqlx-macros` even though we use SQLite only. The dead-code `rsa` dep has a Marvin timing CVE (RUSTSEC-2023-0071) — tracked as techdebt; not invoked at runtime.
-- **No PII values in `tracing!` calls** — field NAMES (`"Fetching patient by SSN"`) are fine; field VALUE interpolation of SSN / IBAN / patient name is forbidden (logging hygiene rule in CLAUDE.md).
 
 ### Frontend
 
@@ -137,19 +135,7 @@ The non-obvious facts that constrain future work — things you'd never guess fr
 
 ## Architecture decisions
 
-Recorded in [`docs/adr/`](docs/adr/). Each ADR ratifies a non-obvious design choice that future sessions must respect (or supersede explicitly).
-
-- [ADR-001](docs/adr/001-bank-fund-label-mapping-persistence.md) — Bank-fund-label mapping persistence (per-account learned mapping vs. global). Superseded by ADR-009.
-- [ADR-002](docs/adr/002-overpayment-cascade-no-transaction.md) — Overpayment cascade — no DB transaction. Superseded by ADR-003.
-- [ADR-003](docs/adr/003-unit-of-work.md) — Unit of Work — explicit pattern across multi-context writes.
-- [ADR-004](docs/adr/004-e2e-rtl-test-boundary-combobox.md) — E2E / RTL test boundary for HeadlessUI `ComboboxField`. Retired: `docs/test-rules.md` (screen tests) and `docs/e2e-rules.md` E14 hold its rules.
-- [ADR-005](docs/adr/005-combobox-feasibility-investigation.md) — Combobox feasibility — investigation result. Retired: `docs/e2e-rules.md` E14 and the common rule TE-14 hold its rules.
-- [ADR-006](docs/adr/006-frontend-resolves-pdf-translations.md) — Frontend resolves PDF translations (backend places strings, never i18n).
-- [ADR-007](docs/adr/007-e2e-native-dialog-override.md) — E2E native-dialog override. Retired: `docs/e2e-rules.md` E12 holds its rules.
-- [ADR-008](docs/adr/008-native-dialog-modal-system.md) — Native `<dialog>` top layer for the modal system.
-- [ADR-009](docs/adr/009-soft-delete-leaves-table-by-table.md) — Soft delete leaves the project table by table, bank statement labels first.
-- [ADR-010](docs/adr/010-home-folder-is-the-path-root.md) — The home folder is the root of the paths a command accepts.
-- [ADR-011](docs/adr/011-modular-monolith-and-support-tables.md) — A modular monolith, whose support tables name the core without a foreign key.
+Listed in [`docs/adr/README.md`](docs/adr/README.md).
 
 ---
 

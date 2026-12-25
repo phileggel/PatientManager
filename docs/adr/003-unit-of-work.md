@@ -43,4 +43,4 @@ Alternatives set aside:
   back are in one place; no query is written twice.
 - **Cons**: two use cases that make the same writes each declare their unit of work; a
   repository's write has a second way in, on a transaction the caller holds; the database is
-  named in one place under the use cases, an exception the backend rules carry (B26).
+  named in one place under the use cases, an exception the backend rules carry (B24).

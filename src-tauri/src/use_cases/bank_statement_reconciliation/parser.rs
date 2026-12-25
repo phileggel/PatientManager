@@ -141,7 +141,7 @@ fn extract_credit_lines(text: &str) -> (Vec<BankStatementCreditLine>, u32) {
         }
     }
 
-    // Counts only: a line's text can name the payer (B44).
+    // Counts only: a line's text can name the payer.
     tracing::debug!(
         target: BACKEND,
         virsepa_count,

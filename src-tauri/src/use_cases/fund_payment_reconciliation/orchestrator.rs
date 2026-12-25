@@ -351,7 +351,7 @@ impl FundPaymentReconciliationOrchestrator {
         }
 
         // Verify the sum of paid_amount matches the group total. No amount is
-        // written: the log and its copies in the reports hold none (B44).
+        // written: the log and its copies in the reports hold none.
         if payments_total != group.total_amount {
             tracing::warn!(
                 target: BACKEND,

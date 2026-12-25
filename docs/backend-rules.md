@@ -1,6 +1,6 @@
 # Backend Rules
 
-What this project adds to daneel's common rules (`rules/backend.md` of `app@daneel`, BE-n), read first. A rule marked `except` departs from the one it names. For the DDD concepts, see [ddd-reference.md](ddd-reference.md).
+What this project adds to daneel's common rules (`rules/backend.md` of `app@daneel`, BE-n), read first. A rule marked `except` departs from the one it names. A rule is generic: what an ADR decides stays in the ADR (owner, 2026-12-25). For the DDD concepts, see [ddd-reference.md](ddd-reference.md).
 
 Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A rule that became common keeps its number in § Common rules, with the rule that replaces it.
 
@@ -24,9 +24,7 @@ Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A 
 
 **B15** — The event a context publishes (BE-20) is named `{Domain}Updated`.
 
-**B24** — Except BE-19: sqlx types appear in a use case's `sqlx_uow.rs` (B26) and in a test module (owner, #720).
-
-**B26** — A use case's unit of work (BE-18, ADR-003): the traits are declared in the use case's folder and implemented in its `sqlx_uow.rs`, over `SqlxTransactionManager` of `shared/infrastructure/uow.rs`. A write to one aggregate uses none: its repository's `save()` is atomic. Except BE-18, case 2: linking a refund and undoing the link write procedures only, yet they use the unit of work of `overpayment` (REF-253, REF-256). Cancelling a recorded refund writes to three contexts and needs that unit of work anyway.
+**B24** — Except BE-19: sqlx types appear in a use case's `sqlx_uow.rs`, which implements its unit of work (ADR-003), and in a test module (owner, #720).
 
 ## Persistence
 
@@ -34,15 +32,9 @@ Rule numbers (B0, B1, …) are stable IDs, never reused: the code cites them. A 
 
 **B49** — A migration is reviewed in the range that adds it (the branch, or a batch sweep's tag range); one already merged is not judged again (owner, 2026-10-10).
 
-**B50** — The repair BE-27 asks for is a `PreMigrationStep` (`shared/infrastructure/db.rs`): it repairs the rows, or logs, before the migration runs, which rows would fail and why, within B44.
-
-**B51** — No table has a trigger or a cascade (ADR-011). A support table has no foreign key either: every read leaves out a row whose object is gone, and the cleanup of the table's shared module removes that row at the next start. A cleanup that fails is logged and does not stop the start. A row that belongs to an object, a label to its bank account, is deleted in the transaction that deletes the object.
-
 ## Logging
 
 **B30** — The `target:` of a log call (BE-29) is a constant of `shared/infrastructure/logger.rs` (`BACKEND`, `FRONTEND`).
-
-**B44** — What BE-30 forbids here: a log call's field values hold nothing DGR-032 forbids: no name, no SSN, no IBAN beyond its last four, no amount. Naming the field in the message (`"Fetching patient by SSN"`) is fine; log a presence boolean (`has_ssn = ssn.is_some()`), the last four characters of an IBAN, an id, a count, or nothing. Nor a parsed document line or row, Debug-formatted: its text can name the payer. `scripts/privacy-check.py` checks `tracing::*!`, `logger.*` and `console.*` in the hooks and CI for an SSN, an IBAN, a patient's name and (in Rust) a line or row named `l`, `line(s)`, `row(s)`, `*_line(s)`, `*_row(s)`; it also rejects an SSN or IBAN with valid check digits anywhere in the tree. An amount, a balance or any other name in a log call is the backend reviewer lane's to find: no pattern tells it from a count or a column index.
 
 ## Common rules
 

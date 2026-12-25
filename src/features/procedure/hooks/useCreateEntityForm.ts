@@ -72,7 +72,7 @@ export function useCreateEntityForm<TFields extends Record<string, unknown>, TFo
       setIsSubmitting(true);
       try {
         const formData = toFormData(fields);
-        // The form's values stay out of the log: they are a person's name and SSN (B44).
+        // The form's values stay out of the log: they are a person's name and SSN.
         logger.info("Entity form: submitting", { kind: entityName });
         const refused = await onSubmit(formData);
         if (Object.keys(refused).length > 0) {

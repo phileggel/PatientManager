@@ -27,7 +27,7 @@ pub mod api;
 /// Types the core and the command adapters both use (B47).
 mod dto;
 pub mod error;
-/// What a log may say of a fund label read from a statement (B44).
+/// What a log may say of a fund label read from a statement.
 mod fund_label;
 /// Finding or creating the fund a label names (FPA-055 to FPA-057, FPA-260).
 mod fund_resolution;
@@ -41,7 +41,7 @@ mod refund_sources;
 pub mod service;
 /// Splitting one PDF line into several procedures (FPA-255 to FPA-258).
 mod split;
-/// The validation's unit of work over SQLite (ADR-003, B26).
+/// The validation's unit of work over SQLite (ADR-003).
 mod sqlx_uow;
 /// The groups of the PDF that could not be read (FPA-073).
 mod unread_groups;

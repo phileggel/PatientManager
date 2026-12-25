@@ -6,7 +6,7 @@ use crate::context::patient::PatientError;
 use crate::context::procedure::ProcedureError;
 
 /// Guards and catch-all of the patient duplicates use case. Tagged with `code`;
-/// no variant carries a payload (B44).
+/// no variant carries a payload.
 #[derive(Debug, Clone, PartialEq, Error, Serialize, Type)]
 #[serde(tag = "code")]
 pub enum PatientDuplicatesTask {
