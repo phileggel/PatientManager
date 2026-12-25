@@ -21,7 +21,8 @@ pub async fn parse_bank_statement(
     orchestrator.parse_bank_statement(&file_path)
 }
 
-/// Resolve a bank account from IBAN
+/// Resolve a bank account from IBAN. `None` when no account has it, which is no error: one
+/// can be created for it (BAC-020).
 #[tauri::command]
 pub async fn resolve_bank_account_from_iban(
     iban: String,

@@ -1,7 +1,6 @@
 {
   ".claude/rules/adr.md": 5,
   ".claude/rules/backend.md": 5,
-  ".claude/rules/contracts.md": 5,
   ".claude/rules/e2e.md": 5,
   ".claude/rules/frontend.md": 5,
   ".claude/rules/spec.md": 5,

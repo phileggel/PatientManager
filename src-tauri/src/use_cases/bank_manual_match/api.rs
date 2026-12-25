@@ -117,6 +117,7 @@ pub async fn get_all_eligible_procedures_for_direct_payment(
 }
 
 /// R15 — Create a direct payment transfer linked to the given procedure IDs.
+/// `bank_account_id` is not read: the entry goes on its type's technical account (BSM-026).
 #[tauri::command]
 pub async fn create_direct_transfer(
     bank_account_id: String,
@@ -183,6 +184,7 @@ pub async fn get_transfer_procedure_ids(
 }
 
 /// R21 — Return fund group candidates by IDs for the edit modal (groups are BankPaid).
+/// An unknown id is left out.
 #[tauri::command]
 pub async fn get_fund_groups_by_ids(
     group_ids: Vec<String>,
@@ -192,6 +194,7 @@ pub async fn get_fund_groups_by_ids(
 }
 
 /// R21 — Return procedure candidates by IDs for the edit modal (procedures are DirectlyPaid).
+/// An unknown id is left out.
 #[tauri::command]
 pub async fn get_procedures_by_ids(
     procedure_ids: Vec<String>,

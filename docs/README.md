@@ -17,8 +17,6 @@ ID is defined twice, or when a guide grows past its ceiling (`workflow.md` § Th
   rules already stated in the rules docs.
 - **Decisions** — `adr/`: technical choices costly to reverse, never domain ones; its
   `README.md` holds the gate and the format.
-- **Contracts** — `contracts/`: the wire record of each command; its `README.md` holds the
-  rules and the format.
 - **Workflow** — `workflow.md`: what this project adds to the plugins' method and loop; the backlog itself
   is on GitHub (issues and this project board), never in the repository.
 - **External terms** — `external-dependencies.md`: the terms of the services the application

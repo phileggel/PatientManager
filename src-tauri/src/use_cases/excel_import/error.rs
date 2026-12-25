@@ -5,7 +5,7 @@ use thiserror::Error;
 /// Error surface for the Excel import use case.
 ///
 /// A flat `#[serde(tag = "code")]` enum — NOT an untagged composite. The
-/// excel-import contract keeps the error surface coarse: skipped rows are
+/// error surface is coarse: skipped rows are
 /// reported in-band via `ParsingIssues` / `skipped_rows`, never as
 /// command errors, and infrastructure failures collapse to a single
 /// catch-all (`ImportFailed` for execution, `DatabaseError` for the mapping

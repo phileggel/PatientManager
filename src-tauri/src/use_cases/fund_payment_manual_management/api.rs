@@ -22,7 +22,7 @@ pub struct FundPaymentGroupEditData {
 /// Tauri command: Delete a fund payment group with procedure cleanup
 ///
 /// Deletes the group, its lines, and resets associated procedures
-/// (status → Created, clears confirmed_payment_date and paid_amount).
+/// (status → Created, clears fund_reconciliation_date and paid_amount).
 /// REF-240: the use case rejects deletion of a refund's group.
 #[tauri::command]
 pub async fn delete_fund_payment_group(
@@ -71,7 +71,8 @@ pub async fn create_fund_payment_group(
 /// - Removed procedures → reset to Created
 /// - Added procedures → set to Reconciled
 /// - Recalculates total_amount
-/// - Rejects if any procedure is bank-reconciled (FundPaid/PartiallyFundPaid)
+/// - Rejects a group a bank entry settles (FPM-340), or one that holds an overpaid procedure or
+///   a refund (REF-257)
 #[tauri::command]
 pub async fn update_fund_payment_group_with_procedures(
     group_id: String,
