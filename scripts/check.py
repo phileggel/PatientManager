@@ -39,6 +39,15 @@ STATUS_UNCOMMITTED = "Uncommitted"
 # to point check.py at their Rust root.
 BACKEND_DIR = "src-tauri"
 
+# (step name, command) of each clippy run.
+CLIPPY_RUNS = (
+    ("Clippy", ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"]),
+    (
+        "Clippy (dev-fixtures)",
+        ["cargo", "clippy", "--all-targets", "--features", "dev-fixtures", "--", "-D", "warnings"],
+    ),
+)
+
 # Skip reasons for partial-stack projects. Use these everywhere a check
 # is gated on a stack marker — single source of truth for the message
 # that appears in inline output and the stack summary.
@@ -578,12 +587,17 @@ class QualityChecker:
         if not self._maybe_skip_for_stack(
             "clippy", "Clippy", self.cargo_toml, SKIP_BACKEND_ABSENT
         ):
-            if self.run_step(
-                "Clippy",
-                ["cargo", "clippy", "--all-targets", "--", "-D", "warnings"],
-                cwd=self.repo_root / BACKEND_DIR,
-                env_update={"SQLX_OFFLINE": "true"},
-            ):
+            # Both: the feature alone would hide a library item only gated code uses.
+            results = [
+                self.run_step(
+                    name,
+                    command,
+                    cwd=self.repo_root / BACKEND_DIR,
+                    env_update={"SQLX_OFFLINE": "true"},
+                )
+                for name, command in CLIPPY_RUNS
+            ]
+            if all(results):
                 self._set_metric("clippy", STATUS_PASS)
 
         if not self._maybe_skip_for_stack(

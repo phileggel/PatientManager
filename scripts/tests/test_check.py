@@ -49,5 +49,32 @@ class SqlxCheckDbMissing(unittest.TestCase):
         self.assertFalse(check.sqlx_check_db_missing(self.repo, {"DATABASE_URL": "sqlite:/ci/db.sqlite"}))
 
 
+class ClippyRuns(unittest.TestCase):
+    """#1080: clippy reads the library without `dev-fixtures`, then the tests behind it."""
+
+    def backend_group(self, failing=None):
+        runner = check.QualityChecker(backend_only=True, skip_tests=True)
+        ran = []
+
+        def run_step(name, cmd, **_):
+            ran.append(cmd)
+            return name != failing
+
+        runner.run_step = run_step
+        runner.check_sqlx = lambda: None
+        runner._run_backend_group()
+        return runner.metrics["clippy"], [cmd for cmd in ran if "clippy" in cmd]
+
+    def test_the_library_is_read_without_the_feature_and_the_tests_with_it(self):
+        metric, runs = self.backend_group()
+        self.assertEqual(metric, check.STATUS_PASS)
+        self.assertEqual([("--features" in cmd) for cmd in runs], [False, True])
+
+    def test_either_red_run_is_red_and_hides_no_other(self):
+        for name, _ in check.CLIPPY_RUNS:
+            metric, runs = self.backend_group(failing=name)
+            self.assertEqual((metric, len(runs)), (check.STATUS_PENDING, 2), name)
+
+
 if __name__ == "__main__":
     unittest.main()

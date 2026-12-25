@@ -8,9 +8,9 @@
 # commit messages, the privacy check, the licences, the architecture rules, the doc map and
 # the script unit tests always run.
 # Coverage is CI's gate; `--coverage` measures it here too, against the floors in
-# coverage-gates.json, before a first push. Without it, a backend change compiles the
-# tests behind `dev-fixtures`, which no plain test run reaches. What it leaves out: docs/workflow.md
-# § The harness.
+# coverage-gates.json, before a first push. Without it, the tests behind
+# `dev-fixtures` are compiled and read by clippy (check.py), not run. What it leaves out:
+# docs/workflow.md § The harness.
 #
 # Use: just harness [--coverage]   (or: bash scripts/harness.sh [--coverage])
 set -euo pipefail
@@ -76,8 +76,5 @@ if [ "$coverage" = true ]; then
     [ "$scope" = backend ] || just coverage-fe
     [ "$scope" = frontend ] || just coverage-be
     python3 scripts/coverage-gate.py "${layer[@]}"
-elif [ "$scope" != frontend ]; then
-    # Coverage compiles them itself.
-    (cd src-tauri && SQLX_OFFLINE=true cargo check --tests --features dev-fixtures)
 fi
 echo -e "${GREEN}✅ Harness green for scope ${scope}.${NC}"

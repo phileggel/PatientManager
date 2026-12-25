@@ -35,8 +35,8 @@ declare an emergency release in chat: the next batch's audit covers it and says 
 
 ## The harness
 
-`just harness` runs it locally, scoped to the touched layers; a backend change also compiles the tests
-behind `dev-fixtures`. `--coverage` runs them and adds the floors of `coverage-gates.json`, before a first push. CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. **`just harness` leaves out**: the E2E and the packaged application's build, `Screens`, a layer the change does not touch (CI runs the frontend and the backend on any change of code), `Common rules`, the reviewer lanes, the pull request's description, the audit of a changed lockfile, the check that `src-tauri/src/bin/` is empty, and the codec gate. Beside the loop's checks:
+`just harness` runs it locally, scoped to the touched layers; on a backend change clippy also
+reads the tests behind `dev-fixtures`. `--coverage` runs them and adds the floors of `coverage-gates.json`, before a first push. CI runs through `phileggel/tauri-ci` and the `ci-*` recipes. **`just harness` leaves out**: the E2E and the packaged application's build, `Screens`, a layer the change does not touch (CI runs the frontend and the backend on any change of code), `Common rules`, the reviewer lanes, the pull request's description, the audit of a changed lockfile, the check that `src-tauri/src/bin/` is empty, and the codec gate. Beside the loop's checks:
 
 - **Lint, format, types, build** — `scripts/check.py`, every PR. `src/bindings.ts` as the Rust types give it — a Rust test, `specta_builder.rs`.
 - **Screens** — a PR with no frontend file fails when a key screen differs from `main`'s: a regression to fix. When the comment says the runner image moved: re-run after `main`'s next green run. When a change the PR makes on purpose explains it: `python3 scripts/screens-page.py PR` opens the screens side by side, then `AskUserQuestion` names each screen and its cause. On a yes, every other check green, the findings graded, the owner squash-merges on GitHub, the one merge without `merge.py`; so the check is in `required-checks.json`, never in the ruleset of `main` (owner, 2026-12-22, #842).
