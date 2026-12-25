@@ -4,7 +4,7 @@ How a screen looks: Material Design 3, its tokens declared in `src/ui/tailwind.c
 primitives of `src/ui/components/` apply these rules; feature code takes them from there.
 They hold for new and changed code; a place that breaks one today is fixed when it is edited.
 
-**DS1** — A colour is an `m3-*` token, or one of the dark-aware `neutral-*` scale. Never a raw Tailwind colour (`text-gray-*`, `bg-white`, `text-red-*`, `border-gray-*`) 🔴.
+**DS1** — A colour is an `m3-*` token. Never `neutral-*` (the same value in both themes) or a raw Tailwind colour (`text-gray-*`, `bg-white`, `text-red-*`, `border-gray-*`) 🔴.
 
 **DS2** — No `*Legacy` component in new code 🔴.
 
@@ -22,6 +22,5 @@ They hold for new and changed code; a place that breaks one today is fixed when 
 
 ## Not a finding
 
-- `text-neutral-*`, `bg-neutral-*`, `border-neutral-*`: the dark-aware scale.
 - A flat `bg-m3-primary` on a button (never suggest a gradient), its `hover:enabled:bg-m3-primary-container`, and brand colours that stay the same in dark mode.
 - `required` left off a `<SelectField>` that always has a default value.

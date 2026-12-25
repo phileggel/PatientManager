@@ -59,10 +59,10 @@ export function ProcedureTypeMappingStep({
         <table className="w-full border-collapse">
           <thead>
             <tr className="bg-m3-surface-container-high">
-              <th className="px-4 py-3 text-left font-semibold text-neutral-90">
+              <th className="px-4 py-3 text-left font-semibold text-m3-on-surface">
                 {t("mapping.amount")}
               </th>
-              <th className="px-4 py-3 text-left font-semibold text-neutral-90">
+              <th className="px-4 py-3 text-left font-semibold text-m3-on-surface">
                 {t("mapping.procedure_type")}
               </th>
             </tr>
@@ -74,7 +74,7 @@ export function ProcedureTypeMappingStep({
                   key={procMapping.procedure_type_tmp_id}
                   className="hover:bg-m3-surface-variant/20"
                 >
-                  <td className="px-4 py-3 font-mono text-neutral-90">
+                  <td className="px-4 py-3 font-mono text-m3-on-surface">
                     {formatCurrency(procMapping.amount)}
                   </td>
                   <td className="px-4 py-3">

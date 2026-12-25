@@ -38,8 +38,10 @@ export function SheetSelectionStep({ sheets, onConfirm, isLoading }: SheetSelect
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-neutral-90">{t("sheet_selection.title")}</h2>
-        <p className="text-sm text-neutral-60 mt-1">{t("sheet_selection.description")}</p>
+        <h2 className="text-lg font-semibold text-m3-on-surface">{t("sheet_selection.title")}</h2>
+        <p className="text-sm text-m3-on-surface-variant mt-1">
+          {t("sheet_selection.description")}
+        </p>
       </div>
 
       <div className="rounded-xl overflow-hidden bg-m3-surface-container-low">
@@ -54,11 +56,11 @@ export function SheetSelectionStep({ sheets, onConfirm, isLoading }: SheetSelect
           />
           <label
             htmlFor="sheet-selection-select-all"
-            className="text-sm font-medium text-neutral-70 cursor-pointer"
+            className="text-sm font-medium text-m3-on-surface-variant cursor-pointer"
           >
             {allSelected ? t("sheet_selection.deselect_all") : t("sheet_selection.select_all")}
           </label>
-          <span className="ml-auto text-xs text-neutral-50">
+          <span className="ml-auto text-xs text-m3-on-surface-variant">
             {selected.size}/{sheets.length} {t("sheet_selection.sheets_selected")}
           </span>
         </div>
@@ -66,7 +68,7 @@ export function SheetSelectionStep({ sheets, onConfirm, isLoading }: SheetSelect
         {/* Sheet list */}
         <ul className="flex flex-col">
           {sheets.map((sheet) => (
-            <li key={sheet} className="flex items-center gap-3 px-4 py-3 hover:bg-neutral-5">
+            <li key={sheet} className="flex items-center gap-3 px-4 py-3">
               <input
                 id={`sheet-selection-sheet-${sheet}`}
                 type="checkbox"
@@ -76,7 +78,7 @@ export function SheetSelectionStep({ sheets, onConfirm, isLoading }: SheetSelect
               />
               <label
                 htmlFor={`sheet-selection-sheet-${sheet}`}
-                className="text-sm text-neutral-80 cursor-pointer flex-1"
+                className="text-sm text-m3-on-surface cursor-pointer flex-1"
               >
                 {t(`sheet_selection.sheets.${sheet}`)}
               </label>

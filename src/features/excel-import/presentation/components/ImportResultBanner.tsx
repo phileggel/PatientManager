@@ -26,7 +26,7 @@ interface FigureProps {
 function Figure({ label, value, details }: FigureProps) {
   return (
     <div>
-      <p className="text-sm text-neutral-70">{label}</p>
+      <p className="text-sm text-m3-on-surface-variant">{label}</p>
       <p className="text-2xl font-bold text-m3-primary">{value}</p>
       {details.map((detail) => (
         <p key={detail} className="text-xs text-m3-on-surface-variant">
@@ -56,7 +56,7 @@ export function ImportResultBanner({ result }: ImportResultBannerProps) {
       <p className="font-medium text-m3-on-tertiary-container">{t(titleKey(result))}</p>
       <div className="mt-4 grid grid-cols-4 gap-4">
         <div>
-          <p className="text-sm text-neutral-70">{t("result.months_imported")}</p>
+          <p className="text-sm text-m3-on-surface-variant">{t("result.months_imported")}</p>
           <p className="text-2xl font-bold text-m3-primary">{result.months_imported}</p>
           {result.refused_sheets.map(({ sheet, reason }) => (
             <p key={sheet} className="text-xs text-m3-on-surface">
