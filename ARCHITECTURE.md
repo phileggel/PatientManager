@@ -53,9 +53,9 @@ Parses the PDF into `NormalizedPdfLine`s grouped by `(fund, payment_date)`, matc
 
 Source: PDF bank statement from the practitioner's bank. Specs: `docs/spec/core/bank-statement-auto-match.md`, `docs/spec/core/bank-statement-manual-match.md`.
 
-Parses bank credit lines, resolves fund labels via `BankFundLabelMapping` (user-trained per bank account; ADR-009, ADR-011), matches each line to a `FundPaymentGroup`. Confirmed matches create `BankTransfer`s and **lock** the fund payment group (`is_locked = true`). Direct payments (cash/check/card) follow a separate manual-match flow that links bank transfers directly to procedures.
+Parses bank credit lines, resolves fund labels via `BankFundLabelMapping` (user-trained per bank account; ADR-009, ADR-011), matches each line to a `FundPaymentGroup`. Confirmed matches create `BankEntry` rows and **lock** the fund payment group (`is_locked = true`). Direct payments (cash/check/card) follow a separate manual-match flow that links bank transfers directly to procedures.
 
-The auto-match flow runs through an **ephemeral draft-recompute engine** (BAS-060–069): after parsing, `compute_bank_statement_reconciliation` derives a per-line draft (status + ranked candidates + heuristic fund suggestion) as a _pure function_ of the parsed statement plus an ordered list of correction commands (link-fund / assign-groups / acknowledge-remainder). The frontend recomputes the draft with the corrections made so far, which the engine replays in order (BAS-064A) — the draft is never persisted; `validate_bank_statement_reconciliation` recomputes server-side then commits (upserts mappings, creates one `BankTransfer` per assigned group, locks groups). This handles composite credits (one line → N groups, plus an acknowledged untracked remainder; formerly issue #62). For funds that never issue a bordereau (e.g. RATP), a line can instead be settled from the fund's **open procedures** (assign-procedures correction, BAS-112–117): validate then births the missing `FundPaymentGroup` and settles it in the same pass. The UI, described by its mocks, is a two-screen flow: label→fund association first (one row per distinct label), then a document-order settlement list with per-line correction dialogs + a settlement-only guided wizard (see [`docs/reconciliation-ux-pattern.md`](docs/reconciliation-ux-pattern.md)).
+The auto-match flow runs through an **ephemeral draft-recompute engine** (BAS-060–069): after parsing, `compute_bank_statement_reconciliation` derives a per-line draft (status + ranked candidates + heuristic fund suggestion) as a _pure function_ of the parsed statement plus an ordered list of correction commands (link-fund / assign-groups / acknowledge-remainder). The frontend recomputes the draft with the corrections made so far, which the engine replays in order (BAS-064A) — the draft is never persisted; `validate_bank_statement_reconciliation` recomputes server-side then commits (upserts mappings, creates one `BankEntry` per assigned group, locks groups). This handles composite credits (one line → N groups, plus an acknowledged untracked remainder; formerly issue #62). For funds that never issue a bordereau (e.g. RATP), a line can instead be settled from the fund's **open procedures** (assign-procedures correction, BAS-112–117): validate then births the missing `FundPaymentGroup` and settles it in the same pass. The UI, described by its mocks, is a two-screen flow: label→fund association first (one row per distinct label), then a document-order settlement list with per-line correction dialogs + a settlement-only guided wizard (see [`docs/reconciliation-ux-pattern.md`](docs/reconciliation-ux-pattern.md)).
 
 ---
 
@@ -70,7 +70,7 @@ Each context owns a piece of the domain. **No cross-context imports**; cross-con
 - **Procedure** — `src-tauri/src/context/procedure/`
   Medical acts, type catalog, refund records. Entities: `Procedure`, `ProcedureType`, `ProcedureRefund`.
 - **Bank** — `src-tauri/src/context/bank/`
-  Bank accounts and transfers. Entities: `BankAccount`, `BankTransfer`.
+  Bank accounts and transfers. Entities: `BankAccount`, `BankEntry`.
 
 Each context exposes its public surface via `api.rs` (B0). External callers (other BCs, use cases, Tauri commands) go through `api.rs` — never reach into `domain/` or `infrastructure/`.
 
@@ -85,8 +85,8 @@ Use cases may import from contexts; never from another use case. Today only `app
 - **`fund_payment_reconciliation`** — PDF-driven auto-reconciliation: parse PDF → match procedures → create groups. (spec: `docs/spec/core/fund-payment-auto-match.md`)
 - **`fund_payment_manual_management`** — Manual CRUD on fund payment groups from the FundPaymentManager page (list delete, Add panel create, Edit modal update). Coordinates group lifecycle + linked procedure statuses. (spec: `docs/spec/core/fund-payment-manual-match.md`)
 - **`fund_payment_report_pdf`** — Post-reconciliation summary PDF; FE pre-resolves all strings (ADR-006). (spec: `docs/spec/core/fund-payment-report.md`)
-- **`bank_statement_reconciliation`** — BankTransfer ← bank PDF ↔ FundPaymentGroup. (spec: `docs/spec/core/bank-statement-auto-match.md`)
-- **`bank_manual_match`** — BankTransfer ↔ FundPaymentGroup (Fund flow) / Procedure (Direct flow). (spec: `docs/spec/core/bank-statement-manual-match.md`)
+- **`bank_statement_reconciliation`** — BankEntry ← bank PDF ↔ FundPaymentGroup. (spec: `docs/spec/core/bank-statement-auto-match.md`)
+- **`bank_manual_match`** — BankEntry ↔ FundPaymentGroup (Fund flow) / Procedure (Direct flow). (spec: `docs/spec/core/bank-statement-manual-match.md`)
 - **`overpayment`** — Refund cascade across Procedure + Fund + Bank, and the link of a negative line to the procedure it takes back. (spec: `docs/spec/core/overpayment.md`)
 - **`patient_duplicates`** — Same-name patients listed as pairs; a merge moves the procedures and deletes the other patient in one unit of work (ADR-003); a dismissal is kept by the patient context. (spec: `docs/spec/core/patient-duplicates.md`)
 - **`db_backup`** — thin: the work is `shared/infrastructure/db_backup.rs` (SQLite `VACUUM INTO` + gzip; pending-import for Windows file-locking; `export_leftover.rs` removes at the next start what an interrupted export left in the chosen folder). (spec: `docs/spec/core/db-backup.md`)
