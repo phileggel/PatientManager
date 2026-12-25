@@ -36,7 +36,9 @@ use crate::use_cases::diagnostic_report::{
     reset_log_on_version_change, DiagnosticReportOrchestrator, StartupFailure,
     StartupFailureReport, START_LINE,
 };
-use crate::use_cases::excel_import::{BlockedMonthReader, ExcelImportOrchestrator};
+use crate::use_cases::excel_import::{
+    AmountMappingOrchestrator, BlockedMonthReader, ExcelImportOrchestrator,
+};
 use crate::use_cases::fund_payment_manual_management::FundPaymentManualManagementOrchestrator;
 use crate::use_cases::fund_payment_reconciliation::{
     FundPaymentReconciliationOrchestrator, ReconciliationService,
@@ -291,11 +293,11 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     ));
     tracing::info!(target: BACKEND, "Excel import orchestrator created");
 
-    // Create Excel amount mapping repository
-    let excel_amount_mapping_repo = Arc::new(SqliteExcelAmountMappingRepository::new(
-        db.get_pool().clone(),
-    ));
-    tracing::info!(target: BACKEND, "Excel amount mapping repository created");
+    // Create Excel amount mapping orchestrator
+    let amount_mapping_orchestrator = Arc::new(AmountMappingOrchestrator::new(Arc::new(
+        SqliteExcelAmountMappingRepository::new(db.get_pool().clone()),
+    )));
+    tracing::info!(target: BACKEND, "Excel amount mapping orchestrator created");
 
     // Create bank manual match orchestrator
     let bank_manual_match_orchestrator = Arc::new(BankManualMatchOrchestrator::new(
@@ -362,7 +364,7 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     app.manage(fund_payment_reconciliation_orchestrator);
     app.manage(fund_payment_manual_management_orchestrator);
     app.manage(excel_import_orchestrator);
-    app.manage(excel_amount_mapping_repo);
+    app.manage(amount_mapping_orchestrator);
     app.manage(bank_manual_match_orchestrator);
     app.manage(overpayment_orchestrator);
     app.manage(patient_duplicates_orchestrator);

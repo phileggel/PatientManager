@@ -5,10 +5,8 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use crate::shared::import_memory::{
-    ExcelAmountMappingRepository, SaveExcelAmountMappingRequest, SqliteExcelAmountMappingRepository,
-};
-use crate::use_cases::excel_import::amounts_to_map::read_amounts_to_map;
+use crate::shared::import_memory::SaveExcelAmountMappingRequest;
+use crate::use_cases::excel_import::amounts_to_map::AmountMappingOrchestrator;
 use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::orchestrator::ExcelImportOrchestrator;
 use crate::use_cases::excel_import::parser::ExcelParserService;
@@ -64,19 +62,16 @@ pub async fn parse_excel_file(file_path: String) -> Result<ParseExcelResponse, E
 pub async fn read_excel_amounts_to_map(
     parsed_data: ParseExcelResponse,
     selected_sheets: Vec<String>,
-    saved_mappings: State<'_, Arc<SqliteExcelAmountMappingRepository>>,
+    service: State<'_, Arc<AmountMappingOrchestrator>>,
 ) -> Result<AmountsToMap, ExcelImportError> {
     tracing::debug!(
         target: BACKEND,
         selected_sheets = ?selected_sheets,
         "Processing read_excel_amounts_to_map request"
     );
-    Ok(read_amounts_to_map(
-        saved_mappings.inner().as_ref(),
-        &parsed_data.procedures,
-        &selected_sheets,
-    )
-    .await)
+    Ok(service
+        .read_amounts_to_map(&parsed_data.procedures, &selected_sheets)
+        .await)
 }
 
 /// Tauri command: Execute Excel import (creates patients, funds, and procedures)
@@ -126,17 +121,14 @@ pub async fn execute_excel_import(
 #[tauri::command]
 pub async fn save_excel_amount_mappings(
     mappings: Vec<SaveExcelAmountMappingRequest>,
-    repo: State<'_, Arc<SqliteExcelAmountMappingRepository>>,
+    service: State<'_, Arc<AmountMappingOrchestrator>>,
 ) -> Result<(), ExcelImportError> {
     tracing::debug!(
         target: BACKEND,
         count = mappings.len(),
         "Processing save_excel_amount_mappings request"
     );
-    repo.save_mappings(mappings).await.map_err(|e| {
-        tracing::error!(target: BACKEND, err = ?e, "Failed to save excel amount mappings");
-        ExcelImportError::DatabaseError
-    })
+    service.save_mappings(mappings).await
 }
 
 #[cfg(test)]
