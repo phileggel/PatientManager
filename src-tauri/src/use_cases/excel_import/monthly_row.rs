@@ -24,6 +24,14 @@ struct RowCells {
     awaited_amount: Option<i64>,
 }
 
+/// The amount a cell's text gives, in thousandths of a euro. `None` for a text that
+/// is no number: Rust also parses `inf` and `NaN`, and a cast would turn an amount
+/// out of range into the largest `i64` (#1098).
+fn thousandths(text: &str) -> Option<i64> {
+    let amount = (text.parse::<f64>().ok()? * 1000.0).round();
+    (amount.abs() < i64::MAX as f64).then_some(amount as i64)
+}
+
 impl RowCells {
     fn read(row: &[calamine::Data], idx: &ColIdx) -> Self {
         // EXI-080 — names are compared trimmed at their ends, then lowercased.
@@ -58,14 +66,10 @@ impl RowCells {
         let confirmed_payment_date = DateCell::read(row.get(idx.confirmed_payment_date));
         let paid_amount = row
             .get(idx.paid_amount)
-            .map(|c| c.to_string())
-            .and_then(|s| s.trim().parse::<f64>().ok())
-            .map(|v| (v * 1000.0).round() as i64);
+            .and_then(|c| thousandths(c.to_string().trim()));
         let awaited_amount = row
             .get(idx.awaited_amount)
-            .map(|c| c.to_string())
-            .and_then(|s| s.trim().parse::<f64>().ok())
-            .map(|v| (v * 1000.0).round() as i64);
+            .and_then(|c| thousandths(c.to_string().trim()));
 
         Self {
             patient_name,
@@ -374,9 +378,7 @@ pub(super) fn procedure_from_row(
         return None;
     }
 
-    let amount_euros: f64 = amount_str.parse().unwrap_or(0.0);
-    let amount = (amount_euros * 1000.0).round() as i64;
-    if amount <= 0 {
+    let Some(amount) = thousandths(&amount_str).filter(|amount| *amount > 0) else {
         skip_row(
             parsing_issues,
             canonical_month,
@@ -386,7 +388,7 @@ pub(super) fn procedure_from_row(
             },
         );
         return None;
-    }
+    };
 
     tracing::trace!(
         target: BACKEND,

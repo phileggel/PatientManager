@@ -188,6 +188,39 @@ fn test_621_exi_020_each_parse_time_cause_is_reported() {
 }
 
 #[test]
+fn exi_020_an_amount_that_is_no_positive_number_is_reported() {
+    for value in ["inf", "-inf", "infinity", "NaN", "1e300", "0", "-50"] {
+        let (procedure, skipped) = parse_row(&monthly_row("Marie Dupont", value, "15/01/2026", ""));
+
+        assert!(procedure.is_none(), "{value}");
+        assert_eq!(
+            reasons(&skipped),
+            [SkipReason::InvalidAmount {
+                value: value.to_string()
+            }]
+        );
+    }
+}
+
+#[test]
+fn test_1098_a_paid_or_awaited_amount_that_is_no_number_is_not_read() {
+    let paid_and_awaited = |paid: &str, awaited: &str| {
+        let mut row = monthly_row("Marie Dupont", "50", "15/01/2026", "");
+        row.extend([s(paid), s(awaited)]); // Versé, En attente: fund + 7 and + 8
+        let (procedure, _) = parse_row(&row);
+        let procedure = procedure.expect("the row is read");
+        assert_eq!(procedure.amount, 50_000);
+        (procedure.paid_amount, procedure.awaited_amount)
+    };
+
+    assert_eq!(paid_and_awaited("inf", "NaN"), (None, None));
+    assert_eq!(
+        paid_and_awaited("20.5", "29.5"),
+        (Some(20_500), Some(29_500))
+    );
+}
+
+#[test]
 fn test_621_exi_220_a_short_n_a_row_is_not_reported() {
     let (procedure, skipped) = parse_row(&[s("1234567890123"), s("#N/A")]);
 
