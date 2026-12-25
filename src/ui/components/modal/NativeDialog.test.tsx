@@ -9,7 +9,7 @@ afterEach(() => {
 const renderDialog = (props: Partial<React.ComponentProps<typeof NativeDialog>> = {}) =>
   render(
     <NativeDialog id="test-dialog" onClose={props.onClose ?? vi.fn()} className="w-64" {...props}>
-      <p>dialog content</p>
+      {props.children ?? <p>dialog content</p>}
     </NativeDialog>,
   );
 
@@ -39,6 +39,33 @@ describe("NativeDialog", () => {
       new Event("cancel", { bubbles: false, cancelable: true }),
     );
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  // #1097 — React hands a dialog's `cancel` to the dialogs it is rendered in.
+  it("#1097 — Escape closes the window on top only, then the one behind it", () => {
+    const closeOuter = vi.fn();
+    const closeInner = vi.fn();
+    renderDialog({
+      onClose: closeOuter,
+      children: (
+        <NativeDialog id="inner-dialog" onClose={closeInner} className="w-64">
+          <p>inner</p>
+        </NativeDialog>
+      ),
+    });
+    const pressEscapeOn = (id: string) =>
+      fireEvent(
+        document.getElementById(id) as HTMLElement,
+        new Event("cancel", { bubbles: false, cancelable: true }),
+      );
+
+    pressEscapeOn("inner-dialog");
+    expect(closeInner).toHaveBeenCalledTimes(1);
+    expect(closeOuter).not.toHaveBeenCalled();
+
+    pressEscapeOn("test-dialog");
+    expect(closeInner).toHaveBeenCalledTimes(1);
+    expect(closeOuter).toHaveBeenCalledTimes(1);
   });
 
   // #809 — a click outside never closes a window: what was typed stays (owner, 2026-12-05).

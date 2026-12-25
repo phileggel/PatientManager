@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as gateway from "../gateway";
+import { NO_SOURCES } from "../shared/__fixtures__/refundSources";
 import { ReconciliationModal } from "./ReconciliationModal";
 
 // Mock the gateway — includes the two new PDF functions added in PR 3
@@ -626,6 +627,54 @@ describe("ReconciliationModal", () => {
     render(<ReconciliationModal filePath={mockFilePath} onClose={mockOnClose} />);
 
     expect(await screen.findByRole("button", { name: "Validate" })).toBeDisabled();
+  });
+
+  it("#1097: Escape on the link's confirmation closes it alone, the window and its corrections stay", async () => {
+    (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: true,
+      data: {
+        ...mockReconciliationWithAnomaly,
+        issue_count: 2,
+        reconciliation: {
+          matches: [
+            ...mockReconciliationWithAnomaly.reconciliation.matches,
+            {
+              type: "NotFoundIssue",
+              data: {
+                pdf_line: { ...mockPdfLineForModal, line_index: 1 },
+                nearby_candidates: [
+                  {
+                    procedure_id: "proc-2",
+                    patient_name: "Julie Modèle",
+                    ssn: "2222222222222",
+                    procedure_date: "2025-04-28",
+                    amount: 38.4,
+                    is_other_patients: true,
+                  },
+                ],
+                ssn_holder: { name: "Claire Exemple" },
+                refund_sources: NO_SOURCES,
+              },
+            },
+          ],
+        },
+      },
+    });
+    render(<ReconciliationModal filePath={mockFilePath} onClose={mockOnClose} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Apply PDF amount/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Link this procedure" }));
+
+    fireEvent(
+      screen.getByRole("dialog", { name: "Link another patient's procedure?" }),
+      new Event("cancel", { bubbles: false, cancelable: true }),
+    );
+
+    expect(
+      screen.queryByRole("dialog", { name: "Link another patient's procedure?" }),
+    ).not.toBeInTheDocument();
+    expect(mockOnClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Previous anomaly" }));
+    expect(screen.getByText("Modify")).toBeInTheDocument();
   });
 
   // FPA-450 (ticket #464): auto-correct-all is hidden while manual work remains.
