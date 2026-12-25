@@ -55,8 +55,8 @@ pub struct Patient {
 }
 
 impl Patient {
-    /// Creates a new Patient with validation and generates ID. The name is
-    /// trimmed and a blank SSN read as none, as for an edit.
+    /// Creates a new Patient with validation and generates ID. The name and the
+    /// SSN are read as for an edit.
     pub fn new(
         is_anonymous: bool,
         name: Option<String>,
@@ -165,31 +165,31 @@ impl Patient {
         self.latest_procedure_type = latest.map(|l| l.procedure_type_id);
     }
 
-    /// What this stored patient becomes when a user edits its name and SSN: the
-    /// name trimmed, a blank SSN read as none, everything else kept. Only a value
-    /// the edit changes is validated — one stored before a rule existed must not
-    /// block the correction of the other.
+    /// What this stored patient becomes when a user edits its name and SSN, read by
+    /// `read_input`, everything else kept. A name is always required; an SSN is
+    /// validated only when the edit changes it — one stored before the rule existed
+    /// must not block the correction of the name (PAT-031).
     pub fn edit(&self, name: Option<String>, ssn: Option<String>) -> Result<Self, PatientError> {
         let (name, ssn) = Self::read_input(name, ssn);
-        // The stored values are compared as the edit is read: trimmed, blank as none.
-        // Otherwise a stored value with a stray space would count as changed.
-        let stored_name = self.name.as_deref().map(str::trim);
-        let stored_ssn = self
-            .ssn
-            .as_deref()
-            .map(str::trim)
-            .filter(|ssn| !ssn.is_empty());
-        if name.as_deref() != stored_name {
-            Self::validate_name(&name, self.is_anonymous)?;
-        }
-        if ssn.as_deref() != stored_ssn {
-            Self::validate_ssn(&ssn)?;
-        }
-        Ok(Self {
+        Self::validate_name(&name, self.is_anonymous)?;
+        let edited = Self {
             name,
             ssn,
             ..self.clone()
-        })
+        };
+        if edited.changed_ssn_from(self).is_some() {
+            Self::validate_ssn(&edited.ssn)?;
+        }
+        Ok(edited)
+    }
+
+    /// The SSN of this edited patient, when it is not the one `stored` holds. The
+    /// stored one is read as a typed one: a stray space in it is no change (PAT-032).
+    pub(crate) fn changed_ssn_from(&self, stored: &Patient) -> Option<&str> {
+        let (_, stored) = Self::read_input(None, stored.ssn.clone());
+        self.ssn
+            .as_deref()
+            .filter(|ssn| stored.as_deref() != Some(*ssn))
     }
 
     /// Restores a Patient from database storage (no validation).
@@ -218,11 +218,12 @@ impl Patient {
         }
     }
 
-    /// What a form sent, as the domain reads it: the name trimmed, a blank SSN as none.
+    /// What a form sent, as the domain reads it: the name trimmed (PAT-011), the SSN
+    /// without any whitespace (PAT-013A), a blank one as none (PAT-012).
     fn read_input(name: Option<String>, ssn: Option<String>) -> (Option<String>, Option<String>) {
         let name = name.map(|name| name.trim().to_string());
         let ssn = ssn
-            .map(|ssn| ssn.trim().to_string())
+            .map(|ssn| ssn.split_whitespace().collect::<String>())
             .filter(|ssn| !ssn.is_empty());
         (name, ssn)
     }

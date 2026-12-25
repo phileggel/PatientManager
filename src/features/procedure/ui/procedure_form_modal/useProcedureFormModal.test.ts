@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { FormEvent } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Fund, ProcedureType } from "@/bindings";
+import type { FormMessage } from "@/features/procedure/hooks/useCreateEntityForm";
 import { useCacheStore } from "@/infra/cache/store";
 import { makePatient } from "@/tests/patient.factory";
 import { todayIsoDate } from "@/ui/format/formatters";
@@ -978,13 +979,36 @@ describe("create mode — handlePatientCreated", () => {
 
     const { result } = makeHook({ mode: "create", onClose: vi.fn() });
 
-    let messages: Record<string, string> | undefined;
+    let messages: Record<string, FormMessage> | undefined;
     await act(async () => {
       messages = await result.current.handlePatientCreated({ name: "Alice" });
     });
 
-    expect(messages).toEqual({ submit: "patient:errors.database_error" });
+    expect(messages).toEqual({ submit: { key: "patient:errors.database_error" } });
     expect(toastService.show).not.toHaveBeenCalled();
+  });
+});
+
+describe("PAT-015 — the new-patient form refuses the SSN of another patient", () => {
+  it("answers under the SSN field, naming who holds it, no toast", async () => {
+    const { createNewPatient } = await import("@/features/procedure/api/gateway");
+    const { toastService } = await import("@/ui/components/snackbar");
+    vi.mocked(createNewPatient).mockResolvedValue({
+      success: false,
+      error: { code: "SsnAlreadyUsed", patient_id: "p1" },
+    });
+    const { result } = makeHook({ mode: "create", onClose: vi.fn() });
+
+    let messages: Record<string, FormMessage> | undefined;
+    await act(async () => {
+      messages = await result.current.handlePatientCreated({ name: "Julie", ssn: "1" });
+    });
+
+    expect(messages).toEqual({
+      ssn: { key: "patient:errors.ssn_already_used", params: { name: "Marie Dupont" } },
+    });
+    expect(toastService.show).not.toHaveBeenCalled();
+    expect(result.current.patientId).toBe("");
   });
 });
 
@@ -995,12 +1019,12 @@ describe("TODO-026 — the new-patient form shows the backend's refusal under th
     vi.mocked(createNewPatient).mockResolvedValue({ success: false, error: { code: "NameEmpty" } });
     const { result } = makeHook({ mode: "create", onClose: vi.fn() });
 
-    let fieldErrors: Record<string, string> | undefined;
+    let fieldErrors: Record<string, FormMessage> | undefined;
     await act(async () => {
       fieldErrors = await result.current.handlePatientCreated({ name: "" });
     });
 
-    expect(fieldErrors).toEqual({ name: "procedure:form_errors.patient_name_missing" });
+    expect(fieldErrors).toEqual({ name: { key: "procedure:form_errors.patient_name_missing" } });
     expect(toastService.show).not.toHaveBeenCalled();
   });
 });

@@ -26,13 +26,16 @@ impl PatientService {
         }
     }
 
-    /// Add a new patient with optional name, SSN, and fund patient name
+    /// Record a patient typed by hand: never anonymous (PAT-020).
     pub async fn create_patient(
         &self,
         name: Option<String>,
         ssn: Option<String>,
     ) -> Result<Patient, PatientError> {
         let patient = Patient::new(false, name, ssn)?;
+        if let Some(ssn) = &patient.ssn {
+            self.refuse_held_ssn(ssn, &patient.id).await?;
+        }
 
         let result = self.repository.create_patient(patient).await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "create_patient: repository failed");
@@ -103,7 +106,24 @@ impl PatientService {
             PatientError::PatientNotFound
         })?;
         let edited = stored.edit(patient.name, patient.ssn)?;
+        if let Some(ssn) = edited.changed_ssn_from(&stored) {
+            self.refuse_held_ssn(ssn, &stored.id).await?;
+        }
         self.update_patient(edited).await
+    }
+
+    /// PAT-015 — refuses an SSN a patient other than this one holds.
+    async fn refuse_held_ssn(&self, ssn: &str, patient_id: &str) -> Result<(), PatientError> {
+        let holders = self.find_patients_by_ssns(&[ssn.to_string()]).await?;
+        match holders.into_iter().find(|holder| holder.id != patient_id) {
+            Some(holder) => {
+                tracing::warn!(target: BACKEND, holder_id = %holder.id, "refuse_held_ssn: SSN already used");
+                Err(PatientError::SsnAlreadyUsed {
+                    patient_id: holder.id,
+                })
+            }
+            None => Ok(()),
+        }
     }
 
     /// Write a patient as given: the tracking fields the procedure flows
@@ -341,12 +361,83 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn edit_patient_of_an_unknown_patient_is_not_found() {
+    async fn pat_033_edit_patient_of_an_unknown_patient_is_not_found() {
         let service = service_with_stored(None, 0);
 
         let result = service.edit_patient(stored_patient()).await;
 
         assert!(matches!(result, Err(PatientError::PatientNotFound)));
+    }
+
+    /// The outcome of adding, then of editing, and how many events each raised.
+    async fn events_raised(name: &str) -> [(bool, usize); 2] {
+        let mut mock = MockPatientRepository::new();
+        mock.expect_create_patient().returning(Ok);
+        mock.expect_read_patient()
+            .returning(|_| Ok(Some(stored_patient())));
+        mock.expect_find_patients_by_ssns()
+            .returning(|_| Ok(vec![]));
+        mock.expect_update_patient().returning(Ok);
+        let bus = Arc::new(EventBus::new());
+        let mut events = bus.subscribe::<PatientUpdated>().unwrap();
+        let service = PatientService::new(Arc::new(mock), bus);
+
+        let mut edit = stored_patient();
+        edit.name = Some(name.to_string());
+        let added = service.create_patient(edit.name.clone(), None).await;
+        let on_add = std::iter::from_fn(|| events.try_recv().ok()).count();
+        let edited = service.edit_patient(edit).await;
+        let on_edit = std::iter::from_fn(|| events.try_recv().ok()).count();
+        [(added.is_ok(), on_add), (edited.is_ok(), on_edit)]
+    }
+
+    #[tokio::test]
+    async fn pat_051_an_add_and_an_edit_that_changes_nothing_raise_one_event_each() {
+        assert_eq!(events_raised("Marie Dupont").await, [(true, 1), (true, 1)]);
+    }
+
+    #[tokio::test]
+    async fn pat_050_a_refused_add_or_edit_raises_no_event() {
+        assert_eq!(events_raised(" ").await, [(false, 0), (false, 0)]);
+    }
+
+    #[tokio::test]
+    async fn pat_050_a_failed_search_of_the_ssn_or_a_holder_saves_nothing() {
+        for holder in [None, Some(make_patient_with_id("claire"))] {
+            let mut mock = MockPatientRepository::new();
+            mock.expect_create_patient().never();
+            mock.expect_update_patient().never();
+            mock.expect_read_patient()
+                .returning(|_| Ok(Some(stored_patient())));
+            let found = holder.clone();
+            mock.expect_find_patients_by_ssns().returning(move |_| {
+                let holder = found
+                    .clone()
+                    .ok_or_else(|| anyhow::anyhow!("conn refused"))?;
+                Ok(vec![holder])
+            });
+            let bus = Arc::new(EventBus::new());
+            let mut events = bus.subscribe::<PatientUpdated>().unwrap();
+            let service = PatientService::new(Arc::new(mock), bus);
+            let mut edit = stored_patient();
+            edit.ssn = Some("2234567890123".to_string());
+
+            let added = service
+                .create_patient(edit.name.clone(), edit.ssn.clone())
+                .await;
+            let edited = service.edit_patient(edit).await;
+
+            for result in [added, edited] {
+                match holder {
+                    None => assert!(matches!(result, Err(PatientError::DatabaseError))),
+                    Some(_) => assert!(matches!(
+                        result,
+                        Err(PatientError::SsnAlreadyUsed { patient_id }) if patient_id == "claire"
+                    )),
+                }
+            }
+            assert!(events.try_recv().is_err());
+        }
     }
 
     // --- update_patient ---

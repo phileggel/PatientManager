@@ -51,6 +51,8 @@
     "name_empty": "Le nom du patient ne peut pas être vide",
     "non_anonymous_requires_name": "Un patient non anonyme doit avoir un nom",
     "invalid_ssn": "Le numéro de sécurité sociale doit contenir 13 chiffres",
+    "ssn_already_used": "INS déjà utilisé par {{name}}",
+    "ssn_already_used_unnamed": "INS déjà utilisé par un autre patient",
     "patient_not_found": "Patient introuvable",
     "database_error": "Une erreur de base de données est survenue",
     "in_use_one": "Ce patient a {{count}} acte, il ne peut pas être supprimé",

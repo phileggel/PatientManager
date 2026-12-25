@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Fund, Patient, PatientError } from "@/bindings";
+import { makePatient } from "@/tests/patient.factory";
 import {
   formatPatientDeletionError,
   formatPatientError,
   isNameMissing,
   PatientPresenter,
+  ssnAlreadyUsedMessage,
 } from "./presenter";
 
 /**
@@ -258,6 +260,18 @@ describe("PatientPresenter", () => {
       const result = formatPatientError(err);
       expect(result).toEqual({ key: "patient:errors.invalid_ssn" });
       expect(result.params).toBeUndefined();
+    });
+
+    it("PAT-015: names the patient who holds the SSN, or says another patient does", () => {
+      const err: PatientError = { code: "SsnAlreadyUsed", patient_id: "patient-1" };
+      const unnamed = { key: "patient:errors.ssn_already_used_unnamed" };
+      expect(ssnAlreadyUsedMessage(err, [makePatient()])).toEqual({
+        key: "patient:errors.ssn_already_used",
+        params: { name: "Marie Dupont" },
+      });
+      expect(ssnAlreadyUsedMessage(err, [{ ...makePatient(), name: null }])).toEqual(unnamed);
+      expect(ssnAlreadyUsedMessage(err, [])).toEqual(unnamed);
+      expect(ssnAlreadyUsedMessage({ code: "InvalidSsn" }, [makePatient()])).toBeNull();
     });
 
     it("reads both name refusals, and only those, as a missing name", () => {

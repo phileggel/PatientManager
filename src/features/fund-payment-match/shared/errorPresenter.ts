@@ -143,6 +143,7 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     case "NameEmpty":
     case "NonAnonymousRequiresName":
     case "InvalidSsn":
+    case "SsnAlreadyUsed":
     case "PatientNotFound":
     // --- ProcedureError domain invariants ---
     case "ProcedureInvalid":

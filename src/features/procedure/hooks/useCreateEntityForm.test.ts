@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@/infra/logger";
-import { useCreateEntityForm } from "./useCreateEntityForm";
+import { type FormMessage, useCreateEntityForm } from "./useCreateEntityForm";
 
 type TestFields = { name: string };
 type TestFormData = { name: string };
@@ -10,7 +10,7 @@ const initialFields: TestFields = { name: "" };
 const toFormData = (f: TestFields): TestFormData => ({ name: f.name.trim() });
 
 function makeOptions(overrides: {
-  onSubmit?: (data: TestFormData) => Promise<Record<string, string>>;
+  onSubmit?: (data: TestFormData) => Promise<Record<string, FormMessage>>;
   onClose?: () => void;
   initialQuery?: string;
   queryField?: keyof TestFields;
@@ -62,7 +62,7 @@ describe("useCreateEntityForm", () => {
   });
 
   it("TODO-026: an empty form is sent, and the refused fields keep the form open with their messages", async () => {
-    const onSubmit = vi.fn().mockResolvedValue({ name: "Enter the name." });
+    const onSubmit = vi.fn().mockResolvedValue({ name: { key: "form.name_missing" } });
     const onClose = vi.fn();
     const { result } = renderHook(() =>
       useCreateEntityForm<TestFields, TestFormData>(makeOptions({ onSubmit, onClose })),
@@ -75,12 +75,12 @@ describe("useCreateEntityForm", () => {
     });
 
     expect(onSubmit).toHaveBeenCalledWith({ name: "" });
-    expect(result.current.errors).toEqual({ name: "Enter the name." });
+    expect(result.current.errors).toEqual({ name: { key: "form.name_missing" } });
     expect(onClose).not.toHaveBeenCalled();
   });
 
   it("TODO-026: editing a refused field clears its message", async () => {
-    const onSubmit = vi.fn().mockResolvedValue({ name: "Enter the name." });
+    const onSubmit = vi.fn().mockResolvedValue({ name: { key: "form.name_missing" } });
     const { result } = renderHook(() =>
       useCreateEntityForm<TestFields, TestFormData>(makeOptions({ onSubmit })),
     );
@@ -131,7 +131,7 @@ describe("useCreateEntityForm", () => {
     });
 
     // ticket #465: a translated message, never the caught error's own text
-    expect(result.current.errors.submit).toBe("common:error.unknown");
+    expect(result.current.errors.submit).toEqual({ key: "common:error.unknown" });
     expect(onClose).not.toHaveBeenCalled();
     expect(result.current.isSubmitting).toBe(false);
   });

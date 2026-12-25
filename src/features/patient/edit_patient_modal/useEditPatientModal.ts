@@ -2,14 +2,21 @@ import { type FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Patient } from "@/bindings";
 import { updatePatient } from "@/features/patient/gateway";
+import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
-import { formatPatientError, isNameMissing, PatientPresenter } from "../shared/presenter";
+import {
+  formatPatientError,
+  isNameMissing,
+  PatientPresenter,
+  ssnAlreadyUsedMessage,
+} from "../shared/presenter";
 import type { FormErrors, PatientFormData } from "../shared/types";
 
 export function useEditPatientModal(patient: Patient | null, onSuccess?: () => void) {
   const { t } = useTranslation("patient");
   const { t: tc } = useTranslation("common");
+  const patients = useCacheStore((state) => state.patients);
 
   const [formData, setFormData] = useState<PatientFormData>(
     patient ? PatientPresenter.toFormData(patient) : { name: "", ssn: "" },
@@ -56,6 +63,7 @@ export function useEditPatientModal(patient: Patient | null, onSuccess?: () => v
         name: formData.name,
         ssn: formData.ssn,
       });
+      const ssnMessage = result.success ? null : ssnAlreadyUsedMessage(result.error, patients);
 
       if (result.success) {
         logger.info("Patient updated successfully");
@@ -63,6 +71,8 @@ export function useEditPatientModal(patient: Patient | null, onSuccess?: () => v
         onSuccess?.();
       } else if (isNameMissing(result.error)) {
         setErrors({ name: t("form.name_required") });
+      } else if (ssnMessage) {
+        setErrors({ ssn: t(ssnMessage.key, ssnMessage.params) });
       } else {
         const { key, params } = formatPatientError(result.error);
         logger.error("Failed to update patient", { code: result.error.code });

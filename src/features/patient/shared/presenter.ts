@@ -13,6 +13,22 @@ export function isNameMissing(err: PatientError): boolean {
 }
 
 /**
+ * The message to show under the SSN field when another patient holds the SSN
+ * (PAT-015), or null for any other error. The error carries that patient's id
+ * only: its name is found among `patients`.
+ */
+export function ssnAlreadyUsedMessage(
+  err: PatientError,
+  patients: Patient[],
+): { key: string; params?: Record<string, string | number> } | null {
+  if (err.code !== "SsnAlreadyUsed") return null;
+  const name = patients.find((patient) => patient.id === err.patient_id)?.name;
+  return name
+    ? { key: "patient:errors.ssn_already_used", params: { name } }
+    : formatPatientError(err);
+}
+
+/**
  * Layer 3 of the F27 typed-error pipeline: pure code → i18n key mapping.
  * Returns `{ key, params }`; the caller (Layer 4) calls `t(key, params)`
  * to translate. The presenter has no runtime dependency on i18next, so it
@@ -31,6 +47,8 @@ export function formatPatientError(err: PatientError): {
       return { key: "patient:errors.non_anonymous_requires_name" };
     case "InvalidSsn":
       return { key: "patient:errors.invalid_ssn" };
+    case "SsnAlreadyUsed":
+      return { key: "patient:errors.ssn_already_used_unnamed" };
     case "PatientNotFound":
       return { key: "patient:errors.patient_not_found" };
     case "DatabaseError":

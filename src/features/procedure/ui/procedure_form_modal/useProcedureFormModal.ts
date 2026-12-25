@@ -11,12 +11,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Patient, Procedure } from "@/bindings";
-import { formatPatientError } from "@/features/patient/shared/presenter";
+import { formatPatientError, ssnAlreadyUsedMessage } from "@/features/patient/shared/presenter";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toEuros } from "@/ui/format/amount";
 import { todayIsoDate } from "@/ui/format/formatters";
 import * as gateway from "../../api/gateway";
+import type { FormMessage } from "../../hooks/useCreateEntityForm";
 import { formatPatientLabel } from "../../model";
 import { patientNameErrorKey } from "../../shared/presenter";
 import { useProcedureFormSubmit } from "./useProcedureFormSubmit";
@@ -175,16 +176,18 @@ export function useProcedureFormModal({
   );
 
   // Patient inline creation handler (create mode only, R9)
-  // Returns the i18n keys of the new-patient form's messages: under a field, or `submit` for the form (TODO-026); none on success.
+  // Returns the new-patient form's messages: under a field, or `submit` for the form (TODO-026); none on success.
   const handlePatientCreated = useCallback(
-    async (data: { name: string; ssn?: string }): Promise<Record<string, string>> => {
+    async (data: { name: string; ssn?: string }): Promise<Record<string, FormMessage>> => {
       const result = await gateway.createNewPatient(data.name, data.ssn ?? null);
       if (!result.success) {
         logger.error(`${TAG} Error creating patient`, { code: result.error.code });
         const nameKey = patientNameErrorKey(result.error);
-        if (nameKey) return { name: nameKey };
+        if (nameKey) return { name: { key: nameKey } };
+        const ssnMessage = ssnAlreadyUsedMessage(result.error, patients);
+        if (ssnMessage) return { ssn: ssnMessage };
         // A refusal that names no field keeps the form open, its reason shown in it (F30).
-        return { submit: formatPatientError(result.error).key };
+        return { submit: formatPatientError(result.error) };
       }
       const patient: Patient = result.data;
       setPatientId(patient.id);
@@ -194,7 +197,7 @@ export function useProcedureFormModal({
       setPatientModal({ open: false, query: "" });
       return {};
     },
-    [clearFieldError, mode, procedureDate, changeProcedureDate],
+    [clearFieldError, mode, procedureDate, changeProcedureDate, patients],
   );
 
   const selectedPatient = useMemo(

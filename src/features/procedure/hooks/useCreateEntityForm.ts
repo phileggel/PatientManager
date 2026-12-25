@@ -2,6 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { logger } from "@/infra/logger";
 
+/** A message of the form, for its component to translate. */
+export interface FormMessage {
+  key: string;
+  params?: Record<string, string | number>;
+}
+
 /**
  * Options for useCreateEntityForm hook
  */
@@ -18,9 +24,9 @@ interface UseCreateEntityFormOptions<TFields, TFormData> {
   toFormData: (fields: TFields) => TFormData;
   /**
    * Submit handler: the backend judges the form (TODO-024) and the handler
-   * returns the i18n keys to show under the refused fields, none on success.
+   * returns the messages to show under the refused fields, none on success.
    */
-  onSubmit: (data: TFormData) => Promise<Record<string, string>>;
+  onSubmit: (data: TFormData) => Promise<Record<string, FormMessage>>;
   /** Callback when form is closed */
   onClose: () => void;
 }
@@ -39,7 +45,7 @@ export function useCreateEntityForm<TFields extends Record<string, unknown>, TFo
   onClose,
 }: UseCreateEntityFormOptions<TFields, TFormData>) {
   const [fields, setFields] = useState<TFields>(initialFields);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, FormMessage>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -84,7 +90,7 @@ export function useCreateEntityForm<TFields extends Record<string, unknown>, TFo
       } catch (error) {
         logger.error("Entity form: submission failed", { kind: entityName, error });
         // The caught error's text may quote the form or a library: the user gets a message of ours (#465)
-        setErrors({ submit: "common:error.unknown" });
+        setErrors({ submit: { key: "common:error.unknown" } });
       } finally {
         setIsSubmitting(false);
       }
