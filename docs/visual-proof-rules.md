@@ -1,6 +1,6 @@
 # Frontend Visual Proof Rules
 
-> Required by F18 in [`frontend-rules.md`](frontend-rules.md) § Tests. `/app:visual-proof` runs
+> Required by [`CLAUDE.md`](../CLAUDE.md) § Standards. `/app:visual-proof` runs
 > the capture; this document owns what it must produce.
 
 Any change that touches a `.tsx`, `.css` or visual asset file **MUST** include committed

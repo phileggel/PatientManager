@@ -5,7 +5,7 @@ name: Codec Gate
 # regenerated fixtures are the committed ones (IFC-041), and runs the round-trip
 # integration test suite (IFC-051). No other job regenerates them, so
 # contributors who do not work on the codec are not slowed by it; the shared
-# quality's `Backend` job enables the feature for its tests only (`coverage-be`).
+# quality's `Backend` job enables the feature for clippy (`ci-backend`) and the tests (`ci-coverage`).
 
 on:
   pull_request:

@@ -2,7 +2,7 @@
 
 What this project adds to daneel's common rules (`rules/frontend.md` of `app@daneel`, FE-n), read first. A rule marked `except` departs from the one it names. How a screen looks: [design-rules.md](design-rules.md).
 
-Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A rule that became common keeps its number in § Common rules, with the rule that replaces it.
+Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A rule that became common is listed in § Common rules, with the rule that replaces it, while something still cites its number. Numbers up to F32 are taken, whether or not the rule is still here (#1090).
 
 ## Structure
 
@@ -18,7 +18,7 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 
 ## Elements
 
-**F25** — An item of a navigable list (an account's row, a transaction's) takes an `id` too (FE-19): `aria-labelledby` and the E2E tests (E1–E4) rely on them.
+**F25** — An item of a navigable list (an account's row, a transaction's) takes an `id` too (FE-19): `aria-labelledby` and the E2E tests (E1, E2, E4) rely on them.
 
 ## Errors and forms
 
@@ -28,37 +28,12 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 
 **F15** — The logger is `@/infra/logger` (FE-24). A text passed to it is a literal (a constant tag, a message); a value goes in an object, whose texts the logger redacts except under the keys `logger.ts` allows. The compiler refuses a computed text.
 
-## Tests
-
-**F18** — What to test: TE-2, TE-5 and `test-rules.md` § Frontend. A visual change also carries screenshots ([`visual-proof-rules.md`](visual-proof-rules.md)).
-
 ## Common rules
 
-**F1** — FE-1.
-**F2** — FE-1.
 **F3** — FE-6.
-**F4** — FE-1.
-**F6** — FE-12.
-**F7** — FE-15.
-**F9** — FE-14.
-**F10** — FE-9.
-**F11** — FE-19, FE-22 and `design-rules.md`.
-**F12** — FE-16.
-**F14** — FE-24.
-**F16** — FE-17.
-**F17** — FE-11 and FE-24.
 **F19** — TE-15 (`rules/tests.md`).
-**F22** — FE-7.
 **F23** — FE-4.
 **F24** — FE-17.
 **F26** — FE-3.
 **F27** — FE-11.
 **F29** — FE-7.
-**F31** — FE-23.
-**F32** — FE-20.
-
-Retired, weak rules the common base dropped (owner, phileggel/daneel#227):
-
-**F8** — Minimal props.
-**F13** — A log at each mount.
-**F21** — Comments naming the sources listened to.

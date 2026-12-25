@@ -336,7 +336,7 @@ validate, which commits the resolved lines into `BankEntry` records.
 ## Domain Actions
 
 What happens to an aggregate, in the owner's words. Method names are built from these words
-(B11) and are not validated on their own (B5).
+(BE-9) and are not validated on their own (BE-15).
 
 ### Procedure
 
