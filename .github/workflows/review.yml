@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # reviewer-infra FP (CI, PR #678): the document lanes `guides`, `spec`, `contract`
+        # reviewer-infra FP (CI, PR #678): the document lanes `guides`, `spec`
         # and `adr` left this matrix and `required-checks.json` together, by the owner's
         # decision of 2026-11-14 (docs/workflow.md § Reviewers) — see PR #678.
         lane: [backend, arch, frontend, sql, infra, security, e2e]

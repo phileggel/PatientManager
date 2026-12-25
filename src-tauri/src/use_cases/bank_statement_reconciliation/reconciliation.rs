@@ -25,7 +25,7 @@ use crate::use_cases::bank_statement_reconciliation::{
 };
 
 // =============================================================================
-// Wire types — contract (BAS-060–102)
+// Wire types (BAS-060–102)
 // =============================================================================
 
 /// A user correction, replayed in order by `compute_reconciliation` / validate.
@@ -74,7 +74,7 @@ pub struct BankStatementReconciliation {
     /// One row per label, for the step that links them: a view of the lines (#428).
     pub label_rows: Vec<LabelRow>,
     /// The recap the screen shows before validate: a view of the lines, no
-    /// business rule of its own (owner, 2026-11-15); see the contract.
+    /// business rule of its own (owner, 2026-11-15).
     pub recap: BankStatementRecap,
 }
 

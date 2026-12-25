@@ -41,7 +41,10 @@ export const commands = {
 	updateProcedure: (raw: RawProcedure, options?: InvokeOptions) => typedError<ProcedureEdit, ProcedureOrchestrationError>(__TAURI_INVOKE("update_procedure", { raw }, options)),
 	/** Tauri command: Delete a procedure */
 	deleteProcedure: (id: string, options?: InvokeOptions) => typedError<null, ProcedureOrchestrationError>(__TAURI_INVOKE("delete_procedure", { id }, options)),
-	/** Tauri command: Get the `Created` procedures of a fund */
+	/**
+	 * Tauri command: Get the `Created` procedures of a fund, a written-off one or one billed at 0
+	 * included
+	 */
 	getCreatedProceduresByFund: (fundId: string, options?: InvokeOptions) => typedError<Procedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("get_created_procedures_by_fund", { fundId }, options)),
 	/** Tauri command: Get procedures by their IDs */
 	readProceduresByIds: (ids: string[], options?: InvokeOptions) => typedError<Procedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("read_procedures_by_ids", { ids }, options)),
@@ -117,7 +120,7 @@ export const commands = {
 	 * Tauri command: Delete a fund payment group with procedure cleanup
 	 * 
 	 * Deletes the group, its lines, and resets associated procedures
-	 * (status → Created, clears confirmed_payment_date and paid_amount).
+	 * (status → Created, clears fund_reconciliation_date and paid_amount).
 	 * REF-240: the use case rejects deletion of a refund's group.
 	 */
 	deleteFundPaymentGroup: (groupId: string, options?: InvokeOptions) => typedError<null, FundPaymentManualManagementError>(__TAURI_INVOKE("delete_fund_payment_group", { groupId }, options)),
@@ -134,7 +137,8 @@ export const commands = {
 	 * - Removed procedures → reset to Created
 	 * - Added procedures → set to Reconciled
 	 * - Recalculates total_amount
-	 * - Rejects if any procedure is bank-reconciled (FundPaid/PartiallyFundPaid)
+	 * - Rejects a group a bank entry settles (FPM-340), or one that holds an overpaid procedure or
+	 *   a refund (REF-257)
 	 */
 	updateFundPaymentGroupWithProcedures: (groupId: string, paymentDate: string, procedureIds: string[], options?: InvokeOptions) => typedError<FundPaymentGroupEdit, FundPaymentManualManagementError>(__TAURI_INVOKE("update_fund_payment_group_with_procedures", { groupId, paymentDate, procedureIds }, options)),
 	/**
@@ -145,7 +149,10 @@ export const commands = {
 	 * - `available_procedures`: Created procedures for the same fund, not in the group
 	 */
 	getFundPaymentGroupEditData: (groupId: string, options?: InvokeOptions) => typedError<FundPaymentGroupEditData, FundPaymentManualManagementError>(__TAURI_INVOKE("get_fund_payment_group_edit_data", { groupId }, options)),
-	/** Tauri command: Read the direct payments received, with account info */
+	/**
+	 * Tauri command: Read the direct payments received, with account info; neither a fund's wire
+	 * nor an overpayment refund is one
+	 */
 	readDirectPayments: (options?: InvokeOptions) => typedError<BankEntry[], BankError>(__TAURI_INVOKE("read_direct_payments", undefined, options)),
 	/** Tauri command: Create a new bank account */
 	createBankAccount: (name: string, iban: string | null, options?: InvokeOptions) => typedError<BankAccount, BankError>(__TAURI_INVOKE("create_bank_account", { name, iban }, options)),
@@ -157,7 +164,10 @@ export const commands = {
 	deleteBankAccount: (id: string, options?: InvokeOptions) => typedError<null, BankError>(__TAURI_INVOKE("delete_bank_account", { id }, options)),
 	/** Parse a bank statement PDF and return structured data */
 	parseBankStatement: (filePath: string, options?: InvokeOptions) => typedError<BankStatementParseResult, BankStatementReconciliationError>(__TAURI_INVOKE("parse_bank_statement", { filePath }, options)),
-	/** Resolve a bank account from IBAN */
+	/**
+	 * Resolve a bank account from IBAN. `None` when no account has it, which is no error: one
+	 * can be created for it (BAC-020).
+	 */
 	resolveBankAccountFromIban: (iban: string, options?: InvokeOptions) => typedError<BankAccount | null, BankStatementReconciliationError>(__TAURI_INVOKE("resolve_bank_account_from_iban", { iban }, options)),
 	/**
 	 * BAS-064 — compute the ephemeral bank-statement reconciliation.
@@ -202,7 +212,10 @@ export const commands = {
 	getEligibleProceduresForDirectPayment: (paymentDate: string, options?: InvokeOptions) => typedError<DirectPaymentProcedureCandidate[], BankManualMatchError>(__TAURI_INVOKE("get_eligible_procedures_for_direct_payment", { paymentDate }, options)),
 	/** R20 — Return all CREATED procedures (no date constraint). */
 	getAllEligibleProceduresForDirectPayment: (options?: InvokeOptions) => typedError<DirectPaymentProcedureCandidate[], BankManualMatchError>(__TAURI_INVOKE("get_all_eligible_procedures_for_direct_payment", undefined, options)),
-	/** R15 — Create a direct payment transfer linked to the given procedure IDs. */
+	/**
+	 * R15 — Create a direct payment transfer linked to the given procedure IDs.
+	 * `bank_account_id` is not read: the entry goes on its type's technical account (BSM-026).
+	 */
 	createDirectTransfer: (bankAccountId: string, transferDate: string, transferType: BankEntryType, procedureIds: string[], options?: InvokeOptions) => typedError<BankManualMatchResult, BankManualMatchError>(__TAURI_INVOKE("create_direct_transfer", { bankAccountId, transferDate, transferType, procedureIds }, options)),
 	/** R17 — Update a direct transfer: change date and/or linked procedures. */
 	updateDirectTransfer: (transferId: string, newTransferDate: string, newProcedureIds: string[], options?: InvokeOptions) => typedError<BankEntryEdit, BankManualMatchError>(__TAURI_INVOKE("update_direct_transfer", { transferId, newTransferDate, newProcedureIds }, options)),
@@ -214,9 +227,15 @@ export const commands = {
 	getTransferFundGroupIds: (transferId: string, options?: InvokeOptions) => typedError<string[], BankManualMatchError>(__TAURI_INVOKE("get_transfer_fund_group_ids", { transferId }, options)),
 	/** Return the procedure IDs linked to a direct payment transfer. */
 	getTransferProcedureIds: (transferId: string, options?: InvokeOptions) => typedError<string[], BankManualMatchError>(__TAURI_INVOKE("get_transfer_procedure_ids", { transferId }, options)),
-	/** R21 — Return fund group candidates by IDs for the edit modal (groups are BankPaid). */
+	/**
+	 * R21 — Return fund group candidates by IDs for the edit modal (groups are BankPaid).
+	 * An unknown id is left out.
+	 */
 	getFundGroupsByIds: (groupIds: string[], options?: InvokeOptions) => typedError<FundGroupCandidate[], BankManualMatchError>(__TAURI_INVOKE("get_fund_groups_by_ids", { groupIds }, options)),
-	/** R21 — Return procedure candidates by IDs for the edit modal (procedures are DirectlyPaid). */
+	/**
+	 * R21 — Return procedure candidates by IDs for the edit modal (procedures are DirectlyPaid).
+	 * An unknown id is left out.
+	 */
 	getProceduresByIds: (procedureIds: string[], options?: InvokeOptions) => typedError<DirectPaymentProcedureCandidate[], BankManualMatchError>(__TAURI_INVOKE("get_procedures_by_ids", { procedureIds }, options)),
 	/**
 	 * BSM-072, BSM-073 — the total amount of a selection of groups, before the
@@ -792,7 +811,7 @@ export type BankStatementReconciliation = {
 	label_rows: LabelRow[],
 	/**
 	 *  The recap the screen shows before validate: a view of the lines, no
-	 *  business rule of its own (owner, 2026-11-15); see the contract.
+	 *  business rule of its own (owner, 2026-11-15).
 	 */
 	recap: BankStatementRecap,
 };
@@ -1041,7 +1060,7 @@ export type ExcelFund = {
  *  Error surface for the Excel import use case.
  * 
  *  A flat `#[serde(tag = "code")]` enum — NOT an untagged composite. The
- *  excel-import contract keeps the error surface coarse: skipped rows are
+ *  error surface is coarse: skipped rows are
  *  reported in-band via `ParsingIssues` / `skipped_rows`, never as
  *  command errors, and infrastructure failures collapse to a single
  *  catch-all (`ImportFailed` for execution, `DatabaseError` for the mapping

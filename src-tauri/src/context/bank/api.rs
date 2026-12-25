@@ -6,7 +6,8 @@ use super::{BankAccount, BankAccountService, BankEntry, BankEntryService, BankEr
 
 // ============ BankEntry Tauri Commands ============
 
-/// Tauri command: Read the direct payments received, with account info
+/// Tauri command: Read the direct payments received, with account info; neither a fund's wire
+/// nor an overpayment refund is one
 #[tauri::command]
 pub async fn read_direct_payments(
     service: State<'_, Arc<BankEntryService>>,

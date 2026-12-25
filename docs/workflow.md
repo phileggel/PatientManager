@@ -11,7 +11,7 @@ what is this project's; where it and they disagree on what they state, they are 
 - **This project board** — never "project 4"; "the PatientManager board" beside another board (owner, 2026-11-01, #578) — is github.com/users/phileggel/projects/4; `4` is only the `gh` identifier: `gh project item-add 4 --owner phileggel --url <url>`. An old `TODO-NNN`, `DEBT-NNN` or `FLOW-NNN` is found by searching
   the issues for `Migrated from <id>`.
 - **Its own labels**, beside a kind, never in its place (owner, 2026-10-18): `spec`, a `task` on a spec,
-  contract, glossary, ADR or `ARCHITECTURE.md` (drift met during a task gets no issue: that
+  glossary, ADR or `ARCHITECTURE.md` (drift met during a task gets no issue: that
   task settles it, `loop.md` § 6); `mock`, a Design needing a mock.
 - **Priority**, one label each when filed or refined (owner, 2026-11-22, #750): `P1` a bug, checked
   against the code before it keeps the label; `P2` a feature; `P3` a task where something can go wrong
@@ -66,8 +66,8 @@ reads the tests behind `dev-fixtures`. `--coverage` runs them and adds the floor
 
 ## Reviewers
 
-- The lanes `contract`, `adr` and `guides` run locally before the first push, never in
-  CI whatever `loop.md` § 5 says; the batch sweep reads the batch's documents (owner, 2026-11-14, #677).
+- This project keeps no contract: a step that writes or reviews one is skipped (owner, 2026-12-25, #1083; until phileggel/daneel#395).
+  The lanes `adr` and `guides` run locally before the first push, never in CI whatever `loop.md` § 5 says; the batch sweep reads the batch's documents (owner, 2026-11-14, #677).
 - Of the other documents, only a spec (its reviewer, in its gate) and `.githooks/README.md` (`infra`) are reviewed. In CI a lane reviews
   a PR once (`loop.md` § 5; owner, 2026-11-16, #691).
 - A "not a finding" rule, and a rule for what CI found and the local run missed, go in the

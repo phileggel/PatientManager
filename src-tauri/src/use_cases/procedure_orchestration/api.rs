@@ -196,7 +196,8 @@ pub async fn delete_procedure(
     })
 }
 
-/// Tauri command: Get the `Created` procedures of a fund
+/// Tauri command: Get the `Created` procedures of a fund, a written-off one or one billed at 0
+/// included
 #[tauri::command]
 pub async fn get_created_procedures_by_fund(
     fund_id: String,
