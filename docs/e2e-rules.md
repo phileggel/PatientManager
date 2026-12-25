@@ -22,7 +22,7 @@ It is a text input, and `setReactInputValue` gives it the format it displays, no
 
 ## E10 — A removal wait uses `waitUntilGone`
 
-Its timeout is stated, as EE-5 asks: `waitUntilGone(() => $("#my-modal"), 8000, "the modal")` (`e2e/helpers/navigation.ts`); when a new element replaces it, wait for that one instead. `waitForExist({ reverse: true })` can fail on WebKitWebDriver with a stale-element error when the node is removed mid-query (#764).
+Its timeout is stated, as EE-5 asks: `waitUntilGone(() => $("#my-modal"), 8000, "the modal")` (`e2e/helpers/navigation.ts`); when a new element replaces it, wait for that one instead.
 
 ## E11 — The E2E build hides the snackbars
 
