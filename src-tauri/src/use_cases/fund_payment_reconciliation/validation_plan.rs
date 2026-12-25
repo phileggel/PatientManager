@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use super::link_corrections::PlannedRefundLink;
 use super::AutoCorrection;
 use crate::context::fund::Fund;
-use crate::context::patient::{Patient, PatientError, PatientService};
+use crate::context::patient::{other_ssn_holder, Patient, PatientError, PatientService};
 use crate::context::procedure::{Procedure, ProcedureError, ProcedureRefund};
 use crate::shared::logger::BACKEND;
 
@@ -96,7 +96,7 @@ impl ValidationPlan {
     /// held it before the validation, no earlier link gave it to another patient.
     pub(super) fn may_link_give(&self, ssn: &str, patient_id: &str) -> bool {
         let held_by_another = (self.holders_of_ssn.get(ssn))
-            .is_some_and(|holders| holders.iter().any(|holder| holder != patient_id));
+            .is_some_and(|holders| other_ssn_holder(holders, patient_id).is_some());
         let given_to_another =
             (self.patient_of_ssn.get(ssn)).is_some_and(|given| given != patient_id);
         !held_by_another && !given_to_another

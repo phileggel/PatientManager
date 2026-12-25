@@ -379,3 +379,15 @@ fn take_missing_ssn_is_taken_only_when_there_is_none() {
         assert_eq!(patient.ssn.as_deref(), expected, "{held:?}");
     }
 }
+
+/// PAT-015, FPA-245 — the SSN is another patient's as soon as one of its holders is not
+/// this one, whatever the order of the holders.
+#[test]
+fn pat_015_an_ssn_is_anothers_when_one_of_its_holders_is_not_this_patient() {
+    let [claire, julie] = ["claire", "julie"].map(str::to_string);
+
+    assert_eq!(other_ssn_holder([], "claire"), None);
+    assert_eq!(other_ssn_holder([&claire], "claire"), None);
+    assert_eq!(other_ssn_holder([&julie], "claire"), Some(&julie));
+    assert_eq!(other_ssn_holder([&claire, &julie], "claire"), Some(&julie));
+}

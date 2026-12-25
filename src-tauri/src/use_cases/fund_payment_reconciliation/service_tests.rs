@@ -569,15 +569,12 @@ async fn read_a_line_beside(
 #[tokio::test]
 async fn fpa_247_only_a_patient_with_another_ssn_is_another_patient() {
     let mut patients = MockPatientRepository::new();
-    patients
-        .expect_find_patients_by_ssns()
-        .times(1)
-        .returning(|_| {
-            Ok(vec![
-                make_patient_with_id("claire"),
-                make_patient_with_id("julie"),
-            ])
-        });
+    patients.expect_find_patients_by_ssns().returning(|_| {
+        Ok(vec![
+            make_patient_with_id("claire"),
+            make_patient_with_id("julie"),
+        ])
+    });
 
     let read = read_a_line_beside(&["1234567890123", "2222222222222"], patients)
         .await

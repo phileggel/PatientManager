@@ -115,11 +115,11 @@ impl PatientService {
     /// PAT-015 — refuses an SSN a patient other than this one holds.
     async fn refuse_held_ssn(&self, ssn: &str, patient_id: &str) -> Result<(), PatientError> {
         let holders = self.find_patients_by_ssns(&[ssn.to_string()]).await?;
-        match holders.into_iter().find(|holder| holder.id != patient_id) {
-            Some(holder) => {
-                tracing::warn!(target: BACKEND, holder_id = %holder.id, "refuse_held_ssn: SSN already used");
+        match other_ssn_holder(holders.iter().map(|holder| &holder.id), patient_id) {
+            Some(holder_id) => {
+                tracing::warn!(target: BACKEND, %holder_id, "refuse_held_ssn: SSN already used");
                 Err(PatientError::SsnAlreadyUsed {
-                    patient_id: holder.id,
+                    patient_id: holder_id.clone(),
                 })
             }
             None => Ok(()),
