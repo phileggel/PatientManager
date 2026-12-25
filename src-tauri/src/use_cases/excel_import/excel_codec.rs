@@ -270,8 +270,13 @@ pub struct ParsedExcelData {
 /// Parse a text date string in common formats to ISO 8601 (YYYY-MM-DD).
 ///
 /// Tries the following formats in order: DD/MM/YYYY, D/M/YYYY, YYYY-MM-DD, DD-MM-YYYY.
-/// Returns None if no format matches.
+/// Returns None if no format matches, or if the year is not written in four digits
+/// (EXI-021): chrono reads `26` as the year 26.
 pub fn parse_text_date_to_iso(text: &str) -> Option<String> {
+    let is_year = |part: &str| part.len() == 4 && part.bytes().all(|b| b.is_ascii_digit());
+    if !text.split(['/', '-']).any(is_year) {
+        return None;
+    }
     let formats = ["%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"];
     for fmt in &formats {
         if let Ok(date) = NaiveDate::parse_from_str(text, fmt) {
@@ -312,6 +317,19 @@ mod tests {
     use super::*;
 
     // --- parse_text_date_to_iso ---
+
+    #[test]
+    fn exi_021_a_year_not_written_in_four_digits_is_no_date() {
+        for text in [
+            "24/12/26",
+            "24-12-26",
+            "26-12-24",
+            "24/12/026",
+            "24/12/+026",
+        ] {
+            assert_eq!(parse_text_date_to_iso(text), None, "{text}");
+        }
+    }
 
     #[test]
     fn parse_date_dd_slash_mm_slash_yyyy() {

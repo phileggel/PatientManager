@@ -2,9 +2,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::{Datelike, NaiveDate};
+use chrono::Datelike;
 
 use crate::context::procedure::{ProcedureCandidate, ProcedureType};
+use crate::shared::domain::iso_date::read_iso_date;
 use crate::shared::logger::BACKEND;
 use crate::use_cases::excel_import::dto::ParseExcelResponse;
 use crate::use_cases::excel_import::excel_codec::{
@@ -24,17 +25,13 @@ fn stored_type_id(mapped: &str) -> String {
     }
 }
 
-fn iso_date(raw: &str) -> Option<NaiveDate> {
-    NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok()
-}
-
 /// EXI-282 — the year most rows are dated in, the latest on a tie; `None` when no
 /// row has a well-formed date (EXI-171).
 pub(super) fn workbook_year(procedures: &[ExcelProcedure]) -> Option<i32> {
     let mut rows_per_year: HashMap<i32, usize> = HashMap::new();
     for date in procedures
         .iter()
-        .filter_map(|p| iso_date(&p.procedure_date))
+        .filter_map(|p| read_iso_date(&p.procedure_date))
     {
         *rows_per_year.entry(date.year()).or_default() += 1;
     }
@@ -120,9 +117,10 @@ impl RowGates<'_> {
             .map(|id| stored_type_id(id))
             .ok_or(SkipReason::UnmappedAmount { amount: row.amount })?;
 
-        // EXI-280
+        // EXI-280 — a payment date the parse could not read comes as typed, a short
+        // year included (EXI-021).
         let procedure_date =
-            iso_date(&row.procedure_date).ok_or_else(|| SkipReason::InvalidProcedureDate {
+            read_iso_date(&row.procedure_date).ok_or_else(|| SkipReason::InvalidProcedureDate {
                 value: row.procedure_date.clone(),
             })?;
         let confirmed_payment_date = row
@@ -130,7 +128,7 @@ impl RowGates<'_> {
             .as_deref()
             .filter(|raw| !raw.is_empty())
             .map(|raw| {
-                iso_date(raw).ok_or_else(|| SkipReason::InvalidConfirmedPaymentDate {
+                read_iso_date(raw).ok_or_else(|| SkipReason::InvalidConfirmedPaymentDate {
                     value: raw.to_string(),
                 })
             })
