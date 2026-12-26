@@ -114,6 +114,7 @@ export function useSplitEditor(line: NormalizedPdfLine, onAccept: (parts: SplitP
       toastService.show("error", t(key, params));
     } catch (err) {
       logger.error(`${TAG} Split check threw`, { err });
+      if (!isOpenRef.current) return;
       toastService.show("error", t("modal.error.unknown"));
     } finally {
       setChecking(false);
