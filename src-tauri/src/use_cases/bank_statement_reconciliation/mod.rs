@@ -1,6 +1,7 @@
 #[cfg(feature = "app")]
 mod api;
 pub mod bank_pdf_codec;
+mod corrections;
 mod error;
 mod fund_suggestion;
 mod label_rows;
@@ -15,13 +16,13 @@ mod validation;
 #[cfg(feature = "app")]
 pub use api::*;
 pub use bank_pdf_codec::{BankStatementCreditLine, BankStatementParseResult};
+pub use corrections::{BankStatementCorrection, FundAssignment};
 pub use error::{BankStatementReconciliationError, BankStatementReconciliationTask};
 pub use label_rows::LabelRow;
 pub use orchestrator::*;
 pub use recap::{BankStatementPartlyPaidLine, BankStatementRecap};
 pub use reconciliation::{
-    BankStatementCandidate, BankStatementCorrection, BankStatementLine, BankStatementLineStatus,
-    BankStatementReconciliation, FundAssignment,
+    BankStatementCandidate, BankStatementLine, BankStatementLineStatus, BankStatementReconciliation,
 };
 pub use uow::{
     StatementValidationOperation, StatementValidationTransactionManager,

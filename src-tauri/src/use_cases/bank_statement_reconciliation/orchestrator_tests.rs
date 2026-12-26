@@ -14,8 +14,9 @@ use crate::use_cases::bank_statement_reconciliation::uow::RecordingValidation;
 use crate::use_cases::bank_statement_reconciliation::validation::LabelAssignment;
 use crate::use_cases::bank_statement_reconciliation::{
     bank_pdf_codec::BankStatementCreditLine,
+    corrections::{BankStatementCorrection, FundAssignment},
     error::BankStatementReconciliationTask,
-    reconciliation::{BankStatementCorrection, BankStatementLineStatus, FundAssignment},
+    reconciliation::BankStatementLineStatus,
 };
 use chrono::NaiveDate;
 use std::sync::Arc;
