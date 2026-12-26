@@ -74,6 +74,21 @@ impl pdf_extract::ConvertToFmt for SharedText {
     }
 }
 
+/// What `read` gives of a PDF file, read off the async runtime. The library panics on some
+/// files: a reading that did not end is an unreadable PDF, not a command that never
+/// answers (#1165).
+pub(crate) async fn read_apart<T: Send + 'static>(
+    file_path: &Path,
+    read: fn(&Path) -> anyhow::Result<T>,
+) -> anyhow::Result<T> {
+    let path = file_path.to_path_buf();
+    tokio::task::spawn_blocking(move || read(&path))
+        .await
+        .unwrap_or_else(|stopped| {
+            Err(anyhow::Error::from(stopped).context("The PDF reading did not end"))
+        })
+}
+
 /// The bytes of a PDF file, refused above the size cap.
 fn read_pdf(file_path: &Path) -> anyhow::Result<Vec<u8>> {
     if !file_path.exists() {
@@ -124,9 +139,56 @@ pub fn extract_pdf_text_from_bytes(bytes: &[u8]) -> anyhow::Result<String> {
     pdf_extract::extract_text_from_mem(bytes).context("Failed to extract PDF text")
 }
 
+/// A PDF of one page whose font has an encoding the library panics on.
+#[cfg(test)]
+pub(crate) fn pdf_the_library_panics_on() -> Vec<u8> {
+    let text = "BT /F1 12 Tf 50 50 Td <0041> Tj ET";
+    let objects = [
+        "<</Type/Catalog/Pages 2 0 R>>".to_string(),
+        "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 200 200]>>".to_string(),
+        "<</Type/Page/Parent 2 0 R/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>".to_string(),
+        "<</Type/Font/Subtype/Type0/BaseFont/Arial/Encoding/UniGB-UCS2-H\
+         /DescendantFonts[6 0 R]>>"
+            .to_string(),
+        format!("<</Length {}>>\nstream\n{text}\nendstream", text.len()),
+        "<</Type/Font/Subtype/CIDFontType2/BaseFont/Arial/DW 1000/FontDescriptor 7 0 R\
+         /CIDSystemInfo<</Registry(Adobe)/Ordering(GB1)/Supplement 0>>>>"
+            .to_string(),
+        "<</Type/FontDescriptor/FontName/Arial/Flags 4>>".to_string(),
+    ];
+    let mut pdf = "%PDF-1.4\n".to_string();
+    let mut entries = String::new();
+    for (number, object) in (1..).zip(&objects) {
+        entries += &format!("{:010} 00000 n \n", pdf.len());
+        pdf += &format!("{number} 0 obj\n{object}\nendobj\n");
+    }
+    let xref = pdf.len();
+    pdf += &format!(
+        "xref\n0 8\n0000000000 65535 f \n{entries}trailer<</Size 8/Root 1 0 R>>\n\
+         startxref\n{xref}\n%%EOF"
+    );
+    pdf.into_bytes()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn test_1165_a_reading_that_panics_is_an_unreadable_pdf() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("statement.pdf");
+        std::fs::write(&path, pdf_the_library_panics_on()).unwrap();
+
+        let text = read_apart(&path, |pdf| extract_pdf_text(pdf)).await;
+        let paged = read_apart(&path, extract_paged_pdf_text).await;
+
+        for err in [text.expect_err("panics"), paged.expect_err("panics")] {
+            let cause = err.downcast_ref::<tokio::task::JoinError>();
+            assert!(cause.is_some_and(|stopped| stopped.is_panic()), "{err}");
+            assert_eq!(failure_kind(&err), "not_a_readable_pdf");
+        }
+    }
 
     #[test]
     fn debt_061_no_extraction_error_names_the_file() {
