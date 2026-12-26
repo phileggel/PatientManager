@@ -54,6 +54,17 @@ describe("formatSkipReason", () => {
     });
   });
 
+  it("maps the reasons of a name several patients can have (EXI-033, EXI-083)", () => {
+    expect(formatSkipReason({ code: "NameShared", name: "Claire" })).toEqual({
+      key: "excel-import:parsing_report.reasons.name_shared",
+      params: { name: "Claire" },
+    });
+    expect(formatSkipReason({ code: "SsnNotOnRecord", name: "Emma" })).toEqual({
+      key: "excel-import:parsing_report.reasons.ssn_not_on_record",
+      params: { name: "Emma" },
+    });
+  });
+
   it("maps unit variants to their bare keys", () => {
     const cases: Array<[SkipReason, string]> = [
       [{ code: "MissingPatientName" }, "excel-import:parsing_report.reasons.missing_patient_name"],

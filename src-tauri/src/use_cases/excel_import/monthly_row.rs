@@ -7,7 +7,7 @@ use crate::shared::logger::BACKEND;
 use crate::use_cases::excel_import::excel_codec as codec;
 use crate::use_cases::excel_import::excel_codec::{
     convert_excel_date_to_iso, parse_text_date_to_iso, ExcelFund, ExcelProcedure, ParsingIssues,
-    SkipReason, SkippedRow,
+    RowSsn, SkipReason, SkippedRow,
 };
 
 /// The cells of a monthly-sheet row the parse reads, as typed unless said.
@@ -222,39 +222,45 @@ pub(super) fn valid_ssn(cell: &str) -> Option<String> {
     (digits.len() == 13 && digits.chars().all(|c| c.is_ascii_digit())).then_some(digits)
 }
 
-/// Look up patient temp_id:
-/// 1. By SSN (col 0) — primary, avoids name variation issues
-/// 2. By name (case-insensitive) — fallback for patients without valid SSN
-/// 3. By name + "(code: SSN)" — fallback for invalid-SSN patients
+/// EXI-034 — the valid SSN a monthly row holds, with its patient's name; `None` for a
+/// row that has not both.
+pub(super) fn row_ssn(
+    row: &[calamine::Data],
+    idx: &ColIdx,
+    sheet: &str,
+    row_number: u32,
+) -> Option<RowSsn> {
+    let ssn = valid_ssn(&row.first()?.to_string())?;
+    let name = row.get(idx.patient)?.to_string().trim().to_string();
+    (!name.is_empty() && !is_excel_error(&name)).then(|| RowSsn {
+        sheet: sheet.to_string(),
+        row_number,
+        name,
+        ssn,
+    })
+}
+
+/// EXI-031 — the `temp_id` of a row's patient: by its SSN, else by its name with its
+/// code that is no SSN, else by its name.
 ///
 /// `row_ssn` is trimmed, its inner spaces kept: the `(code: …)` key is the cell as
 /// typed (EXI-030); `valid_ssn` removes every space itself.
 fn patient_temp_id(row_ssn: &str, patient_name: &str, lookups: &RowLookups) -> Option<String> {
+    let name = patient_name.to_lowercase();
     if let Some(ssn) = valid_ssn(row_ssn) {
         // EXI-032 — an SSN no patient holds falls back to the name, for a
         // patient without an SSN only: one of the same name holding
         // another SSN never takes it.
-        lookups.patient_by_ssn.get(&ssn).cloned().or_else(|| {
-            lookups
-                .patient_without_ssn_by_name
-                .get(&patient_name.to_lowercase())
-                .cloned()
-        })
-    } else {
-        lookups
-            .patient_by_name
-            .get(&patient_name.to_lowercase())
-            .cloned()
-            .or_else(|| {
-                // Patient stored with "(code: SSN)" suffix (invalid SSN).
-                if !row_ssn.is_empty() && !is_excel_error(row_ssn) {
-                    let key = format!("{patient_name} (code: {row_ssn})").to_lowercase();
-                    lookups.patient_by_name.get(&key).cloned()
-                } else {
-                    None
-                }
-            })
+        return (lookups.patient_by_ssn.get(&ssn))
+            .or_else(|| lookups.patient_without_ssn_by_name.get(&name))
+            .cloned();
     }
+    let has_code = !row_ssn.is_empty() && !is_excel_error(row_ssn);
+    let coded = has_code.then(|| format!("{patient_name} (code: {row_ssn})").to_lowercase());
+    coded
+        .and_then(|key| lookups.patient_by_name.get(&key))
+        .or_else(|| lookups.patient_by_name.get(&name))
+        .cloned()
 }
 
 /// Reports a row the parse leaves out. The log has the reason's code only: its

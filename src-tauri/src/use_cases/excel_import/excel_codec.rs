@@ -213,6 +213,14 @@ pub enum SkipReason {
     },
     /// EXI-290 — the row's patient reference matches no patient of the workbook.
     PatientNotResolved,
+    /// EXI-033 — several persons have the row's name, and it has no SSN.
+    NameShared {
+        name: String,
+    },
+    /// EXI-083 — no record of the row's name has the row's SSN.
+    SsnNotOnRecord {
+        name: String,
+    },
 }
 
 impl SkipReason {
@@ -237,6 +245,8 @@ impl SkipReason {
             SkipReason::UnmappedAmount { .. } => "UnmappedAmount",
             SkipReason::MonthBlocked { .. } => "MonthBlocked",
             SkipReason::PatientNotResolved => "PatientNotResolved",
+            SkipReason::NameShared { .. } => "NameShared",
+            SkipReason::SsnNotOnRecord { .. } => "SsnNotOnRecord",
         }
     }
 }
@@ -258,10 +268,25 @@ pub struct ParsingIssues {
     pub missing_sheets: Vec<String>,
 }
 
+/// The valid SSN a monthly row holds beside its patient's name, whatever becomes of
+/// the row (EXI-034).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct RowSsn {
+    pub sheet: String,
+    /// 1-based, excluded from the round-trip equality as `source_row` is (IFC-026).
+    pub row_number: u32,
+    pub name: String,
+    pub ssn: String,
+}
+
 /// Parsed Excel file containing all extracted data
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ParsedExcelData {
     pub patients: Vec<ExcelPatient>,
+    /// EXI-035 — false when the monthly rows gave the patients.
+    pub patients_listed: bool,
+    pub row_ssns: Vec<RowSsn>,
     pub funds: Vec<ExcelFund>,
     pub procedures: Vec<ExcelProcedure>,
     pub parsing_issues: ParsingIssues,

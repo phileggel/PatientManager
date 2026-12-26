@@ -19,6 +19,8 @@ vi.mock("@/bindings", () => ({
 // Minimal ParseExcelResponse fixture
 const minimalParsedData: ParseExcelResponse = {
   patients: [],
+  patients_listed: true,
+  row_ssns: [],
   funds: [],
   procedures: [],
   sheets: [],

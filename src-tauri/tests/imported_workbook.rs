@@ -2,101 +2,19 @@
 //! Integration tests of the Excel import (`docs/spec/core/excel-import.md`), from the
 //! workbook's file to an in-memory SQLite database.
 
-use std::sync::Arc;
-
 use patient_manager_app::{
-    context::{
-        bank::{
-            BankEntryService, SqliteBankAccountRepository, SqliteBankEntryLinkRepository,
-            SqliteBankEntryRepository,
-        },
-        fund::{
-            FundPaymentService, FundRepository, FundService, SqliteFundPaymentRepository,
-            SqliteFundRepository,
-        },
-        patient::{PatientService, SqlitePatientRepository},
-        procedure::{
-            ProcedureService, ProcedureTypeService, SqliteProcedureRefundRepository,
-            SqliteProcedureRepository, SqliteProcedureTypeRepository,
-        },
-    },
-    shared::{event_bus::EventBus, uow::SqlxTransactionManager},
+    context::fund::{FundRepository, SqliteFundRepository},
     use_cases::excel_import::{
-        BlockedMonthReader, ExcelImportOrchestrator, ExcelParserService, ImportExecutionResult,
-        ParseExcelResponse, RefusedSheet, RefusedSheetReason, SkipReason, SkippedRow,
+        ExcelParserService, ParseExcelResponse, RefusedSheet, RefusedSheetReason, SkipReason,
+        SkippedRow,
     },
 };
-use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
+
+#[path = "common/excel_import.rs"]
+mod excel_import;
+use excel_import::{build_ctx, import_sheets, Ctx};
 
 const RECORDED: &str = "MUTUELLE GENERALE";
-
-struct Ctx {
-    import: ExcelImportOrchestrator,
-    funds: Arc<FundService>,
-    patients: Arc<PatientService>,
-    visit: String,
-    pool: SqlitePool,
-}
-
-async fn build_ctx() -> anyhow::Result<Ctx> {
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect(":memory:")
-        .await?;
-    sqlx::migrate!("./migrations").run(&pool).await?;
-    let bus = Arc::new(EventBus::new());
-    let funds = Arc::new(FundService::new(
-        Arc::new(SqliteFundRepository::new(pool.clone())),
-        bus.clone(),
-    ));
-    let payments = Arc::new(FundPaymentService::new(
-        Arc::new(SqliteFundPaymentRepository::new(pool.clone())),
-        bus.clone(),
-    ));
-    let procedures = Arc::new(ProcedureService::new(
-        Arc::new(SqliteProcedureRepository::new(pool.clone())),
-        bus.clone(),
-    ));
-    let patients = Arc::new(PatientService::new(
-        Arc::new(SqlitePatientRepository::new(pool.clone())),
-        bus.clone(),
-    ));
-    let types = Arc::new(ProcedureTypeService::new(
-        Arc::new(SqliteProcedureTypeRepository::new(pool.clone())),
-        bus.clone(),
-    ));
-    let visit = types
-        .add_procedure_type("Visite".to_string(), 50_000, None)
-        .await?;
-    let entries = Arc::new(BankEntryService::new(
-        Arc::new(SqliteBankEntryRepository::new(pool.clone())),
-        Arc::new(SqliteBankAccountRepository::new(pool.clone())),
-        bus,
-    ));
-    let import = ExcelImportOrchestrator::new(
-        patients.clone(),
-        funds.clone(),
-        procedures.clone(),
-        types,
-        BlockedMonthReader {
-            procedures,
-            patients: patients.clone(),
-            funds: funds.clone(),
-            payments,
-            bank_entries: entries,
-            bank_links: Arc::new(SqliteBankEntryLinkRepository::new(pool.clone())),
-            refunds: Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
-        },
-        Arc::new(SqlxTransactionManager::new(pool.clone())),
-    );
-    Ok(Ctx {
-        import,
-        funds,
-        patients,
-        visit: visit.id,
-        pool,
-    })
-}
 
 /// The columns of a monthly sheet these tests fill, in the parser's order.
 const HEADER: [&str; 10] = [
@@ -188,21 +106,6 @@ async fn workbook_of_funds(secu: &[&str], funds: &[&str]) -> anyhow::Result<Pars
     workbook(secu, &[("Jan", &rows)]).await
 }
 
-/// Imports these sheets, every amount given one type.
-async fn import_sheets(
-    ctx: &Ctx,
-    parsed: ParseExcelResponse,
-    sheets: &[&str],
-) -> anyhow::Result<ImportExecutionResult> {
-    let types = parsed
-        .procedures
-        .iter()
-        .map(|row| (row.procedure_type_tmp_id.clone(), ctx.visit.clone()))
-        .collect();
-    let sheets = sheets.iter().map(|sheet| sheet.to_string()).collect();
-    Ok(ctx.import.execute_import(parsed, types, sheets).await?)
-}
-
 /// Imports January; answers how many funds it created and the fund of each procedure.
 async fn import(ctx: &Ctx, parsed: ParseExcelResponse) -> anyhow::Result<(u32, Vec<String>)> {
     let result = import_sheets(ctx, parsed, &["Jan"]).await?;
@@ -225,7 +128,9 @@ async fn dates_of(ctx: &Ctx, month: &str) -> anyhow::Result<Vec<String>> {
 }
 
 async fn recorded(ctx: &Ctx) -> anyhow::Result<Vec<String>> {
-    let funds = ctx.funds.read_all_funds().await?;
+    let funds = SqliteFundRepository::new(ctx.pool.clone())
+        .read_all_funds()
+        .await?;
     Ok(funds.into_iter().map(|f| f.fund_identifier).collect())
 }
 
@@ -234,8 +139,8 @@ async fn recorded(ctx: &Ctx) -> anyhow::Result<Vec<String>> {
 async fn exi_s10_a_fund_the_workbook_spells_another_way_is_the_recorded_one() -> anyhow::Result<()>
 {
     let ctx = build_ctx().await?;
-    ctx.funds
-        .create_fund(RECORDED.to_string(), RECORDED.to_string())
+    SqliteFundRepository::new(ctx.pool.clone())
+        .create_fund(RECORDED, RECORDED)
         .await?;
     let parsed = workbook_of_funds(&["Mutuelle générale"], &["mutuelle générale"; 3]).await?;
 

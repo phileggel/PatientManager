@@ -47,11 +47,6 @@ pub trait PatientRepository: Send + Sync {
     async fn find_patient_by_ssn(&self, ssn: &str) -> anyhow::Result<Option<Patient>>;
     /// The patients holding any of these SSNs, in one query (BE-28).
     async fn find_patients_by_ssns(&self, ssns: &[String]) -> anyhow::Result<Vec<Patient>>;
-    /// Look up a patient whose name matches case-insensitively.
-    /// When multiple rows match, a row with a non-empty SSN wins over a row
-    /// without one; remaining ties resolve via DB iteration order. Used by
-    /// excel-import (EXI-080) to dedup rows that arrive without an SSN.
-    async fn find_patient_by_name(&self, name: &str) -> anyhow::Result<Option<Patient>>;
     /// PDU-030 — the pairs of patients the user declared different people,
     /// smaller identifier first.
     async fn read_duplicate_dismissals(&self) -> anyhow::Result<Vec<(String, String)>>;
@@ -331,32 +326,6 @@ impl PatientRepository for SqlitePatientRepository {
         .context("Failed to read patients by their SSNs")?;
 
         Ok(rows.into_iter().map(Patient::from).collect())
-    }
-
-    async fn find_patient_by_name(&self, name: &str) -> anyhow::Result<Option<Patient>> {
-        tracing::trace!(target: BACKEND, "Fetching patient by name from database");
-
-        // SQLite's built-in LOWER() folds only ASCII; Rust's to_lowercase()
-        // is Unicode-aware. Comparing in Rust keeps name dedup symmetric
-        // with the parsing-time fold in excel_import/parser.rs (EXI-080).
-        let needle = name.to_lowercase();
-
-        let rows = sqlx::query_as!(
-            PatientRow,
-            r#"
-            SELECT id, is_anonymous, name, ssn, latest_procedure_type, latest_fund, latest_date AS "latest_date?: NaiveDate", latest_procedure_amount
-            FROM patient
-            ORDER BY (ssn IS NULL OR ssn = '') ASC
-            "#,
-        )
-        .fetch_all(&self.pool)
-        .await?;
-
-        let row = rows
-            .into_iter()
-            .find(|r| r.name.as_ref().is_some_and(|n| n.to_lowercase() == needle));
-
-        Ok(row.map(Patient::from))
     }
 
     async fn read_duplicate_dismissals(&self) -> anyhow::Result<Vec<(String, String)>> {

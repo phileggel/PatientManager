@@ -87,6 +87,7 @@ use serde_json::Value;
 ///   - Each object in `funds`:    removes `"temp_id"`
 ///   - Each object in `procedures`: removes `"procedure_type_tmp_id"`,
 ///     `"patient_temp_id"`, `"fund_temp_id"` (extended carve-out)
+///   - Each object in `row_ssns`: removes `"row_number"`, the output position (IFC-026)
 ///
 /// All other fields — including every field of `parsing_issues` — are
 /// retained and compared in full.
@@ -124,6 +125,13 @@ fn to_comparable_json(data: &ParsedExcelData) -> Value {
                 obj.remove("fund_temp_id"); // extended carve-out — FK to fund.temp_id
                 obj.remove("source_row"); // IFC-026 — transport metadata excluded from round-trip equality
             }
+        }
+    }
+
+    // The row number of a row's SSN is the same metadata (IFC-026).
+    if let Some(rows) = v.get_mut("row_ssns").and_then(Value::as_array_mut) {
+        for row in rows.iter_mut().filter_map(Value::as_object_mut) {
+            row.remove("row_number");
         }
     }
 
@@ -307,6 +315,8 @@ fn ifc_026_source_row_difference_does_not_break_round_trip_equality() {
     };
 
     let make_data = |source_row: u32| ParsedExcelData {
+        patients_listed: true,
+        row_ssns: vec![],
         patients: vec![ExcelPatient {
             temp_id: "patient-tmp".to_string(),
             name: "Test Patient".to_string(),

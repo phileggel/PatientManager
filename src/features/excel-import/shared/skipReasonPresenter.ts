@@ -73,5 +73,15 @@ export function formatSkipReason(reason: SkipReason): {
       };
     case "PatientNotResolved":
       return { key: "excel-import:parsing_report.reasons.patient_not_resolved" };
+    case "NameShared":
+      return {
+        key: "excel-import:parsing_report.reasons.name_shared",
+        params: { name: reason.name },
+      };
+    case "SsnNotOnRecord":
+      return {
+        key: "excel-import:parsing_report.reasons.ssn_not_on_record",
+        params: { name: reason.name },
+      };
   }
 }

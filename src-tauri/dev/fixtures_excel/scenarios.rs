@@ -11,8 +11,19 @@
 //! `ParsedExcelData` literal.
 
 use patient_manager_app::use_cases::excel_import::{
-    ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, SkipReason, SkippedRow,
+    ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, RowSsn, SkipReason,
+    SkippedRow,
 };
+
+/// The SSN of a March row. Its number is the writer's, as `source_row` is.
+fn row_ssn(name: &str, ssn: &str) -> RowSsn {
+    RowSsn {
+        sheet: "Mars".into(),
+        row_number: 0,
+        name: name.into(),
+        ssn: ssn.into(),
+    }
+}
 
 /// Happy-path scenario per IFC-032 §1: covers all three sheet kinds, three
 /// patients, two funds, two procedures on a single monthly sheet (Mars). No
@@ -24,6 +35,11 @@ use patient_manager_app::use_cases::excel_import::{
 /// keeping `parsing_issues` empty as IFC-032 §1 requires.
 pub fn happy_path_3_patients_2_funds() -> ParsedExcelData {
     ParsedExcelData {
+        patients_listed: true,
+        row_ssns: vec![
+            row_ssn("Bob Durand", "9876543210987"),
+            row_ssn("Carol Bernard", "5555555555555"),
+        ],
         patients: vec![
             ExcelPatient {
                 temp_id: "patient-1".into(),
@@ -106,6 +122,8 @@ pub fn happy_path_3_patients_2_funds() -> ParsedExcelData {
 /// dropped before being added to the procedure list.
 pub fn skipped_rows_invalid_dates() -> ParsedExcelData {
     ParsedExcelData {
+        patients_listed: true,
+        row_ssns: vec![row_ssn("Alice Martin", "1234567890123")],
         patients: vec![ExcelPatient {
             temp_id: "patient-1".into(),
             name: "Alice Martin".into(),

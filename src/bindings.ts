@@ -1760,6 +1760,9 @@ export type OverpaymentTask =
 /**  Parsed Excel file with metadata (total record count) */
 export type ParseExcelResponse = {
 	patients: ExcelPatient[],
+	/**  EXI-035 — false when the monthly rows gave the patients. */
+	patients_listed: boolean,
+	row_ssns: RowSsn[],
 	funds: ExcelFund[],
 	procedures: ExcelProcedure[],
 	/**  The sheets with a row to import, in month order: what the user selects from (EXI-270). */
@@ -2437,6 +2440,18 @@ export type ReportPdfError =
  */
 { code: "OpenFailed" };
 
+/**
+ *  The valid SSN a monthly row holds beside its patient's name, whatever becomes of
+ *  the row (EXI-034).
+ */
+export type RowSsn = {
+	sheet: string,
+	/**  1-based, excluded from the round-trip equality as `source_row` is (IFC-026). */
+	row_number: number,
+	name: string,
+	ssn: string,
+};
+
 /**  Request to save or update a single amount → procedure type mapping */
 export type SaveExcelAmountMappingRequest = {
 	amount: number,
@@ -2477,7 +2492,11 @@ export type SkipReason =
 /**  EXI-160 — the row's month (YYYY-MM) is blocked. */
 { code: "MonthBlocked"; month: string } | 
 /**  EXI-290 — the row's patient reference matches no patient of the workbook. */
-{ code: "PatientNotResolved" };
+{ code: "PatientNotResolved" } | 
+/**  EXI-033 — several persons have the row's name, and it has no SSN. */
+{ code: "NameShared"; name: string } | 
+/**  EXI-083 — no record of the row's name has the row's SSN. */
+{ code: "SsnNotOnRecord"; name: string };
 
 /**  Information about a skipped row during parsing */
 export type SkippedRow = {

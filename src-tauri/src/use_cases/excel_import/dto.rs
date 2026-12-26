@@ -7,7 +7,7 @@ use specta::Type;
 use crate::context::bank::BankEntryType;
 use crate::context::procedure::ProcedureStatus;
 use crate::use_cases::excel_import::excel_codec::{
-    ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, SkippedRow,
+    ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, RowSsn, SkippedRow,
     CANONICAL_SHEET_MONTH,
 };
 
@@ -16,6 +16,9 @@ use crate::use_cases::excel_import::excel_codec::{
 #[serde(deny_unknown_fields)]
 pub struct ParseExcelResponse {
     pub patients: Vec<ExcelPatient>,
+    /// EXI-035 — false when the monthly rows gave the patients.
+    pub patients_listed: bool,
+    pub row_ssns: Vec<RowSsn>,
     pub funds: Vec<ExcelFund>,
     pub procedures: Vec<ExcelProcedure>,
     /// The sheets with a row to import, in month order: what the user selects from (EXI-270).
@@ -36,6 +39,8 @@ impl From<ParsedExcelData> for ParseExcelResponse {
         ParseExcelResponse {
             sheets,
             patients: data.patients,
+            patients_listed: data.patients_listed,
+            row_ssns: data.row_ssns,
             funds: data.funds,
             procedures: data.procedures,
             total_records,

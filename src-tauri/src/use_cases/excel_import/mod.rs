@@ -21,6 +21,7 @@ mod row_gates;
 mod sqlx_uow;
 mod uow;
 mod workbook_file;
+mod workbook_patients;
 
 pub use amounts_to_map::AmountMappingOrchestrator;
 #[cfg(feature = "app")]
@@ -38,7 +39,8 @@ pub use orchestrator::ExcelImportOrchestrator;
 // externally. The module stays private; only the codec types and the parser
 // entry point are exported.
 pub use excel_codec::{
-    ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, SkipReason, SkippedRow,
+    ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, RowSsn, SkipReason,
+    SkippedRow,
 };
 
 // `ExcelParserService` is the parse step an adapter drives before the import: the

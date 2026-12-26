@@ -118,7 +118,9 @@
       "missing_date": "Date absente",
       "unmapped_amount": "Aucun type d'acte associé à ce montant",
       "month_blocked": "Mois {{month}} bloqué : il contient un paiement ou un acte passé en perte",
-      "patient_not_resolved": "Patient introuvable dans le fichier"
+      "patient_not_resolved": "Patient introuvable dans le fichier",
+      "name_shared": "Plusieurs patients s'appellent « {{name}} » : indiquez le numéro INS dans la colonne CODE",
+      "ssn_not_on_record": "Aucune fiche « {{name}} » n'a le numéro INS de la colonne CODE"
     }
   },
   "blocked": {

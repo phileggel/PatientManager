@@ -7,6 +7,15 @@
       "latest_fund": null
     }
   ],
+  "patients_listed": true,
+  "row_ssns": [
+    {
+      "sheet": "Mars",
+      "row_number": 0,
+      "name": "Alice Martin",
+      "ssn": "1234567890123"
+    }
+  ],
   "funds": [
     {
       "temp_id": "fund-1",
