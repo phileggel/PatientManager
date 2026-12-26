@@ -35,6 +35,17 @@ async function choose() {
   await click("Choose a statement");
 }
 
+/** What six presses of Tab reach in the open window. */
+async function reachedWithTab() {
+  screen.getByRole("dialog").focus();
+  const reached = new Set<Element | null>();
+  for (let press = 0; press < 6; press++) {
+    await userEvent.tab();
+    reached.add(document.activeElement);
+  }
+  return reached;
+}
+
 describe("StatementCopySection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -78,6 +89,13 @@ describe("StatementCopySection", () => {
     expect(screen.getByRole("listitem")).toHaveTextContent(`Page 2, line 3${MASKED}`);
   });
 
+  it("the copy and the lines not recognised can be reached with the keyboard", async () => {
+    await choose();
+    const reached = await reachedWithTab();
+    expect(reached).toContain(screen.getByRole("region", { name: "The copy" }));
+    expect(reached).toContain(screen.getByRole("region", { name: "Lines not recognised" }));
+  });
+
   it("says so when every line is read, with no list", async () => {
     prepare.mockResolvedValue({ success: true, data: { ...COPY, unread_lines: [] } });
     await choose();
@@ -109,6 +127,16 @@ describe("StatementCopySection", () => {
       "Page 1, line 2a social security number",
     ]);
     expect(screen.queryByRole("button", { name: "Save the copy" })).toBeNull();
+  });
+
+  it("the places of a refused copy can be reached with the keyboard", async () => {
+    prepare.mockResolvedValue({
+      success: false,
+      error: { code: "HoldsRealData", places: [{ page: 1, line: 2, kind: "Name" }] },
+    });
+    await choose();
+    const reached = await reachedWithTab();
+    expect(reached).toContain(screen.getByRole("region", { name: "The copy cannot be saved" }));
   });
 
   it("ASC-031: a file that cannot be read is said in a message, with no window", async () => {
