@@ -123,8 +123,7 @@ impl FundPaymentReconciliationOrchestrator {
             )?);
         }
 
-        // FPA-300 — Stage 1 reconciliation sets fund_reconciliation_date (the
-        // group's payment_date), not the bank-side confirmed date.
+        // FPA-300 — each procedure is reconciled on its group's payment date.
         let date_of: HashMap<String, NaiveDate> = groups
             .iter()
             .flat_map(|g| {
@@ -151,11 +150,7 @@ impl FundPaymentReconciliationOrchestrator {
             let Some(payment_date) = date_of.get(&procedure.id) else {
                 continue; // corrected, in no group
             };
-            procedure.fund_reconciliation_date = Some(*payment_date);
-            if procedure.payment_status != ProcedureStatus::PartiallyReconciled {
-                procedure.payment_status = ProcedureStatus::Reconciled;
-                procedure.paid_amount = Some(procedure.billed_amount);
-            }
+            *procedure = procedure.clone().reconcile_with_fund_payment(*payment_date);
         }
 
         Ok(groups)

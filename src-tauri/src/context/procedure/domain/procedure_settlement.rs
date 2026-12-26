@@ -4,6 +4,18 @@ use super::procedure::Procedure;
 use super::procedure_status::{PaymentMethod, ProcedureStatus};
 
 impl Procedure {
+    /// FPM-320, FPA-300 — Taken by a payment its fund announced: `Reconciled` on the
+    /// payment's date for its billed amount; a disputed one keeps its status and its paid
+    /// amount. A payment date an import gave is cleared: the money is not received yet.
+    pub fn reconcile_with_fund_payment(mut self, payment_date: NaiveDate) -> Self {
+        if self.payment_status != ProcedureStatus::PartiallyReconciled {
+            self.payment_status = ProcedureStatus::Reconciled;
+            self.paid_amount = Some(self.billed_amount);
+        }
+        self.confirmed_payment_date = None;
+        self.with_fund_reconciliation_date(Some(payment_date))
+    }
+
     /// BAS-071 — Settled by a bank statement's line that settles its group: paid by
     /// bank transfer on the line's date, for its billed amount, or for what was
     /// reconciled when that was a part. An `Overpaid` procedure is left as it is, a

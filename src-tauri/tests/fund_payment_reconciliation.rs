@@ -193,6 +193,18 @@ async fn test_full_reconciliation_scenario_with_amount_correction() {
     // p5: DB has 25 000, PDF says 28 500 → AmountMismatch
     let p5 = seed(alice.id.clone(), mgen.id.clone(), "2025-04-25", 25_000).await;
 
+    // An import gave p1 a payment date, and p2 one with its payment method.
+    sqlx::query(
+        r#"UPDATE "procedure" SET confirmed_payment_date = '2025-04-28',
+           payment_method = CASE id WHEN $2 THEN 'CHECK' ELSE payment_method END
+           WHERE id IN ($1, $2)"#,
+    )
+    .bind(&p1.id)
+    .bind(&p2.id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
     let payment_date = chrono::NaiveDate::from_ymd_opt(2025, 5, 2).unwrap();
 
     // ---- Build request -----------------------------------------------
@@ -257,6 +269,14 @@ async fn test_full_reconciliation_scenario_with_amount_correction() {
     assert_eq!(procedures.len(), 5);
     for proc in &procedures {
         assert_eq!(proc.payment_status, ProcedureStatus::Reconciled);
+        // FPA-300 — the money is not received yet; the payment method does not change.
+        assert_eq!(proc.confirmed_payment_date, None);
+        let expected = if proc.id == p2.id {
+            PaymentMethod::Check
+        } else {
+            PaymentMethod::None
+        };
+        assert_eq!(proc.payment_method, expected);
     }
 
     // ---- Assert: p5 amount corrected in DB ---------------------------

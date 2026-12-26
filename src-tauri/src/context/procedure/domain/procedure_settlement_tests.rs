@@ -60,3 +60,30 @@ fn bas_071_an_overpaid_procedure_is_left_as_it_is() {
 
     assert_eq!(overpaid.clone().settle_by_statement(line), overpaid);
 }
+
+#[test]
+fn fpa_300_an_announced_payment_is_not_received_yet() {
+    let paid_on = NaiveDate::from_ymd_opt(2026, 2, 5).unwrap();
+    for (status, reconciled, paid) in [
+        (
+            ProcedureStatus::Created,
+            ProcedureStatus::Reconciled,
+            50_000,
+        ),
+        (
+            ProcedureStatus::PartiallyReconciled,
+            ProcedureStatus::PartiallyReconciled,
+            30_000,
+        ),
+    ] {
+        let mut imported = procedure(status, None);
+        imported.confirmed_payment_date = NaiveDate::from_ymd_opt(2026, 1, 10);
+
+        let result = imported.reconcile_with_fund_payment(paid_on);
+
+        assert_eq!(result.payment_status, reconciled);
+        assert_eq!(result.paid_amount, Some(paid));
+        assert_eq!(result.fund_reconciliation_date, Some(paid_on));
+        assert_eq!(result.confirmed_payment_date, None);
+    }
+}
