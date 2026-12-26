@@ -129,6 +129,27 @@ fn read_group(total: ParsedTotal, mut lines: Vec<NormalizedPdfLine>) -> Option<P
     })
 }
 
+/// A line that looks like a payment line and is not recognised is not read (FPA-030).
+fn looks_like_a_payment_line(line: &str) -> bool {
+    line.contains('/') && line.chars().any(|c| c.is_ascii_digit()) && line.chars().count() > 30
+}
+
+/// The lines that could not be read: how many, and the first five (FPA-031).
+#[derive(Default)]
+struct UnparsedLines {
+    count: u32,
+    samples: Vec<String>,
+}
+
+impl UnparsedLines {
+    fn add(&mut self, line: &str) {
+        self.count += 1;
+        if self.samples.len() < 5 {
+            self.samples.push(line.trim().to_string());
+        }
+    }
+}
+
 /// Parse PDF text into a normalized PdfParseResult.
 /// French date parsing happens here — lines with unparseable dates are counted
 /// as unparsed rather than propagating errors.
@@ -137,8 +158,7 @@ pub fn parse_pdf_text(text: &str) -> PdfParseResult {
 
     let mut raw_data_lines: Vec<(usize, RawDataLine)> = Vec::new();
     let mut total_lines: Vec<(usize, ParsedTotal)> = Vec::new();
-    let mut unparsed_line_count: u32 = 0;
-    let mut unparsed_lines: Vec<String> = Vec::new();
+    let mut unparsed = UnparsedLines::default();
 
     for (idx, line) in all_lines.iter().enumerate() {
         let trimmed = line.trim();
@@ -150,14 +170,8 @@ pub fn parse_pdf_text(text: &str) -> PdfParseResult {
             raw_data_lines.push((idx, raw));
         } else if let Some(total) = parse_total_line(trimmed) {
             total_lines.push((idx, total));
-        } else if trimmed.contains('/')
-            && trimmed.chars().any(|c| c.is_ascii_digit())
-            && trimmed.len() > 30
-        {
-            unparsed_line_count += 1;
-            if unparsed_lines.len() < 5 {
-                unparsed_lines.push(trimmed.to_string());
-            }
+        } else if looks_like_a_payment_line(trimmed) {
+            unparsed.add(trimmed);
         }
     }
 
@@ -166,10 +180,12 @@ pub fn parse_pdf_text(text: &str) -> PdfParseResult {
 
     for (total_idx, total) in total_lines {
         let mut lines = Vec::new();
-        while let Some((_, raw)) = raw_data_lines.next_if(|(line_idx, _)| *line_idx < total_idx) {
+        while let Some((line_idx, raw)) =
+            raw_data_lines.next_if(|(line_idx, _)| *line_idx < total_idx)
+        {
             match normalize_data_line(raw) {
                 Some(line) => lines.push(line),
-                None => unparsed_line_count += 1,
+                None => unparsed.add(all_lines.get(line_idx).copied().unwrap_or_default()),
             }
         }
         groups.extend(read_group(total, lines));
@@ -177,8 +193,8 @@ pub fn parse_pdf_text(text: &str) -> PdfParseResult {
 
     PdfParseResult {
         groups,
-        unparsed_line_count,
-        unparsed_lines,
+        unparsed_line_count: unparsed.count,
+        unparsed_lines: unparsed.samples,
     }
 }
 
@@ -337,6 +353,35 @@ Total réglé le 02/05/2025 par la Caisse (n° 931) 25,00 €"#;
     }
 
     #[test]
+    fn fpa_030_a_header_and_a_short_line_are_not_counted() {
+        let text = "Relevé de vos paiements de la période du mois de septembre\n\
+            Édité le 02/05/2025 à été reçu\n\
+            éééééééééé 02/05/2025 ééééééé 1\n";
+
+        let read = parse_pdf_text(text);
+
+        // No slash; 30 characters, more in bytes; 31 characters.
+        assert_eq!(read.unparsed_line_count, 1);
+        assert_eq!(read.unparsed_lines, ["éééééééééé 02/05/2025 ééééééé 1"]);
+    }
+
+    #[test]
+    fn fpa_031_five_lines_at_most_are_given_one_of_an_impossible_date_included() {
+        let impossible = "02/05/2025 001 CPAM n° 931 PATIENT 1234567890123 SF 31/02/2025 25,00 €";
+        let total = "Total réglé le 02/05/2025 par la Caisse (n° 931) 25,00 €";
+        let read = parse_pdf_text(&format!("{impossible}\n{total}"));
+        assert_eq!(read.unparsed_line_count, 1);
+        assert_eq!(read.unparsed_lines, [impossible]);
+
+        let malformed = "Malformed line with 02/05/2025 and some data 123456\n".repeat(7);
+        let read = parse_pdf_text(&malformed);
+        assert_eq!(
+            (read.unparsed_line_count, read.unparsed_lines.len()),
+            (7, 5)
+        );
+    }
+
+    #[test]
     fn test_parse_empty_pdf() {
         let result = parse_pdf_text("");
         assert_eq!(result.groups.len(), 0);
@@ -388,7 +433,7 @@ Total réglé le 02/05/2025 par la Caisse (n° 931) 25,00 €"#;
 
     /// The lines of a group share one label: the candidates are grouped by it.
     #[test]
-    fn fpa_032_the_lines_of_a_group_take_the_label_of_its_first() {
+    fn the_lines_of_a_group_take_the_label_of_its_first() {
         let result = parse_pdf_text(
             "02/05/2025 001 CPAM n° 931 LINE ONE 1111111111111 SF 28/04/2025 25,00 €\n\
              02/05/2025 002 CPAM n°931 LINE TWO 2222222222222 SF 28/04/2025 15,00 €\n\

@@ -107,54 +107,6 @@ fn test_into_result_extracts_all_fields() {
 }
 
 // ============================================================================
-// TEST: Pass type detection (single vs period)
-// ============================================================================
-
-#[tokio::test]
-async fn test_pass_1_is_single_pass() {
-    let pool = HashMap::new();
-    let mut pass = ReconciliationPass::new(pool);
-    let fund_cache = create_fund_cache();
-
-    // Pass 1 should be single (odd), exact amount
-    let result = pass.run(1, &[], &fund_cache).await;
-    assert!(result.is_ok());
-}
-
-#[tokio::test]
-async fn test_pass_2_is_period_pass() {
-    let pool = HashMap::new();
-    let mut pass = ReconciliationPass::new(pool);
-    let fund_cache = create_fund_cache();
-
-    // Pass 2 should be period (even), exact amount
-    let result = pass.run(2, &[], &fund_cache).await;
-    assert!(result.is_ok());
-}
-
-#[tokio::test]
-async fn test_pass_5_uses_date_minus_one() {
-    let pool = HashMap::new();
-    let mut pass = ReconciliationPass::new(pool);
-    let fund_cache = create_fund_cache();
-
-    // Pass 5 >= 5, should use date-1
-    let result = pass.run(5, &[], &fund_cache).await;
-    assert!(result.is_ok());
-}
-
-#[tokio::test]
-async fn test_pass_4_uses_closest_amount() {
-    let pool = HashMap::new();
-    let mut pass = ReconciliationPass::new(pool);
-    let fund_cache = create_fund_cache();
-
-    // Pass 4 > 2 and not in (5..=6), should use closest amount
-    let result = pass.run(4, &[], &fund_cache).await;
-    assert!(result.is_ok());
-}
-
-// ============================================================================
 // TEST: Empty input handling
 // ============================================================================
 
@@ -283,7 +235,7 @@ async fn test_ssn_not_in_pool_no_match() {
 // ============================================================================
 
 #[tokio::test]
-async fn test_too_many_candidates_flagged() {
+async fn fpa_150_many_procedures_of_one_day_and_amount_are_too_many() {
     // Create pool with 9 procedures (more than MAX_GROUP_CANDIDATES=8)
     let mut pool = HashMap::new();
     let mut procedures = Vec::new();
@@ -320,6 +272,23 @@ async fn test_too_many_candidates_flagged() {
     assert_eq!(result.too_many_issues[&0].len(), 9); // All 9 candidates listed
 }
 
+/// FPA-151 — only a line with a period takes them all: nine procedures of one day that
+/// add up to a line of that day are too many.
+#[tokio::test]
+async fn fpa_151_a_line_of_one_day_does_not_take_them_all() -> anyhow::Result<()> {
+    let nine = vec![create_procedure_with_id(None, "2025-05-10", 23_000); 9];
+    let the_day = NaiveDate::from_ymd_opt(2025, 5, 10).unwrap();
+    let line = make_normalized_line(0, "123456789", 9 * 23_000, the_day, the_day, false);
+    let mut pass = ReconciliationPass::new(HashMap::from([("123456789".to_string(), nine)]));
+
+    pass.run(1, &[line], &create_fund_cache()).await?;
+
+    let result = pass.into_result();
+    assert!(result.raw_matches.is_empty());
+    assert_eq!(result.too_many_issues[&0].len(), 9);
+    Ok(())
+}
+
 // ============================================================================
 // TEST: Pool cleanup after match
 // ============================================================================
@@ -347,14 +316,11 @@ async fn test_pool_cleanup_after_match() {
     assert!(result.is_ok());
 
     let result = pass.into_result();
-    // One procedure should be matched and removed, one remains
-    // After removing the matched proc-1, proc-2 should remain
-    let remaining = result.pool.get("123456789").map(|v| v.len()).unwrap_or(0);
-    assert!(
-        remaining <= 2,
-        "Expected at most 2 procedures, got {}",
-        remaining
-    );
+    let remaining: Vec<NaiveDate> = (result.pool["123456789"].iter())
+        .map(|p| p.procedure_date)
+        .collect();
+    let the_other_day = NaiveDate::from_ymd_opt(2025, 5, 11).unwrap();
+    assert_eq!(remaining, [the_other_day]);
 }
 
 // ============================================================================
@@ -451,16 +417,10 @@ async fn test_period_match_amount_mismatch() {
     assert!(result.is_ok());
 
     let result = pass.into_result();
-    // best combination found but amount differs → AmountMismatch anomaly
-    if result.raw_matches.len() == 1 {
-        let has_mismatch = result.raw_matches[&0]
-            .iter()
-            .any(|m| m.anomalies.contains(&AnomalyType::AmountMismatch));
-        assert!(
-            has_mismatch,
-            "expected AmountMismatch anomaly in period match"
-        );
-    }
+    // The best combination is taken, though its amount differs.
+    let taken = &result.raw_matches[&0];
+    assert_eq!(taken.len(), 2);
+    assert!((taken.iter()).all(|m| m.anomalies.contains(&AnomalyType::AmountMismatch)));
 }
 
 #[tokio::test]

@@ -32,6 +32,26 @@ describe("useSplitEditor", () => {
     expect(result.current.rows).toEqual([{ date: "2026-09-01", amount: null }]);
   });
 
+  it("PDM-072: an answer that comes once the editor is closed changes nothing", async () => {
+    let answer: (result: { success: true; data: null }) => void = () => {};
+    vi.mocked(gateway.checkSplitIntoProcedures).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const { result, unmount } = renderHook(() => useSplitEditor(LINE, onAccept));
+    let checked: Promise<void> = Promise.resolve();
+    act(() => {
+      checked = result.current.validate();
+    });
+
+    unmount();
+    answer({ success: true, data: null });
+    await checked;
+
+    expect(onAccept).not.toHaveBeenCalled();
+  });
+
   it("PDM-079: the total is the sum of the rows, for display only", () => {
     const { result } = renderHook(() => useSplitEditor(LINE, onAccept));
     act(() => {
@@ -93,6 +113,37 @@ describe("useSplitEditor", () => {
 
     expect(result.current.errors.parts[0]).toEqual({
       amount: "fund-payment-match:split.errors.amount_empty",
+    });
+  });
+
+  it("PDM-073: a row added is at the line's start date with no amount", () => {
+    const { result } = renderHook(() => useSplitEditor(LINE, onAccept));
+    act(() => result.current.setDate(0, "2026-09-04"));
+    act(() => result.current.addRow());
+    expect(result.current.rows[1]).toEqual({ date: "2026-09-01", amount: null });
+  });
+
+  it("PDM-077: a row added clears no message, an amount edit clears its own", async () => {
+    vi.mocked(gateway.checkSplitIntoProcedures).mockResolvedValue({
+      success: false,
+      error: {
+        code: "SplitInvalid",
+        reasons: ["TotalMismatch"],
+        parts: [["DateOutOfRange", "AmountEmpty"]],
+      },
+    });
+    const { result } = renderHook(() => useSplitEditor(LINE, onAccept));
+    await act(async () => {
+      await result.current.validate();
+    });
+    const said = result.current.errors;
+
+    act(() => result.current.addRow());
+    expect(result.current.errors).toEqual(said);
+
+    act(() => result.current.setAmount(0, 10));
+    expect(result.current.errors.parts[0]).toEqual({
+      date: "fund-payment-match:split.errors.date_out_of_range",
     });
   });
 

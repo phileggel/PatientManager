@@ -25,6 +25,11 @@ import {
   buildDisputeCorrection,
   buildDisputeKey,
 } from "../../shared/correctionPresenter";
+import {
+  canValidateDistribution,
+  isDistributionResolved,
+  lastReadAmount,
+} from "../../shared/distributionPresenter";
 import { IssueChip, PdfSummary, ResolvedBadge } from "./CardParts";
 
 interface GroupMatchCardProps {
@@ -60,21 +65,13 @@ export function GroupMatchCard({
   const isUnread = (m: DbMatch) => unreadAmounts.has(m.procedure_id);
   const isDisputed = (m: DbMatch) => acceptedKeys.has(buildDisputeKey(m.procedure_id));
 
-  // PDM-036: a disputed procedure counts with its paid amount.
-  const lastReadAmount = (m: DbMatch): number => {
-    const dispute = autoCorrections.get(buildDisputeKey(m.procedure_id));
-    if (dispute?.DisputeAmount) return dispute.DisputeAmount.paid_amount;
-    const corr = autoCorrections.get(amountKey(m));
-    return corr?.AmountMismatch ? corr.AmountMismatch.pdf_amount : billed(m);
-  };
-
   // NUM-014: an unread amount counts for nothing.
-  const getAmount = (m: DbMatch) => (isUnread(m) ? 0 : lastReadAmount(m));
+  const getAmount = (m: DbMatch) => (isUnread(m) ? 0 : lastReadAmount(m, autoCorrections));
 
   const paidLess = (m: DbMatch) => !isUnread(m) && getAmount(m) < billed(m);
   // From the last amount read: an unread one leaves the choice as it is (PDM-035).
   const isCorrected = (m: DbMatch) =>
-    lastReadAmount(m) < billed(m) && acceptedKeys.has(amountKey(m));
+    lastReadAmount(m, autoCorrections) < billed(m) && acceptedKeys.has(amountKey(m));
   const hasChoice = (m: DbMatch) => isDisputed(m) || isCorrected(m);
 
   // PDM-035: below the billed amount the choice is kept; at or above it the amount is corrected.
@@ -111,19 +108,11 @@ export function GroupMatchCard({
   };
 
   const currentTotal = dbMatches.reduce((sum, m) => sum + getAmount(m), 0);
-  const allRead = !dbMatches.some(isUnread);
   const amountOk = pdfLine.amount === currentTotal;
-  const allAnomaliesAccepted = dbMatches.every((m) =>
-    m.anomalies.every((a) => {
-      if (a === "AmountMismatch") return acceptedKeys.has(amountKey(m)) || isDisputed(m);
-      return acceptedKeys.has(buildCorrectionKey(a, m.procedure_id));
-    }),
-  );
-  const isResolved = allRead && amountOk && allAnomaliesAccepted;
   const diff = pdfLine.amount - currentTotal;
-  // PDM-037: the distribution can be validated once every amount is read, it adds up and every
-  // choice is made.
-  const canValidate = allRead && amountOk && dbMatches.every((m) => !paidLess(m) || hasChoice(m));
+  const distribution = { pdfLine, dbMatches, acceptedKeys, autoCorrections, unreadAmounts };
+  const isResolved = isDistributionResolved(distribution);
+  const canValidate = canValidateDistribution(distribution);
 
   return (
     <div className="m3-card-elevated space-y-4">

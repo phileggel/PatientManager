@@ -94,13 +94,17 @@ describe("formatReconciliationError — PDM-082 (ticket #424)", () => {
   });
 });
 
-describe("a link the validation refuses (FPA-243)", () => {
+describe("a link the validation refuses (FPA-243, FPA-248)", () => {
   it.each([
     [{ code: "RefundSourceNotEligible", procedure_id: "p" }, "errors.refund_source_not_eligible"],
     [{ code: "PaymentAlreadyImported" }, "errors.payment_already_imported"],
+    [{ code: "ProcedureLinkedTwice", procedure_id: "p" }, "errors.procedure_linked_twice"],
     [{ code: "RefundSourceLinkedTwice", procedure_id: "p" }, "errors.unexpected"],
     [{ code: "LinkedLineNotNegative" }, "errors.unexpected"],
   ] as const)("%o reads %s", (error, key) => {
     expect(formatReconciliationError(error)).toEqual({ key: `fund-payment-match:${key}` });
+    const name = key.replace("errors.", "");
+    expect(en.errors, key).toHaveProperty(name);
+    expect(fr.errors, key).toHaveProperty(name);
   });
 });

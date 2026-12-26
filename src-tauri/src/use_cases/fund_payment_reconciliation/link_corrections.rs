@@ -55,7 +55,8 @@ impl<'a> ProcedureLink<'a> {
 impl FundPaymentReconciliationOrchestrator {
     /// Plan the link corrections, in the statement's order (FPA-246): the patient of a
     /// linked procedure takes the first SSN of its lines that they may (FPA-245), the
-    /// statement being right. The holders of these SSNs are read before.
+    /// statement being right. The holders of these SSNs are read before. A procedure on
+    /// two lines is refused (FPA-248).
     ///
     /// Returns (fund_label, payment_date, procedure_id) for each linked procedure.
     pub(super) async fn plan_link_corrections(
@@ -72,6 +73,7 @@ impl FundPaymentReconciliationOrchestrator {
             return Ok(Vec::new());
         }
         links.sort_by_key(|link| link.line_index);
+        ensure_linked_once(plan, &links)?;
 
         let procedure_ids = links.iter().map(|l| l.procedure_id.to_string()).collect();
         let patient_of: HashMap<String, String> = self
@@ -301,9 +303,28 @@ impl ValidationPlan {
     }
 }
 
-/// FPA-243 — the whole validation is refused, before its first write.
+/// FPA-248 — a linked procedure is on no other line, linked or matched.
+fn ensure_linked_once(
+    plan: &ValidationPlan,
+    links: &[ProcedureLink],
+) -> Result<(), FundPaymentReconciliationError> {
+    let mut linked = HashSet::new();
+    for link in links {
+        let procedure_id = link.procedure_id;
+        if plan.matched_procedures.contains(procedure_id) || !linked.insert(procedure_id) {
+            return Err(refused(
+                FundPaymentReconciliationTask::ProcedureLinkedTwice {
+                    procedure_id: procedure_id.to_string(),
+                },
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// FPA-243, FPA-248 — the whole validation is refused, before its first write.
 fn refused(reason: FundPaymentReconciliationTask) -> FundPaymentReconciliationError {
-    tracing::warn!(target: BACKEND, %reason, "Validation refused: a negative line cannot be linked");
+    tracing::warn!(target: BACKEND, %reason, "Validation refused: a link cannot be made");
     reason.into()
 }
 

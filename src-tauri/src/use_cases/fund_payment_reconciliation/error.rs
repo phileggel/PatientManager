@@ -68,6 +68,10 @@ pub enum FundPaymentReconciliationTask {
     )]
     DisputedAmountOutOfRange { procedure_id: String },
 
+    /// A procedure linked by hand to a line is on another line too, linked or matched (FPA-248).
+    #[error("Procedure {procedure_id} is on several lines")]
+    ProcedureLinkedTwice { procedure_id: String },
+
     /// One procedure is linked to several negative lines (FPA-243): the money it
     /// received is taken back once.
     #[error("Procedure {procedure_id} is linked to several negative lines")]
@@ -156,6 +160,16 @@ mod tests {
         assert_eq!(
             to_value(&out_of_range).unwrap(),
             json!({ "code": "DisputedAmountOutOfRange", "procedure_id": "proc-1" }),
+        );
+
+        let linked_twice: FundPaymentReconciliationError =
+            FundPaymentReconciliationTask::ProcedureLinkedTwice {
+                procedure_id: "proc-1".to_string(),
+            }
+            .into();
+        assert_eq!(
+            to_value(&linked_twice).unwrap(),
+            json!({ "code": "ProcedureLinkedTwice", "procedure_id": "proc-1" }),
         );
 
         // Task unit variants must still emit their code (never null).

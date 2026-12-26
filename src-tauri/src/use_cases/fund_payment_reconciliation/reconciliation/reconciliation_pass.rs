@@ -113,27 +113,8 @@ impl ReconciliationPass {
                 continue;
             }
 
-            let ssn_cloned = normalized.ssn.clone();
             let candidates_cloned = self.candidates_for(normalized, use_date_minus_one)?;
             if candidates_cloned.is_empty() {
-                continue;
-            }
-
-            // Check for too many candidates
-            if candidates_cloned.len() > MAX_GROUP_CANDIDATES {
-                let candidate_ids: Vec<String> =
-                    candidates_cloned.iter().map(|p| p.id.clone()).collect();
-                tracing::warn!(
-                    target: BACKEND,
-                    line_index = normalized.line_index,
-                    candidate_count = candidates_cloned.len(),
-                    max_allowed = MAX_GROUP_CANDIDATES,
-                    "Too many procedure candidates - unable to auto-resolve"
-                );
-                self.too_many_issues
-                    .insert(normalized.line_index, candidate_ids);
-                self.matched_indices.insert(idx);
-                pass_matches += 1;
                 continue;
             }
 
@@ -142,8 +123,21 @@ impl ReconciliationPass {
             } else {
                 Vec::new()
             };
-
             let candidates_refs: Vec<&Procedure> = candidates_cloned.iter().collect();
+
+            // The search below tries every combination, which many procedures forbid.
+            if candidates_refs.len() > MAX_GROUP_CANDIDATES {
+                let is_matched = self.match_among_many(
+                    idx,
+                    normalized,
+                    &candidates_refs,
+                    base_anomalies,
+                    &detector,
+                );
+                pass_matches += usize::from(is_matched);
+                continue;
+            }
+
             let matched_ids = if is_period_pass {
                 self.process_period_match(
                     idx,
@@ -165,11 +159,8 @@ impl ReconciliationPass {
                 )?
             };
 
-            // Cleanup pool after match processing
             if let Some(ids) = matched_ids {
-                if let Some(pool_procs) = self.pool.get_mut(&ssn_cloned) {
-                    pool_procs.retain(|p| !ids.contains(&p.id));
-                }
+                self.withdraw_from_pool(&normalized.ssn, &ids);
                 pass_matches += 1;
             }
         }
@@ -187,6 +178,44 @@ impl ReconciliationPass {
         );
 
         Ok(())
+    }
+
+    /// Settle a line with more procedures than the search tries: it takes those FPA-150
+    /// or FPA-151 name, else it has too many matches and no later pass tries it again.
+    /// Returns whether it took any.
+    fn match_among_many(
+        &mut self,
+        idx: usize,
+        normalized: &NormalizedPdfLine,
+        candidates: &[&Procedure],
+        anomalies: Vec<AnomalyType>,
+        detector: &AnomalyDetector,
+    ) -> bool {
+        let taken = taken_among_many(normalized, candidates);
+        if !taken.is_empty() {
+            let ids = self.record_match(idx, normalized, &taken, anomalies, detector);
+            self.withdraw_from_pool(&normalized.ssn, &ids);
+            return true;
+        }
+        tracing::warn!(
+            target: BACKEND,
+            line_index = normalized.line_index,
+            candidate_count = candidates.len(),
+            max_allowed = MAX_GROUP_CANDIDATES,
+            "Too many procedure candidates - unable to auto-resolve"
+        );
+        let candidate_ids = candidates.iter().map(|p| p.id.clone()).collect();
+        self.too_many_issues
+            .insert(normalized.line_index, candidate_ids);
+        self.matched_indices.insert(idx);
+        false
+    }
+
+    /// The procedures one line took are offered to no other (FPA-100).
+    fn withdraw_from_pool(&mut self, ssn: &str, taken: &[String]) {
+        if let Some(procedures) = self.pool.get_mut(ssn) {
+            procedures.retain(|p| !taken.contains(&p.id));
+        }
     }
 
     /// Process a period match
@@ -226,22 +255,39 @@ impl ReconciliationPass {
             );
         }
 
-        let db_matches =
-            self.build_period_db_matches(normalized, &matched_procs, anomalies, detector);
+        Ok(Some(self.record_match(
+            idx,
+            normalized,
+            &matched_procs,
+            anomalies,
+            detector,
+        )))
+    }
+
+    /// Give a line the procedures it takes, each with its differences; returns their ids.
+    fn record_match(
+        &mut self,
+        idx: usize,
+        normalized: &NormalizedPdfLine,
+        matched_procs: &[&Procedure],
+        anomalies: Vec<AnomalyType>,
+        detector: &AnomalyDetector,
+    ) -> Vec<String> {
+        let db_matches = self.build_db_matches(normalized, matched_procs, anomalies, detector);
 
         tracing::debug!(
             target: BACKEND,
             line_index = normalized.line_index,
             procedure_count = matched_procs.len(),
             anomaly_count = db_matches.iter().map(|m| m.anomalies.len()).sum::<usize>(),
-            "Period match found"
+            "Match found"
         );
 
         let matched_ids: Vec<String> = matched_procs.iter().map(|p| p.id.clone()).collect();
         self.raw_matches.insert(normalized.line_index, db_matches);
         self.matched_indices.insert(idx);
 
-        Ok(Some(matched_ids))
+        matched_ids
     }
 
     /// Process a single match
@@ -336,8 +382,8 @@ impl ReconciliationPass {
         Ok(Some(vec![proc.id.clone()]))
     }
 
-    /// Build DbMatch entries for a period match with fund anomaly checking
-    fn build_period_db_matches(
+    /// The match of each procedure taken, with its own fund difference.
+    fn build_db_matches(
         &self,
         normalized: &NormalizedPdfLine,
         matched_procs: &[&Procedure],
@@ -381,6 +427,26 @@ impl ReconciliationPass {
             pool: self.pool,
         }
     }
+}
+
+/// What a line takes among more procedures than the search tries: the only one of its
+/// amount (FPA-150), else, for a period, all of them when they add up to it (FPA-151),
+/// else none.
+fn taken_among_many<'a>(
+    line: &NormalizedPdfLine,
+    candidates: &[&'a Procedure],
+) -> Vec<&'a Procedure> {
+    let exact: Vec<&Procedure> = (candidates.iter().copied())
+        .filter(|p| p.billed_amount == line.amount)
+        .collect();
+    if exact.len() == 1 {
+        return exact;
+    }
+    let total: i64 = candidates.iter().map(|p| p.billed_amount).sum();
+    if line.is_period && total == line.amount {
+        return candidates.to_vec();
+    }
+    Vec::new()
 }
 
 #[cfg(test)]

@@ -33,12 +33,22 @@ const baseProps = {
 
 describe("NotFoundCard — split into procedures", () => {
   it("PDM-070: offers the split beside the single creation, and opens the editor in the card", () => {
-    render(<NotFoundCard {...baseProps} />);
+    const nearby: NotFoundCandidate = {
+      procedure_id: "p-near",
+      patient_name: "Claire Exemple",
+      ssn: "",
+      procedure_date: "2026-09-02",
+      amount: 135000,
+      is_other_patients: false,
+    };
+    render(<NotFoundCard {...baseProps} nearbyCandidates={[nearby]} />);
+    expect(screen.getByText("Claire Exemple")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Split into several procedures" }));
 
     expect(screen.getByRole("button", { name: "Validate the split" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Create/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Claire Exemple")).not.toBeInTheDocument();
   });
 
   it("PDM-099: an accepted split says how many procedures it will create", () => {
@@ -147,6 +157,24 @@ describe("NotFoundCard — split into procedures", () => {
 
     expect(screen.queryByRole("button", { name: "Validate the split" })).not.toBeInTheDocument();
     expect(onBusyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it.each([
+    ["PDM-101", "DateEmpty", "Enter the procedure date."],
+    ["PDM-101", "DateInvalid", "Enter a valid date."],
+    ["PDM-102", "AmountWrongSign", "Enter an amount of the line's sign, not zero."],
+  ] as const)("%s: %s is said on its row", async (_, reason, text) => {
+    const gateway = await import("../../gateway");
+    vi.mocked(gateway.checkSplitIntoProcedures).mockResolvedValue({
+      success: false,
+      error: { code: "SplitInvalid", reasons: [], parts: [[reason]] },
+    });
+    render(<NotFoundCard {...baseProps} />);
+    fireEvent.click(screen.getByRole("button", { name: "Split into several procedures" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Validate the split" }));
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
   it("PDM-076: a refused split shows its translated messages in the editor", async () => {

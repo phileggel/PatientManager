@@ -109,7 +109,7 @@ describe("SingleMatchCard — correct or dispute, not both (PDM-021)", () => {
     );
 
     expect(screen.queryByRole("button", { name: /apply pdf amount/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /contest/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /dispute/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /date/i })).toBeInTheDocument();
   });
 
@@ -117,7 +117,7 @@ describe("SingleMatchCard — correct or dispute, not both (PDM-021)", () => {
     render(<SingleMatchCard {...baseProps} dbMatch={dbMatch} />);
 
     expect(screen.getByRole("button", { name: /apply pdf amount/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /contest/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /dispute/i })).toBeInTheDocument();
   });
 });
 
@@ -127,7 +127,7 @@ describe("SingleMatchCard — dispute only when paid less (PDM-021)", () => {
     render(<SingleMatchCard {...baseProps} dbMatch={{ ...dbMatchAmountMismatch, amount: 2500 }} />);
 
     expect(screen.getByRole("button", { name: /apply pdf amount/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /contest/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /dispute/i })).not.toBeInTheDocument();
   });
 });
 
@@ -143,11 +143,39 @@ describe("SingleMatchCard — what a dispute stages (PDM-021)", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /contest/i }));
+    fireEvent.click(screen.getByRole("button", { name: /dispute/i }));
 
     expect(onAcceptCorrection).toHaveBeenCalledTimes(1);
     expect(onAcceptCorrection).toHaveBeenCalledWith("DisputeAmount-proc-2", {
       DisputeAmount: { procedure_id: "proc-2", paid_amount: 5000 },
     });
+  });
+});
+
+describe("SingleMatchCard — a date or a fund corrected (PDM-020)", () => {
+  it.each([
+    [
+      "DateMismatch",
+      "Apply PDF date",
+      { DateMismatch: { procedure_id: "proc-2", pdf_date: pdfLine.procedure_start_date } },
+    ],
+    [
+      "FundMismatch",
+      "Apply PDF fund",
+      { FundMismatch: { procedure_id: "proc-2", pdf_fund_label: pdfLine.fund_name } },
+    ],
+  ] as const)("%s takes the statement's value", (anomaly, button, correction) => {
+    const onAcceptCorrection = vi.fn();
+    render(
+      <SingleMatchCard
+        {...baseProps}
+        onAcceptCorrection={onAcceptCorrection}
+        dbMatch={{ ...dbMatchAmountMismatch, anomalies: [anomaly] }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: button }));
+
+    expect(onAcceptCorrection.mock.calls).toEqual([[`${anomaly}-proc-2`, correction]]);
   });
 });

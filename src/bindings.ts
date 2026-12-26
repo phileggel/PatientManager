@@ -1412,6 +1412,8 @@ export type FundPaymentReconciliationTask =
  *  amount (FPA-212): a dispute records that the fund paid less than billed.
  */
 { code: "DisputedAmountOutOfRange"; procedure_id: string } | 
+/**  A procedure linked by hand to a line is on another line too, linked or matched (FPA-248). */
+{ code: "ProcedureLinkedTwice"; procedure_id: string } | 
 /**
  *  One procedure is linked to several negative lines (FPA-243): the money it
  *  received is taken back once.

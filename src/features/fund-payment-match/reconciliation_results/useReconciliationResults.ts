@@ -13,6 +13,7 @@ import {
   buildNotFoundKey,
   buildRefundLinkKey,
 } from "../shared/correctionPresenter";
+import { isDistributionResolved } from "../shared/distributionPresenter";
 import { sortIssuesByPriority } from "../shared/issuePresenter";
 
 export function useReconciliationResults(
@@ -90,27 +91,13 @@ export function useReconciliationResults(
       }
 
       if (match.type === "GroupMatchIssue") {
-        const { pdf_line, db_matches } = match.data;
-        if (db_matches.some((m) => unreadAmounts.has(m.procedure_id))) return false;
-        const allAnomaliesAccepted = db_matches.every((m) =>
-          m.anomalies.every((a) => {
-            if (a === "AmountMismatch")
-              return (
-                acceptedKeys.has(buildCorrectionKey(a, m.procedure_id)) ||
-                acceptedKeys.has(buildDisputeKey(m.procedure_id))
-              );
-            return acceptedKeys.has(buildCorrectionKey(a, m.procedure_id));
-          }),
-        );
-        // PDM-036: a disputed procedure counts with its paid amount.
-        const currentTotal = db_matches.reduce((sum, m) => {
-          const dispute = autoCorrections.get(buildDisputeKey(m.procedure_id));
-          if (dispute?.DisputeAmount) return sum + dispute.DisputeAmount.paid_amount;
-          const corr = autoCorrections.get(buildCorrectionKey("AmountMismatch", m.procedure_id));
-          return sum + (corr?.AmountMismatch ? corr.AmountMismatch.pdf_amount : m.amount || 0);
-        }, 0);
-        const amountOk = pdf_line.amount === currentTotal;
-        return allAnomaliesAccepted && amountOk;
+        return isDistributionResolved({
+          pdfLine: match.data.pdf_line,
+          dbMatches: match.data.db_matches,
+          acceptedKeys,
+          autoCorrections,
+          unreadAmounts,
+        });
       }
 
       return false; // TooManyMatchIssue: cannot be resolved
@@ -143,24 +130,21 @@ export function useReconciliationResults(
 
   const currentIssue = sortedIssues[currentIndex] ?? null;
 
-  // Tracks the last observed { index, resolved } pair to detect when a card BECOMES resolved
-  // vs when the user navigates to a card that was already resolved.
+  // The card that became resolved while shown, waiting to give way; one already resolved
+  // when the user goes to it is none.
   const lastSeenRef = useRef<{ index: number; resolved: boolean } | null>(null);
+  const leavingRef = useRef<number | null>(null);
 
-  // Auto-advance to next unresolved issue only when the current card BECOMES resolved.
-  // Navigation to an already-resolved card (goPrev / goTo) does not trigger auto-advance
-  // because the index changes between the two renders, breaking the "same card" condition.
+  // PDM-010: half a second after the last change, so that an amount still being typed is
+  // not cut short.
   useEffect(() => {
     const isCurrentResolved = !!(currentIssue && isResolved(currentIssue));
-    const becameResolved =
-      isCurrentResolved &&
-      lastSeenRef.current !== null &&
-      lastSeenRef.current.index === currentIndex &&
-      !lastSeenRef.current.resolved;
-
+    const lastSeen = lastSeenRef.current;
+    if (!isCurrentResolved || lastSeen?.index !== currentIndex) leavingRef.current = null;
+    else if (!lastSeen.resolved) leavingRef.current = currentIndex;
     lastSeenRef.current = { index: currentIndex, resolved: isCurrentResolved };
 
-    if (!becameResolved) return;
+    if (leavingRef.current === null) return;
     const nextUnresolved = sortedIssues.findIndex(
       (issue, i) => i > currentIndex && !isResolved(issue),
     );
