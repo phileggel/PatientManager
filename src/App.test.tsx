@@ -79,7 +79,7 @@ describe("A second workbook, chosen while the import page is open (#1154)", () =
     patients_listed: true,
     row_ssns: [],
     total_records: 1,
-    parsing_issues: { skipped_rows: [], missing_sheets: [] },
+    parsing_issues: { skipped_rows: [], missing_sheets: [], unread_sheets: [] },
   });
 
   const sheetOffered = (sheet: string) => document.getElementById(`sheet-selection-sheet-${sheet}`);

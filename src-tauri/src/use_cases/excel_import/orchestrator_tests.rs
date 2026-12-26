@@ -250,6 +250,7 @@ fn empty_parse_result() -> ParseExcelResponse {
         parsing_issues: ParsingIssues {
             skipped_rows: vec![],
             missing_sheets: vec![],
+            unread_sheets: vec![],
         },
     }
 }
@@ -266,6 +267,7 @@ async fn exi_220_an_import_reports_what_the_parse_skipped_and_missed() {
     parse_result.parsing_issues = ParsingIssues {
         skipped_rows: vec![skipped.clone()],
         missing_sheets: vec!["Déc".to_string()],
+        unread_sheets: vec![],
     };
 
     let result = make_orchestrator(OrchestratorMocks::default())

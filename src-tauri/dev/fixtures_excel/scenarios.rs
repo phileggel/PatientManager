@@ -108,6 +108,7 @@ pub fn happy_path_3_patients_2_funds() -> ParsedExcelData {
         parsing_issues: ParsingIssues {
             skipped_rows: vec![],
             missing_sheets: vec![],
+            unread_sheets: vec![],
         },
     }
 }
@@ -146,6 +147,7 @@ pub fn skipped_rows_invalid_dates() -> ParsedExcelData {
                 },
             }],
             missing_sheets: vec![],
+            unread_sheets: vec![],
         },
     }
 }

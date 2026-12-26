@@ -5,12 +5,16 @@ import { logger } from "@/infra/logger";
 import { Button, Dialog } from "@/ui/components";
 import { formatSkipReason } from "../../shared/skipReasonPresenter";
 import { BlockedMonthSection } from "./BlockedMonthSection";
+import { UnreadSheetsSection } from "./UnreadSheetsSection";
 
 interface ParsingReportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  /** EXI-220 — the import's three lists, merged and sorted by the backend. */
-  report: Pick<ImportExecutionResult, "blocked_months" | "missing_sheets" | "skipped_rows">;
+  /** EXI-220 — the import's four lists, merged and sorted by the backend. */
+  report: Pick<
+    ImportExecutionResult,
+    "blocked_months" | "missing_sheets" | "unread_sheets" | "skipped_rows"
+  >;
 }
 
 export function ParsingReportModal({ isOpen, onClose, report }: ParsingReportModalProps) {
@@ -23,11 +27,14 @@ export function ParsingReportModal({ isOpen, onClose, report }: ParsingReportMod
   const {
     blocked_months: blockedMonths,
     missing_sheets: missingSheets,
+    unread_sheets: unreadSheets,
     skipped_rows: skippedRows,
   } = report;
   const hasSkippedRows = skippedRows.length > 0;
   const hasMissingSheets = missingSheets.length > 0;
-  const hasAnyIssue = hasSkippedRows || hasMissingSheets || blockedMonths.length > 0;
+  const hasUnreadSheets = unreadSheets.length > 0;
+  const hasAnyIssue =
+    hasSkippedRows || hasMissingSheets || hasUnreadSheets || blockedMonths.length > 0;
 
   return (
     <Dialog
@@ -52,6 +59,10 @@ export function ParsingReportModal({ isOpen, onClose, report }: ParsingReportMod
               {blockedMonths.length}
             </p>
             <p>
+              <span className="font-medium">{t("parsing_report.unread_sheets")}</span>{" "}
+              {unreadSheets.length}
+            </p>
+            <p>
               <span className="font-medium">{t("parsing_report.skipped_rows")}</span>{" "}
               {skippedRows.length}
             </p>
@@ -65,6 +76,8 @@ export function ParsingReportModal({ isOpen, onClose, report }: ParsingReportMod
         {blockedMonths.map((blocked) => (
           <BlockedMonthSection key={blocked.month} blocked={blocked} />
         ))}
+
+        {hasUnreadSheets && <UnreadSheetsSection sheets={unreadSheets} />}
 
         {/* Missing Sheets */}
         {hasMissingSheets && (
@@ -114,25 +127,27 @@ export function ParsingReportModal({ isOpen, onClose, report }: ParsingReportMod
                   </tr>
                 </thead>
                 <tbody>
-                  {skippedRows.map((skipped) => (
-                    <tr
-                      key={`${skipped.sheet}-${skipped.row_number}`}
-                      className="hover:bg-m3-surface-variant/20 transition-colors"
-                    >
-                      <td className="px-4 py-3 text-left font-medium text-m3-on-surface">
-                        {skipped.sheet}
-                      </td>
-                      <td className="px-4 py-3 text-center text-m3-on-surface-variant">
-                        {skipped.row_number}
-                      </td>
-                      <td className="px-4 py-3 text-left text-m3-on-surface-variant">
-                        {(() => {
-                          const { key, params } = formatSkipReason(skipped.reason);
-                          return t(key, params);
-                        })()}
-                      </td>
-                    </tr>
-                  ))}
+                  {skippedRows.map(({ sheet, row_number, reason }) => {
+                    const { key, params } = formatSkipReason(reason);
+                    const reasonText = t(key, params);
+                    return (
+                      <tr
+                        // The header row has one line for each column not read (EXI-018).
+                        key={`${sheet}-${row_number}-${reasonText}`}
+                        className="hover:bg-m3-surface-variant/20 transition-colors"
+                      >
+                        <td className="px-4 py-3 text-left font-medium text-m3-on-surface">
+                          {sheet}
+                        </td>
+                        <td className="px-4 py-3 text-center text-m3-on-surface-variant">
+                          {row_number}
+                        </td>
+                        <td className="px-4 py-3 text-left text-m3-on-surface-variant">
+                          {reasonText}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

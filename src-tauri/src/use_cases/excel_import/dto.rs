@@ -8,7 +8,7 @@ use crate::context::bank::BankEntryType;
 use crate::context::procedure::ProcedureStatus;
 use crate::use_cases::excel_import::excel_codec::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, RowSsn, SkippedRow,
-    CANONICAL_SHEET_MONTH,
+    UnreadSheet, UnreadSheetReason, CANONICAL_SHEET_MONTH,
 };
 
 /// Parsed Excel file with metadata (total record count)
@@ -74,6 +74,19 @@ pub enum RefusedSheetReason {
     MonthBlocked,
     /// No row of the sheet was accepted (EXI-172).
     NoAcceptedRow,
+    /// The workbook lists several sheets for the month (EXI-015).
+    SeveralSheets,
+    /// The sheet has no header row (EXI-016).
+    NoHeaderRow,
+}
+
+impl From<&UnreadSheetReason> for RefusedSheetReason {
+    fn from(reason: &UnreadSheetReason) -> Self {
+        match reason {
+            UnreadSheetReason::SeveralSheets { .. } => Self::SeveralSheets,
+            UnreadSheetReason::NoHeaderRow { .. } => Self::NoHeaderRow,
+        }
+    }
 }
 
 /// A selected sheet whose month was not imported.
@@ -161,12 +174,14 @@ pub struct ImportExecutionResult {
     /// EXI-210 — the selected sheets whose month was imported.
     pub months_imported: u32,
     /// EXI-210 — every other selected sheet, and those the parse skipped whole
-    /// (EXI-211), in month order, with why the month was left as it was.
+    /// or did not read (EXI-211), in month order, with why the month was left as it was.
     pub refused_sheets: Vec<RefusedSheet>,
     /// EXI-220 — the blocked months among them, in month order.
     pub blocked_months: Vec<BlockedMonth>,
     /// EXI-220 — the monthly sheets the workbook does not list, as the parse found.
     pub missing_sheets: Vec<String>,
+    /// EXI-220 — the months of which no row was read, in month order.
+    pub unread_sheets: Vec<UnreadSheet>,
     /// EXI-220 — the lines the parse skipped, and every row of a selected sheet the import
     /// left out (EXI-290), by sheet in month order, then by row.
     pub skipped_rows: Vec<SkippedRow>,

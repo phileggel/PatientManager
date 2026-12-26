@@ -53,6 +53,7 @@ fn parse_row_full(
     let mut issues = ParsingIssues {
         skipped_rows: vec![],
         missing_sheets: vec![],
+        unread_sheets: vec![],
     };
     let procedure = procedure_from_row(row, &idx, "Jan", 4, &lookups, &mut issues);
     (procedure, issues.skipped_rows)
@@ -202,18 +203,53 @@ fn exi_020_an_amount_that_is_no_positive_number_is_reported() {
     }
 }
 
+/// `Versé` and `En attente` follow the ten columns of `monthly_row`: fund + 7 and + 8.
+fn row_paid_and_awaited(paid: &str, awaited: &str) -> Vec<calamine::Data> {
+    let mut row = monthly_row("Marie Dupont", "50", "15/01/2026", "");
+    row.extend([s(paid), s(awaited)]);
+    row
+}
+
 #[test]
-fn test_1098_a_paid_or_awaited_amount_that_is_no_number_is_not_read() {
+fn exi_020_an_amount_paid_that_is_no_number_is_reported() {
+    for value in ["inf", "NaN", "1e300", "45,50", "#N/A", "oui"] {
+        let (procedure, skipped) = parse_row(&row_paid_and_awaited(value, ""));
+
+        assert!(procedure.is_none(), "{value}");
+        assert_eq!(
+            reasons(&skipped),
+            [SkipReason::InvalidPaidAmount {
+                value: value.to_string()
+            }]
+        );
+    }
+}
+
+#[test]
+fn exi_020a_the_billed_amount_is_reported_before_the_amount_paid() {
+    let mut row = row_paid_and_awaited("oui", "");
+    row[5] = s("abc");
+
+    let (_, skipped) = parse_row(&row);
+
+    assert_eq!(
+        reasons(&skipped),
+        [SkipReason::InvalidAmount {
+            value: "abc".to_string()
+        }]
+    );
+}
+
+#[test]
+fn test_1098_an_awaited_amount_that_is_no_number_is_not_read() {
     let paid_and_awaited = |paid: &str, awaited: &str| {
-        let mut row = monthly_row("Marie Dupont", "50", "15/01/2026", "");
-        row.extend([s(paid), s(awaited)]); // Versé, En attente: fund + 7 and + 8
-        let (procedure, _) = parse_row(&row);
+        let (procedure, _) = parse_row(&row_paid_and_awaited(paid, awaited));
         let procedure = procedure.expect("the row is read");
         assert_eq!(procedure.amount, 50_000);
         (procedure.paid_amount, procedure.awaited_amount)
     };
 
-    assert_eq!(paid_and_awaited("inf", "NaN"), (None, None));
+    assert_eq!(paid_and_awaited("20.5", "NaN"), (Some(20_500), None));
     assert_eq!(
         paid_and_awaited("20.5", "29.5"),
         (Some(20_500), Some(29_500))
@@ -347,9 +383,9 @@ fn col_idx_parses_explicit_column_positions() {
     assert_eq!(col.fund, 3);
     assert_eq!(col.amount, 5);
     assert_eq!(col.date, 6);
-    assert_eq!(col.payment_method, 8);
-    assert_eq!(col.confirmed_payment_date, 9);
-    assert_eq!(col.paid_amount, 10);
+    assert_eq!(col.payment_method, Some(8));
+    assert_eq!(col.confirmed_payment_date, Some(9));
+    assert_eq!(col.paid_amount, Some(10));
     assert_eq!(col.awaited_amount, 11);
     assert_eq!(col.patient, 1);
 }
@@ -368,9 +404,9 @@ fn col_idx_applies_fund_relative_offsets_when_optional_columns_absent() {
     ];
     let col = ColIdx::from_header_row(&header).expect("valid header should parse");
     // Defaults: T = fund+5, REMBSE = fund+6, Versé = fund+7, En attente = fund+8
-    assert_eq!(col.payment_method, 8); // 3+5
-    assert_eq!(col.confirmed_payment_date, 9); // 3+6
-    assert_eq!(col.paid_amount, 10); // 3+7
+    assert_eq!(col.payment_method, Some(8)); // 3+5
+    assert_eq!(col.confirmed_payment_date, Some(9)); // 3+6
+    assert_eq!(col.paid_amount, Some(10)); // 3+7
     assert_eq!(col.awaited_amount, 11); // 3+8
 }
 

@@ -14,6 +14,7 @@ fn exi_270_a_parse_answers_its_sheets_once_each_in_month_order() {
         parsing_issues: ParsingIssues {
             skipped_rows: vec![],
             missing_sheets: vec![],
+            unread_sheets: vec![],
         },
     });
     assert_eq!(response.sheets, vec!["Fév", "Avr", "Août", "Déc"]);

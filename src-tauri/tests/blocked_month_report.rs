@@ -232,6 +232,7 @@ async fn import_february(ctx: &Ctx) -> anyhow::Result<ImportExecutionResult> {
         parsing_issues: ParsingIssues {
             skipped_rows: vec![],
             missing_sheets: vec![],
+            unread_sheets: vec![],
         },
     };
     let mapping = HashMap::from([("tmp-type".to_string(), ctx.visit.clone())]);

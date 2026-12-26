@@ -3,7 +3,7 @@
 // Per EXI-220 (amended) + EXI-290: parse-time skips and execute-time skips
 // share a single flat table with columns Sheet | Row | Reason. The pipeline
 // origin is not surfaced separately in the UI.
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import "@/i18n/config";
 import i18n from "i18next";
@@ -23,7 +23,7 @@ const skippedRows: SkippedRow[] = [
   },
 ];
 
-const emptyReport = { blocked_months: [], missing_sheets: [], skipped_rows: [] };
+const emptyReport = { blocked_months: [], missing_sheets: [], unread_sheets: [], skipped_rows: [] };
 const defaultProps = { isOpen: true, onClose: () => {}, report: emptyReport };
 
 beforeEach(async () => {
@@ -171,5 +171,56 @@ describe("ParsingReportModal — blocked months (EXI-220)", () => {
     );
 
     expect(screen.queryByText(/No parsing issues detected/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ParsingReportModal — the sheets not read", () => {
+  it("exi-s25, exi-s26 names each month, its sheets and what to correct", () => {
+    render(
+      <ParsingReportModal
+        {...defaultProps}
+        report={{
+          ...emptyReport,
+          unread_sheets: [
+            { month: "Jan", reason: { code: "SeveralSheets", names: ["Jan", "Janvier"] } },
+            { month: "Mars", reason: { code: "NoHeaderRow", name: "Mars" } },
+          ],
+        }}
+      />,
+    );
+
+    const section = screen.getByRole("region", { name: "Sheets not read (2)" });
+    const rows = within(section).getAllByRole("row").slice(1);
+    expect(
+      rows.map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .map((c) => c.textContent),
+      ),
+    ).toEqual([
+      ["January", "Two sheets for this month: “Jan” and “Janvier”. Keep only one."],
+      ["March", "Sheet “Mars”: the row of the titles CAISSE, TARIF and DATE was not found."],
+    ]);
+    expect(screen.queryByText(/No parsing issues/)).not.toBeInTheDocument();
+  });
+
+  it("exi-s27, exi-s28 gives an amount paid it cannot read, and each column not read", () => {
+    render(
+      <ParsingReportModal
+        {...defaultProps}
+        report={{
+          ...emptyReport,
+          skipped_rows: [
+            { sheet: "Mars", row_number: 1, reason: { code: "ColumnNotRead", title: "T" } },
+            { sheet: "Mars", row_number: 1, reason: { code: "ColumnNotRead", title: "Versé" } },
+            { sheet: "Mars", row_number: 9, reason: { code: "InvalidPaidAmount", value: "45,50" } },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Column 'T' not found: it was not read")).toBeInTheDocument();
+    expect(screen.getByText("Column 'Versé' not found: it was not read")).toBeInTheDocument();
+    expect(screen.getByText("Invalid amount paid: '45,50'")).toBeInTheDocument();
   });
 });

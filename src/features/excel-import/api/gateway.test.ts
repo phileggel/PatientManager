@@ -25,7 +25,7 @@ const minimalParsedData: ParseExcelResponse = {
   procedures: [],
   sheets: [],
   total_records: 0,
-  parsing_issues: { skipped_rows: [], missing_sheets: [] },
+  parsing_issues: { skipped_rows: [], missing_sheets: [], unread_sheets: [] },
 };
 
 // Minimal ImportExecutionResult with no skipped procedures
@@ -41,6 +41,7 @@ const baseExecutionResult: ImportExecutionResult = {
   refused_sheets: [],
   blocked_months: [],
   missing_sheets: [],
+  unread_sheets: [],
   skipped_rows: [],
 };
 

@@ -1501,13 +1501,15 @@ export type ImportExecutionResult = {
 	months_imported: number,
 	/**
 	 *  EXI-210 — every other selected sheet, and those the parse skipped whole
-	 *  (EXI-211), in month order, with why the month was left as it was.
+	 *  or did not read (EXI-211), in month order, with why the month was left as it was.
 	 */
 	refused_sheets: RefusedSheet[],
 	/**  EXI-220 — the blocked months among them, in month order. */
 	blocked_months: BlockedMonth[],
 	/**  EXI-220 — the monthly sheets the workbook does not list, as the parse found. */
 	missing_sheets: string[],
+	/**  EXI-220 — the months of which no row was read, in month order. */
+	unread_sheets: UnreadSheet[],
 	/**
 	 *  EXI-220 — the lines the parse skipped, and every row of a selected sheet the import
 	 *  left out (EXI-290), by sheet in month order, then by row.
@@ -1775,6 +1777,8 @@ export type ParseExcelResponse = {
 export type ParsingIssues = {
 	skipped_rows: SkippedRow[],
 	missing_sheets: string[],
+	/**  In month order. */
+	unread_sheets: UnreadSheet[],
 };
 
 /**  Patient aggregate root */
@@ -2368,7 +2372,11 @@ export type RefusedSheetReason =
 /**  It holds a payment, a write-off or a blocking status (EXI-160 to EXI-162). */
 "MonthBlocked" | 
 /**  No row of the sheet was accepted (EXI-172). */
-"NoAcceptedRow";
+"NoAcceptedRow" | 
+/**  The workbook lists several sheets for the month (EXI-015). */
+"SeveralSheets" | 
+/**  The sheet has no header row (EXI-016). */
+"NoHeaderRow";
 
 /**
  *  Payload assembled by the frontend when the practitioner clicks Report.
@@ -2479,6 +2487,13 @@ export type SkipReason =
 { code: "PatientNotFound"; name: string } | 
 /**  The row references a fund absent from the parsed fund sheet. */
 { code: "FundNotFound"; identifier: string } | { code: "InvalidAmount"; value: string } | 
+/**  EXI-020 — the amount paid is filled, and is no number. */
+{ code: "InvalidPaidAmount"; value: string } | 
+/**
+ *  EXI-018 — an optional column of the sheet, not a row: its title is not found, and
+ *  another one is at its usual place.
+ */
+{ code: "ColumnNotRead"; title: string } | 
 /**  EXI-280 — procedure_date does not parse as `YYYY-MM-DD`. */
 { code: "InvalidProcedureDate"; value: string } | 
 /**  EXI-280 — confirmed_payment_date does not parse as `YYYY-MM-DD`. */
@@ -2598,6 +2613,20 @@ export type UnreadPdfGroup = {
 	/**  Total stated in the PDF (thousandths of a euro) */
 	total_amount: number,
 };
+
+/**  A month the workbook has a sheet for, of which nothing was read. */
+export type UnreadSheet = {
+	/**  Canonical sheet name, as in `ExcelProcedure.sheet_month`. */
+	month: string,
+	reason: UnreadSheetReason,
+};
+
+/**  Why no row of a month was read (EXI-220). */
+export type UnreadSheetReason = 
+/**  EXI-015 — the workbook lists several sheets for the month: their names, in its order. */
+{ code: "SeveralSheets"; names: string[] } | 
+/**  EXI-016 — the sheet has no header row: its name in the workbook. */
+{ code: "NoHeaderRow"; name: string };
 
 /**  Column-header strings for the unreconciled table (FPR-031). Fixed 4 columns. */
 export type UnreconciledColumns = {

@@ -141,6 +141,7 @@ fn workbook(procedures: Vec<ExcelProcedure>) -> ParseExcelResponse {
         parsing_issues: ParsingIssues {
             skipped_rows: vec![],
             missing_sheets: vec![],
+            unread_sheets: vec![],
         },
     }
 }

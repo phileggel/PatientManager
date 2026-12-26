@@ -6,8 +6,9 @@ use crate::use_cases::excel_import::excel_codec::{
     SkippedRow,
 };
 use crate::use_cases::excel_import::monthly_row::{
-    is_excel_error, is_n_a, procedure_from_row, row_ssn, valid_ssn, ColIdx, RowLookups,
+    is_excel_error, is_n_a, procedure_from_row, row_ssn, skip_row, valid_ssn, RowLookups,
 };
+use crate::use_cases::excel_import::monthly_sheets::{month_sheet, MonthSheet};
 use crate::use_cases::excel_import::workbook_file;
 use calamine::{Reader, Xlsx};
 use std::collections::{HashMap, HashSet};
@@ -65,6 +66,7 @@ impl ExcelParserService {
         let mut parsing_issues = ParsingIssues {
             skipped_rows: Vec::new(),
             missing_sheets: Vec::new(),
+            unread_sheets: Vec::new(),
         };
 
         // Parse Patiente sheet (generates temp_ids)
@@ -158,48 +160,36 @@ impl ExcelParserService {
         let mut by_ssn: HashMap<String, ExcelPatient> = HashMap::new();
         let mut by_name: HashMap<String, ExcelPatient> = HashMap::new();
 
-        for &(_, variations) in codec::MONTHLY_SHEET_VARIATIONS {
-            for &variation in variations {
-                if let Ok(range) = workbook.worksheet_range(variation) {
-                    let mut col_idx: Option<ColIdx> = None;
-                    for row in range.rows() {
-                        if col_idx.is_none() {
-                            if let Some(detected) = ColIdx::from_header_row(row) {
-                                col_idx = Some(detected);
-                            }
-                            continue;
-                        }
-                        let Some(idx) = col_idx.as_ref() else {
-                            continue;
-                        };
+        for &(month, names) in codec::MONTHLY_SHEET_VARIATIONS {
+            // EXI-035 — the rows of a sheet not read give no patient.
+            let MonthSheet::Read(sheet) = month_sheet(workbook, month, names) else {
+                continue;
+            };
+            for (_, row) in sheet.rows() {
+                let ssn = row.first().map(|c| c.to_string()).unwrap_or_default();
+                let ssn = ssn.trim().to_string();
+                let name = row
+                    .get(sheet.columns.patient)
+                    .map(|c| c.to_string())
+                    .unwrap_or_default();
+                let name = name.trim().to_string();
 
-                        let ssn = row.first().map(|c| c.to_string()).unwrap_or_default();
-                        let ssn = ssn.trim().to_string();
-                        let name = row
-                            .get(idx.patient)
-                            .map(|c| c.to_string())
-                            .unwrap_or_default();
-                        let name = name.trim().to_string();
-
-                        if name.is_empty() || is_excel_error(&name) {
-                            continue;
-                        }
-
-                        let (name, ssn, key) = Self::patient_identity(name, &ssn);
-                        let by_key = if ssn.is_empty() {
-                            &mut by_name
-                        } else {
-                            &mut by_ssn
-                        };
-                        by_key.entry(key).or_insert_with(|| ExcelPatient {
-                            temp_id: Uuid::new_v4().to_string(),
-                            name,
-                            ssn,
-                            latest_fund: None,
-                        });
-                    }
-                    break; // found this month variation, stop trying others
+                if name.is_empty() || is_excel_error(&name) {
+                    continue;
                 }
+
+                let (name, ssn, key) = Self::patient_identity(name, &ssn);
+                let by_key = if ssn.is_empty() {
+                    &mut by_name
+                } else {
+                    &mut by_ssn
+                };
+                by_key.entry(key).or_insert_with(|| ExcelPatient {
+                    temp_id: Uuid::new_v4().to_string(),
+                    name,
+                    ssn,
+                    latest_fund: None,
+                });
             }
         }
 
@@ -415,71 +405,49 @@ impl ExcelParserService {
             funds,
         };
 
-        for &(canonical_month, variations) in codec::MONTHLY_SHEET_VARIATIONS {
-            let mut found = false;
-            for &variation in variations {
-                if let Ok(range) = workbook.worksheet_range(variation) {
-                    found = true;
-                    tracing::debug!(
-                        target: BACKEND,
-                        month = canonical_month,
-                        sheet = variation,
-                        "Found month sheet"
-                    );
-                    let total_rows = range.rows().count();
-                    tracing::debug!(
-                        target: BACKEND,
-                        month = canonical_month,
-                        total_rows = total_rows,
-                        "Processing month sheet"
-                    );
-
-                    let mut col_idx: Option<ColIdx> = None;
-                    for (row_idx, row) in range.rows().enumerate() {
-                        let row_number = (row_idx + 1) as u32;
-
-                        // Detect header row by looking for "CAISSE", "TARIF", "DATE" labels
-                        if col_idx.is_none() {
-                            if let Some(detected) = ColIdx::from_header_row(row) {
-                                tracing::debug!(
-                                    target: BACKEND,
-                                    month = canonical_month,
-                                    row = row_number,
-                                    fund_col = detected.fund,
-                                    amount_col = detected.amount,
-                                    "Detected column layout from header row"
-                                );
-                                col_idx = Some(detected);
-                            }
-                            continue;
-                        }
-
-                        let Some(idx) = col_idx.as_ref() else {
-                            continue;
-                        };
-
-                        row_ssns.extend(row_ssn(row, idx, canonical_month, row_number));
-                        if let Some(procedure) = procedure_from_row(
-                            row,
-                            idx,
-                            canonical_month,
-                            row_number,
-                            &lookups,
-                            parsing_issues,
-                        ) {
-                            procedures.push(procedure);
-                        }
-                    }
-                    break; // Found the month, stop trying other variations
+        for &(month, names) in codec::MONTHLY_SHEET_VARIATIONS {
+            let sheet = match month_sheet(workbook, month, names) {
+                MonthSheet::Missing => {
+                    tracing::debug!(target: BACKEND, month, "Month sheet not found");
+                    parsing_issues.missing_sheets.push(month.to_string());
+                    continue;
                 }
+                MonthSheet::Empty => continue,
+                MonthSheet::NotRead {
+                    sheet,
+                    row_ssns: ssns,
+                } => {
+                    tracing::warn!(target: BACKEND, month, reason_code = sheet.reason.code(), "Monthly sheet not read");
+                    parsing_issues.unread_sheets.push(sheet);
+                    row_ssns.extend(ssns);
+                    continue;
+                }
+                MonthSheet::Read(sheet) => sheet,
+            };
+            let columns = &sheet.columns;
+            tracing::debug!(
+                target: BACKEND,
+                month,
+                header_row = sheet.header_number(),
+                fund_col = columns.fund,
+                amount_col = columns.amount,
+                "Processing month sheet"
+            );
+            for title in columns.titles_not_read() {
+                let title = title.to_string();
+                let reason = SkipReason::ColumnNotRead { title };
+                skip_row(parsing_issues, month, sheet.header_number(), reason);
             }
-
-            // Only report as missing if none of the variations were found
-            if !found {
-                tracing::debug!(target: BACKEND, month = canonical_month, "Month sheet not found");
-                parsing_issues
-                    .missing_sheets
-                    .push(canonical_month.to_string());
+            for (row_number, row) in sheet.rows() {
+                row_ssns.extend(row_ssn(row, month, row_number));
+                procedures.extend(procedure_from_row(
+                    row,
+                    columns,
+                    month,
+                    row_number,
+                    &lookups,
+                    parsing_issues,
+                ));
             }
         }
 

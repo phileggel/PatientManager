@@ -45,6 +45,16 @@ export function formatSkipReason(reason: SkipReason): {
         key: "excel-import:parsing_report.reasons.invalid_amount",
         params: { value: reason.value },
       };
+    case "InvalidPaidAmount":
+      return {
+        key: "excel-import:parsing_report.reasons.invalid_paid_amount",
+        params: { value: reason.value },
+      };
+    case "ColumnNotRead":
+      return {
+        key: "excel-import:parsing_report.reasons.column_not_read",
+        params: { title: reason.title },
+      };
     case "InvalidProcedureDate":
       return {
         key: "excel-import:parsing_report.reasons.invalid_procedure_date",
