@@ -150,9 +150,15 @@ impl<'a> NamedPersons<'a> {
                 _ => unheld.push(*ssn),
             }
         }
+        // EXI-035 — in a workbook that lists no patient, such an SSN is of a sheet not read:
+        // it makes a patient of nobody when the name is already somebody else's.
+        let is_somebody_else = workbook.ssns_of_name.contains_key(key)
+            || workbook.codes_of_name.contains_key(key)
+            || recorded.by_coded_name.contains_key(key);
+        let can_be_created = has_patient_without_ssn && (workbook.listed || !is_somebody_else);
         // EXI-083
         let unknown_ssn = match (unheld.as_slice(), recorded.named(key)) {
-            ([_], []) if has_patient_without_ssn => Some(Person::WithoutSsn),
+            ([_], []) if can_be_created => Some(Person::WithoutSsn),
             ([_], [only]) if has_patient_without_ssn && ssn_of(only).is_none() => {
                 Some(Person::Recorded(&only.id))
             }

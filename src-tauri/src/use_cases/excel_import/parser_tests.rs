@@ -10,6 +10,7 @@ fn issues() -> ParsingIssues {
     ParsingIssues {
         skipped_rows: Vec::new(),
         missing_sheets: Vec::new(),
+        unread_sheets: Vec::new(),
     }
 }
 

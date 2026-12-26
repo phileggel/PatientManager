@@ -74,7 +74,9 @@ pub fn sheet_nominal_month(sheet: &str) -> Option<u32> {
 /// fixed position. Fallback offsets for absent optional labels are NOT here
 /// — they are parser fallback logic, not data mapping.
 pub mod monthly_header {
-    // --- Required labels (case-insensitive after `to_uppercase()`). ---
+    // Compared trimmed, case and accents ignored (EXI-017).
+
+    // --- Required labels. ---
 
     /// Header label for the fund-identifier column.
     pub const FUND: &str = "CAISSE";
@@ -83,14 +85,12 @@ pub mod monthly_header {
     /// Header label for the procedure-date column.
     pub const DATE: &str = "DATE";
 
-    // --- Optional labels (case-insensitive after `to_uppercase()`). ---
+    // --- Optional labels. ---
 
     /// Header label for the payment-method column.
     pub const PAYMENT_METHOD: &str = "T";
     /// Header label for the confirmed-payment-date column.
     pub const CONFIRMED_PAYMENT_DATE: &str = "REMBSE";
-
-    // --- Optional labels (case-sensitive — accented characters). ---
 
     /// Header label for the paid-amount column (in euros).
     pub const PAID_AMOUNT: &str = "Versé";
@@ -189,6 +189,15 @@ pub enum SkipReason {
     InvalidAmount {
         value: String,
     },
+    /// EXI-020 — the amount paid is filled, and is no number.
+    InvalidPaidAmount {
+        value: String,
+    },
+    /// EXI-018 — an optional column of the sheet, not a row: its title is not found, and
+    /// another one is at its usual place.
+    ColumnNotRead {
+        title: String,
+    },
     /// EXI-280 — procedure_date does not parse as `YYYY-MM-DD`.
     InvalidProcedureDate {
         value: String,
@@ -224,6 +233,11 @@ pub enum SkipReason {
 }
 
 impl SkipReason {
+    /// EXI-018, EXI-211 — a column not read is reported on the header row, and skips no row.
+    pub fn is_about_a_row(&self) -> bool {
+        !matches!(self, Self::ColumnNotRead { .. })
+    }
+
     /// Stable variant code for `tracing` fields. Never includes payload
     /// values, so PII-bearing variants (the patient name in
     /// [`SkipReason::PatientNotFound`]) stay out of the logs.
@@ -238,6 +252,8 @@ impl SkipReason {
             SkipReason::PatientNotFound { .. } => "PatientNotFound",
             SkipReason::FundNotFound { .. } => "FundNotFound",
             SkipReason::InvalidAmount { .. } => "InvalidAmount",
+            SkipReason::InvalidPaidAmount { .. } => "InvalidPaidAmount",
+            SkipReason::ColumnNotRead { .. } => "ColumnNotRead",
             SkipReason::InvalidProcedureDate { .. } => "InvalidProcedureDate",
             SkipReason::InvalidConfirmedPaymentDate { .. } => "InvalidConfirmedPaymentDate",
             SkipReason::UnknownSheetName => "UnknownSheetName",
@@ -260,12 +276,44 @@ pub struct SkippedRow {
     pub reason: SkipReason,
 }
 
+/// Why no row of a month was read (EXI-220).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+#[serde(tag = "code")]
+pub enum UnreadSheetReason {
+    /// EXI-015 — the workbook lists several sheets for the month: their names, in its order.
+    SeveralSheets { names: Vec<String> },
+    /// EXI-016 — the sheet has no header row: its name in the workbook.
+    NoHeaderRow { name: String },
+}
+
+impl UnreadSheetReason {
+    /// Stable variant code for `tracing` fields.
+    pub fn code(&self) -> &'static str {
+        match self {
+            UnreadSheetReason::SeveralSheets { .. } => "SeveralSheets",
+            UnreadSheetReason::NoHeaderRow { .. } => "NoHeaderRow",
+        }
+    }
+}
+
+/// A month the workbook has a sheet for, of which nothing was read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct UnreadSheet {
+    /// Canonical sheet name, as in `ExcelProcedure.sheet_month`.
+    pub month: String,
+    pub reason: UnreadSheetReason,
+}
+
 /// Parsing issues encountered during Excel file parsing
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct ParsingIssues {
     pub skipped_rows: Vec<SkippedRow>,
     pub missing_sheets: Vec<String>,
+    /// In month order.
+    pub unread_sheets: Vec<UnreadSheet>,
 }
 
 /// The valid SSN a monthly row holds beside its patient's name, whatever becomes of
@@ -453,6 +501,18 @@ mod skip_reason_tests {
                     value: "abc".into(),
                 },
                 json!({ "code": "InvalidAmount", "value": "abc" }),
+            ),
+            (
+                SkipReason::InvalidPaidAmount {
+                    value: "45,50".into(),
+                },
+                json!({ "code": "InvalidPaidAmount", "value": "45,50" }),
+            ),
+            (
+                SkipReason::ColumnNotRead {
+                    title: "Versé".into(),
+                },
+                json!({ "code": "ColumnNotRead", "title": "Versé" }),
             ),
             (
                 SkipReason::InvalidProcedureDate {

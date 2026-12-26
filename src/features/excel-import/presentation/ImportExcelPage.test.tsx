@@ -60,6 +60,7 @@ const parsedDataWithProcedures = {
   parsing_issues: {
     skipped_rows: [],
     missing_sheets: [],
+    unread_sheets: [],
   },
 };
 
@@ -81,6 +82,7 @@ const importExecutionResult = {
   refused_sheets: [],
   blocked_months: [],
   missing_sheets: [],
+  unread_sheets: [],
   skipped_rows: [],
 };
 

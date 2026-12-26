@@ -13,6 +13,7 @@ mod dto;
 pub mod error;
 pub mod excel_codec;
 mod monthly_row;
+mod monthly_sheets;
 mod orchestrator;
 mod parser;
 mod procedure_batch;
@@ -40,7 +41,7 @@ pub use orchestrator::ExcelImportOrchestrator;
 // entry point are exported.
 pub use excel_codec::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, RowSsn, SkipReason,
-    SkippedRow,
+    SkippedRow, UnreadSheet, UnreadSheetReason,
 };
 
 // `ExcelParserService` is the parse step an adapter drives before the import: the

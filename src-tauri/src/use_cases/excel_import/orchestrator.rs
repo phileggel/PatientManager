@@ -57,25 +57,30 @@ fn month_of_each_sheet(blocked_months: &[BlockedMonth]) -> HashMap<String, Strin
         .collect()
 }
 
-/// EXI-211 — the monthly sheets with no row kept by the parse and at least one it
-/// reports as skipped.
-fn sheets_skipped_whole(parsed: &ParseExcelResponse) -> HashSet<String> {
-    parsed
-        .parsing_issues
+/// EXI-211 — the months the parse refuses: those it did not read, and the sheets with no
+/// row kept and at least one reported as skipped.
+fn sheets_refused_at_parse(parsed: &ParseExcelResponse) -> HashMap<String, RefusedSheetReason> {
+    let issues = &parsed.parsing_issues;
+    let skipped_whole = issues
         .skipped_rows
         .iter()
+        .filter(|row| row.reason.is_about_a_row())
         .map(|row| &row.sheet)
         .filter(|sheet| sheet_nominal_month(sheet).is_some())
         .filter(|sheet| !parsed.procedures.iter().any(|p| p.sheet_month == **sheet))
-        .cloned()
-        .collect()
+        .map(|sheet| (sheet.clone(), RefusedSheetReason::NoAcceptedRow));
+    let unread = issues
+        .unread_sheets
+        .iter()
+        .map(|sheet| (sheet.month.clone(), (&sheet.reason).into()));
+    skipped_whole.chain(unread).collect()
 }
 
 /// A sheet with an accepted row has its month replaced; any other is refused
-/// (EXI-172), as is one the parse skipped whole (EXI-211).
+/// (EXI-172), as is one the parse refuses (EXI-211).
 fn sort_sheets(
     selected_sheets: &[String],
-    skipped_whole: HashSet<String>,
+    refused_at_parse: HashMap<String, RefusedSheetReason>,
     accepted_sheets: &HashSet<String>,
     blocked_sheets: &HashMap<String, String>,
     year: Option<i32>,
@@ -85,7 +90,7 @@ fn sort_sheets(
         refused: Vec::new(),
     };
     for sheet in selected_sheets {
-        if skipped_whole.contains(sheet) {
+        if refused_at_parse.contains_key(sheet) {
             continue;
         }
         let month = month_key(sheet, year).filter(|_| accepted_sheets.contains(sheet));
@@ -102,12 +107,11 @@ fn sort_sheets(
             },
         });
     }
-    sorted
-        .refused
-        .extend(skipped_whole.into_iter().map(|sheet| RefusedSheet {
-            sheet,
-            reason: RefusedSheetReason::NoAcceptedRow,
-        }));
+    sorted.refused.extend(
+        refused_at_parse
+            .into_iter()
+            .map(|(sheet, reason)| RefusedSheet { sheet, reason }),
+    );
     sorted
         .refused
         .sort_by_key(|refused| sheet_nominal_month(&refused.sheet));
@@ -202,7 +206,7 @@ impl ExcelImportOrchestrator {
             refused: refused_sheets,
         } = sort_sheets(
             &selected_sheets,
-            sheets_skipped_whole(&parsed_data),
+            sheets_refused_at_parse(&parsed_data),
             &rows.accepted_sheets,
             &blocked_sheets,
             year,
@@ -266,6 +270,7 @@ impl ExcelImportOrchestrator {
             refused_sheets,
             blocked_months,
             missing_sheets: parsed_data.parsing_issues.missing_sheets,
+            unread_sheets: parsed_data.parsing_issues.unread_sheets,
             skipped_rows: merge_skipped_rows(parsed_data.parsing_issues.skipped_rows, rows.skipped),
         })
     }

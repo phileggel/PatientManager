@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use crate::context::fund::is_same_identifier;
+use crate::shared::domain::folded_text::fold;
 use crate::shared::logger::BACKEND;
 use crate::use_cases::excel_import::excel_codec as codec;
 use crate::use_cases::excel_import::excel_codec::{
@@ -20,7 +21,8 @@ struct RowCells {
     date: DateCell,
     payment_method: Option<String>,
     confirmed_payment_date: DateCell,
-    paid_amount: Option<i64>,
+    /// Trimmed; empty for no amount paid.
+    paid_amount: String,
     awaited_amount: Option<i64>,
 }
 
@@ -28,7 +30,7 @@ struct RowCells {
 /// is no number: Rust also parses `inf` and `NaN`, and a cast would turn an amount
 /// out of range into the largest `i64` (#1098).
 fn thousandths(text: &str) -> Option<i64> {
-    let amount = (text.parse::<f64>().ok()? * 1000.0).round();
+    let amount = (text.trim().parse::<f64>().ok()? * 1000.0).round();
     (amount.abs() < i64::MAX as f64).then_some(amount as i64)
 }
 
@@ -52,24 +54,16 @@ impl RowCells {
         let date = DateCell::read(row.get(idx.date));
 
         // Extract payment fields using dynamic indices
-        let payment_method = row
-            .get(idx.payment_method)
-            .map(|c| c.to_string())
-            .and_then(|s| {
-                let trimmed = s.trim();
-                if trimmed.is_empty() {
-                    None
-                } else {
-                    Some(trimmed.to_string())
-                }
-            });
-        let confirmed_payment_date = DateCell::read(row.get(idx.confirmed_payment_date));
-        let paid_amount = row
-            .get(idx.paid_amount)
-            .and_then(|c| thousandths(c.to_string().trim()));
+        let optional = |column: Option<usize>| column.and_then(|index| row.get(index));
+        let trimmed = |cell: &calamine::Data| cell.to_string().trim().to_string();
+        let payment_method = optional(idx.payment_method)
+            .map(trimmed)
+            .filter(|method| !method.is_empty());
+        let confirmed_payment_date = DateCell::read(optional(idx.confirmed_payment_date));
+        let paid_amount = optional(idx.paid_amount).map(trimmed).unwrap_or_default();
         let awaited_amount = row
             .get(idx.awaited_amount)
-            .and_then(|c| thousandths(c.to_string().trim()));
+            .and_then(|c| thousandths(&c.to_string()));
 
         Self {
             patient_name,
@@ -122,9 +116,10 @@ pub(super) struct ColIdx {
     pub(super) fund: usize,
     pub(super) amount: usize,
     pub(super) date: usize,
-    pub(super) payment_method: usize,
-    pub(super) confirmed_payment_date: usize,
-    pub(super) paid_amount: usize,
+    /// `None` for an optional column not read (EXI-018), as the two below.
+    pub(super) payment_method: Option<usize>,
+    pub(super) confirmed_payment_date: Option<usize>,
+    pub(super) paid_amount: Option<usize>,
     pub(super) awaited_amount: usize,
 }
 
@@ -137,52 +132,46 @@ impl ColIdx {
     pub(super) fn from_header_row(row: &[calamine::Data]) -> Option<Self> {
         use codec::monthly_header as h;
 
-        let mut fund = None;
-        let mut amount = None;
-        let mut date = None;
-        let mut payment_method = None;
-        let mut confirmed_payment_date = None;
-        let mut paid_amount = None;
-        let mut awaited_amount = None;
+        // EXI-017
+        let titles: Vec<String> = row
+            .iter()
+            .map(|cell| fold(cell.to_string().trim()))
+            .collect();
+        let titled = |label: &str| titles.iter().rposition(|title| *title == fold(label));
 
-        for (i, cell) in row.iter().enumerate() {
-            let val = cell.to_string();
-            let trimmed = val.trim();
-            let upper = trimmed.to_uppercase();
-            match upper.as_str() {
-                s if s == h::FUND => fund = Some(i),
-                s if s == h::AMOUNT => amount = Some(i),
-                s if s == h::DATE => date = Some(i),
-                s if s == h::PAYMENT_METHOD => payment_method = Some(i),
-                s if s == h::CONFIRMED_PAYMENT_DATE => confirmed_payment_date = Some(i),
-                _ => {}
-            }
-            // Case-sensitive matches for accented labels.
-            match trimmed {
-                s if s == h::PAID_AMOUNT => paid_amount = Some(i),
-                s if s == h::AWAITED_AMOUNT => awaited_amount = Some(i),
-                _ => {}
-            }
-        }
+        let fund = titled(h::FUND)?;
+        // Offsets relative to the fund column, where a sheet with no title has its optional
+        // columns. These are parser fallback logic (heuristic), not document data mapping —
+        // they intentionally stay inline rather than being promoted to the codec.
+        let optional = |label: &str, offset: usize| {
+            let usual = fund + offset;
+            let is_untitled = titles.get(usual).is_none_or(String::is_empty);
+            titled(label).or_else(|| is_untitled.then_some(usual))
+        };
 
-        let fund = fund?;
-        let amount = amount?;
-        let date = date?;
-
-        // Default offsets relative to the fund column when optional labels
-        // are absent from the header row. These are parser fallback logic
-        // (heuristic), not document data mapping — they intentionally stay
-        // inline rather than being promoted to the codec.
         Some(ColIdx {
             patient: h::PATIENT_COL,
             fund,
-            amount,
-            date,
-            payment_method: payment_method.unwrap_or(fund + 5),
-            confirmed_payment_date: confirmed_payment_date.unwrap_or(fund + 6),
-            paid_amount: paid_amount.unwrap_or(fund + 7),
-            awaited_amount: awaited_amount.unwrap_or(fund + 8),
+            amount: titled(h::AMOUNT)?,
+            date: titled(h::DATE)?,
+            payment_method: optional(h::PAYMENT_METHOD, 5),
+            confirmed_payment_date: optional(h::CONFIRMED_PAYMENT_DATE, 6),
+            paid_amount: optional(h::PAID_AMOUNT, 7),
+            awaited_amount: titled(h::AWAITED_AMOUNT).unwrap_or(fund + 8),
         })
+    }
+
+    /// EXI-018 — the titles of the columns the sheet does not let the parse read.
+    pub(super) fn titles_not_read(&self) -> impl Iterator<Item = &'static str> {
+        use codec::monthly_header as h;
+        [
+            (h::PAYMENT_METHOD, self.payment_method),
+            (h::CONFIRMED_PAYMENT_DATE, self.confirmed_payment_date),
+            (h::PAID_AMOUNT, self.paid_amount),
+        ]
+        .into_iter()
+        .filter(|(_, column)| column.is_none())
+        .map(|(title, _)| title)
     }
 }
 
@@ -224,14 +213,10 @@ pub(super) fn valid_ssn(cell: &str) -> Option<String> {
 
 /// EXI-034 — the valid SSN a monthly row holds, with its patient's name; `None` for a
 /// row that has not both.
-pub(super) fn row_ssn(
-    row: &[calamine::Data],
-    idx: &ColIdx,
-    sheet: &str,
-    row_number: u32,
-) -> Option<RowSsn> {
+pub(super) fn row_ssn(row: &[calamine::Data], sheet: &str, row_number: u32) -> Option<RowSsn> {
     let ssn = valid_ssn(&row.first()?.to_string())?;
-    let name = row.get(idx.patient)?.to_string().trim().to_string();
+    let name = row.get(codec::monthly_header::PATIENT_COL)?.to_string();
+    let name = name.trim().to_string();
     (!name.is_empty() && !is_excel_error(&name)).then(|| RowSsn {
         sheet: sheet.to_string(),
         row_number,
@@ -265,7 +250,12 @@ fn patient_temp_id(row_ssn: &str, patient_name: &str, lookups: &RowLookups) -> O
 
 /// Reports a row the parse leaves out. The log has the reason's code only: its
 /// payload may hold the patient's name.
-fn skip_row(issues: &mut ParsingIssues, month: &str, row_number: u32, reason: SkipReason) {
+pub(super) fn skip_row(
+    issues: &mut ParsingIssues,
+    month: &str,
+    row_number: u32,
+    reason: SkipReason,
+) {
     let reason_code = reason.code();
     match reason {
         SkipReason::MissingDate | SkipReason::UnrecognizedDateFormat { .. } => {
@@ -396,6 +386,14 @@ pub(super) fn procedure_from_row(
         return None;
     };
 
+    // EXI-020 — an amount paid that is no number skips the row, reported.
+    let paid = thousandths(&paid_amount);
+    if paid.is_none() && !paid_amount.is_empty() {
+        let reason = SkipReason::InvalidPaidAmount { value: paid_amount };
+        skip_row(parsing_issues, canonical_month, row_number, reason);
+        return None;
+    }
+
     tracing::trace!(
         target: BACKEND,
         month = canonical_month,
@@ -412,7 +410,7 @@ pub(super) fn procedure_from_row(
         sheet_month: canonical_month.to_string(),
         payment_method,
         confirmed_payment_date,
-        paid_amount,
+        paid_amount: paid,
         awaited_amount,
         source_row: row_number, // IFC-026 — 1-based row index in the source sheet
     })

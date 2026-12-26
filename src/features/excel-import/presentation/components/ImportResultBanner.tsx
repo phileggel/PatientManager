@@ -1,15 +1,10 @@
 import { useTranslation } from "react-i18next";
-import type { ImportExecutionResult, RefusedSheetReason } from "@/bindings";
+import type { ImportExecutionResult } from "@/bindings";
+import { refusalKey } from "../../shared/unreadSheetPresenter";
 
 interface ImportResultBannerProps {
   result: ImportExecutionResult;
 }
-
-/** EXI-210 — why the month of a selected sheet was left as it was. */
-const REFUSAL_KEYS: Record<RefusedSheetReason, string> = {
-  MonthBlocked: "result.refused_month_blocked",
-  NoAcceptedRow: "result.refused_no_accepted_row",
-};
 
 /** A file with no monthly sheet refuses none: its patients and funds were imported. */
 function titleKey({ months_imported, refused_sheets }: ImportExecutionResult): string {
@@ -58,9 +53,11 @@ export function ImportResultBanner({ result }: ImportResultBannerProps) {
         <div>
           <p className="text-sm text-m3-on-surface-variant">{t("result.months_imported")}</p>
           <p className="text-2xl font-bold text-m3-primary">{result.months_imported}</p>
-          {result.refused_sheets.map(({ sheet, reason }) => (
-            <p key={sheet} className="text-xs text-m3-on-surface">
-              {t(REFUSAL_KEYS[reason], { month: t(`sheet_selection.sheets.${sheet}`) })}
+          {result.refused_sheets.map((refused) => (
+            <p key={refused.sheet} className="text-xs text-m3-on-surface">
+              {t(refusalKey(refused, result.unread_sheets), {
+                month: t(`sheet_selection.sheets.${refused.sheet}`),
+              })}
             </p>
           ))}
         </div>

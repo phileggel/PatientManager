@@ -340,6 +340,7 @@ fn ifc_026_source_row_difference_does_not_break_round_trip_equality() {
         parsing_issues: ParsingIssues {
             skipped_rows: vec![],
             missing_sheets: vec![],
+            unread_sheets: vec![],
         },
     };
 

@@ -15,6 +15,7 @@ const result: ImportExecutionResult = {
   refused_sheets: [],
   blocked_months: [],
   missing_sheets: [],
+  unread_sheets: [],
   skipped_rows: [],
 };
 
@@ -77,5 +78,27 @@ describe("ImportResultBanner (EXI-210)", () => {
     render(<ImportResultBanner result={result} />);
 
     expect(screen.getByText("Import completed successfully!")).toBeInTheDocument();
+  });
+
+  it("exi-s25, exi-s26 names the months it did not read, and why", () => {
+    render(
+      <ImportResultBanner
+        result={{
+          ...result,
+          months_imported: 1,
+          refused_sheets: [
+            { sheet: "Jan", reason: "SeveralSheets" },
+            { sheet: "Mars", reason: "NoHeaderRow" },
+          ],
+          unread_sheets: [
+            { month: "Jan", reason: { code: "SeveralSheets", names: ["Jan", "Janvier"] } },
+            { month: "Mars", reason: { code: "NoHeaderRow", name: "Mars" } },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText("January refused: two sheets for this month")).toBeInTheDocument();
+    expect(screen.getByText("March refused: column titles not found")).toBeInTheDocument();
   });
 });
