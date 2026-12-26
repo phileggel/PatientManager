@@ -34,7 +34,7 @@
     ]
   },
   "productName": "PatientManager",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "identifier": "com.projectsf.patient-manager",
   "plugins": {
     "updater": {

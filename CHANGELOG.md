@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.39.0] - 2026-12-26
+
+### Added
+
+- read what a new version changes before installing it
+- save an anonymised copy of a fund payment statement for support
+
+### Fixed
+
+- an Excel row never goes to another patient of the same name
+- the anonymised copy can be read whole with the keyboard alone
+- a PDF whose name ends in .PDF is no longer refused
+- the statement labels page no longer stays busy when a call fails
+- no error message about a split once its editor is closed
+- two payments of one fund on the same day are recorded separately
+- a statement line whose total is not recognised is no longer lost
+
 ## [0.38.0] - 2026-12-26
 
 **In short:** report a problem straight from the error that shows it. Matching a fund
