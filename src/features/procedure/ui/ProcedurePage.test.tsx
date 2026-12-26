@@ -40,9 +40,6 @@ vi.mock("./procedure_list/ProcedureList", () => ({
     );
   },
 }));
-vi.mock("./PeriodSelector", () => ({
-  PeriodSelector: () => <div>Period Selector</div>,
-}));
 
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -415,6 +412,29 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
       const message = screen.getByText(/awaited for Alice's procedure/);
       expect(message.textContent).toMatch(/^The .*50.00.* awaited for Alice's procedure of /);
     });
+  });
+});
+
+describe("ProcedurePage — a procedure of a later year (#1162)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 26) });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("its year is offered, and shows it", async () => {
+    vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
+      ...defaultHookValue,
+      initialRows: [{ ...makeRow("CREATED"), patientName: "Hugo", procedureDate: "2028-03-12" }],
+    });
+    render(<ProcedurePage />);
+
+    fireEvent.change(screen.getByLabelText("Year:"), { target: { value: "2028" } });
+    fireEvent.change(screen.getByLabelText("Month:"), { target: { value: "3" } });
+
+    await waitFor(() => expect(screen.getByTestId("patients").textContent).toBe("Hugo"));
   });
 });
 

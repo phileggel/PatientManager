@@ -26,7 +26,8 @@ export function useProcedurePeriod(
     }
 
     const minYear = Math.min(...validYears);
-    return { min: minYear - 1, max: currentYear };
+    // A later year is offered too, a mistyped one included: its procedure stays reachable (#1162).
+    return { min: minYear - 1, max: Math.max(currentYear, ...validYears) };
   }, [procedures]);
 
   // Filter rows by selected month/year
