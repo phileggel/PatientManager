@@ -9,9 +9,9 @@ use crate::shared::pdf_extractor;
 use crate::shared::secure_path::{self, PathPolicy};
 
 use super::bank_pdf_codec::BankStatementParseResult;
+use super::corrections::{BankStatementCorrection, FundAssignment};
 use super::error::{BankStatementReconciliationError, BankStatementReconciliationTask};
 use super::parser;
-use super::reconciliation::FundAssignment;
 use super::uow::{self, StatementValidationTransactionManager};
 use super::validation::{self, StatementValidation};
 use crate::shared::import_memory::{BankFundLabelMapping, BankFundLabelMappingRepository};
@@ -139,7 +139,7 @@ impl BankStatementOrchestrator {
         &self,
         bank_account_id: &str,
         parse_result: &super::bank_pdf_codec::BankStatementParseResult,
-        corrections: &[super::reconciliation::BankStatementCorrection],
+        corrections: &[BankStatementCorrection],
     ) -> Result<super::reconciliation::BankStatementReconciliation, BankStatementReconciliationError>
     {
         // service layer logs the error; propagate typed
@@ -153,7 +153,7 @@ impl BankStatementOrchestrator {
         &self,
         bank_account_id: &str,
         parse_result: &super::bank_pdf_codec::BankStatementParseResult,
-        corrections: &[super::reconciliation::BankStatementCorrection],
+        corrections: &[BankStatementCorrection],
         groups: &[FundPaymentGroup],
     ) -> Result<super::reconciliation::BankStatementReconciliation, BankStatementReconciliationError>
     {
@@ -192,7 +192,7 @@ impl BankStatementOrchestrator {
         &self,
         bank_account_id: &str,
         parse_result: &super::bank_pdf_codec::BankStatementParseResult,
-        corrections: &[super::reconciliation::BankStatementCorrection],
+        corrections: &[BankStatementCorrection],
     ) -> Result<u32, BankStatementReconciliationError> {
         // BAS-063A — labels and entries go only to an account that exists: a deleted
         // one is gone, and its id answers `BankAccountNotFound` before anything is saved.

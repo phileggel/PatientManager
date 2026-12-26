@@ -1,5 +1,8 @@
 use super::*;
-use crate::context::fund::{FundPaymentGroup, FundPaymentGroupStatus};
+use crate::context::fund::{FundError, FundPaymentGroup, FundPaymentGroupStatus};
+use crate::use_cases::bank_statement_reconciliation::{
+    BankStatementReconciliationTask, FundAssignment,
+};
 
 pub(in crate::use_cases::bank_statement_reconciliation) fn fund(
     id: &str,
