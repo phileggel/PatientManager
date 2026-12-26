@@ -44,7 +44,8 @@ export async function pickPdfFilePath(
         title,
         multiple: false,
         defaultPath,
-        filters: [{ name: filterName, extensions: ["pdf"] }],
+        // On Linux the filter tells capitals apart.
+        filters: [{ name: filterName, extensions: ["pdf", "PDF"] }],
       }),
     ),
   );

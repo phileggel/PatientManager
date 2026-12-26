@@ -57,7 +57,7 @@ describe("shell/gateway — pickPdfFilePath", () => {
       title: "Select a PDF",
       multiple: false,
       defaultPath: undefined,
-      filters: [{ name: "Statements", extensions: ["pdf"] }],
+      filters: [{ name: "Statements", extensions: ["pdf", "PDF"] }],
     });
   });
 

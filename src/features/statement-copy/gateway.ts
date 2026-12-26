@@ -13,7 +13,8 @@ export async function pickStatementToCopyPath(
     const result = await open({
       title,
       multiple: false,
-      filters: [{ name: filterName, extensions: ["pdf"] }],
+      // On Linux the filter tells capitals apart.
+      filters: [{ name: filterName, extensions: ["pdf", "PDF"] }],
     });
     return typeof result === "string" ? result : null;
   });
