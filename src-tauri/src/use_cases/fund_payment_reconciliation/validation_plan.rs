@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use super::link_corrections::PlannedRefundLink;
-use super::AutoCorrection;
-use crate::context::fund::{Fund, FundPaymentGroupCandidate};
+use super::{AutoCorrection, FundPaymentGroupCandidate};
+use crate::context::fund::Fund;
 use crate::context::patient::{other_ssn_holder, Patient, PatientError, PatientService};
 use crate::context::procedure::{Procedure, ProcedureError, ProcedureRefund};
 use crate::shared::logger::BACKEND;
@@ -31,6 +31,13 @@ pub(super) struct ValidationPlan {
     pub(super) holders_of_ssn: HashMap<String, Vec<String>>,
     pub(super) refund_links: Vec<PlannedRefundLink>,
     pub(super) refunds: Vec<ProcedureRefund>,
+}
+
+/// A procedure created or linked for a line of the statement: it joins the payment of that
+/// line (FPA-022).
+pub(super) struct PlacedProcedure {
+    pub(super) line_index: u32,
+    pub(super) procedure_id: String,
 }
 
 impl ValidationPlan {

@@ -14,6 +14,7 @@ import type {
 } from "@/bindings";
 import * as gateway from "../gateway";
 import { NO_SOURCES } from "../shared/__fixtures__/refundSources";
+import { ReadingWarningsNotice } from "./ReadingWarningsNotice";
 import { ReconciliationModal } from "./ReconciliationModal";
 
 vi.mock("../gateway", () => ({
@@ -98,6 +99,8 @@ async function open(
           procedure_ids: [],
           matched_amount: 80000,
           is_fully_covered: true,
+          line_indexes: [0],
+          recorded_for_others: [],
         },
       ],
       already_imported: false,
@@ -419,5 +422,27 @@ describe("what of the statement could not be read (PDM-088)", () => {
       expect(document.getElementById("reconciliation-modal-reading-warnings")).toBeNull(),
     );
     expect(document.getElementById("reconciliation-modal-left-out-groups")).toBeNull();
+  });
+
+  it("FPA-022: lists two payments of the same fund and day apart", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const alike = { fundLabel: "CPAM n° 931", paymentDate: "2026-10-05", statedTotal: 80000 };
+
+    render(
+      <ReadingWarningsNotice
+        warnings={{
+          mismatched: [
+            { ...alike, linesSum: 60000 },
+            { ...alike, linesSum: 40000 },
+          ],
+          unparsedCount: 0,
+          samples: [],
+        }}
+      />,
+    );
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(logged).not.toHaveBeenCalled();
+    logged.mockRestore();
   });
 });

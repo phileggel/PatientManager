@@ -432,10 +432,10 @@ export type AutoCorrection =
 } }) & { AmountMismatch?: never; CreateProcedure?: never; DisputeAmount?: never; FundMismatch?: never; LinkProcedure?: never; LinkRefund?: never; SplitIntoProcedures?: never } | 
 /**  Create new procedure from PDF line (creates patient if not found) */
 ({ CreateProcedure: {
+	line_index: number,
 	ssn: string,
 	patient_name: string,
 	procedure_date: string,
-	payment_date: string,
 	billed_amount: number,
 	pdf_fund_label: string,
 } }) & { AmountMismatch?: never; DateMismatch?: never; DisputeAmount?: never; FundMismatch?: never; LinkProcedure?: never; LinkRefund?: never; SplitIntoProcedures?: never } | 
@@ -1247,7 +1247,7 @@ export type FundPaymentGroup = {
 
 /**
  *  Fund payment group candidate created from PDF reconciliation data
- *  Groups matched procedures by (fund_id + payment_date)
+ *  One per group of the statement, two of the same fund and date included (FPA-022)
  */
 export type FundPaymentGroupCandidate = {
 	/**  Fund identifier from PDF (e.g., "CPAM n° 931") */
@@ -1262,6 +1262,13 @@ export type FundPaymentGroupCandidate = {
 	matched_amount: number,
 	/**  Coverage status: is matched_amount == total_amount? */
 	is_fully_covered: boolean,
+	/**  The lines of the statement this payment pays, by their index */
+	line_indexes: number[],
+	/**
+	 *  Recorded payments with this fund, date and total that already stood for other
+	 *  groups when the statement was read (FPA-061)
+	 */
+	recorded_for_others: string[],
 };
 
 /**  What an edit of a fund payment group did (FPM-300B). */

@@ -313,34 +313,28 @@ async fn test_586_delete_group_really_deletes_it() {
 }
 
 #[tokio::test]
-async fn exists_group_returns_true_when_matching() {
+async fn find_equal_group_ids_gives_every_group_of_the_same_fund_date_and_total() {
     let (fund_repo, payment_repo) = setup_payment_repos().await;
     let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
-    payment_repo
-        .create_group(
-            fund.id.clone(),
-            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-            10000,
-            vec![],
-        )
+    let mut equal = Vec::new();
+    for (day, total) in [(15, 10_000), (15, 10_000), (16, 10_000), (15, 20_000)] {
+        let on = chrono::NaiveDate::from_ymd_opt(2026, 1, day).unwrap();
+        let group = payment_repo
+            .create_group(fund.id.clone(), on, total, vec![])
+            .await
+            .unwrap();
+        if (day, total) == (15, 10_000) {
+            equal.push(group.id);
+        }
+    }
+    equal.sort();
+
+    let found = payment_repo
+        .find_equal_group_ids(&fund.id, "2026-01-15", 10_000)
         .await
         .unwrap();
 
-    assert!(payment_repo
-        .exists_group(&fund.id, "2026-01-15", 10000)
-        .await
-        .unwrap());
-}
-
-#[tokio::test]
-async fn exists_group_returns_false_when_absent() {
-    let (fund_repo, payment_repo) = setup_payment_repos().await;
-    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
-
-    assert!(!payment_repo
-        .exists_group(&fund.id, "2026-01-15", 10000)
-        .await
-        .unwrap());
+    assert_eq!(found, equal);
 }
 
 #[tokio::test]

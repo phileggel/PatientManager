@@ -4,7 +4,7 @@ use crate::context::procedure::{ProcedureRefundRepository, ProcedureRepository};
 use crate::shared::logger::BACKEND;
 use chrono::NaiveDate;
 /// Main reconciliation service - orchestration layer
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use super::data::{FundCache, ProcedurePoolBuilder};
@@ -29,6 +29,13 @@ pub(super) fn db_error(
         tracing::error!(target: BACKEND, error = %e, context, "Reconciliation infra failure");
         FundPaymentReconciliationTask::DatabaseError.into()
     }
+}
+
+/// A group of the statement that is not already imported.
+pub(super) struct GroupToReconcile {
+    pub(super) group: PdfProcedureGroup,
+    /// The recorded payments equal to it that stood for other groups (FPA-061).
+    pub(super) recorded_for_others: Vec<String>,
 }
 
 pub struct ReconciliationService {
@@ -94,8 +101,7 @@ impl ReconciliationService {
         let reconciliation = self.reconcile_groups(&groups, &fund_cache).await?;
 
         // Group into fund payment candidates
-        let candidates = PdfCandidateMapper::map(&reconciliation, &groups)
-            .map_err(db_error("candidate_mapping"))?;
+        let candidates = PdfCandidateMapper::map(&reconciliation, &groups);
 
         Ok(ReconcileAndCandidatesResponse {
             candidates,
@@ -106,7 +112,7 @@ impl ReconciliationService {
             // FPA-058 — nothing is left to reconcile beside them, nor to enter by hand (FPA-054).
             already_imported: is_all_read
                 && !already_imported_groups.is_empty()
-                && groups.iter().all(|group| group.lines.is_empty()),
+                && groups.iter().all(|g| g.group.lines.is_empty()),
             already_imported_groups,
             left_out_groups,
             unread_groups,
@@ -119,47 +125,153 @@ impl ReconciliationService {
         &self,
         groups: Vec<PdfProcedureGroup>,
         fund_cache: &FundCache,
-    ) -> Result<
-        (Vec<PdfProcedureGroup>, Vec<AlreadyImportedPdfGroup>),
-        FundPaymentReconciliationError,
-    > {
-        let (mut to_reconcile, mut imported) = (Vec::new(), Vec::new());
-        for group in groups {
+    ) -> Result<(Vec<GroupToReconcile>, Vec<AlreadyImportedPdfGroup>), FundPaymentReconciliationError>
+    {
+        let mut equal_ids_of = Vec::with_capacity(groups.len());
+        for group in &groups {
             // FPA-056 — any fund the label names; an unknown one has no recorded group.
-            let mut is_imported = false;
+            let mut equal_ids = Vec::new();
             for fund_id in fund_cache.fund_ids_of(&group.fund_label) {
-                is_imported |= self
-                    .fund_payment_repository
-                    .exists_group(
-                        &fund_id,
-                        &group.payment_date.to_string(),
-                        group.total_amount,
-                    )
-                    .await
-                    .map_err(db_error("imported_groups"))?;
+                equal_ids.extend(
+                    self.fund_payment_repository
+                        .find_equal_group_ids(
+                            &fund_id,
+                            &group.payment_date.to_string(),
+                            group.total_amount,
+                        )
+                        .await
+                        .map_err(db_error("imported_groups"))?,
+                );
             }
-            if is_imported {
+            equal_ids_of.push(equal_ids);
+        }
+        let imported_indexes = self.choose_imported(&groups, &equal_ids_of).await?;
+
+        let (mut to_reconcile, mut imported) = (Vec::new(), Vec::new());
+        for (index, (group, equal_ids)) in groups.into_iter().zip(equal_ids_of).enumerate() {
+            if imported_indexes.contains(&index) {
                 imported.push(AlreadyImportedPdfGroup {
                     fund_label: group.fund_label,
                     payment_date: group.payment_date,
                     total_amount: group.total_amount,
                 });
             } else {
-                to_reconcile.push(group);
+                // Its equal payments all stood for others: one left would have stood for it.
+                to_reconcile.push(GroupToReconcile {
+                    group,
+                    recorded_for_others: equal_ids,
+                });
             }
         }
         tracing::info!(target: BACKEND, count = imported.len(), "PDF groups already imported set aside");
         Ok((to_reconcile, imported))
     }
 
+    /// FPA-061 — the groups the recorded payments stand for, one each: those known by a
+    /// patient are given first, then each payment left takes the first group left.
+    async fn choose_imported(
+        &self,
+        groups: &[PdfProcedureGroup],
+        equal_ids_of: &[Vec<String>],
+    ) -> Result<HashSet<usize>, FundPaymentReconciliationError> {
+        let mut seen = HashSet::new();
+        let equal_to: Vec<(&String, Vec<(usize, &PdfProcedureGroup)>)> = equal_ids_of
+            .iter()
+            .flatten()
+            .filter(|id| seen.insert(*id))
+            .map(|id| {
+                let equal = groups
+                    .iter()
+                    .zip(equal_ids_of)
+                    .enumerate()
+                    .filter(|(_, (_, equal_ids))| equal_ids.contains(id))
+                    .map(|(index, (group, _))| (index, group))
+                    .collect();
+                (id, equal)
+            })
+            .collect();
+        let shared: Vec<String> = (equal_to.iter())
+            .filter(|(_, equal)| equal.len() > 1)
+            .map(|(id, _)| (*id).clone())
+            .collect();
+        let ssns_of = self.ssns_of_recorded(&shared).await?;
+
+        let mut imported = HashSet::new();
+        let mut left = Vec::new();
+        for (id, equal) in equal_to {
+            let is_known = |line: &NormalizedPdfLine| {
+                (ssns_of.get(id)).is_some_and(|ssns| ssns.contains(&line.ssn))
+            };
+            let known = equal.iter().find(|(index, group)| {
+                !imported.contains(index) && group.lines.iter().any(is_known)
+            });
+            match known {
+                Some((index, _)) => {
+                    imported.insert(*index);
+                }
+                None => left.push(equal),
+            }
+        }
+        for equal in left {
+            if let Some((index, _)) = equal.iter().find(|(index, _)| !imported.contains(index)) {
+                imported.insert(*index);
+            }
+        }
+        Ok(imported)
+    }
+
+    /// The SSNs of the patients each recorded payment paid for, by payment (BE-28).
+    async fn ssns_of_recorded(
+        &self,
+        group_ids: &[String],
+    ) -> Result<HashMap<String, HashSet<String>>, FundPaymentReconciliationError> {
+        if group_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let lines = self
+            .fund_payment_repository
+            .read_lines_of_groups(group_ids)
+            .await
+            .map_err(db_error("recorded_lines"))?;
+        let procedure_ids: Vec<String> =
+            lines.iter().map(|line| line.procedure_id.clone()).collect();
+        let patient_of: HashMap<String, String> = self
+            .procedure_repository
+            .read_procedures_by_ids(&procedure_ids)
+            .await
+            .map_err(db_error("recorded_procedures"))?
+            .into_iter()
+            .map(|procedure| (procedure.id, procedure.patient_id))
+            .collect();
+        let patient_ids: Vec<String> = patient_of.values().cloned().collect();
+        let ssn_of: HashMap<String, String> = self
+            .patient_repository
+            .read_patients_by_ids(&patient_ids)
+            .await
+            .map_err(db_error("recorded_patients"))?
+            .into_iter()
+            .filter_map(|patient| Some((patient.id, patient.ssn?)))
+            .collect();
+
+        let mut ssns_of: HashMap<String, HashSet<String>> = HashMap::new();
+        for line in lines {
+            let ssn = (patient_of.get(&line.procedure_id)).and_then(|id| ssn_of.get(id));
+            if let Some(ssn) = ssn {
+                let ssns = ssns_of.entry(line.fund_payment_group_id).or_default();
+                ssns.insert(ssn.clone());
+            }
+        }
+        Ok(ssns_of)
+    }
+
     /// Internal: run the reconciliation matching algorithm on normalized groups.
     async fn reconcile_groups(
         &self,
-        groups: &[PdfProcedureGroup],
+        groups: &[GroupToReconcile],
         fund_cache: &FundCache,
     ) -> Result<ReconciliationResult, FundPaymentReconciliationError> {
         let all_lines: Vec<&NormalizedPdfLine> =
-            groups.iter().flat_map(|g| g.lines.iter()).collect();
+            groups.iter().flat_map(|g| g.group.lines.iter()).collect();
 
         tracing::info!(target: BACKEND, "Starting reconciliation for {} PDF lines", all_lines.len());
 

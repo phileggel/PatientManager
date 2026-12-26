@@ -173,9 +173,30 @@ impl ReconciliationResult {
 
 // ============ Fund Payment Reconciliation DTOs ============
 
-/// Type alias for backwards compatibility with Tauri API responses
-/// Use crate::context::fund::FundPaymentGroupCandidate for new code
-pub type FundPaymentCandidateFromPdf = crate::context::fund::FundPaymentGroupCandidate;
+/// Fund payment group candidate created from PDF reconciliation data
+/// One per group of the statement, two of the same fund and date included (FPA-022)
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct FundPaymentGroupCandidate {
+    /// Fund identifier from PDF (e.g., "CPAM n° 931")
+    pub fund_label: String,
+    /// Payment date (serialized as ISO string YYYY-MM-DD for frontend)
+    #[specta(type = String)]
+    pub payment_date: NaiveDate,
+    /// Total amount stated in PDF for this group
+    pub total_amount: i64,
+    /// List of matched procedure IDs for this group
+    pub procedure_ids: Vec<String>,
+    /// Sum of matched procedure amounts
+    pub matched_amount: i64,
+    /// Coverage status: is matched_amount == total_amount?
+    pub is_fully_covered: bool,
+    /// The lines of the statement this payment pays, by their index
+    pub line_indexes: Vec<u32>,
+    /// Recorded payments with this fund, date and total that already stood for other
+    /// groups when the statement was read (FPA-061)
+    pub recorded_for_others: Vec<String>,
+}
 
 /// A group of the PDF the import leaves out because its stated total is not
 /// positive: the fund takes money back (FPA-070). It is named to the user, who
@@ -220,7 +241,7 @@ pub struct AlreadyImportedPdfGroup {
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ReconcileAndCandidatesResponse {
     /// Grouped payment candidates ready for user validation
-    pub candidates: Vec<FundPaymentCandidateFromPdf>,
+    pub candidates: Vec<FundPaymentGroupCandidate>,
     /// Raw reconciliation details for reference
     pub reconciliation: ReconciliationResult,
     /// How many issues wait for the user, the blocking ones included.
@@ -263,12 +284,11 @@ pub enum AutoCorrection {
     },
     /// Create new procedure from PDF line (creates patient if not found)
     CreateProcedure {
+        line_index: u32,
         ssn: String,
         patient_name: String,
         #[specta(type = String)]
         procedure_date: NaiveDate,
-        #[specta(type = String)]
-        payment_date: NaiveDate,
         billed_amount: i64,
         pdf_fund_label: String,
     },
@@ -309,7 +329,7 @@ pub enum AutoCorrection {
 #[serde(deny_unknown_fields)]
 pub struct CreateFundPaymentWithAutoCorrectionsRequest {
     /// Validated candidates to process
-    pub candidates: Vec<FundPaymentCandidateFromPdf>,
+    pub candidates: Vec<FundPaymentGroupCandidate>,
     /// Auto-corrections to apply
     pub auto_corrections: Vec<AutoCorrection>,
 }

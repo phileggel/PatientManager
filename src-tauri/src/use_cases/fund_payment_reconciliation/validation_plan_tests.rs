@@ -33,10 +33,10 @@ fn line_ssns_are_those_of_the_creations_splits_and_links() {
     let created = line("1111111111111");
     let corrections = [
         AutoCorrection::CreateProcedure {
+            line_index: created.line_index,
             ssn: created.ssn,
             patient_name: created.patient_name,
             procedure_date: created.procedure_start_date,
-            payment_date: created.payment_date,
             billed_amount: 10_000,
             pdf_fund_label: created.fund_name,
         },

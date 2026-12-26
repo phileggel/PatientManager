@@ -518,26 +518,47 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
         Self::update_group_status_in(&mut conn, group_id, status).await
     }
 
-    async fn exists_group(
+    async fn find_equal_group_ids(
         &self,
         fund_id: &str,
         payment_date: &str,
         total_amount: i64,
-    ) -> anyhow::Result<bool> {
-        let count = sqlx::query_scalar!(
+    ) -> anyhow::Result<Vec<String>> {
+        let ids = sqlx::query_scalar!(
             r#"
-            SELECT COUNT(*) as "count: i32"
+            SELECT id
             FROM fund_payment_group
             WHERE fund_id = $1 AND payment_date = $2 AND total_amount = $3
+            ORDER BY id
             "#,
             fund_id,
             payment_date,
             total_amount,
         )
-        .fetch_one(&self.pool)
+        .fetch_all(&self.pool)
         .await?;
 
-        Ok(count > 0)
+        Ok(ids)
+    }
+
+    async fn read_lines_of_groups(
+        &self,
+        group_ids: &[String],
+    ) -> anyhow::Result<Vec<FundPaymentLine>> {
+        let group_ids = serde_json::to_string(group_ids)?;
+        let rows = sqlx::query_as!(
+            FundPaymentLineRow,
+            r#"
+            SELECT id, fund_payment_group_id, procedure_id
+            FROM fund_payment_line
+            WHERE fund_payment_group_id IN (SELECT value FROM json_each($1))
+            "#,
+            group_ids,
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok(rows.into_iter().map(FundPaymentLine::from).collect())
     }
 }
 

@@ -30,8 +30,10 @@ export function ReadingWarningsNotice({ warnings }: ReadingWarningsNoticeProps) 
             {t("modal.reading_warnings.mismatched", { count: warnings.mismatched.length })}
           </p>
           <ul className="mt-1 space-y-1">
-            {warnings.mismatched.map((group) => (
-              <li key={`${group.fundLabel}-${group.paymentDate}`} className="tabular-nums">
+            {warnings.mismatched.map((group, index) => (
+              // Two payments may share fund, date and total: their place is their identity.
+              // biome-ignore lint/suspicious/noArrayIndexKey: groups have no id of their own
+              <li key={index} className="tabular-nums">
                 {t("modal.reading_warnings.mismatched_row", {
                   fund: group.fundLabel,
                   date: formatDate(group.paymentDate),

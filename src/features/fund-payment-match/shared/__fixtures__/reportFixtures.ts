@@ -141,10 +141,10 @@ export const mockAutoCorrections: Map<string, AutoCorrection> = new Map([
     "CreateProcedure-0",
     {
       CreateProcedure: {
+        line_index: 0,
         ssn: "8888888888888",
         patient_name: "LEROY Camille",
         procedure_date: "2026-04-28",
-        payment_date: "2026-05-02",
         billed_amount: 45_000,
         pdf_fund_label: "MGEN",
       },

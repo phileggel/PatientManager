@@ -42,7 +42,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<fund_payment_reconciliation::ReconciliationResult>()
         .typ::<fund_payment_reconciliation::AnomalyType>()
         .typ::<fund_payment_manual_management::api::FundPaymentGroupEditData>()
-        .typ::<fund::FundPaymentGroupCandidate>()
+        .typ::<fund_payment_reconciliation::FundPaymentGroupCandidate>()
         .typ::<fund_payment_reconciliation::ReconcileAndCandidatesResponse>()
         .typ::<fund_payment_reconciliation::AutoCorrection>()
         .typ::<fund_payment_reconciliation::CreateFundPaymentWithAutoCorrectionsRequest>()

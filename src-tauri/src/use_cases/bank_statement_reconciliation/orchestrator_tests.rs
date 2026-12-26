@@ -52,7 +52,8 @@ fn fund_payment_repo_returning_groups(groups: Vec<FundPaymentGroup>) -> MockFund
     mock.expect_read_all_groups()
         .returning(move || Ok(groups.clone()));
     mock.expect_update_group_status().returning(|_, _| Ok(()));
-    mock.expect_exists_group().returning(|_, _, _| Ok(false));
+    mock.expect_find_equal_group_ids()
+        .returning(|_, _, _| Ok(vec![]));
     mock
 }
 

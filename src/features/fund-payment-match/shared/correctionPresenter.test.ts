@@ -121,10 +121,10 @@ describe("buildNotFoundCorrection", () => {
     const result = buildNotFoundCorrection(line);
     expect(result).toEqual({
       CreateProcedure: {
+        line_index: 0,
         ssn: "1234567890123",
         patient_name: "Test",
         procedure_date: "2025-05-01",
-        payment_date: "2025-05-01",
         billed_amount: 10000,
         pdf_fund_label: "CPAM",
       },

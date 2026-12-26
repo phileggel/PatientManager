@@ -162,10 +162,10 @@ describe("buildCorrectionGroups — CreateProcedure variant (FPR-042)", () => {
         "CreateProcedure-0",
         {
           CreateProcedure: {
+            line_index: 0,
             ssn: "9999999999999",
             patient_name: "NOUVEAU Patient",
             procedure_date: "2025-04-10",
-            payment_date: "2025-05-02",
             billed_amount: 25000,
             pdf_fund_label: "CPAM 931",
           },
@@ -364,10 +364,10 @@ describe("buildCorrectionGroups — FPR-041 priority ordering", () => {
         "CreateProcedure-0",
         {
           CreateProcedure: {
+            line_index: 0,
             ssn: "9999999999999",
             patient_name: "NEW",
             procedure_date: "2025-04-10",
-            payment_date: "2025-05-02",
             billed_amount: 10000,
             pdf_fund_label: "CPAM 931",
           },

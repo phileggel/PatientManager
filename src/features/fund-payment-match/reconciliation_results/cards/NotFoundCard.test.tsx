@@ -107,10 +107,10 @@ describe("NotFoundCard — split into procedures", () => {
               key,
               {
                 CreateProcedure: {
+                  line_index: 0,
                   ssn: line.ssn,
                   patient_name: line.patient_name,
                   procedure_date: line.procedure_start_date,
-                  payment_date: line.payment_date,
                   billed_amount: line.amount,
                   pdf_fund_label: line.fund_name,
                 },

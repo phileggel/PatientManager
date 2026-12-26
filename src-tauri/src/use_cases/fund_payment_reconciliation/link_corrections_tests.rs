@@ -12,6 +12,7 @@ use crate::shared::event_bus::EventBus;
 use crate::use_cases::fund_payment_reconciliation::uow::{
     StatementValidationOperation, StatementValidationTransactionManager,
 };
+use chrono::NaiveDate;
 
 /// Planning writes nothing.
 struct NoWrite;

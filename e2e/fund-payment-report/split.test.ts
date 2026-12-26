@@ -97,6 +97,8 @@ describe("FPA-255 to FPA-258 — split a not-found line into procedures", () => 
               procedure_ids: [],
               matched_amount: 0,
               is_fully_covered: false,
+              line_indexes: [0],
+              recorded_for_others: [],
             },
           ],
           auto_corrections: [{ SplitIntoProcedures: { line, parts } }],

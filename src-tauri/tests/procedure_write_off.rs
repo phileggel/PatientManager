@@ -13,8 +13,7 @@ use patient_manager_app::{
             SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
         },
         fund::{
-            FundPaymentGroupCandidate, FundPaymentService, FundService,
-            SqliteFundPaymentRepository, SqliteFundRepository,
+            FundPaymentService, FundService, SqliteFundPaymentRepository, SqliteFundRepository,
         },
         patient::{PatientService, SqlitePatientRepository},
         procedure::{
@@ -30,7 +29,9 @@ use patient_manager_app::{
     use_cases::{
         bank_manual_match::BankManualMatchOrchestrator,
         fund_payment_manual_management::FundPaymentManualManagementOrchestrator,
-        fund_payment_reconciliation::FundPaymentReconciliationOrchestrator,
+        fund_payment_reconciliation::{
+            FundPaymentGroupCandidate, FundPaymentReconciliationOrchestrator,
+        },
         procedure_orchestration::{ProcedureEdit, ProcedureOrchestrationService},
     },
 };
@@ -492,6 +493,8 @@ async fn pro_342a_343a_a_validated_statement_matches_a_written_off_procedure() {
                 procedure_ids: vec!["proc-1".to_string()],
                 matched_amount: 45000,
                 is_fully_covered: true,
+                line_indexes: vec![0],
+                recorded_for_others: vec![],
             }],
             vec![],
             ctx.patients.clone(),

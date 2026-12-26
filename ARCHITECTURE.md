@@ -47,7 +47,7 @@ Source: practitioner's monthly accounting spreadsheet (`.xlsx`). Spec: `docs/spe
 
 Source: PDF payment statement from a health fund. Specs: `docs/spec/core/fund-payment-manual-match.md`, `docs/spec/core/fund-payment-auto-match.md`.
 
-Parses the PDF into `NormalizedPdfLine`s grouped by `(fund, payment_date)`, matches against unreconciled procedures via exact-amount + closest-amount heuristics (the matching algorithm skips procedures with `billed_amount = None`), and creates a `FundPaymentGroup` per matched batch. Anomalies (`FundMismatch` / `AmountMismatch` / `DateMismatch`) surface to the user for resolution via correction actions. A post-reconciliation summary PDF is rendered backend-side from a FE-pre-resolved payload (ADR-006).
+Parses the PDF into `NormalizedPdfLine`s grouped by the total line that closes them (two groups may share fund and date), matches against unreconciled procedures via exact-amount + closest-amount heuristics (the matching algorithm skips procedures with `billed_amount = None`), and creates a `FundPaymentGroup` per group. Anomalies (`FundMismatch` / `AmountMismatch` / `DateMismatch`) surface to the user for resolution via correction actions. A post-reconciliation summary PDF is rendered backend-side from a FE-pre-resolved payload (ADR-006).
 
 ### 3. Bank statement reconciliation
 

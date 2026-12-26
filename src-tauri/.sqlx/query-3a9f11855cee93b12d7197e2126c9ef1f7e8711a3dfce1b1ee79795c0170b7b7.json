@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT id\n            FROM fund_payment_group\n            WHERE fund_id = $1 AND payment_date = $2 AND total_amount = $3\n            ORDER BY id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "fund_payment_group",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3a9f11855cee93b12d7197e2126c9ef1f7e8711a3dfce1b1ee79795c0170b7b7"
+}

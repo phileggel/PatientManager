@@ -19,7 +19,7 @@ use patient_manager_app::{
     },
     shared::{event_bus::EventBus, uow::SqlxTransactionManager},
     use_cases::fund_payment_reconciliation::{
-        AutoCorrection, FundPaymentCandidateFromPdf, FundPaymentReconciliationOrchestrator,
+        AutoCorrection, FundPaymentGroupCandidate, FundPaymentReconciliationOrchestrator,
         LineSsnHolder, NormalizedPdfLine, PdfParseResult, PdfProcedureGroup, ReconciliationMatch,
         ReconciliationService,
     },
@@ -143,7 +143,7 @@ fn pdf_line(index: u32, ssn: &str, on: NaiveDate) -> NormalizedPdfLine {
 /// A statement read, none of its lines found: the payment to validate, who holds the
 /// SSN of each line, and whether each procedure offered is another patient's.
 struct Statement {
-    candidates: Vec<FundPaymentCandidateFromPdf>,
+    candidates: Vec<FundPaymentGroupCandidate>,
     holders: Vec<Option<LineSsnHolder>>,
     others: Vec<bool>,
 }
@@ -200,10 +200,10 @@ fn link(line: &NormalizedPdfLine, procedure: &str) -> AutoCorrection {
 
 fn create(line: &NormalizedPdfLine) -> AutoCorrection {
     AutoCorrection::CreateProcedure {
+        line_index: line.line_index,
         ssn: line.ssn.clone(),
         patient_name: line.patient_name.clone(),
         procedure_date: line.procedure_start_date,
-        payment_date: line.payment_date,
         billed_amount: line.amount,
         pdf_fund_label: line.fund_name.clone(),
     }

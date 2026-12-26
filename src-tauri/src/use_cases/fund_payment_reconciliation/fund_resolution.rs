@@ -1,12 +1,11 @@
 //! Finding or creating the fund a statement's label names (FPA-055 to FPA-057, FPA-260).
 
+use super::dto::FundPaymentGroupCandidate;
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::{fund_identifier_of, loggable_fund_identifier};
 use super::orchestrator::FundPaymentReconciliationOrchestrator;
 use super::validation_plan::ValidationPlan;
-use crate::context::fund::{
-    is_same_identifier, same_funds, Fund, FundError, FundPaymentGroupCandidate,
-};
+use crate::context::fund::{is_same_identifier, same_funds, Fund, FundError};
 use crate::shared::logger::BACKEND;
 
 impl ValidationPlan {
@@ -52,11 +51,12 @@ impl FundPaymentReconciliationOrchestrator {
             let payment_date = candidate.payment_date.to_string();
             let identifier = fund_identifier_of(&candidate.fund_label);
             for fund in same_funds(recorded_funds, &identifier) {
-                if self
+                let recorded = self
                     .fund_payment_service
-                    .exists_group(&fund.id, &payment_date, candidate.total_amount)
-                    .await?
-                {
+                    .find_equal_group_ids(&fund.id, &payment_date, candidate.total_amount)
+                    .await?;
+                // FPA-061 — one that stood for another group of the statement does not count.
+                if (recorded.iter()).any(|id| !candidate.recorded_for_others.contains(id)) {
                     tracing::warn!(target: BACKEND, "Validation refused: a payment is already imported");
                     return Err(FundPaymentReconciliationTask::PaymentAlreadyImported.into());
                 }

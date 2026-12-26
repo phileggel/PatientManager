@@ -183,10 +183,10 @@ fn created(read: &ReconcileAndCandidatesResponse) -> Vec<AutoCorrection> {
     not_found(read)
         .into_iter()
         .map(|line| AutoCorrection::CreateProcedure {
+            line_index: line.line_index,
             ssn: line.ssn,
             patient_name: line.patient_name,
             procedure_date: line.procedure_start_date,
-            payment_date: line.payment_date,
             billed_amount: line.amount,
             pdf_fund_label: line.fund_name,
         })
@@ -547,5 +547,233 @@ async fn fpa_042_a_negative_procedure_is_never_a_positive_lines() -> anyhow::Res
         panic!("Lucie's line is not found, got {:?}", matches[1]);
     };
     assert!(nearby_candidates.is_empty());
+    Ok(())
+}
+
+/// The patients of each payment, with its total, in the order given.
+async fn paid_for(
+    ctx: &Ctx,
+    payments: &[FundPaymentGroup],
+) -> anyhow::Result<Vec<(i64, Vec<String>)>> {
+    let mut seen = Vec::new();
+    for payment in payments {
+        let names = sqlx::query_scalar(
+            "SELECT p.name FROM fund_payment_line l JOIN \"procedure\" hp ON hp.id = l.procedure_id \
+             JOIN patient p ON p.id = hp.patient_id WHERE l.fund_payment_group_id = ? ORDER BY p.name",
+        )
+        .bind(&payment.id)
+        .fetch_all(&ctx.pool)
+        .await?;
+        seen.push((payment.total_amount, names));
+    }
+    Ok(seen)
+}
+
+fn name((name, _): (&str, &str)) -> String {
+    name.to_string()
+}
+
+/// FPA-S28 — Each payment of one fund and one day keeps its own total and procedures, a
+/// matched one and a created one.
+#[tokio::test]
+async fn fpa_s28_the_fund_pays_twice_on_the_same_day() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let claire = patient(&ctx, CLAIRE).await?;
+    let visit = day(9, 14);
+    procedure(
+        &ctx,
+        &claire,
+        &ctx.fund_id,
+        visit,
+        76_800,
+        ProcedureStatus::Created,
+    )
+    .await?;
+    let on = day(10, 5);
+
+    let new = import(
+        &ctx,
+        vec![
+            payment(on, vec![line(1, CLAIRE, visit, 76_800)]),
+            payment(on, vec![line(2, EMMA, day(9, 15), 60_000)]),
+        ],
+    )
+    .await?;
+
+    assert_eq!(
+        paid_for(&ctx, &new).await?,
+        [(76_800, vec![name(CLAIRE)]), (60_000, vec![name(EMMA)])]
+    );
+    Ok(())
+}
+
+/// FPA-022 — What a line becomes, created or linked, joins the payment of that line: a
+/// positive line and a negative one.
+#[tokio::test]
+async fn fpa_022_a_line_created_or_linked_joins_its_own_payment() -> anyhow::Result<()> {
+    for is_linked in [false, true] {
+        let ctx = build_ctx().await?;
+        let claire = patient(&ctx, CLAIRE).await?;
+        let paid = procedure(
+            &ctx,
+            &claire,
+            &ctx.fund_id,
+            day(9, 14),
+            76_800,
+            ProcedureStatus::FundPaid,
+        )
+        .await?;
+        let lucie = patient(&ctx, LUCIE).await?;
+        let far = day(7, 1);
+        let due = procedure(
+            &ctx,
+            &lucie,
+            &ctx.fund_id,
+            far,
+            100_000,
+            ProcedureStatus::Created,
+        )
+        .await?;
+        let on = day(10, 5);
+        let read = read(
+            &ctx,
+            vec![
+                payment(on, vec![line(1, EMMA, day(9, 15), 60_000)]),
+                payment(
+                    on,
+                    vec![
+                        line(2, LUCIE, day(9, 16), 100_000),
+                        line(3, CLAIRE, day(9, 14), TAKEN_BACK),
+                    ],
+                ),
+            ],
+        )
+        .await?;
+        let mut corrections = created(&read);
+        if is_linked {
+            let lucies = not_found(&read).remove(1);
+            corrections[1] = AutoCorrection::LinkProcedure {
+                line_index: lucies.line_index,
+                procedure_id: due.clone(),
+                pdf_ssn: lucies.ssn,
+                pdf_fund_label: lucies.fund_name,
+                payment_date: lucies.payment_date,
+            };
+            let line = not_found(&read).remove(2);
+            corrections[2] = AutoCorrection::LinkRefund {
+                line,
+                source_procedure_id: paid.clone(),
+            };
+        }
+
+        let new = ctx
+            .validation
+            .create_multiple_with_auto_corrections(
+                read.candidates,
+                corrections,
+                ctx.patients.clone(),
+            )
+            .await?;
+
+        assert_eq!(
+            paid_for(&ctx, &new).await?,
+            [
+                (60_000, vec![name(EMMA)]),
+                (23_200, vec![name(CLAIRE), name(LUCIE)])
+            ],
+            "linked: {is_linked}"
+        );
+        let of_lucie = if is_linked { 1 } else { 2 };
+        assert_eq!(procedures_of(&ctx, LUCIE).await?.len(), of_lucie);
+    }
+    Ok(())
+}
+
+/// FPA-S31 — Of two equal payments, the one recorded is known by its patient; the other is
+/// still imported, and nothing of the first is touched.
+#[tokio::test]
+async fn fpa_s31_two_equal_payments_one_already_recorded() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let on = day(10, 5);
+    let claires = || payment(on, vec![line(1, CLAIRE, day(9, 14), 60_000)]);
+    let emmas = || payment(on, vec![line(2, EMMA, day(9, 15), 60_000)]);
+    let claire = patient(&ctx, CLAIRE).await?;
+    procedure(
+        &ctx,
+        &claire,
+        &ctx.fund_id,
+        day(9, 14),
+        60_000,
+        ProcedureStatus::Created,
+    )
+    .await?;
+    let recorded = import(&ctx, vec![emmas()]).await?;
+
+    let read = read(&ctx, vec![claires(), emmas()]).await?;
+    assert_eq!(read.already_imported_groups.len(), 1);
+    assert_eq!(read.issue_count, 0, "Claire's line finds her procedure");
+    let new = validate(&ctx, read).await?;
+
+    assert_eq!(
+        paid_for(&ctx, &recorded).await?,
+        [(60_000, vec![name(EMMA)])]
+    );
+    assert_eq!(paid_for(&ctx, &new).await?, [(60_000, vec![name(CLAIRE)])]);
+    assert_eq!(count(&ctx, "fund_payment_group").await?, 2);
+    Ok(())
+}
+
+/// FPA-061 — With no patient in common, the recorded payment stands for the first one; two
+/// recorded payments stand for both.
+#[tokio::test]
+async fn fpa_061_a_recorded_payment_stands_for_one_payment_of_the_statement() -> anyhow::Result<()>
+{
+    let ctx = build_ctx().await?;
+    let on = day(10, 5);
+    import(
+        &ctx,
+        vec![payment(on, vec![line(1, LUCIE, day(9, 1), 60_000)])],
+    )
+    .await?;
+    let statement = || {
+        vec![
+            payment(on, vec![line(1, CLAIRE, day(9, 14), 60_000)]),
+            payment(on, vec![line(2, EMMA, day(9, 15), 60_000)]),
+        ]
+    };
+
+    let first = read(&ctx, statement()).await?;
+    let left: Vec<String> = (not_found(&first).into_iter())
+        .map(|line| line.patient_name)
+        .collect();
+    assert_eq!(left, [name(EMMA)]);
+    validate(&ctx, first).await?;
+
+    assert!(read(&ctx, statement()).await?.already_imported);
+    Ok(())
+}
+
+/// FPA-052 — An equal payment recorded since the statement was read still refuses the
+/// validation, though another one stood for a payment of the statement.
+#[tokio::test]
+async fn fpa_052_an_equal_payment_recorded_in_the_meantime_refuses_the_validation(
+) -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let on = day(10, 5);
+    let claires = || payment(on, vec![line(1, CLAIRE, day(9, 14), 60_000)]);
+    let emmas = || payment(on, vec![line(2, EMMA, day(9, 15), 60_000)]);
+    import(&ctx, vec![emmas()]).await?;
+    let read_before = read(&ctx, vec![claires(), emmas()]).await?;
+    import(&ctx, vec![claires(), emmas()]).await?;
+
+    let refused = validate(&ctx, read_before)
+        .await
+        .expect_err("recorded twice");
+
+    assert_eq!(
+        serde_json::to_value(&refused)?,
+        json!({ "code": "PaymentAlreadyImported" })
+    );
+    assert_eq!(count(&ctx, "fund_payment_group").await?, 2);
     Ok(())
 }
