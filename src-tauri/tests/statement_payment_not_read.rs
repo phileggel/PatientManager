@@ -157,7 +157,7 @@ async fn fpa_s12_one_payment_cannot_be_read_the_other_is_imported() -> anyhow::R
     assert_eq!(read.issue_count, 1, "Claire's line alone");
     let range = read
         .pdf_date_range
-        .clone()
+        .as_ref()
         .expect("the statement has lines");
     assert_eq!(
         (range.start, range.end),
@@ -282,5 +282,75 @@ async fn fpa_077_a_payment_not_read_and_not_positive_is_left_out_alone() -> anyh
         .map(|g| (g.fund_label.as_str(), g.total_amount))
         .collect();
     assert_eq!(left_out, [("Mutuelle générale", -60_000)]);
+    Ok(())
+}
+
+/// Emma's line, whose total the application does not recognise.
+const EMMA_WITHOUT_TOTAL: &str = "\
+02/05/2026 002 CPAM n° 931 EMMA EXEMPLE 2000000000002 SF 27/04/2026 60,00 €
+Somme versée : 60,00 €
+";
+
+/// FPA-S27 — A line no total closes is made known, and the other payment is imported.
+#[tokio::test]
+async fn fpa_s27_the_last_total_of_the_statement_is_not_recognised() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let statement = format!("{CLAIRE_READ}{EMMA_WITHOUT_TOTAL}");
+    let parsed = parse_pdf_text(&statement);
+
+    assert_eq!(parsed.unparsed_line_count, 1);
+    assert_eq!(
+        parsed.unparsed_lines,
+        ["02/05/2026 002 CPAM n° 931 EMMA EXEMPLE 2000000000002 SF 27/04/2026 60,00 €"]
+    );
+
+    let read = read(&ctx, &statement).await?;
+    let range = read
+        .pdf_date_range
+        .as_ref()
+        .expect("the statement has lines");
+    assert_eq!(
+        (range.start, range.end),
+        (day(4, 27), day(4, 28)),
+        "the line's dates count toward the report's period"
+    );
+    let created = validate(&ctx, read).await?;
+
+    assert_eq!(created.len(), 1);
+    assert_eq!(created[0].total_amount, 412_300);
+    assert_eq!(patient_names(&ctx).await?, ["CLAIRE EXEMPLE"]);
+    Ok(())
+}
+
+/// FPA-S29 — Read again, the statement still makes the line known.
+#[tokio::test]
+async fn fpa_s29_the_same_statement_again_with_a_line_still_not_read() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let first = read(&ctx, &format!("{CLAIRE_READ}{EMMA_WITHOUT_TOTAL}")).await?;
+    validate(&ctx, first).await?;
+
+    let not_recognised = "02/05/2026 002 CPAM EMMA EXEMPLE 2000 SF 27/04/2026 60,00 €\n";
+    for not_read in [EMMA_WITHOUT_TOTAL, not_recognised] {
+        let again = read(&ctx, &format!("{CLAIRE_READ}{not_read}")).await?;
+
+        assert!(!again.already_imported, "FPA-054: {not_read}");
+        assert_eq!(again.already_imported_groups.len(), 1);
+        assert!(again.candidates.is_empty(), "nothing can be validated");
+    }
+    Ok(())
+}
+
+/// FPA-S30 — With no total recognised, the lines are made known and nothing is refused.
+#[tokio::test]
+async fn fpa_s30_no_total_of_the_statement_is_recognised() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let line = "02/05/2026 002 CPAM n° 931 EMMA EXEMPLE 2000000000002 SF 27/04/2026 20,00 €\n";
+    let statement = format!("{}Somme versée : 60,00 €\n", line.repeat(3));
+
+    assert_eq!(parse_pdf_text(&statement).unparsed_line_count, 3);
+    let read = read(&ctx, &statement).await?;
+
+    assert!(!read.already_imported);
+    assert!(read.candidates.is_empty(), "nothing can be validated");
     Ok(())
 }

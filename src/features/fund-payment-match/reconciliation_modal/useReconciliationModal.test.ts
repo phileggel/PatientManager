@@ -48,10 +48,16 @@ const PDF_WITH_LINE = {
   ],
   unparsed_line_count: 0,
   unparsed_lines: [],
+  unclosed_dates: null,
 };
 
 // A PDF with no groups: it covers no date
-const PDF_NO_LINES = { groups: [], unparsed_line_count: 0, unparsed_lines: [] };
+const PDF_NO_LINES = {
+  groups: [],
+  unparsed_line_count: 0,
+  unparsed_lines: [],
+  unclosed_dates: null,
+};
 
 // reconciliationData with a FundMismatch anomaly — totalAnomalies=1, canValidate=false initially
 const RECONCILE_WITH_ANOMALY = {

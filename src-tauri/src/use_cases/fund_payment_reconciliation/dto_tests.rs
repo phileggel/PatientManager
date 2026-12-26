@@ -37,6 +37,7 @@ fn pdf(groups: Vec<Vec<NormalizedPdfLine>>) -> PdfParseResult {
             .collect(),
         unparsed_line_count: 0,
         unparsed_lines: vec![],
+        unclosed_dates: None,
     }
 }
 

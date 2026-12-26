@@ -171,6 +171,7 @@ async fn read(
             groups,
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         },
         ctx.reading.clone(),
     )

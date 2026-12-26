@@ -28,5 +28,6 @@
   "unparsed_line_count": 1,
   "unparsed_lines": [
     "Reference 99/2025-MAL ill-formed receipt entry not data nor total"
-  ]
+  ],
+  "unclosed_dates": null
 }

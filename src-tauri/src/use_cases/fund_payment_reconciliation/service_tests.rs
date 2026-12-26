@@ -59,6 +59,7 @@ fn test_fpa_070_groups_without_a_positive_total_leave_the_import() {
         ],
         unparsed_line_count: 2,
         unparsed_lines: vec!["x".to_string()],
+        unclosed_dates: None,
     };
 
     let (kept, left_out) = split_out_groups_without_positive_total(parse_result);
@@ -90,6 +91,7 @@ async fn test_fpa_065_a_pdf_with_no_line_is_refused_before_the_pass() {
                 groups,
                 unparsed_line_count: 3,
                 unparsed_lines: vec![],
+                unclosed_dates: None,
             })
             .await
             .expect_err("nothing to review");
@@ -238,6 +240,7 @@ async fn test_fpa_072_a_pdf_with_only_left_out_groups_is_answered_not_refused() 
             }],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         })
         .await
         .unwrap();
@@ -315,6 +318,7 @@ async fn reconcile_line_not_in_pool_produces_not_found() {
             groups: vec![make_group("123456789012", 50000, "2026-01-15")],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         })
         .await
         .unwrap();
@@ -368,6 +372,7 @@ async fn reconcile_two_unmatched_lines_same_group_produces_two_not_found() {
             groups: vec![group],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         })
         .await
         .unwrap();
@@ -433,6 +438,7 @@ async fn fpa_161_nearby_candidates_window_and_matched_exclusion() {
             groups: vec![group],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         })
         .await
         .unwrap();
@@ -476,6 +482,7 @@ async fn reconcile_perfect_single_match_detected() {
             groups: vec![make_group("123456789012", 50000, "2026-01-15")],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         })
         .await
         .unwrap();
@@ -513,6 +520,7 @@ async fn reconcile_single_match_with_amount_issue_detected() {
             groups: vec![make_group("123456789012", 50000, "2026-01-15")],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         })
         .await
         .unwrap();
@@ -557,6 +565,7 @@ async fn read_a_line_beside(
             groups: vec![make_group("1234567890123", 80_000, "2026-01-15")],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         })
         .await
 }

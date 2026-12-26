@@ -9,6 +9,7 @@
 //! and parser-emitted strings stay inline in `parsing/pdf_parser.rs` per
 //! IFC-063 — they are not data mapping and do not belong here.
 
+use super::dto::PdfDateRange;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -118,4 +119,7 @@ pub struct PdfParseResult {
     pub unparsed_line_count: u32,
     /// Sample unparsed lines for debugging (max 5)
     pub unparsed_lines: Vec<String>,
+    /// The dates of the lines no total closes (FPA-035), counted among the unparsed ones:
+    /// `None` when there is none.
+    pub unclosed_dates: Option<PdfDateRange>,
 }

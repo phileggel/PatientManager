@@ -465,6 +465,7 @@ async fn test_full_chain_via_reconciliation_service() {
         ],
         unparsed_line_count: 0,
         unparsed_lines: vec![],
+        unclosed_dates: None,
     };
 
     // ---- Step 1: reconcile (same call as frontend) --------------------
@@ -743,6 +744,7 @@ async fn test_fpa_065_a_pdf_with_no_pdf_line_is_refused() {
             groups: vec![],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         },
         ctx.reconciliation_service.clone(),
     )
@@ -814,6 +816,7 @@ async fn test_fpa_070_a_group_taken_back_by_the_fund_is_left_out_and_named() {
             ],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         },
         ctx.reconciliation_service.clone(),
     )
@@ -1035,6 +1038,7 @@ async fn ssn_after_the_link(held_by_another: bool) -> Option<String> {
         }],
         unparsed_line_count: 0,
         unparsed_lines: vec![],
+        unclosed_dates: None,
     };
     let read = reconcile_and_create_candidates_fn(statement, ctx.reconciliation_service.clone())
         .await

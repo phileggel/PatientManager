@@ -69,6 +69,7 @@ const mockParsedData = {
   ],
   unparsed_line_count: 0,
   unparsed_lines: [],
+  unclosed_dates: null,
 };
 
 const mockPdfLineForModal = {
@@ -588,6 +589,34 @@ describe("ReconciliationModal", () => {
     const imported = notice("CPAM n° 931");
     expect(imported).toHaveTextContent("It will not be imported a second time.");
     expect(imported).not.toHaveTextContent("below");
+    expect(screen.getByRole("button", { name: "Validate" })).toBeDisabled();
+  });
+
+  it("FPA-S29: beside payments all imported, still shows the line not read", async () => {
+    vi.mocked(gateway.parsePdfText).mockResolvedValue({
+      groups: [],
+      unparsed_line_count: 1,
+      unparsed_lines: ["the line of Emma"],
+      unclosed_dates: { start: "2026-04-27", end: "2026-04-27" },
+    });
+    vi.mocked(gateway.reconcileAndCreateCandidates).mockResolvedValue({
+      success: true,
+      data: {
+        ...mockReconciliationWithAnomaly,
+        candidates: [],
+        issue_count: 0,
+        reconciliation: { matches: [] },
+        already_imported: false,
+        already_imported_groups: [
+          { fund_label: "CPAM n° 931", payment_date: "2026-05-02", total_amount: 412300 },
+        ],
+      },
+    });
+
+    render(<ReconciliationModal filePath={mockFilePath} onClose={mockOnClose} />);
+
+    expect(await screen.findByText("the line of Emma")).toBeInTheDocument();
+    expect(screen.getByText(/It will not be imported a second time/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Validate" })).toBeDisabled();
   });
 
