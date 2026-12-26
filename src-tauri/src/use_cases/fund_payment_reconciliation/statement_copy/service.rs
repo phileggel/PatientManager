@@ -164,10 +164,8 @@ impl StatementCopyService {
 }
 
 async fn read_statement(pdf_path: &Path) -> Result<PagedText, StatementCopyError> {
-    let path = pdf_path.to_path_buf();
-    tokio::task::spawn_blocking(move || pdf_extractor::extract_paged_pdf_text(&path))
+    pdf_extractor::read_apart(pdf_path, pdf_extractor::extract_paged_pdf_text)
         .await
-        .unwrap_or_else(|joined| Err(joined.into()))
         .map_err(|e| {
             tracing::error!(target: BACKEND, kind = %pdf_extractor::failure_kind(&e), "PDF text extraction failed");
             StatementCopyError::PdfExtractionFailed

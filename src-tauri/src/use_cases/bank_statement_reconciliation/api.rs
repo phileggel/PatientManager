@@ -18,7 +18,7 @@ pub async fn parse_bank_statement(
     orchestrator: State<'_, Arc<BankStatementOrchestrator>>,
 ) -> Result<BankStatementParseResult, BankStatementReconciliationError> {
     tracing::info!(target: BACKEND, "Starting bank statement parsing");
-    orchestrator.parse_bank_statement(&file_path)
+    orchestrator.parse_bank_statement(&file_path).await
 }
 
 /// Resolve a bank account from IBAN. `None` when no account has it, which is no error: one

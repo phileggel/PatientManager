@@ -63,7 +63,7 @@ pub async fn extract_pdf_text(file_path: String) -> Result<String, FundPaymentRe
 
     let canonical = validated_path(&file_path, secure_path::user_home(), PICKED_PDF)
         .map_err(|_| FundPaymentReconciliationTask::PdfPathRejected)?;
-    let result = pdf_extractor::extract_pdf_text(&canonical).map_err(|e| {
+    let result = pdf_extractor::read_apart(&canonical, |pdf| pdf_extractor::extract_pdf_text(pdf)).await.map_err(|e| {
         tracing::error!(target: BACKEND, kind = %pdf_extractor::failure_kind(&e), "PDF text extraction failed");
         FundPaymentReconciliationError::from(FundPaymentReconciliationTask::PdfExtractionFailed)
     })?;
@@ -414,6 +414,26 @@ mod tests {
                 ))
             ),
             "invalid path must return PdfPathRejected, got: {result:?}",
+        );
+    }
+
+    #[tokio::test]
+    async fn test_1165_a_pdf_the_library_panics_on_is_answered_as_unreadable() {
+        let home = secure_path::user_home().expect("home directory");
+        let dir = tempfile::tempdir_in(home).expect("tempdir in home");
+        let path = dir.path().join("statement.pdf");
+        std::fs::write(&path, pdf_extractor::pdf_the_library_panics_on()).expect("write file");
+
+        let result = extract_pdf_text(path.to_string_lossy().into_owned()).await;
+
+        assert!(
+            matches!(
+                result,
+                Err(FundPaymentReconciliationError::Task(
+                    FundPaymentReconciliationTask::PdfExtractionFailed
+                ))
+            ),
+            "{result:?}",
         );
     }
 }

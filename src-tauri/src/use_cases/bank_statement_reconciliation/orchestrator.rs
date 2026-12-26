@@ -58,8 +58,8 @@ impl BankStatementOrchestrator {
     /// Parse a bank statement PDF: validate the path, extract text, parse it
     /// into a structured `BankStatementParseResult`, then enforce R26 (the
     /// workflow halts with the `NO_VIR_SEPA_LINES` sentinel when no VIR SEPA
-    /// credit lines remain). Synchronous — all underlying calls block.
-    pub fn parse_bank_statement(
+    /// credit lines remain).
+    pub async fn parse_bank_statement(
         &self,
         file_path: &str,
     ) -> Result<BankStatementParseResult, BankStatementReconciliationError> {
@@ -77,7 +77,7 @@ impl BankStatementOrchestrator {
             BankStatementReconciliationTask::PathRejected
         })?;
 
-        let text = pdf_extractor::extract_pdf_text(&canonical).map_err(|e| {
+        let text = pdf_extractor::read_apart(&canonical, |pdf| pdf_extractor::extract_pdf_text(pdf)).await.map_err(|e| {
             tracing::error!(target: BACKEND, kind = %pdf_extractor::failure_kind(&e), "parse_bank_statement: PDF text extraction failed");
             BankStatementReconciliationTask::PdfExtractionFailed
         })?;

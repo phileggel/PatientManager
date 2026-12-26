@@ -383,14 +383,34 @@ fn ensure_credit_lines_rejects_empty_with_no_vir_sepa_lines_sentinel() {
 
 // --- parse_bank_statement orchestrator error branches ---
 
-#[test]
-fn parse_bank_statement_rejects_relative_path_with_secure_path_error() {
+#[tokio::test]
+async fn test_1165_a_pdf_the_library_panics_on_is_answered_as_unreadable() {
+    let orchestrator = make_orchestrator_with(vec![], vec![], None, vec![]);
+    let home = secure_path::user_home().expect("home directory");
+    let dir = tempfile::tempdir_in(home).expect("tempdir in home");
+    let path = dir.path().join("statement.pdf");
+    std::fs::write(&path, pdf_extractor::pdf_the_library_panics_on()).expect("write file");
+
+    let refusal = orchestrator
+        .parse_bank_statement(&path.to_string_lossy())
+        .await
+        .expect_err("unreadable");
+
+    assert_eq!(
+        refusal.to_string(),
+        BankStatementReconciliationTask::PdfExtractionFailed.to_string()
+    );
+}
+
+#[tokio::test]
+async fn parse_bank_statement_rejects_relative_path_with_secure_path_error() {
     let orchestrator = make_orchestrator_with(vec![], vec![], None, vec![]);
     // A relative path is rejected by `secure_path::validate_user_path` before
     // any I/O, so this exercises the secure_path error mapping without
     // depending on a fixture PDF.
     let err = orchestrator
         .parse_bank_statement("relative/path/statement.pdf")
+        .await
         .expect_err("relative path must be rejected by secure_path");
     let msg = err.to_string();
     assert!(
@@ -399,8 +419,8 @@ fn parse_bank_statement_rejects_relative_path_with_secure_path_error() {
     );
 }
 
-#[test]
-fn parse_bank_statement_rejects_non_pdf_extension() {
+#[tokio::test]
+async fn parse_bank_statement_rejects_non_pdf_extension() {
     let orchestrator = make_orchestrator_with(vec![], vec![], None, vec![]);
     // Path policy requires `.pdf`. An absolute path with a wrong extension
     // is rejected by secure_path even before checking file existence.
@@ -408,6 +428,7 @@ fn parse_bank_statement_rejects_non_pdf_extension() {
     let bad_path = format!("{home}/not-a-pdf.txt");
     let err = orchestrator
         .parse_bank_statement(&bad_path)
+        .await
         .expect_err("wrong extension must be rejected by secure_path");
     assert!(
         !err.to_string().is_empty(),
