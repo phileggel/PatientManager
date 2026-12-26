@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - a statement line takes the one exact amount among many procedures
+- a procedure linked to a statement line is no longer offered on the others
+- a distribution with a procedure paid less asks for a choice first
+- a fund number is compared whole: 93 is no longer taken for 931
+- the next card comes even when typing goes on after a card is resolved
+- a statement line with an impossible date is shown among those not read
+- in English, "Dispute" replaces "Contest"
 - the import refuses a text such as inf typed as an amount
 - escape closes only the window on top, not the one behind it
 - a link does not give a patient the SSN of another one
