@@ -3,6 +3,7 @@
  *
  * Data sources:
  * - gateway: getFundPaymentGroupEditData (server-classified procedures)
+ * - gateway: getFundPaymentGroupTotalWith (total of the selection)
  * - gateway: updatePaymentGroupWithProcedures (submit)
  * - appStore: funds (fund display), patients (patient name resolution)
  */
@@ -13,7 +14,11 @@ import type { FundPaymentGroup, Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
-import { getFundPaymentGroupEditData, updatePaymentGroupWithProcedures } from "../gateway";
+import {
+  getFundPaymentGroupEditData,
+  getFundPaymentGroupTotalWith,
+  updatePaymentGroupWithProcedures,
+} from "../gateway";
 import {
   formatManualManagementError,
   type PaymentFieldErrors,
@@ -31,6 +36,7 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
   const paymentId = payment?.id ?? null;
   const paymentFundId = payment?.fund_id ?? null;
   const paymentInitialDate = payment?.payment_date ?? "";
+  const paymentTotal = payment?.total_amount ?? 0;
 
   const [paymentDate, setPaymentDate] = useState(paymentInitialDate);
   const [currentProcedures, setCurrentProcedures] = useState<Procedure[]>([]);
@@ -39,6 +45,7 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
   // Procedures added via SelectProcedureModal during this edit session
   const [addedProcedures, setAddedProcedures] = useState<Procedure[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [totalAmount, setTotalAmount] = useState(paymentTotal);
   const [loading, setLoading] = useState(false);
   const [isSelectModalOpen, setIsSelectModalOpen] = useState(false);
   // FPM-300A — the translated refusal under each field, cleared once that field is edited.
@@ -60,13 +67,6 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
     [currentProcedures, addedProcedures],
   );
 
-  // Running total of selected procedures (R20)
-  const totalAmount = useMemo(() => {
-    return allProcedures
-      .filter((p) => selectedIds.has(p.id))
-      .reduce((sum, p) => sum + (p.billed_amount || 0), 0);
-  }, [allProcedures, selectedIds]);
-
   // Load edit data (classified server-side) when payment changes
   useEffect(() => {
     if (!paymentId) return;
@@ -78,6 +78,7 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
     setAvailableProcedures([]);
     setAddedProcedures([]);
     setSelectedIds(new Set());
+    setTotalAmount(paymentTotal);
     const load = async () => {
       setLoading(true);
       try {
@@ -102,7 +103,33 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
     return () => {
       left = true;
     };
-  }, [paymentId, paymentInitialDate, t]);
+  }, [paymentId, paymentInitialDate, paymentTotal, t]);
+
+  // FPM-560 — the total the group will have, asked again at each change of the selection.
+  const isLoaded = currentProcedures.length > 0;
+  useEffect(() => {
+    if (!paymentId || !isLoaded) return;
+    let changed = false;
+    const refresh = async () => {
+      try {
+        const result = await getFundPaymentGroupTotalWith(paymentId, [...selectedIds]);
+        if (changed) return;
+        if (result.success) {
+          setTotalAmount(result.data);
+        } else {
+          toastService.show("error", t(formatManualManagementError(result.error).key));
+        }
+      } catch (error) {
+        logger.error("[useEditFundPaymentModal] Failed to compute the total", { error });
+        if (!changed) toastService.show("error", t("edit.error_unknown"));
+      }
+    };
+
+    refresh();
+    return () => {
+      changed = true;
+    };
+  }, [paymentId, isLoaded, selectedIds, t]);
 
   const toggleId = useCallback((id: string) => {
     setErrors((prev) => ({ ...prev, procedures: undefined }));

@@ -125,3 +125,14 @@ pub async fn get_fund_payment_group_edit_data(
         available_procedures,
     })
 }
+
+/// FPM-560 — the total a fund payment group would have with these procedures.
+#[tauri::command]
+pub async fn get_fund_payment_group_total_with(
+    group_id: String,
+    procedure_ids: Vec<String>,
+    orchestrator: State<'_, Arc<FundPaymentManualManagementOrchestrator>>,
+) -> Result<i64, FundPaymentManualManagementError> {
+    tracing::debug!(target: BACKEND, group_id = %group_id, procedure_count = procedure_ids.len(), "Computing the total of an edited fund payment group");
+    orchestrator.total_with(&group_id, procedure_ids).await
+}

@@ -27,6 +27,10 @@ export function formatManualManagementError(err: FundPaymentManualManagementErro
     case "RefundGroupProtected":
       return { key: "fund-payment:errors.refund_group_protected" };
 
+    // --- FundError: FPM-210, a payment is above 0 ---
+    case "TotalAmountNotPositive":
+      return { key: "fund-payment:errors.total_not_positive" };
+
     // --- reachable BC lookups ---
     case "PaymentGroupNotFound":
       return { key: "fund-payment:errors.group_not_found" };
@@ -48,7 +52,6 @@ export function formatManualManagementError(err: FundPaymentManualManagementErro
     case "FundNotFound":
     case "IdentifierAlreadyUsed":
     case "FundIdEmpty":
-    case "TotalAmountNotPositive":
     case "FundPaymentGroupIdEmpty":
     case "LineProcedureIdEmpty":
     case "BankPaymentAlreadyConfirmed":

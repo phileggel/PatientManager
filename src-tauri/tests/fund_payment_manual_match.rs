@@ -1154,3 +1154,123 @@ async fn an_unknown_group_is_not_found() -> anyhow::Result<()> {
     assert!(deletion.is_err_and(not_found));
     Ok(())
 }
+
+/// A payment of 25.00 for a procedure billed 25.50, the difference disputed, as a fund
+/// statement leaves it.
+async fn disputed_group(ctx: &Ctx) -> anyhow::Result<(FundPaymentGroup, String)> {
+    let procedure = create_procedure(ctx, 25_500, ProcedureStatus::Created).await;
+    let group = ctx
+        .orchestrator
+        .create_group(
+            ctx.fund_id.clone(),
+            "2026-10-05".to_string(),
+            vec![procedure.clone()],
+        )
+        .await?;
+    sqlx::query("UPDATE fund_payment_group SET total_amount = 25000 WHERE id = ?")
+        .bind(&group.id)
+        .execute(&ctx.pool)
+        .await?;
+    sqlx::query(r#"UPDATE "procedure" SET paid_amount = 25000 WHERE id = ?"#)
+        .bind(&procedure)
+        .execute(&ctx.pool)
+        .await?;
+    set_status(&ctx.pool, &procedure, "PARTIALLY_RECONCILED").await;
+    Ok((group, procedure))
+}
+
+async fn stored_total(ctx: &Ctx, group_id: &str) -> anyhow::Result<i64> {
+    let stored = ctx.fund_payment_service.read_group(group_id).await?;
+    Ok(stored.expect("the group is stored").total_amount)
+}
+
+/// FPM-S3 — a disputed difference stays when the date alone changes.
+#[tokio::test]
+async fn fpm_s3_a_date_change_keeps_what_the_fund_paid() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, disputed) = disputed_group(&ctx).await?;
+
+    ctx.orchestrator
+        .update_group(
+            group.id.clone(),
+            "2026-10-03".to_string(),
+            vec![disputed.clone()],
+        )
+        .await?;
+
+    assert_eq!(stored_total(&ctx, &group.id).await?, 25_000);
+    assert_eq!(
+        status_of(&ctx, &disputed).await?,
+        ProcedureStatus::PartiallyReconciled
+    );
+    Ok(())
+}
+
+/// FPM-S4, FPM-560 — a procedure added counts for its billed amount; taken out again, the total is
+/// back. The disputed one taken out leaves the added one alone.
+#[tokio::test]
+async fn fpm_s4_an_added_procedure_joins_what_the_fund_paid() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, disputed) = disputed_group(&ctx).await?;
+    let added = create_procedure(&ctx, 30_000, ProcedureStatus::Created).await;
+
+    for (procedures, total) in [
+        (vec![disputed.clone(), added.clone()], 55_000),
+        (vec![disputed.clone()], 25_000),
+        (vec![disputed.clone(), added.clone()], 55_000),
+        (vec![added.clone()], 30_000),
+    ] {
+        let shown = ctx
+            .orchestrator
+            .total_with(&group.id, procedures.clone())
+            .await?;
+        ctx.orchestrator
+            .update_group(group.id.clone(), "2026-10-05".to_string(), procedures)
+            .await?;
+        assert_eq!(shown, total);
+        assert_eq!(stored_total(&ctx, &group.id).await?, total);
+    }
+    Ok(())
+}
+
+/// FPM-S5 — an edit that would leave a total not above 0 is refused, nothing written.
+#[tokio::test]
+async fn fpm_s5_an_edit_to_a_negative_total_is_refused() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let billed = create_procedure(&ctx, 60_000, ProcedureStatus::Created).await;
+    let taken_back = create_procedure(&ctx, 20_000, ProcedureStatus::Created).await;
+    sqlx::query(r#"UPDATE "procedure" SET billed_amount = -20000 WHERE id = ?"#)
+        .bind(&taken_back)
+        .execute(&ctx.pool)
+        .await?;
+    let group = ctx
+        .orchestrator
+        .create_group(
+            ctx.fund_id.clone(),
+            "2026-10-05".to_string(),
+            vec![billed.clone(), taken_back.clone()],
+        )
+        .await?;
+
+    let edit = ctx
+        .orchestrator
+        .update_group(
+            group.id.clone(),
+            "2026-10-05".to_string(),
+            vec![taken_back.clone()],
+        )
+        .await;
+
+    assert!(
+        matches!(
+            edit,
+            Err(FundPaymentManualManagementError::Fund(
+                FundError::TotalAmountNotPositive
+            ))
+        ),
+        "{edit:?}"
+    );
+    assert_eq!(stored_total(&ctx, &group.id).await?, 40_000);
+    assert_eq!(status_of(&ctx, &billed).await?, ProcedureStatus::Reconciled);
+    Ok(())
+}

@@ -18,8 +18,14 @@ describe("formatManualManagementError", () => {
     }
   });
 
+  it("fpm-s5 says the total must be above 0", () => {
+    expect(formatManualManagementError({ code: "TotalAmountNotPositive" }).key).toBe(
+      "fund-payment:errors.total_not_positive",
+    );
+  });
+
   it("maps unreachable BC domain invariants to the generic unexpected key", () => {
-    for (const code of ["FundIdEmpty", "TotalAmountNotPositive", "ProcedureNotFound"] as const) {
+    for (const code of ["FundIdEmpty", "ProcedureNotFound"] as const) {
       expect(formatManualManagementError({ code } as FundPaymentManualManagementError).key).toBe(
         "fund-payment:errors.unexpected",
       );

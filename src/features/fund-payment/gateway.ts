@@ -134,3 +134,17 @@ export async function getFundPaymentGroupEditData(
   logger.error("Failed to fetch fund payment group edit data", { error: result.error });
   return { success: false, error: result.error };
 }
+
+/** FPM-560 — the total the group would have with these procedures. */
+export async function getFundPaymentGroupTotalWith(
+  groupId: string,
+  procedureIds: string[],
+): Promise<ServiceResult<number, FundPaymentManualManagementError>> {
+  const result = await commands.getFundPaymentGroupTotalWith(groupId, procedureIds);
+
+  if (result.status === "ok") {
+    return { success: true, data: result.data };
+  }
+  logger.error("Failed to compute the total of a payment group", { error: result.error });
+  return { success: false, error: result.error };
+}

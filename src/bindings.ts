@@ -158,6 +158,8 @@ export const commands = {
 	 * - `available_procedures`: Created procedures for the same fund, not in the group
 	 */
 	getFundPaymentGroupEditData: (groupId: string, options?: InvokeOptions) => typedError<FundPaymentGroupEditData, FundPaymentManualManagementError>(__TAURI_INVOKE("get_fund_payment_group_edit_data", { groupId }, options)),
+	/** FPM-560 — the total a fund payment group would have with these procedures. */
+	getFundPaymentGroupTotalWith: (groupId: string, procedureIds: string[], options?: InvokeOptions) => typedError<number, FundPaymentManualManagementError>(__TAURI_INVOKE("get_fund_payment_group_total_with", { groupId, procedureIds }, options)),
 	/**
 	 * Tauri command: Read the direct payments received, with account info; neither a fund's wire
 	 * nor an overpayment refund is one
