@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.38.0] - 2026-12-26
 
+**In short:** report a problem straight from the error that shows it. Matching a fund
+statement blocks less often and no longer links a procedure twice. Dates and amounts that
+cannot be read are refused instead of being saved wrong. A patient can no longer be given
+another one's SSN.
+
 ### Added
 
 - report a problem from the error that shows it
