@@ -73,7 +73,9 @@
   "updater": {
     "available": "Update v{{version}} available —",
     "install": "Install and restart",
-    "downloading": "Downloading..."
+    "downloading": "Downloading...",
+    "summary": "What's new",
+    "summary_title": "What's new in version {{version}}"
   },
   "status": {
     "none": "—",

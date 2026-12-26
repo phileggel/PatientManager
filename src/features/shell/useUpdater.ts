@@ -1,6 +1,7 @@
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
 
 const TAG = "[Updater]";
@@ -10,12 +11,27 @@ type UpdaterState = "idle" | "available" | "downloading" | "done";
 export interface UpdaterResult {
   state: UpdaterState;
   version: string | null;
+  /** The version's summary in the application's language; `null` without one. */
+  summary: string | null;
   install: () => Promise<void>;
 }
 
+/**
+ * UPD-010, UPD-011 — `latest.json` gives a summary per language:
+ * `"summary": { "fr": "…", "en": "…" }`. Nothing checks it before it gets here.
+ */
+function summaryIn(language: string, rawJson: Record<string, unknown>): string | null {
+  const summaries = rawJson.summary;
+  if (typeof summaries !== "object" || summaries === null) return null;
+  const text: unknown = (summaries as Record<string, unknown>)[language];
+  return typeof text === "string" && text.trim() !== "" ? text.trim() : null;
+}
+
 export function useUpdater(): UpdaterResult {
+  const { i18n } = useTranslation();
   const [state, setState] = useState<UpdaterState>("idle");
   const [version, setVersion] = useState<string | null>(null);
+  const [rawJson, setRawJson] = useState<Record<string, unknown>>({});
 
   useEffect(() => {
     if (!import.meta.env.PROD) return;
@@ -25,6 +41,7 @@ export function useUpdater(): UpdaterResult {
         if (update?.available) {
           logger.info(TAG, "update available", { version: update.version });
           setVersion(update.version);
+          setRawJson(update.rawJson);
           setState("available");
         } else {
           logger.info(TAG, "app is up to date");
@@ -51,5 +68,5 @@ export function useUpdater(): UpdaterResult {
     }
   }, [state]);
 
-  return { state, version, install };
+  return { state, version, summary: summaryIn(i18n.language, rawJson), install };
 }
