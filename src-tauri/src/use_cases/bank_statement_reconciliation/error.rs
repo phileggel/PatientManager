@@ -69,6 +69,11 @@ pub enum BankStatementReconciliationTask {
     #[error("Procedure has already been consumed by another line")]
     ProcedureAlreadyConsumed,
 
+    /// BAS-055E, BAS-064 — a correction holds a line whose transfer is recorded already,
+    /// since the draft perhaps. The correction, or the validate, is refused.
+    #[error("The line's transfer is already recorded")]
+    LineAlreadyRecorded,
+
     /// The `line_id` supplied in a correction does not match any line in the
     /// current reconciliation (stale or malformed client state).
     #[error("Line not found in the current reconciliation")]
@@ -155,6 +160,10 @@ mod tests {
             (
                 BankStatementReconciliationTask::ProcedureAlreadyConsumed,
                 "ProcedureAlreadyConsumed",
+            ),
+            (
+                BankStatementReconciliationTask::LineAlreadyRecorded,
+                "LineAlreadyRecorded",
             ),
             (
                 BankStatementReconciliationTask::LineNotFound,

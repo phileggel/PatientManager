@@ -23,6 +23,7 @@ use crate::use_cases::bank_statement_reconciliation::{
     label_rows::{label_rows, LabelRow},
     orchestrator::MAX_DATE_OFFSET_DAYS,
     recap::{build_recap, BankStatementRecap},
+    recorded_lines::{recorded_lines, RecordedWire},
 };
 
 // =============================================================================
@@ -40,6 +41,10 @@ pub struct BankStatementReconciliation {
     /// The recap the screen shows before validate: a view of the lines, no
     /// business rule of its own (owner, 2026-11-15).
     pub recap: BankStatementRecap,
+    /// BAS-055C — how many lines are already recorded, and set aside.
+    pub recorded_line_count: u32,
+    /// BAS-055F — the statement brings nothing new: the screen says so in place of the steps.
+    pub already_imported: bool,
 }
 
 /// One bank credit line within the reconciliation.
@@ -72,7 +77,7 @@ pub struct BankStatementLine {
     pub suggested_fund_name: Option<String>,
 }
 
-/// BAS-061 — the six per-line statuses.
+/// BAS-061 — the per-line statuses.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub enum BankStatementLineStatus {
     /// Fully covered: auto-matched 1:1, or Σ groups (+ acknowledged remainder) == line amount.
@@ -87,6 +92,8 @@ pub enum BankStatementLineStatus {
     Rejected,
     /// Fund known, zero groups assigned, no eligible candidate, not acknowledged.
     Unresolved,
+    /// Its transfer is recorded already, whatever its label (BAS-055, BAS-055A).
+    AlreadyRecorded,
 }
 
 /// BAS-068 — one ranked candidate group for an unresolved or partial line.
@@ -133,6 +140,8 @@ pub struct BankStatementReconciliationRepos<'a> {
     /// The open procedures of every known fund keyed by fund id (BAS-112) —
     /// the procedure-scope candidate pool for linked lines.
     pub open_procedures: &'a HashMap<String, Vec<OpenProcedureCandidate>>,
+    /// The funds' wires the account holds (BAS-055).
+    pub wires: &'a [RecordedWire],
 }
 
 // =============================================================================
@@ -145,6 +154,8 @@ pub(super) struct WorkingLine {
     pub credit_line: BankStatementCreditLine,
     /// Some(fund_id) when linked to a fund, None when not yet linked.
     pub fund_id: Option<String>,
+    /// BAS-055C — its transfer is recorded already: no match and no correction reaches it.
+    pub recorded: bool,
     /// True when the label was explicitly rejected (BAS-030).
     pub rejected: bool,
     pub assigned_group_ids: Vec<String>,
@@ -163,6 +174,7 @@ pub(super) struct WorkingLine {
 fn seed_line(
     idx: usize,
     cl: &BankStatementCreditLine,
+    recorded: bool,
     repos: &BankStatementReconciliationRepos<'_>,
 ) -> WorkingLine {
     let mapping = repos.mappings.iter().find(|m| m.bank_label == cl.label);
@@ -184,6 +196,7 @@ fn seed_line(
         line_date: NaiveDate::parse_from_str(&cl.date, "%Y-%m-%d").ok(),
         credit_line: cl.clone(),
         fund_id,
+        recorded,
         rejected,
         assigned_group_ids: Vec::new(),
         assigned_procedure_ids: Vec::new(),
@@ -204,11 +217,18 @@ pub fn compute_reconciliation(
     corrections: &[BankStatementCorrection],
 ) -> Result<BankStatementReconciliation, BankStatementReconciliationError> {
     // --- 1. Seed working lines from saved mappings (BAS-061). ---
+    let recorded = recorded_lines(
+        &parse_result.credit_lines,
+        parse_result.unparsed_count,
+        repos.mappings,
+        repos.wires,
+    );
     let mut lines: Vec<WorkingLine> = parse_result
         .credit_lines
         .iter()
+        .zip(&recorded.flags)
         .enumerate()
-        .map(|(idx, line)| seed_line(idx, line, repos))
+        .map(|(idx, (line, recorded))| seed_line(idx, line, *recorded, repos))
         .collect();
 
     // `consumed` tracks every group already assigned to a line (BAS-067);
@@ -251,6 +271,8 @@ pub fn compute_reconciliation(
         label_rows: label_rows(&reconciliation_lines),
         lines: reconciliation_lines,
         recap,
+        recorded_line_count: recorded.flags.iter().filter(|recorded| **recorded).count() as u32,
+        already_imported: recorded.already_imported,
     })
 }
 
@@ -275,6 +297,7 @@ pub(super) fn auto_match(
         .enumerate()
         .filter(|(_, l)| {
             l.fund_id.is_some()
+                && !l.recorded
                 && !l.rejected
                 && !l.auto_match_overridden
                 && l.assigned_group_ids.is_empty()
@@ -366,12 +389,13 @@ fn finalize_line(
         .filter(|id| !wl.assigned_group_ids.contains(id))
         .cloned()
         .collect();
-    let candidate_groups = candidate_groups(wl, groups, funds, &consumed_by_others, line_amount);
+    let mut candidate_groups =
+        candidate_groups(wl, groups, funds, &consumed_by_others, line_amount);
     // BAS-112 — the linked fund's open procedures, repo order preserved
     // (oldest first, id tiebreak); minus those consumed by OTHER lines. Not
     // ceiling-filtered: the billed amount is what it is, and the exact flag +
     // overflow guard carry the amount semantics (BAS-117 accepted dead-end).
-    let candidate_procedures: Vec<BankStatementProcedureCandidate> = procedure_pool
+    let mut candidate_procedures: Vec<BankStatementProcedureCandidate> = procedure_pool
         .iter()
         .filter(|c| {
             !consumed_procedures.contains(&c.procedure_id)
@@ -386,8 +410,16 @@ fn finalize_line(
         })
         .collect();
 
+    if wl.recorded {
+        // BAS-055C — nothing is offered for a line set aside.
+        candidate_groups.clear();
+        candidate_procedures.clear();
+    }
+
     let has_assignment = !wl.assigned_group_ids.is_empty() || !wl.assigned_procedure_ids.is_empty();
-    let status = if wl.rejected {
+    let status = if wl.recorded {
+        BankStatementLineStatus::AlreadyRecorded
+    } else if wl.rejected {
         BankStatementLineStatus::Rejected
     } else if wl.fund_id.is_none() {
         BankStatementLineStatus::NeedsLink

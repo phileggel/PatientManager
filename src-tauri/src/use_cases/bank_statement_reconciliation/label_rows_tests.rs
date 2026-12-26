@@ -25,6 +25,7 @@ fn rows_of(lines: &[(&str, i64)], corrections: &[BankStatementCorrection]) -> Ve
             fund("fund-75", "75", "CPAM Paris"),
         ],
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     compute_reconciliation(&parse_result, &repos, corrections)
         .unwrap()

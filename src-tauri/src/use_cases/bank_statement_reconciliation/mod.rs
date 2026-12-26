@@ -9,6 +9,7 @@ mod orchestrator;
 pub mod parser;
 mod recap;
 pub mod reconciliation;
+mod recorded_lines;
 mod sqlx_uow;
 mod uow;
 mod validation;
@@ -24,6 +25,7 @@ pub use recap::{BankStatementPartlyPaidLine, BankStatementRecap};
 pub use reconciliation::{
     BankStatementCandidate, BankStatementLine, BankStatementLineStatus, BankStatementReconciliation,
 };
+pub use recorded_lines::RecordedWire;
 pub use uow::{
     StatementValidationOperation, StatementValidationTransactionManager,
     StatementValidationUnitOfWork,

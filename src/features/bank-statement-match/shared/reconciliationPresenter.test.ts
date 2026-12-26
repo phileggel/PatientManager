@@ -56,6 +56,7 @@ describe("presentLineStatus — BAS-061", () => {
     { status: "Partial", expectedKey: "bank:reconciliation.status.partial" },
     { status: "Rejected", expectedKey: "bank:reconciliation.status.rejected" },
     { status: "Unresolved", expectedKey: "bank:reconciliation.status.unresolved" },
+    { status: "AlreadyRecorded", expectedKey: "bank:reconciliation.status.already_recorded" },
   ];
 
   for (const { status, expectedKey } of cases) {
@@ -79,6 +80,7 @@ describe("lineTagTone — done, needs action, set aside (#697)", () => {
       "aside",
     );
     expect(lineTagTone(makeLine({ status: "Rejected" }))).toBe("aside");
+    expect(lineTagTone(makeLine({ status: "AlreadyRecorded" }))).toBe("aside");
   });
 
   const action: BankStatementLineStatus[] = ["NeedsLink", "NeedsGroup", "Partial", "Unresolved"];
@@ -125,6 +127,13 @@ describe("presentReconciliationError — draft-engine correction guards", () => 
     const err: BankStatementReconciliationError = { code: "ProcedureAlreadyConsumed" };
     expect(presentReconciliationError(err).key).toBe(
       "bank:reconciliation.error.procedure_already_consumed",
+    );
+  });
+
+  it("maps LineAlreadyRecorded to its own key (BAS-055E)", () => {
+    const err: BankStatementReconciliationError = { code: "LineAlreadyRecorded" };
+    expect(presentReconciliationError(err).key).toBe(
+      "bank:reconciliation.error.line_already_recorded",
     );
   });
 

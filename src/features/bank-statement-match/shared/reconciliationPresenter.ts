@@ -8,14 +8,14 @@ import type {
 /**
  * Pure presenters for the draft-UX reconciliation flow (F27 layer 3).
  *
- * `presentLineStatus` maps the six BAS-061 per-line statuses to namespace-
+ * `presentLineStatus` maps the BAS-061 per-line statuses to namespace-
  * qualified i18n keys; `presentReconciliationError` maps the untagged composite
  * error to a `{ key }` the caller (layer 4) feeds to `t()`. Both are pure: no
  * React, no runtime i18n calls. The switches are exhaustive (no `default`) so a
  * new wire variant fails to compile here rather than silently dropping.
  */
 
-/** BAS-061 — six-status set → status i18n key. */
+/** BAS-061 — status set → status i18n key. */
 export function presentLineStatus(status: BankStatementLineStatus): string {
   switch (status) {
     case "Matched":
@@ -30,6 +30,8 @@ export function presentLineStatus(status: BankStatementLineStatus): string {
       return "bank:reconciliation.status.rejected";
     case "Unresolved":
       return "bank:reconciliation.status.unresolved";
+    case "AlreadyRecorded":
+      return "bank:reconciliation.status.already_recorded";
   }
 }
 
@@ -49,8 +51,8 @@ export function presentLineBadge(line: BankStatementLine): string {
 
 /**
  * #692 — the tag tone of a line, the import's colour meaning: a line matched
- * with a settlement item is done (green); a left-aside line (BAS-123B) or a
- * rejected one is set aside (grey); every other status needs action (orange).
+ * with a settlement item is done (green); a left-aside line (BAS-123B), a rejected
+ * one or one already recorded (BAS-055C) is set aside (grey); every other status needs action (orange).
  */
 export function lineTagTone(line: BankStatementLine): "done" | "action" | "aside" {
   switch (line.status) {
@@ -59,6 +61,7 @@ export function lineTagTone(line: BankStatementLine): "done" | "action" | "aside
         ? "done"
         : "aside";
     case "Rejected":
+    case "AlreadyRecorded":
       return "aside";
     case "NeedsLink":
     case "NeedsGroup":
@@ -66,6 +69,11 @@ export function lineTagTone(line: BankStatementLine): "done" | "action" | "aside
     case "Unresolved":
       return "action";
   }
+}
+
+/** A line that does not open: its label is ignored, or its transfer is recorded already. */
+export function isLineClosed(line: BankStatementLine): boolean {
+  return line.status === "Rejected" || line.status === "AlreadyRecorded";
 }
 
 /**
@@ -86,6 +94,9 @@ export function presentReconciliationError(err: BankStatementReconciliationError
       return { key: "bank:reconciliation.error.procedure_not_eligible" };
     case "ProcedureAlreadyConsumed":
       return { key: "bank:reconciliation.error.procedure_already_consumed" };
+
+    case "LineAlreadyRecorded":
+      return { key: "bank:reconciliation.error.line_already_recorded" };
 
     // --- BankStatementReconciliationTask (other use-case guards) ---
     case "NoSepaCreditLines":
