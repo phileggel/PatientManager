@@ -53,3 +53,20 @@ describe("DateField — the clear button (#1063)", () => {
     expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument();
   });
 });
+
+describe("DateField — the keyboard (#1155)", () => {
+  it("goes from an empty field to the next one, not into the calendar", async () => {
+    render(
+      <>
+        <DateField id="empty-date" label="Date" value="" onChange={onChange} />
+        <DateField id="next-date" label="Next" value="" onChange={onChange} />
+      </>,
+    );
+    await userEvent.click(screen.getByLabelText("Date"));
+    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
+
+    await userEvent.tab();
+
+    expect(screen.getByLabelText("Next")).toHaveFocus();
+  });
+});

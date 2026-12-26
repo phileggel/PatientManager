@@ -31,7 +31,6 @@ export function useDateField(
   const [displayValue, setDisplayValue] = useState("");
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const inputRef = useRef<HTMLInputElement>(null);
-  const calendarRef = useRef<HTMLDivElement>(null);
 
   // Format ISO date (YYYY-MM-DD) to locale string (e.g., DD/MM/YYYY for fr-FR)
   const formatDateForDisplay = useCallback(
@@ -146,7 +145,6 @@ export function useDateField(
     currentMonth,
     setCurrentMonth,
     inputRef,
-    calendarRef,
     monthYear,
     openCalendar,
     closeCalendar,
