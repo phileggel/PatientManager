@@ -18,6 +18,7 @@ vi.mock("./useSelectFundGroupsPanel", () => ({
     fundFilter: "",
     setFundFilter: vi.fn(),
     filteredCandidates: [GROUP],
+    kept: [],
     getFundName: () => LONG_NAME,
     toggleGroup: vi.fn(),
     handleExpand: vi.fn(),

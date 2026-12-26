@@ -24,11 +24,41 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
     fundFilter,
     setFundFilter,
     filteredCandidates,
+    kept,
     getFundName,
     toggleGroup,
     handleExpand,
     needsDate,
   } = useSelectFundGroupsPanel(props);
+
+  const renderRow = (group: FundGroupCandidate, place: "current" | "candidate") => (
+    <label
+      key={group.group_id}
+      className="flex items-center gap-3 px-3 py-3 hover:bg-m3-surface-container-high cursor-pointer transition-colors"
+    >
+      <input
+        id={`bank-transfer-group-${place}-check-${group.group_id}`}
+        type="checkbox"
+        checked={selectedGroupIds.includes(group.group_id)}
+        onChange={() => toggleGroup(group)}
+        className="w-4 h-4 shrink-0"
+      />
+      <div className="flex flex-1 items-center justify-between gap-2 text-sm min-w-0">
+        <span
+          className="font-medium text-m3-on-surface truncate"
+          title={getFundName(group.fund_id)}
+        >
+          {getFundName(group.fund_id)}
+        </span>
+        <span className="text-m3-on-surface-variant text-xs whitespace-nowrap">
+          {formatDate(group.payment_date)}
+        </span>
+        <span className="font-semibold whitespace-nowrap text-m3-on-surface">
+          {formatCurrency(group.total_amount)}
+        </span>
+      </div>
+    </label>
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -41,34 +71,7 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
             {t("transfer.select_groups.current")}
           </p>
           <div className="bg-m3-surface-container-low rounded-xl flex flex-col">
-            {currentGroups.map((group) => (
-              <label
-                key={group.group_id}
-                className="flex items-center gap-3 px-3 py-3 hover:bg-m3-surface-container-high cursor-pointer transition-colors"
-              >
-                <input
-                  id={`bank-transfer-group-current-check-${group.group_id}`}
-                  type="checkbox"
-                  checked={selectedGroupIds.includes(group.group_id)}
-                  onChange={() => toggleGroup(group)}
-                  className="w-4 h-4 shrink-0"
-                />
-                <div className="flex flex-1 items-center justify-between gap-2 text-sm min-w-0">
-                  <span
-                    className="font-medium text-m3-on-surface truncate"
-                    title={getFundName(group.fund_id)}
-                  >
-                    {getFundName(group.fund_id)}
-                  </span>
-                  <span className="text-m3-on-surface-variant text-xs whitespace-nowrap">
-                    {formatDate(group.payment_date)}
-                  </span>
-                  <span className="font-semibold whitespace-nowrap text-m3-on-surface">
-                    {formatCurrency(group.total_amount)}
-                  </span>
-                </div>
-              </label>
-            ))}
+            {currentGroups.map((group) => renderRow(group, "current"))}
           </div>
         </div>
       )}
@@ -84,6 +87,16 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
           aria-label={t("transfer.select_groups.filter_placeholder")}
           className="w-full px-3 py-2 text-sm border border-m3-outline/40 rounded-lg bg-transparent text-m3-on-surface focus:outline-none focus:ring-2 focus:ring-m3-primary"
         />
+      )}
+
+      {/* #1163 — ticked, and out of the list since the date changed */}
+      {kept.length > 0 && (
+        <div
+          id="bank-transfer-group-kept-list"
+          className="bg-m3-surface-container-low rounded-xl flex flex-col"
+        >
+          {kept.map((group) => renderRow(group, "candidate"))}
+        </div>
       )}
 
       {needsDate ? (
@@ -107,34 +120,7 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
         </p>
       ) : (
         <div className="bg-m3-surface-container-low rounded-xl flex flex-col max-h-48 overflow-y-auto">
-          {filteredCandidates.map((group) => (
-            <label
-              key={group.group_id}
-              className="flex items-center gap-3 px-3 py-3 hover:bg-m3-surface-container-high cursor-pointer transition-colors"
-            >
-              <input
-                id={`bank-transfer-group-candidate-check-${group.group_id}`}
-                type="checkbox"
-                checked={selectedGroupIds.includes(group.group_id)}
-                onChange={() => toggleGroup(group)}
-                className="w-4 h-4 shrink-0"
-              />
-              <div className="flex flex-1 items-center justify-between gap-2 text-sm min-w-0">
-                <span
-                  className="font-medium text-m3-on-surface truncate"
-                  title={getFundName(group.fund_id)}
-                >
-                  {getFundName(group.fund_id)}
-                </span>
-                <span className="text-m3-on-surface-variant text-xs whitespace-nowrap">
-                  {formatDate(group.payment_date)}
-                </span>
-                <span className="font-semibold whitespace-nowrap text-m3-on-surface">
-                  {formatCurrency(group.total_amount)}
-                </span>
-              </div>
-            </label>
-          ))}
+          {filteredCandidates.map((group) => renderRow(group, "candidate"))}
         </div>
       )}
 

@@ -3,6 +3,7 @@ import type { FundGroupCandidate } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { getAllUnsettledFundGroups, getUnsettledFundGroups } from "../gateway";
+import { useKeptTicked } from "./useKeptTicked";
 
 interface UseSelectFundGroupsPanelProps {
   transferDate: string;
@@ -10,6 +11,8 @@ interface UseSelectFundGroupsPanelProps {
   onSelectionChange: (groupIds: string[]) => void;
   currentGroups?: FundGroupCandidate[];
 }
+
+const group_id = (item: FundGroupCandidate) => item.group_id;
 
 export function useSelectFundGroupsPanel({
   transferDate,
@@ -71,8 +74,16 @@ export function useSelectFundGroupsPanel({
   const getFundName = (fundId: string): string =>
     funds.find((f) => f.id === fundId)?.name ?? fundId;
 
+  // Current items have their own section.
+  const { kept, remember } = useKeptTicked(
+    [...(currentGroups ?? []), ...candidates],
+    selectedGroupIds,
+    group_id,
+  );
+
   // The selection's total is the backend's (BSM-072, `useSelectionTotal`).
   const toggleGroup = (group: FundGroupCandidate) => {
+    remember(group);
     onSelectionChange(
       selectedGroupIds.includes(group.group_id)
         ? selectedGroupIds.filter((id) => id !== group.group_id)
@@ -110,6 +121,7 @@ export function useSelectFundGroupsPanel({
     fundFilter,
     setFundFilter,
     filteredCandidates,
+    kept,
     getFundName,
     toggleGroup,
     handleExpand,
