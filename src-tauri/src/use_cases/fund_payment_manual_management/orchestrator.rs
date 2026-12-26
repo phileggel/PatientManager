@@ -101,7 +101,7 @@ impl FundPaymentManualManagementOrchestrator {
     }
 
     /// Edit a group's date and procedures (FPM-210, FPM-300A, FPM-120, FPM-300B, FPM-310,
-    /// FPM-320, FPM-330).
+    /// FPM-320, FPM-321, FPM-330).
     pub async fn update_group(
         &self,
         group_id: String,
@@ -147,6 +147,8 @@ impl FundPaymentManualManagementOrchestrator {
             .filter_map(|p| match (kept.contains(&p.id), staying.contains(&p.id)) {
                 (true, false) => Some(holding::released(p)),
                 (false, true) => Some(holding::reconciled(p, date)),
+                // FPM-321
+                (true, true) => Some(p.with_fund_reconciliation_date(Some(date))),
                 _ => None,
             })
             .collect();
