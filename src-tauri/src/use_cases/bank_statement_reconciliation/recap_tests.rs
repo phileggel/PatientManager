@@ -29,6 +29,7 @@ fn test_recap_counts_each_kind_of_line() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -66,6 +67,7 @@ fn recap_with_period(period: Option<&str>) -> BankStatementRecap {
         groups: &[],
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     let mut parse_result = statement(vec![line_on("2026-10-10", "CPAM93", 1_000)]);
     parse_result.period = period.map(str::to_string);

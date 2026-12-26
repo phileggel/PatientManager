@@ -67,6 +67,7 @@ fn link_fund_to_unknown_fund_returns_fund_not_found() {
         groups: &[],
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     let corrections = vec![BankStatementCorrection::LinkFund {
         bank_label: "CPAM93".to_string(),
@@ -171,6 +172,7 @@ fn unmapped_line_carries_heuristic_suggestion() {
         groups: &[],
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(&parse_result, &repos, &[]).unwrap();
@@ -213,6 +215,7 @@ fn auto_match_accepts_d15_and_rejects_d16() {
         groups: &groups_d15,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     let recon = compute_reconciliation(&parse_result, &repos_d15, &[]).unwrap();
     assert_eq!(recon.lines[0].status, BankStatementLineStatus::Matched);
@@ -226,6 +229,7 @@ fn auto_match_accepts_d15_and_rejects_d16() {
         groups: &groups_d16,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     let recon = compute_reconciliation(&parse_result, &repos_d16, &[]).unwrap();
     assert_eq!(recon.lines[0].status, BankStatementLineStatus::NeedsGroup);
@@ -261,6 +265,7 @@ fn old_payment_is_offered_and_assignable() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(&parse_result, &repos, &[]).unwrap();
@@ -339,6 +344,7 @@ fn after_corrections(corrections: &[BankStatementCorrection]) -> BankStatementLi
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     compute_reconciliation(&parse_result, &repos, corrections)
         .unwrap()
@@ -449,6 +455,7 @@ fn bas_062a_a_relink_that_drops_the_procedures_ends_the_hold() {
         groups: &groups,
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = [
         BankStatementCorrection::AssignProcedures {
@@ -516,6 +523,7 @@ fn bas_066d_an_auto_match_clears_a_lone_acknowledgment() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     let corrections = [
         BankStatementCorrection::AcknowledgeRemainder {
@@ -609,6 +617,7 @@ fn auto_match_gives_conflicting_group_to_oldest_line() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(&parse_result, &repos, &[]).unwrap();
@@ -654,6 +663,7 @@ fn partial_line_candidates_support_recomposition() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     let corrections = vec![BankStatementCorrection::AssignGroups {
         line_id: "line-0".to_string(),
@@ -708,6 +718,7 @@ fn candidates_exclude_a_group_of_another_fund() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(&parse_result, &repos, &[]).unwrap();
@@ -778,6 +789,7 @@ fn candidate_procedures_is_empty_while_needs_link() {
         groups: &[],
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
 
     let recon = compute_reconciliation(&parse_result, &repos, &[]).unwrap();
@@ -825,6 +837,7 @@ fn assign_procedures_exact_amount_gives_matched() {
         groups: &[],
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = vec![BankStatementCorrection::AssignProcedures {
         line_id: "line-0".to_string(),
@@ -874,6 +887,7 @@ fn assign_procedures_overflow_returns_assignment_overflow() {
         groups: &[],
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = vec![BankStatementCorrection::AssignProcedures {
         line_id: "line-0".to_string(),
@@ -933,6 +947,7 @@ fn assign_procedures_wrong_fund_returns_procedure_not_eligible() {
         groups: &[],
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = vec![BankStatementCorrection::AssignProcedures {
         line_id: "line-0".to_string(),
@@ -995,6 +1010,7 @@ fn assigned_procedure_vanishes_from_other_lines_candidate_procedures() {
         groups: &[],
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = vec![BankStatementCorrection::AssignProcedures {
         line_id: "line-0".to_string(),
@@ -1061,6 +1077,7 @@ fn assign_procedures_already_consumed_returns_procedure_already_consumed() {
         groups: &[],
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = vec![
         BankStatementCorrection::AssignProcedures {
@@ -1123,6 +1140,7 @@ fn assign_procedures_after_groups_drops_the_group_assignment() {
         groups: &groups,
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = vec![
         BankStatementCorrection::AssignGroups {
@@ -1185,6 +1203,7 @@ fn assign_groups_after_procedures_drops_the_procedure_assignment() {
         groups: &groups,
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = vec![
         BankStatementCorrection::AssignProcedures {
@@ -1251,6 +1270,7 @@ fn without_the_exclusion_the_auto_match_comes_back() {
         groups: &groups,
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
 
     let before = compute_reconciliation(&parse_result, &repos, &[]).unwrap();
@@ -1310,6 +1330,7 @@ fn relink_label_to_different_fund_drops_assigned_procedures() {
         groups: &[],
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = vec![
         BankStatementCorrection::LinkFund {
@@ -1374,6 +1395,7 @@ fn credit_smaller_than_every_open_procedure_stays_needs_correction() {
         groups: &[],
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
 
     let recon = compute_reconciliation(&parse_result, &repos, &[]).unwrap();
@@ -1437,6 +1459,7 @@ fn assign_procedures_resets_previously_acknowledged_remainder() {
         groups: &groups,
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = vec![
         BankStatementCorrection::AssignGroups {
@@ -1502,6 +1525,7 @@ fn acknowledge_after_procedure_assignment_survives_and_resolves_the_line() {
         groups: &groups,
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
 
     let corrections = vec![
@@ -1578,6 +1602,7 @@ fn zero_items_acknowledged_remainder_resolves_matched_even_with_candidates() {
         groups: &groups,
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
     let corrections = vec![BankStatementCorrection::AcknowledgeRemainder {
         line_id: "line-0".to_string(),
@@ -1639,6 +1664,7 @@ fn empty_assign_groups_then_acknowledge_remainder_resolves_matched() {
         groups: &[],
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     let corrections = vec![
         BankStatementCorrection::AssignGroups {
@@ -1684,6 +1710,7 @@ fn acknowledge_remainder_on_unlinked_line_stays_needs_link() {
         groups: &[],
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     let corrections = vec![BankStatementCorrection::AcknowledgeRemainder {
         line_id: "line-0".to_string(),
@@ -1778,6 +1805,7 @@ fn bas_090a_group_of_another_fund_is_refused() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let err = compute_reconciliation(
@@ -1812,6 +1840,7 @@ fn bas_066b_relink_to_another_fund_drops_assigned_groups() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -1849,6 +1878,7 @@ fn bas_066b_relink_drops_left_aside_and_ends_the_hold() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -1885,6 +1915,7 @@ fn bas_066c_link_to_the_same_fund_keeps_the_settlement() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -1923,6 +1954,7 @@ fn bas_066a_a_link_auto_matches_a_free_line_of_another_label() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -1956,6 +1988,7 @@ fn bas_066c_rejecting_a_rejected_label_again_drops_nothing() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     let reject_again = BankStatementCorrection::LinkFund {
         bank_label: "LOYER".to_string(),
@@ -1980,6 +2013,7 @@ fn bas_066c_rejecting_again_keeps_the_acknowledgment() {
         groups: &[],
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
     let reject = || BankStatementCorrection::LinkFund {
         bank_label: "LOYER".to_string(),
@@ -2018,6 +2052,7 @@ fn bas_066b_relink_leaves_other_labels_alone() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -2053,6 +2088,7 @@ fn bas_064a_dropped_correction_never_comes_back() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -2089,6 +2125,7 @@ fn bas_066b_rejection_then_link_reattempts_the_auto_match() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -2130,6 +2167,7 @@ fn bas_066b_changed_link_after_the_group_moved_is_not_refused() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -2176,6 +2214,7 @@ fn bas_113_replacing_assignment_after_the_group_moved_is_not_refused() {
         groups: &groups,
         funds: &funds,
         open_procedures: &open_procedures,
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -2215,6 +2254,7 @@ fn bas_067_group_released_by_a_changed_link_goes_to_another_line() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -2240,6 +2280,7 @@ fn bas_066b_first_link_of_an_unassigned_label_starts_its_lines() {
         groups: &groups,
         funds: &funds,
         open_procedures: no_open_procedures(),
+        wires: &[],
     };
 
     let recon = compute_reconciliation(
@@ -2255,4 +2296,51 @@ fn bas_066b_first_link_of_an_unassigned_label_starts_its_lines() {
     let line = &recon.lines[0];
     assert_eq!(line.assigned_group_ids, vec!["grp-a".to_string()]);
     assert!(!line.remainder_acknowledged);
+}
+
+/// A label with no saved fund whose first line is recorded already and the second is new,
+/// then linked: the recorded one is not counted, not linked and offered nothing.
+#[test]
+fn bas_055c_bas_066_a_recorded_line_is_left_out_of_its_label_and_of_its_link() {
+    let parse_result = statement(vec![
+        line_on("2026-10-06", "CPAM", 60_000),
+        line_on("2026-10-20", "CPAM", 135_000),
+    ]);
+    let funds = vec![fund("cpam", "75", "CPAM Paris")];
+    let groups = vec![group("open", "cpam", "2026-10-02", 60_000)];
+    let open_procedures = one_fund_open_procedures(
+        "cpam",
+        vec![open_procedure("p1", "2026-10-01", 60_000, "Claire Exemple")],
+    );
+    let wires = [RecordedWire {
+        date: NaiveDate::from_ymd_opt(2026, 10, 6).unwrap(),
+        amount: 60_000,
+        fund_ids: vec![],
+    }];
+    let draft = |mappings: &[BankFundLabelMapping], corrections: &[BankStatementCorrection]| {
+        let repos = BankStatementReconciliationRepos {
+            mappings,
+            groups: &groups,
+            funds: &funds,
+            open_procedures: &open_procedures,
+            wires: &wires,
+        };
+        compute_reconciliation(&parse_result, &repos, corrections).unwrap()
+    };
+
+    let linked = draft(&[], &[link("CPAM", "cpam")]);
+    assert_eq!(linked.lines[0].fund_id, None);
+    assert_eq!(linked.lines[1].fund_id.as_deref(), Some("cpam"));
+    assert_eq!(linked.label_rows.len(), 1);
+    assert_eq!(linked.label_rows[0].line_count, 1);
+    assert_eq!(linked.label_rows[0].total_amount, 135_000);
+
+    let saved = draft(&[mapping("CPAM", Some("cpam"))], &[]);
+    assert_eq!(
+        saved.lines[0].status,
+        BankStatementLineStatus::AlreadyRecorded
+    );
+    assert!(saved.lines[0].candidate_groups.is_empty());
+    assert!(saved.lines[0].candidate_procedures.is_empty());
+    assert_eq!(saved.lines[1].candidate_groups.len(), 1);
 }

@@ -25,10 +25,12 @@ pub struct LabelRow {
 }
 
 /// One row per distinct label, in the order the statement first shows them. A link applies
-/// to every line of its label (BAS-066), so the first line speaks for the others.
+/// to every line of its label (BAS-066), so the first line speaks for the others. A line
+/// already recorded is not counted (BAS-055C).
 pub(super) fn label_rows(lines: &[BankStatementLine]) -> Vec<LabelRow> {
     let mut rows: Vec<LabelRow> = Vec::new();
-    for line in lines {
+    let new_lines = (lines.iter()).filter(|l| l.status != BankStatementLineStatus::AlreadyRecorded);
+    for line in new_lines {
         let BankStatementCreditLine { label, amount, .. } = &line.credit_line;
         if let Some(row) = rows.iter_mut().find(|row| &row.label == label) {
             row.line_count += 1;

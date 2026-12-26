@@ -4,7 +4,7 @@ import type { BankStatementLine, BankStatementReconciliation } from "@/bindings"
 import { useCacheStore } from "@/infra/cache/store";
 import { Tag } from "@/ui/components/tag/Tag";
 import { useFormatters } from "@/ui/format/formatters";
-import { lineTagTone, presentLineBadge } from "../shared/reconciliationPresenter";
+import { isLineClosed, lineTagTone, presentLineBadge } from "../shared/reconciliationPresenter";
 
 interface ReconciliationListProps {
   reconciliation: BankStatementReconciliation;
@@ -16,7 +16,7 @@ interface ReconciliationListProps {
 /**
  * #692, step 3 — every line of the statement in document order (BAS-060): date,
  * fund, amount, a status tag of one width in the import's colour meaning. An
- * ignored label's line is greyed out and does not open. A line opens by
+ * ignored label's line, or one already recorded (#1156), is greyed out and does not open. A line opens by
  * double-click or Enter. « Masquer les lignes décidées » leaves only the lines
  * to match; the list is the step's only scrollable region.
  */
@@ -34,7 +34,7 @@ export function ReconciliationList({
   const visibleLines = hideDecided ? toMatch : reconciliation.lines;
 
   const open = (line: BankStatementLine) => {
-    if (isBusy || line.status === "Rejected") return;
+    if (isBusy || isLineClosed(line)) return;
     onApplyCorrection(line);
   };
 
@@ -78,16 +78,16 @@ export function ReconciliationList({
           </thead>
           <tbody>
             {visibleLines.map((line) => {
-              const rejected = line.status === "Rejected";
+              const closed = isLineClosed(line);
               const fundName = line.fund_id ? funds.find((f) => f.id === line.fund_id)?.name : null;
               return (
                 <tr
                   key={line.line_id}
                   id={`reconciliation-line-row-${line.line_id}`}
-                  tabIndex={rejected ? -1 : 0}
-                  aria-disabled={rejected || undefined}
+                  tabIndex={closed ? -1 : 0}
+                  aria-disabled={closed || undefined}
                   className={`border-b border-m3-outline/15 ${
-                    rejected
+                    closed
                       ? "opacity-50"
                       : "cursor-pointer hover:bg-m3-surface-container-high focus:bg-m3-surface-container-high focus:outline-none"
                   }`}
