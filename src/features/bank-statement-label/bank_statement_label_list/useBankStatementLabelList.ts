@@ -6,6 +6,7 @@ import type {
   FundAssignment,
 } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
+import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import {
   deleteBankStatementLabel,
@@ -13,6 +14,10 @@ import {
   reassignBankStatementLabel,
 } from "../gateway";
 import { formatLabelError, toRows } from "../shared/presenter";
+
+const TAG = "[useBankStatementLabelList]";
+
+type ChangeResult = { success: true } | { success: false; error: BankStatementReconciliationError };
 
 /**
  * BAS-041–045 — loads the saved bank statement labels, and reassigns or deletes
@@ -29,14 +34,16 @@ export function useBankStatementLabelList() {
   const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
-    const result = await listBankStatementLabels();
-    if (result.success) {
-      setLabels(result.data);
-      setLoadFailed(false);
-    } else {
+    try {
+      const result = await listBankStatementLabels();
+      if (result.success) setLabels(result.data);
+      setLoadFailed(!result.success);
+    } catch (err) {
+      logger.error(`${TAG} List threw`, { err });
       setLoadFailed(true);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -45,11 +52,16 @@ export function useBankStatementLabelList() {
 
   const rows = useMemo(() => toRows(labels, accounts, funds), [labels, accounts, funds]);
 
-  const afterChange = useCallback(
-    async (
-      result: { success: true } | { success: false; error: BankStatementReconciliationError },
-      successKey: string,
-    ) => {
+  const change = useCallback(
+    async (call: () => Promise<ChangeResult>, successKey: string) => {
+      let result: ChangeResult;
+      try {
+        result = await call();
+      } catch (err) {
+        logger.error(`${TAG} Change threw`, { err });
+        toastService.show("error", t("statement_label.error.unknown"));
+        return;
+      }
       if (result.success) {
         toastService.show("success", t(successKey));
         await load();
@@ -63,19 +75,16 @@ export function useBankStatementLabelList() {
 
   const reassign = useCallback(
     async (id: string, assignment: FundAssignment) => {
-      await afterChange(
-        await reassignBankStatementLabel(id, assignment),
-        "statement_label.reassigned",
-      );
+      await change(() => reassignBankStatementLabel(id, assignment), "statement_label.reassigned");
     },
-    [afterChange],
+    [change],
   );
 
   const remove = useCallback(
     async (id: string) => {
-      await afterChange(await deleteBankStatementLabel(id), "statement_label.deleted");
+      await change(() => deleteBankStatementLabel(id), "statement_label.deleted");
     },
-    [afterChange],
+    [change],
   );
 
   return { rows, loading, loadFailed, reassign, remove };
