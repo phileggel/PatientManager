@@ -41,8 +41,7 @@ an SSN or an IBAN with valid check digits; nothing catches a name.
 
 A task (an issue, or a request) lands on `main` as **one** commit: review fixes, coverage
 top-ups and closure edits belong inside it. One exception: the moves and splits that change
-no behaviour go first, in commits of their own. On such a branch, a fix pushed after the first
-push costs one more CI round, once `merge.py` has folded it.
+no behaviour go first, in commits of their own.
 
 - A fix is `git commit --fixup <sha>`: the first `push.py` folds those made before it,
   `merge.py` the later ones; a commit on the remote is never rewritten by hand.
@@ -50,11 +49,12 @@ push costs one more CI round, once `merge.py` has folded it.
 
 ## One changelog line per user-visible change
 
-A `feat` / `fix` commit adds user-visible value of its own. A commit that does not —
-review fixes of a not-yet-released feature, second-layer wiring of a feature another
-commit already announced — is folded into its feature commit or typed
-`refactor` / `chore` / `ci` / `test` / `docs`. Two
-near-identical `feat` / `fix` titles in one release are the tell.
+It wins over "one task, one commit": an issue that holds several changes a user would tell
+apart is split when it is refined, one issue and one pull request per change, labelled `bug` or
+`feature`. A bug found on the way, outside the pull request's own files, gets its own too.
+
+A `feat` / `fix` commit adds user-visible value of its own. One that does not (the second
+layer of a feature another commit announced) is folded into it or takes another type.
 
 ## Semantic versioning
 
