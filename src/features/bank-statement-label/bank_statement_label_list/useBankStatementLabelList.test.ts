@@ -80,4 +80,35 @@ describe("useBankStatementLabelList", () => {
     expect(toastService.show).toHaveBeenCalledWith("error", expect.any(String));
     expect(gateway.listBankStatementLabels).toHaveBeenCalledTimes(1);
   });
+
+  it("BAS-041: a read that throws ends the loading as a refused one does", async () => {
+    vi.mocked(gateway.listBankStatementLabels).mockRejectedValue(new Error("the call is lost"));
+    const { result } = renderHook(() => useBankStatementLabelList());
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.loadFailed).toBe(true);
+  });
+
+  it("BAS-042: a reassignment that throws is reported, the list stays as it was", async () => {
+    vi.mocked(gateway.reassignBankStatementLabel).mockRejectedValue(new Error("the call is lost"));
+    const { result } = renderHook(() => useBankStatementLabelList());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(() => result.current.reassign("m1", { type: "Rejected" }));
+
+    expect(toastService.show).toHaveBeenCalledWith("error", "An unexpected error occurred.");
+    expect(gateway.listBankStatementLabels).toHaveBeenCalledTimes(1);
+  });
+
+  it("BAS-043: a deletion that throws is reported, the list stays as it was", async () => {
+    vi.mocked(gateway.deleteBankStatementLabel).mockRejectedValue(new Error("the call is lost"));
+    const { result } = renderHook(() => useBankStatementLabelList());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(() => result.current.remove("m1"));
+
+    expect(toastService.show).toHaveBeenCalledWith("error", "An unexpected error occurred.");
+    expect(gateway.listBankStatementLabels).toHaveBeenCalledTimes(1);
+  });
 });
