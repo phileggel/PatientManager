@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.38.0] - 2026-12-26
+
+### Added
+
+- report a problem from the error that shows it
+
+### Fixed
+
+- a statement line takes the one exact amount among many procedures
+- the import refuses a text such as inf typed as an amount
+- escape closes only the window on top, not the one behind it
+- a link does not give a patient the SSN of another one
+- the import refuses a date typed as digits alone
+- a patient cannot be given the SSN of another one
+- the texts of the Excel import can be read in both themes
+- the Excel import refuses a date typed with a two-digit year
+- the Excel import proposes the type Import for a new amount
+- the clear buttons of an amount and a date answer the keyboard
+- choosing a type or a patient keeps an amount that cannot be read
+- an unexpected failure shows a message, not its technical text
+- a procedure's date with a two-digit year is refused
+- procedures of one day are listed in the order they were recorded
+- the statistics of over 32,766 procedures no longer fail
+- an empty or unreadable amount is refused, never saved as 0
+- a fund spelled another way is no longer created a second time
+- a typed amount is recorded to the cent, as the field shows it
+- a payment that cannot be read no longer blocks a fund statement
+- the dashboard's payments total counts payments, not procedures
+- record a statement import in full or not at all
+- remove the unfinished backup an interrupted save leaves
+- refuse an Excel workbook with a sheet that cannot be read
+- remove the copy of the data an interrupted backup leaves
+- say why a deletion is refused, and translate the file windows
+- refuse a workbook with a sheet too large, and say which one
+- refuse to restore a file that is not a PatientManager backup
+
 ## [0.37.0] - 2026-12-19
 
 ### Added
