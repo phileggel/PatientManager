@@ -9,7 +9,6 @@
 //! and parser-emitted strings stay inline in `parsing/pdf_parser.rs` per
 //! IFC-063 — they are not data mapping and do not belong here.
 
-use super::dto::PdfDateRange;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -122,4 +121,40 @@ pub struct PdfParseResult {
     /// The dates of the lines no total closes (FPA-035), counted among the unparsed ones:
     /// `None` when there is none.
     pub unclosed_dates: Option<PdfDateRange>,
+}
+
+/// The first and last procedure dates of a PDF, both included.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct PdfDateRange {
+    #[specta(type = String)]
+    pub start: NaiveDate,
+    #[specta(type = String)]
+    pub end: NaiveDate,
+}
+
+impl PdfDateRange {
+    /// The dates every line of the PDF covers, those of a group left out, not read
+    /// or already imported included (FPA-053, FPA-079, FPA-074), those no total closes too
+    /// (FPA-035); `None` when there is no line.
+    pub(crate) fn of(parse_result: &PdfParseResult) -> Option<Self> {
+        let in_groups = Self::covering(parse_result.groups.iter().flat_map(|group| &group.lines));
+        let ranges = in_groups.iter().chain(&parse_result.unclosed_dates);
+        Some(Self {
+            start: ranges.clone().map(|range| range.start).min()?,
+            end: ranges.map(|range| range.end).max()?,
+        })
+    }
+
+    /// The dates these lines cover; `None` when there is no line.
+    pub(crate) fn covering<'a>(
+        lines: impl IntoIterator<Item = &'a NormalizedPdfLine, IntoIter: Clone>,
+    ) -> Option<Self> {
+        let dates = (lines.into_iter())
+            .flat_map(|line| [line.procedure_start_date, line.procedure_end_date]);
+        Some(Self {
+            start: dates.clone().min()?,
+            end: dates.max()?,
+        })
+    }
 }
