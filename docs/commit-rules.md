@@ -49,9 +49,9 @@ no behaviour go first, in commits of their own.
 
 ## One changelog line per user-visible change
 
-It wins over "one task, one commit": an issue that holds several changes a user would tell
-apart is split when it is refined, one issue and one pull request per change, labelled `bug` or
-`feature`. A bug found on the way, outside the pull request's own files, gets its own too.
+It wins over "one task, one commit": an issue, even under way, or a chat request holding several
+changes a user would tell apart is split, one pull request each (their issues: `method.md` § 2).
+A bug found on the way gets its own too, in any file; only a bug the branch brought is fixed in it.
 
 A `feat` / `fix` commit adds user-visible value of its own. One that does not (the second
 layer of a feature another commit announced) is folded into it or takes another type.
