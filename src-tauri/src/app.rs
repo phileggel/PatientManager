@@ -256,6 +256,7 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
         bank_transfer_service.clone(),
         context_procedure_service.clone(),
         label_mapping_repo,
+        transfer_link_repo.clone(),
         validation_writes,
     ));
     tracing::info!(target: BACKEND, "Bank statement orchestrator created");

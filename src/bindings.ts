@@ -735,7 +735,7 @@ export type BankStatementLine = {
 	suggested_fund_name: string | null,
 };
 
-/**  BAS-061 — the six per-line statuses. */
+/**  BAS-061 — the per-line statuses. */
 export type BankStatementLineStatus = 
 /**  Fully covered: auto-matched 1:1, or Σ groups (+ acknowledged remainder) == line amount. */
 "Matched" | 
@@ -748,7 +748,9 @@ export type BankStatementLineStatus =
 /**  Label marked not-a-fund-payment (BAS-030). */
 "Rejected" | 
 /**  Fund known, zero groups assigned, no eligible candidate, not acknowledged. */
-"Unresolved";
+"Unresolved" | 
+/**  Its transfer is recorded already, whatever its label (BAS-055, BAS-055A). */
+"AlreadyRecorded";
 
 /**  Result of parsing a bank statement PDF */
 export type BankStatementParseResult = {
@@ -827,6 +829,10 @@ export type BankStatementReconciliation = {
 	 *  business rule of its own (owner, 2026-11-15).
 	 */
 	recap: BankStatementRecap,
+	/**  BAS-055C — how many lines are already recorded, and set aside. */
+	recorded_line_count: number,
+	/**  BAS-055F — the statement brings nothing new: the screen says so in place of the steps. */
+	already_imported: boolean,
 };
 
 /**
@@ -905,6 +911,11 @@ export type BankStatementReconciliationTask =
  *  cannot be assigned a second time (mirror of BAS-067).
  */
 { code: "ProcedureAlreadyConsumed" } | 
+/**
+ *  BAS-055E, BAS-064 — a correction holds a line whose transfer is recorded already,
+ *  since the draft perhaps. The correction, or the validate, is refused.
+ */
+{ code: "LineAlreadyRecorded" } | 
 /**
  *  The `line_id` supplied in a correction does not match any line in the
  *  current reconciliation (stale or malformed client state).

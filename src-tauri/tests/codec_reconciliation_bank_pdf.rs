@@ -34,7 +34,7 @@ use patient_manager_app::{
     context::{
         bank::{
             BankAccountService, BankEntryService, SqliteBankAccountRepository,
-            SqliteBankEntryRepository,
+            SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
         },
         fund::{
             FundPaymentService, FundService, SqliteFundPaymentRepository, SqliteFundRepository,
@@ -133,6 +133,7 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
         bank_entry_service,
         procedure_service,
         label_mapping_repo,
+        Arc::new(SqliteBankEntryLinkRepository::new(pool.clone())),
         Arc::new(patient_manager_app::shared::uow::SqlxTransactionManager::new(pool.clone())),
     ));
 

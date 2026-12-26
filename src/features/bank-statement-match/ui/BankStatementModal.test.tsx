@@ -55,6 +55,8 @@ const EMPTY_RECONCILIATION: BankStatementReconciliation = {
     period_end: null,
     period_month: null,
   },
+  recorded_line_count: 0,
+  already_imported: false,
 };
 
 describe("BankStatementModal — inline create-account gate (BAS-011..014)", () => {

@@ -23,7 +23,7 @@
  * two-screen flow (BAS-122) and ui/LabelAssociationScreen.tsx exists (BAS-120).
  */
 
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -117,6 +117,8 @@ function makeReconciliation(
       period_end: null,
       period_month: null,
     },
+    recorded_line_count: 0,
+    already_imported: false,
     ...overrides,
   };
 }
@@ -701,5 +703,64 @@ describe("ReconciliationView — typed error render (F27)", () => {
       expect(alert).not.toBeNull();
       expect(alert?.textContent).toContain("bank:reconciliation.error.assignment_overflow");
     });
+  });
+});
+
+describe("ReconciliationView — transfers already recorded (#1156)", () => {
+  const RECORDED_LINE = makeLine({
+    line_id: "line-recorded",
+    status: "AlreadyRecorded",
+    assigned_group_ids: [],
+    covered_amount: 0,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useCacheStore.setState({ funds: MOCK_FUNDS });
+  });
+
+  it("bas_s3 — a statement already imported says so in place of the steps, and closes", async () => {
+    const onCancel = vi.fn();
+    mockCompute.mockResolvedValue({
+      success: true,
+      data: makeReconciliation([RECORDED_LINE], { recorded_line_count: 1, already_imported: true }),
+    });
+
+    renderView(vi.fn(), onCancel);
+
+    await waitFor(() => {
+      expect(document.getElementById("reconciliation-already-imported")).not.toBeNull();
+    });
+    expect(document.getElementById("bank-statement-label-association-title")).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button"));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("bas_055c — the recorded lines are counted, do not open and leave the recap open", async () => {
+    const user = userEvent.setup();
+    mockCompute.mockResolvedValue({
+      success: true,
+      data: makeReconciliation([RECORDED_LINE, MATCHED_LINE], { recorded_line_count: 1 }),
+    });
+
+    renderView();
+    await waitFor(() => {
+      expect(document.getElementById("reconciliation-recorded-lines")).not.toBeNull();
+    });
+
+    await goToSettlement(user);
+    await user.dblClick(screen.getByText(/already_recorded/));
+
+    expect(document.getElementById("bank-statement-assign-groups-submit")).toBeNull();
+    expect(document.getElementById("reconciliation-to-recap")).toBeEnabled();
+  });
+
+  it("says nothing when no transfer is recorded", async () => {
+    mockCompute.mockResolvedValue({ success: true, data: makeReconciliation([MATCHED_LINE]) });
+
+    renderView();
+
+    await screen.findByText("CPAM75");
+    expect(document.getElementById("reconciliation-recorded-lines")).toBeNull();
   });
 });

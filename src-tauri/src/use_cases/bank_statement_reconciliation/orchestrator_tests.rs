@@ -1,6 +1,7 @@
 use super::*;
 use crate::context::bank::{
-    BankAccount, BankError, MockBankAccountRepository, MockBankEntryRepository,
+    BankAccount, BankEntry, BankError, MockBankAccountRepository, MockBankEntryLinkRepository,
+    MockBankEntryRepository,
 };
 use crate::context::fund::{
     Fund, FundPaymentGroup, FundPaymentGroupStatus, MockFundPaymentRepository, MockFundRepository,
@@ -134,6 +135,21 @@ fn label_mapping_repo_returning(
     mock
 }
 
+/// The bank entries held, none linked to a payment.
+fn bank_entry_repo_returning(entries: Vec<BankEntry>) -> MockBankEntryRepository {
+    let mut mock = MockBankEntryRepository::new();
+    mock.expect_read_all_transfers()
+        .returning(move || Ok(entries.clone()));
+    mock
+}
+
+fn bank_links_none() -> MockBankEntryLinkRepository {
+    let mut mock = MockBankEntryLinkRepository::new();
+    mock.expect_find_entries_of_fund_groups()
+        .returning(|_| Ok(vec![]));
+    mock
+}
+
 /// What the orchestrator reads, and where its writes go.
 struct Doubles {
     funds: Vec<Fund>,
@@ -141,6 +157,8 @@ struct Doubles {
     procedures: MockProcedureRepository,
     account: Option<BankAccount>,
     mappings: Vec<BankFundLabelMapping>,
+    entries: MockBankEntryRepository,
+    links: MockBankEntryLinkRepository,
     event_bus: Arc<EventBus>,
     writes: RecordingValidation,
 }
@@ -158,6 +176,8 @@ impl Doubles {
             procedures: proc_repo_noop(),
             account,
             mappings,
+            entries: bank_entry_repo_returning(vec![]),
+            links: bank_links_none(),
             event_bus: Arc::new(EventBus::new()),
             writes: RecordingValidation::default(),
         }
@@ -179,12 +199,13 @@ impl Doubles {
                 event_bus.clone(),
             )),
             Arc::new(BankEntryService::new(
-                Arc::new(MockBankEntryRepository::new()),
+                Arc::new(self.entries),
                 Arc::new(MockBankAccountRepository::new()),
                 event_bus.clone(),
             )),
             Arc::new(ProcedureService::new(Arc::new(self.procedures), event_bus)),
             Arc::new(label_mapping_repo_returning(self.mappings)),
+            Arc::new(self.links),
             Arc::new(self.writes),
         )
     }
@@ -1939,5 +1960,38 @@ async fn bas_053c_a_group_settled_after_it_is_read_goes_to_its_link() {
     assert_eq!(
         recorded.links,
         [(recorded.entries[0].id.clone(), "group-1".to_string())]
+    );
+}
+
+/// BAS-055 — without the wires a recorded transfer would pass for a new one: no draft.
+#[tokio::test]
+async fn bas_055_a_failed_read_of_the_wires_answers_no_draft() {
+    let statement = BankStatementParseResult {
+        iban: None,
+        period: None,
+        credit_lines: vec![],
+        total_credits: 0,
+        unparsed_count: 0,
+    };
+    let mut doubles = Doubles::new(vec![], vec![], None, vec![]);
+    doubles.links = MockBankEntryLinkRepository::new();
+    doubles
+        .links
+        .expect_find_entries_of_fund_groups()
+        .returning(|_| Err(anyhow::anyhow!("disk full")));
+
+    let result = doubles
+        .orchestrator()
+        .compute_reconciliation("acc-1", &statement, &[])
+        .await;
+
+    assert!(
+        matches!(
+            result,
+            Err(BankStatementReconciliationError::Task(
+                BankStatementReconciliationTask::DatabaseError
+            ))
+        ),
+        "{result:?}"
     );
 }

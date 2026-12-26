@@ -57,6 +57,7 @@ export function formatBankStatementError(err: BankStatementReconciliationError):
     case "ProcedureNotEligible":
     case "ProcedureAlreadyConsumed":
     case "LineNotFound":
+    case "LineAlreadyRecorded":
     case "FundNotFound":
     case "IdentifierAlreadyUsed":
       return { key: "bank:statement.modal.unknown_error" };

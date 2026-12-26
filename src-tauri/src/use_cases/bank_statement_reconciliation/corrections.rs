@@ -122,7 +122,8 @@ fn apply_link_fund(
     assignment: &FundAssignment,
 ) {
     for line in lines.iter_mut() {
-        if line.credit_line.label != bank_label {
+        // BAS-066 — a link leaves out the lines already recorded.
+        if line.credit_line.label != bank_label || line.recorded {
             continue;
         }
         match assignment {
@@ -169,6 +170,22 @@ fn apply_link_fund(
     auto_match(lines, groups, consumed);
 }
 
+/// BAS-064 — the line a correction names: an unknown one is refused, and one already
+/// recorded.
+fn correctable_line<'a>(
+    lines: &'a mut [WorkingLine],
+    line_id: &str,
+) -> Result<&'a mut WorkingLine, BankStatementReconciliationTask> {
+    let line = lines
+        .iter_mut()
+        .find(|l| l.line_id == line_id)
+        .ok_or(BankStatementReconciliationTask::LineNotFound)?;
+    if line.recorded {
+        return Err(BankStatementReconciliationTask::LineAlreadyRecorded);
+    }
+    Ok(line)
+}
+
 /// BAS-067/090/091/094 — assign an explicit set of groups to one line. Empty
 /// `group_ids` unassigns (BAS-062). Rejects ineligible, already-consumed, or
 /// overflowing assignments with a typed error; the reconciliation is left unchanged on
@@ -181,10 +198,7 @@ fn apply_assign_groups(
     line_id: &str,
     group_ids: &[String],
 ) -> Result<(), BankStatementReconciliationError> {
-    let line = lines
-        .iter_mut()
-        .find(|l| l.line_id == line_id)
-        .ok_or(BankStatementReconciliationTask::LineNotFound)?;
+    let line = correctable_line(lines, line_id)?;
 
     // A label must be linked before groups can be assigned (BAS-066 ordering);
     // an unlinked line would stay NeedsLink with dangling assignments.
@@ -258,10 +272,7 @@ fn apply_assign_procedures(
     line_id: &str,
     procedure_ids: &[String],
 ) -> Result<(), BankStatementReconciliationError> {
-    let line = lines
-        .iter_mut()
-        .find(|l| l.line_id == line_id)
-        .ok_or(BankStatementReconciliationTask::LineNotFound)?;
+    let line = correctable_line(lines, line_id)?;
 
     // Procedures are scoped to the linked fund (BAS-111/112): an unlinked
     // line has no candidate pool at all.
@@ -325,10 +336,7 @@ fn apply_acknowledge_remainder(
     lines: &mut [WorkingLine],
     line_id: &str,
 ) -> Result<(), BankStatementReconciliationError> {
-    let line = lines
-        .iter_mut()
-        .find(|l| l.line_id == line_id)
-        .ok_or(BankStatementReconciliationTask::LineNotFound)?;
+    let line = correctable_line(lines, line_id)?;
     line.remainder_acknowledged = true;
     Ok(())
 }

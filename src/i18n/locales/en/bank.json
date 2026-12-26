@@ -34,7 +34,8 @@
       "partial": "Partial",
       "rejected": "Ignored",
       "unresolved": "Unresolved",
-      "left_aside": "Left aside"
+      "left_aside": "Left aside",
+      "already_recorded": "Already recorded"
     },
     "error": {
       "assignment_overflow": "The selected announced payments exceed the line amount.",
@@ -42,6 +43,7 @@
       "group_already_consumed": "This announced payment is already assigned to another line.",
       "procedure_not_eligible": "This procedure is not eligible for this line.",
       "procedure_already_consumed": "This procedure is already assigned to another line.",
+      "line_already_recorded": "A transfer of this statement was recorded in the meantime: nothing was recorded. Close this window and import the statement again.",
       "unknown": "An unexpected error occurred."
     },
     "assign_groups": {
@@ -80,6 +82,18 @@
     "to_match": "{{count}} to match",
     "double_click_hint": "double-click a line to match it",
     "to_recap": "Recap ›"
+  },
+  "recorded_lines": {
+    "some": {
+      "title_one": "{{count}} transfer of this statement is already recorded",
+      "title_other": "{{count}} transfers of this statement are already recorded",
+      "body_one": "It will be neither matched nor recorded again.",
+      "body_other": "They will be neither matched nor recorded again."
+    },
+    "all": {
+      "title": "Statement already imported",
+      "body": "Every transfer of this statement is already recorded on this account. Nothing needs to be done."
+    }
   },
   "statement": {
     "title": "Bank Reconciliation",

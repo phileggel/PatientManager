@@ -27,7 +27,7 @@ use patient_manager_app::{
     context::{
         bank::{
             BankAccountRepository, BankAccountService, BankEntryService,
-            SqliteBankAccountRepository, SqliteBankEntryRepository,
+            SqliteBankAccountRepository, SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
         },
         fund::{
             FundError, FundPaymentService, FundService, SqliteFundPaymentRepository,
@@ -104,6 +104,7 @@ fn build_ctx(pool: &SqlitePool) -> Ctx {
             bank_entry_service,
             procedure_service,
             label_mapping_repo,
+            Arc::new(SqliteBankEntryLinkRepository::new(pool.clone())),
             Arc::new(patient_manager_app::shared::uow::SqlxTransactionManager::new(pool.clone())),
         ),
     );
@@ -932,4 +933,272 @@ async fn bas_053c_a_group_settled_meanwhile_is_refused_and_records_nothing() {
         "{result:?}"
     );
     assert_eq!(recorded(&pool).await, before);
+}
+
+// ---------------------------------------------------------------------------
+// BAS-055 — a transfer already recorded
+// ---------------------------------------------------------------------------
+
+/// An account that knows the label `CPAM`, and the statement's lines, by label, date and
+/// amount.
+async fn account_and_statement(
+    lines: &[(&str, &str, i64)],
+) -> (SqlitePool, Ctx, BankStatementParseResult) {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    insert_bank_account(&pool, "acc-1").await;
+    insert_fund(&pool, "cpam", "75", "CPAM Paris").await;
+    insert_label_mapping(&pool, "map-1", "acc-1", "CPAM", Some("cpam")).await;
+    (pool, ctx, statement_of(lines))
+}
+
+fn statement_of(lines: &[(&str, &str, i64)]) -> BankStatementParseResult {
+    let mut statement = parse_result_with_one_line("", "", 0);
+    statement.credit_lines = lines
+        .iter()
+        .map(|(label, date, amount)| BankStatementCreditLine {
+            date: date.to_string(),
+            label: label.to_string(),
+            amount: *amount,
+        })
+        .collect();
+    statement
+}
+
+/// A wire recorded by hand, on a payment of the fund when one is named.
+async fn insert_wire(pool: &SqlitePool, id: &str, date: &str, amount: i64, group_id: Option<&str>) {
+    sqlx::query("INSERT INTO bank_transfer (id, transfer_date, amount, transfer_type, bank_account_id) VALUES (?, ?, ?, 'FUND', 'acc-1')")
+        .bind(id)
+        .bind(date)
+        .bind(amount)
+        .execute(pool)
+        .await
+        .expect("wire");
+    if let Some(group_id) = group_id {
+        sqlx::query("INSERT INTO bank_transfer_fund_group_link (id, bank_transfer_id, fund_payment_group_id) VALUES (?, ?, ?)")
+            .bind(format!("{id}-link"))
+            .bind(id)
+            .bind(group_id)
+            .execute(pool)
+            .await
+            .expect("link");
+    }
+}
+
+impl Ctx {
+    async fn statuses(&self, statement: &BankStatementParseResult) -> Vec<BankStatementLineStatus> {
+        let draft = self
+            .orchestrator
+            .compute_reconciliation("acc-1", statement, &[])
+            .await
+            .expect("draft");
+        draft.lines.into_iter().map(|line| line.status).collect()
+    }
+
+    async fn validate(
+        &self,
+        statement: &BankStatementParseResult,
+        corrections: &[BankStatementCorrection],
+    ) -> u32 {
+        self.orchestrator
+            .validate_reconciliation("acc-1", statement, corrections)
+            .await
+            .expect("validated")
+    }
+}
+
+async fn status_of_group(pool: &SqlitePool, id: &str) -> String {
+    sqlx::query_scalar("SELECT status FROM fund_payment_group WHERE id = ?")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .expect("group")
+}
+
+fn assign(line_id: &str, group_ids: &[&str]) -> BankStatementCorrection {
+    BankStatementCorrection::AssignGroups {
+        line_id: line_id.to_string(),
+        group_ids: group_ids.iter().map(|id| id.to_string()).collect(),
+    }
+}
+
+#[tokio::test]
+async fn bas_s3_a_statement_imported_twice_settles_no_other_payment() {
+    let (pool, ctx, statement) = account_and_statement(&[("CPAM", "2026-10-06", 412_300)]).await;
+    insert_fund_payment_group(&pool, "older", "cpam", "2026-10-01", 412_300, "ACTIVE").await;
+    insert_fund_payment_group(&pool, "newer", "cpam", "2026-10-05", 412_300, "ACTIVE").await;
+    assert_eq!(ctx.validate(&statement, &[]).await, 1);
+
+    let again = ctx
+        .orchestrator
+        .compute_reconciliation("acc-1", &statement, &[])
+        .await
+        .expect("draft");
+    let created = ctx.validate(&statement, &[]).await;
+
+    assert!(again.already_imported);
+    assert_eq!(again.recorded_line_count, 1);
+    assert!(again.label_rows.is_empty(), "BAS-055C: nothing to link");
+    assert_eq!(created, 0);
+    assert_eq!(status_of_group(&pool, "older").await, "ACTIVE");
+    assert_eq!(status_of_group(&pool, "newer").await, "BANK_PAYED");
+}
+
+#[tokio::test]
+async fn bas_s4_overlapping_statements_record_a_shared_transfer_once() {
+    let shared = ("CPAM", "2026-10-30", 60_000);
+    let (pool, ctx, october) = account_and_statement(&[shared]).await;
+    insert_fund_payment_group(&pool, "grp-60", "cpam", "2026-10-28", 60_000, "ACTIVE").await;
+    ctx.validate(&october, &[]).await;
+    insert_fund_payment_group(&pool, "grp-60-new", "cpam", "2026-10-29", 60_000, "ACTIVE").await;
+    insert_fund_payment_group(&pool, "grp-135", "cpam", "2026-11-05", 135_000, "ACTIVE").await;
+    let overlapping = statement_of(&[shared, ("CPAM", "2026-11-06", 135_000)]);
+
+    let statuses = ctx.statuses(&overlapping).await;
+    let created = ctx.validate(&overlapping, &[]).await;
+
+    assert_eq!(
+        statuses,
+        [
+            BankStatementLineStatus::AlreadyRecorded,
+            BankStatementLineStatus::Matched
+        ]
+    );
+    assert_eq!(created, 1);
+    assert_eq!(status_of_group(&pool, "grp-60-new").await, "ACTIVE");
+}
+
+#[tokio::test]
+async fn bas_s5_of_two_equal_transfers_only_the_recorded_one_is_set_aside() {
+    let line = ("CPAM", "2026-10-06", 60_000);
+    let (pool, ctx, statement) = account_and_statement(&[line, line]).await;
+    insert_fund_payment_group(&pool, "by-hand", "cpam", "2026-10-02", 60_000, "BANK_PAYED").await;
+    insert_wire(&pool, "wire-1", "2026-10-06", 60_000, Some("by-hand")).await;
+    insert_fund_payment_group(&pool, "other", "cpam", "2026-10-03", 60_000, "ACTIVE").await;
+    insert_fund_payment_group(&pool, "third", "cpam", "2026-10-01", 60_000, "ACTIVE").await;
+
+    let statuses = ctx.statuses(&statement).await;
+    let created = ctx.validate(&statement, &[]).await;
+
+    assert_eq!(
+        statuses,
+        [
+            BankStatementLineStatus::AlreadyRecorded,
+            BankStatementLineStatus::Matched
+        ]
+    );
+    assert_eq!(created, 1);
+    assert_eq!(status_of_group(&pool, "third").await, "ACTIVE");
+}
+
+#[tokio::test]
+async fn bas_s6_a_transfer_once_covered_in_part_is_not_recognised() {
+    let (pool, ctx, statement) = account_and_statement(&[("CPAM", "2026-10-06", 100_000)]).await;
+    insert_fund_payment_group(&pool, "grp-60", "cpam", "2026-10-02", 60_000, "ACTIVE").await;
+    let in_part = [
+        assign("line-0", &["grp-60"]),
+        BankStatementCorrection::AcknowledgeRemainder {
+            line_id: "line-0".to_string(),
+        },
+    ];
+    assert_eq!(ctx.validate(&statement, &in_part).await, 1);
+    insert_fund_payment_group(&pool, "grp-100", "cpam", "2026-10-03", 100_000, "ACTIVE").await;
+
+    assert_eq!(
+        ctx.statuses(&statement).await,
+        [BankStatementLineStatus::Matched]
+    );
+}
+
+#[tokio::test]
+async fn bas_s7_a_transfer_that_settled_two_payments_is_recognised() {
+    let (pool, ctx, statement) = account_and_statement(&[("CPAM", "2026-10-06", 100_000)]).await;
+    insert_fund_payment_group(&pool, "grp-60", "cpam", "2026-10-02", 60_000, "ACTIVE").await;
+    insert_fund_payment_group(&pool, "grp-40", "cpam", "2026-10-02", 40_000, "ACTIVE").await;
+    let two = [assign("line-0", &["grp-60", "grp-40"])];
+    assert_eq!(ctx.validate(&statement, &two).await, 2);
+
+    let with_a_new_one = statement_of(&[
+        ("CPAM", "2026-10-06", 100_000),
+        ("CPAM", "2026-10-20", 135_000),
+    ]);
+    assert_eq!(
+        ctx.statuses(&with_a_new_one).await,
+        [
+            BankStatementLineStatus::AlreadyRecorded,
+            BankStatementLineStatus::Unresolved
+        ]
+    );
+}
+
+#[tokio::test]
+async fn bas_s8_a_first_transfer_of_an_unknown_label_is_taken_for_an_equal_one() {
+    let (pool, ctx, statement) = account_and_statement(&[
+        ("MUTUELLE TEST", "2026-10-06", 60_000),
+        ("CPAM", "2026-10-20", 135_000),
+    ])
+    .await;
+    insert_fund_payment_group(&pool, "grp", "cpam", "2026-10-02", 60_000, "BANK_PAYED").await;
+    insert_wire(&pool, "wire-1", "2026-10-06", 60_000, Some("grp")).await;
+
+    assert_eq!(
+        ctx.statuses(&statement).await,
+        [
+            BankStatementLineStatus::AlreadyRecorded,
+            BankStatementLineStatus::Unresolved
+        ]
+    );
+}
+
+/// BAS-055E — the transfer is recorded while the draft is open: what was assigned or left
+/// aside on its line refuses the validate, a link of its label does not.
+#[tokio::test]
+async fn bas_055e_a_correction_on_a_line_recorded_since_refuses_the_validate() {
+    let (pool, ctx, statement) = account_and_statement(&[("CPAM", "2026-10-06", 60_000)]).await;
+    insert_fund_payment_group(&pool, "grp", "cpam", "2026-08-02", 60_000, "ACTIVE").await;
+    insert_wire(&pool, "wire-1", "2026-10-06", 60_000, None).await;
+    let before = recorded(&pool).await;
+
+    for correction in [
+        assign("line-0", &["grp"]),
+        assign("line-0", &[]),
+        BankStatementCorrection::AssignProcedures {
+            line_id: "line-0".to_string(),
+            procedure_ids: vec![],
+        },
+        BankStatementCorrection::AcknowledgeRemainder {
+            line_id: "line-0".to_string(),
+        },
+    ] {
+        let result = ctx
+            .orchestrator
+            .validate_reconciliation("acc-1", &statement, std::slice::from_ref(&correction))
+            .await;
+        assert!(
+            matches!(
+                result,
+                Err(BankStatementReconciliationError::Task(
+                    BankStatementReconciliationTask::LineAlreadyRecorded
+                ))
+            ),
+            "{correction:?}: {result:?}"
+        );
+    }
+    assert_eq!(recorded(&pool).await, before);
+
+    let link = BankStatementCorrection::LinkFund {
+        bank_label: "CPAM".to_string(),
+        assignment: FundAssignment::Rejected,
+    };
+    let draft = ctx
+        .orchestrator
+        .compute_reconciliation("acc-1", &statement, std::slice::from_ref(&link))
+        .await
+        .expect("draft");
+    assert_eq!(
+        draft.lines[0].status,
+        BankStatementLineStatus::AlreadyRecorded,
+        "BAS-055D: a rejection made in the import changes nothing"
+    );
+    assert_eq!(ctx.validate(&statement, &[link]).await, 0);
 }

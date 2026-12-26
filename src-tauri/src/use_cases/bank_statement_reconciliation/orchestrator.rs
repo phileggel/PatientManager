@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::context::bank::{BankAccountService, BankEntryService};
+use crate::context::bank::{BankAccountService, BankEntryLinkRepository, BankEntryService};
 use crate::context::fund::{FundError, FundPaymentGroup, FundPaymentService, FundService};
 use crate::context::procedure::ProcedureService;
 use crate::shared::logger::BACKEND;
@@ -12,6 +12,7 @@ use super::bank_pdf_codec::BankStatementParseResult;
 use super::corrections::{BankStatementCorrection, FundAssignment};
 use super::error::{BankStatementReconciliationError, BankStatementReconciliationTask};
 use super::parser;
+use super::recorded_lines::{wires_of, RecordedWire};
 use super::uow::{self, StatementValidationTransactionManager};
 use super::validation::{self, StatementValidation};
 use crate::shared::import_memory::{BankFundLabelMapping, BankFundLabelMappingRepository};
@@ -30,6 +31,7 @@ pub struct BankStatementOrchestrator {
     bank_entry_service: Arc<BankEntryService>,
     procedure_service: Arc<ProcedureService>,
     label_mapping_repo: Arc<dyn BankFundLabelMappingRepository>,
+    bank_links: Arc<dyn BankEntryLinkRepository>,
     validation_writes: Arc<dyn StatementValidationTransactionManager>,
 }
 
@@ -42,6 +44,7 @@ impl BankStatementOrchestrator {
         bank_entry_service: Arc<BankEntryService>,
         procedure_service: Arc<ProcedureService>,
         label_mapping_repo: Arc<dyn BankFundLabelMappingRepository>,
+        bank_links: Arc<dyn BankEntryLinkRepository>,
         validation_writes: Arc<dyn StatementValidationTransactionManager>,
     ) -> Self {
         Self {
@@ -51,6 +54,7 @@ impl BankStatementOrchestrator {
             bank_entry_service,
             procedure_service,
             label_mapping_repo,
+            bank_links,
             validation_writes,
         }
     }
@@ -159,6 +163,7 @@ impl BankStatementOrchestrator {
     {
         let mappings = self.load_mappings(bank_account_id).await?;
         let funds = self.fund_service.read_all_funds().await?;
+        let wires = self.load_wires(bank_account_id, groups).await?;
         // BAS-112 (D2) — one fund-scoped open-procedure read per known fund;
         // the engine filters per line, mirroring how funds/groups are supplied.
         let mut open_procedures = HashMap::new();
@@ -178,6 +183,7 @@ impl BankStatementOrchestrator {
             groups,
             funds: &funds,
             open_procedures: &open_procedures,
+            wires: &wires,
         };
         super::reconciliation::compute_reconciliation(parse_result, &repos, corrections)
     }
@@ -281,6 +287,24 @@ impl BankStatementOrchestrator {
         } else {
             Err(BankStatementReconciliationTask::LabelMappingNotFound.into())
         }
+    }
+
+    /// BAS-055 — the funds' wires the account holds, read at each draft (BAS-055D).
+    async fn load_wires(
+        &self,
+        bank_account_id: &str,
+        groups: &[FundPaymentGroup],
+    ) -> Result<Vec<RecordedWire>, BankStatementReconciliationError> {
+        let entries = self.bank_entry_service.read_all_transfers().await?;
+        let group_ids: Vec<String> = groups.iter().map(|group| group.id.clone()).collect();
+        let entry_of_group = (self.bank_links)
+            .find_entries_of_fund_groups(&group_ids)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, err = ?e, "load_wires: find_entries_of_fund_groups failed");
+                BankStatementReconciliationTask::DatabaseError
+            })?;
+        Ok(wires_of(bank_account_id, entries, &entry_of_group, groups))
     }
 
     /// Load the saved label mappings for an account (BAS-035 read path).

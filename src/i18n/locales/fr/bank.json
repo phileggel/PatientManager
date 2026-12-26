@@ -34,7 +34,8 @@
       "partial": "Partielle",
       "rejected": "Ignorée",
       "unresolved": "Non résolue",
-      "left_aside": "Laissée de côté"
+      "left_aside": "Laissée de côté",
+      "already_recorded": "Déjà enregistrée"
     },
     "error": {
       "assignment_overflow": "Les paiements annoncés sélectionnés dépassent le montant de la ligne.",
@@ -42,6 +43,7 @@
       "group_already_consumed": "Ce paiement annoncé est déjà affecté à une autre ligne.",
       "procedure_not_eligible": "Cet acte n'est pas éligible pour cette ligne.",
       "procedure_already_consumed": "Cet acte est déjà affecté à une autre ligne.",
+      "line_already_recorded": "Un virement de ce relevé a été enregistré entre-temps : rien n'a été enregistré. Fermez cette fenêtre et importez de nouveau le relevé.",
       "unknown": "Une erreur inattendue s'est produite."
     },
     "assign_groups": {
@@ -80,6 +82,18 @@
     "to_match": "{{count}} à rapprocher",
     "double_click_hint": "double-cliquez une ligne pour la rapprocher",
     "to_recap": "Récapitulatif ›"
+  },
+  "recorded_lines": {
+    "some": {
+      "title_one": "{{count}} virement de ce relevé est déjà enregistré",
+      "title_other": "{{count}} virements de ce relevé sont déjà enregistrés",
+      "body_one": "Il ne sera ni rapproché ni enregistré de nouveau.",
+      "body_other": "Ils ne seront ni rapprochés ni enregistrés de nouveau."
+    },
+    "all": {
+      "title": "Relevé déjà importé",
+      "body": "Tous les virements de ce relevé sont déjà enregistrés sur ce compte. Aucune action n'est nécessaire."
+    }
   },
   "statement": {
     "title": "Rapprochement Bancaire",

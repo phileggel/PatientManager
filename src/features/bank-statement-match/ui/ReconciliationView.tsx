@@ -7,13 +7,14 @@ import type {
 } from "@/bindings";
 import { getProcedureWindowDays } from "@/infra/settings/store";
 import { Button } from "@/ui/components/button";
-import { presentReconciliationError } from "../shared/reconciliationPresenter";
+import { isLineClosed, presentReconciliationError } from "../shared/reconciliationPresenter";
 import { AssignGroupsModal } from "./AssignGroupsModal";
 import { ErrorStep } from "./ErrorStep";
 import { LabelAssociationScreen } from "./LabelAssociationScreen";
 import { LoadingStep } from "./LoadingStep";
 import { RecapStep } from "./RecapStep";
 import { ReconciliationList } from "./ReconciliationList";
+import { RecordedLinesNotice } from "./RecordedLinesNotice";
 import { StepBar } from "./StepBar";
 import { useBankStatementReconciliation } from "./useBankStatementReconciliation";
 
@@ -97,6 +98,26 @@ export function ReconciliationView({
     return <LoadingStep message={t("statement.modal.loading")} />;
   }
 
+  // BAS-055F — nothing new in this statement: one message in place of the steps.
+  if (reconciliation.already_imported) {
+    return (
+      <div className="flex flex-col gap-4">
+        <RecordedLinesNotice
+          id="reconciliation-already-imported"
+          title={t("recorded_lines.all.title")}
+          body={t("recorded_lines.all.body")}
+        />
+        <div className="flex justify-end">
+          <Button id="reconciliation-already-imported-close" variant="primary" onClick={onCancel}>
+            {t("statement.modal.close")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const recordedCount = reconciliation.recorded_line_count;
+
   // Rendered INSIDE the open dialog — the page-body ErrorStep below sits behind
   // the native <dialog> top layer and is invisible while a modal is open.
   const correctionErrorText = error ? t(presentReconciliationError(error).key) : null;
@@ -106,6 +127,15 @@ export function ReconciliationView({
     return (
       <div className="flex flex-col flex-1 min-h-0">
         <StepBar current="labels" />
+        {recordedCount > 0 && (
+          <div className="mb-4">
+            <RecordedLinesNotice
+              id="reconciliation-recorded-lines"
+              title={t("recorded_lines.some.title", { count: recordedCount })}
+              body={t("recorded_lines.some.body", { count: recordedCount })}
+            />
+          </div>
+        )}
         <LabelAssociationScreen
           reconciliation={reconciliation}
           initialReconciliation={initialReconciliation}
@@ -124,10 +154,10 @@ export function ReconciliationView({
   }
 
   // --- Step 3 — the matching (#692): every line of the statement. ---
-  // The recap opens once every line is decided (matched, left aside or
-  // ignored); zero lines satisfy the gate vacuously.
+  // The recap opens once every line is decided (matched, left aside,
+  // ignored or already recorded); zero lines satisfy the gate vacuously.
   const allLinesDecided = reconciliation.lines.every(
-    (line) => line.status === "Matched" || line.status === "Rejected",
+    (line) => line.status === "Matched" || isLineClosed(line),
   );
 
   const handleValidate = async () => {

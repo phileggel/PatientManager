@@ -65,6 +65,8 @@ function makeReconciliation(
       period_end: null,
       period_month: null,
     },
+    recorded_line_count: 0,
+    already_imported: false,
     ...overrides,
   };
 }
