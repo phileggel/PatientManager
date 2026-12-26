@@ -14,7 +14,7 @@ import os from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clearE2eOverrides, setE2eOverrides } from "../helpers/e2e";
-import { waitUntilGone } from "../helpers/navigation";
+import { waitUntilGone, waitUntilStill } from "../helpers/navigation";
 
 const FIXTURE = fileURLToPath(
   new URL(
@@ -72,6 +72,8 @@ describe("Anonymised copy of a statement", () => {
       assert.ok(file.includes(line.trim()), "the file holds the copy that was shown");
     }
     for (const real of REAL) assert.ok(!file.includes(real), "no real value is saved");
+    // Once the copy is saved, the window narrows for 0.2 s and its button moves with it (#1143).
+    await waitUntilStill("the statement copy dialog");
     await $("#statement-copy-close").click();
     await waitUntilGone(() => $("#statement-copy-dialog"), 8000, "the statement copy dialog");
   });
