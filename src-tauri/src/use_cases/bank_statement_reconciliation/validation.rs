@@ -10,10 +10,9 @@ use crate::context::fund::{FundError, FundPaymentGroup, FundPaymentGroupStatus};
 use crate::context::procedure::Procedure;
 use crate::shared::logger::BACKEND;
 
+use super::corrections::{BankStatementCorrection, FundAssignment};
 use super::error::{BankStatementReconciliationError, BankStatementReconciliationTask};
-use super::reconciliation::{
-    BankStatementCorrection, BankStatementLine, BankStatementLineStatus, FundAssignment,
-};
+use super::reconciliation::{BankStatementLine, BankStatementLineStatus};
 
 /// BAS-035 — what a label is linked to: a fund, or none when it is rejected.
 #[derive(Debug, Clone, PartialEq, Eq)]

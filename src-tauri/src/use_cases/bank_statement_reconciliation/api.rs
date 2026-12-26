@@ -6,9 +6,10 @@ use tauri::State;
 use crate::context::bank::BankAccount;
 
 use super::bank_pdf_codec::BankStatementParseResult;
+use super::corrections::{BankStatementCorrection, FundAssignment};
 use super::error::BankStatementReconciliationError;
 use super::orchestrator::BankStatementOrchestrator;
-use super::reconciliation::{BankStatementCorrection, BankStatementReconciliation, FundAssignment};
+use super::reconciliation::BankStatementReconciliation;
 use crate::shared::import_memory::BankFundLabelMapping;
 
 /// Parse a bank statement PDF and return structured data

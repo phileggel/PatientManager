@@ -39,8 +39,9 @@ use patient_manager_app::{
     shared::import_memory::{forget_what_names_nothing, SqliteBankFundLabelMappingRepository},
     use_cases::bank_statement_reconciliation::{
         bank_pdf_codec::{BankStatementCreditLine, BankStatementParseResult},
-        reconciliation::{BankStatementCorrection, BankStatementLineStatus, FundAssignment},
-        BankStatementReconciliationError, BankStatementReconciliationTask,
+        reconciliation::BankStatementLineStatus,
+        BankStatementCorrection, BankStatementReconciliationError, BankStatementReconciliationTask,
+        FundAssignment,
     },
 };
 use sqlx::sqlite::SqlitePoolOptions;
