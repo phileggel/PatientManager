@@ -18,6 +18,7 @@ vi.mock("./useSelectProceduresPanel", () => ({
     searchQuery: "",
     setSearchQuery: vi.fn(),
     filteredCandidates: [PROC],
+    kept: [],
     getPatientName: () => LONG_NAME,
     toggleProcedure: vi.fn(),
     handleExpand: vi.fn(),

@@ -24,11 +24,41 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
     searchQuery,
     setSearchQuery,
     filteredCandidates,
+    kept,
     getPatientName,
     toggleProcedure,
     handleExpand,
     needsDate,
   } = useSelectProceduresPanel(props);
+
+  const renderRow = (proc: DirectPaymentProcedureCandidate, place: "current" | "candidate") => (
+    <label
+      key={proc.procedure_id}
+      className="flex items-center gap-3 px-3 py-3 hover:bg-m3-surface-container-high cursor-pointer transition-colors"
+    >
+      <input
+        id={`bank-transfer-procedure-${place}-check-${proc.procedure_id}`}
+        type="checkbox"
+        checked={selectedProcedureIds.includes(proc.procedure_id)}
+        onChange={() => toggleProcedure(proc)}
+        className="w-4 h-4 shrink-0"
+      />
+      <div className="flex flex-1 items-center justify-between gap-2 text-sm min-w-0">
+        <span
+          className="font-medium text-m3-on-surface truncate"
+          title={getPatientName(proc.patient_id)}
+        >
+          {getPatientName(proc.patient_id)}
+        </span>
+        <span className="text-m3-on-surface-variant text-xs whitespace-nowrap">
+          {formatDate(proc.procedure_date)}
+        </span>
+        <span className="font-semibold whitespace-nowrap text-m3-on-surface">
+          {formatCurrency(proc.billed_amount ?? 0)}
+        </span>
+      </div>
+    </label>
+  );
 
   return (
     <div className="flex flex-col gap-2">
@@ -43,34 +73,7 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
             {t("transfer.select_procedures.current")}
           </p>
           <div className="bg-m3-surface-container-low rounded-xl flex flex-col">
-            {currentProcedures.map((proc) => (
-              <label
-                key={proc.procedure_id}
-                className="flex items-center gap-3 px-3 py-3 hover:bg-m3-surface-container-high cursor-pointer transition-colors"
-              >
-                <input
-                  id={`bank-transfer-procedure-current-check-${proc.procedure_id}`}
-                  type="checkbox"
-                  checked={selectedProcedureIds.includes(proc.procedure_id)}
-                  onChange={() => toggleProcedure(proc)}
-                  className="w-4 h-4 shrink-0"
-                />
-                <div className="flex flex-1 items-center justify-between gap-2 text-sm min-w-0">
-                  <span
-                    className="font-medium text-m3-on-surface truncate"
-                    title={getPatientName(proc.patient_id)}
-                  >
-                    {getPatientName(proc.patient_id)}
-                  </span>
-                  <span className="text-m3-on-surface-variant text-xs whitespace-nowrap">
-                    {formatDate(proc.procedure_date)}
-                  </span>
-                  <span className="font-semibold whitespace-nowrap text-m3-on-surface">
-                    {formatCurrency(proc.billed_amount ?? 0)}
-                  </span>
-                </div>
-              </label>
-            ))}
+            {currentProcedures.map((proc) => renderRow(proc, "current"))}
           </div>
         </div>
       )}
@@ -86,6 +89,16 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
           aria-label={t("transfer.select_procedures.filter_placeholder")}
           className="w-full px-3 py-2 text-sm border border-m3-outline/40 rounded-lg bg-transparent text-m3-on-surface focus:outline-none focus:ring-2 focus:ring-m3-primary"
         />
+      )}
+
+      {/* #1163 — ticked, and out of the list since the date changed */}
+      {kept.length > 0 && (
+        <div
+          id="bank-transfer-procedure-kept-list"
+          className="bg-m3-surface-container-low rounded-xl flex flex-col"
+        >
+          {kept.map((proc) => renderRow(proc, "candidate"))}
+        </div>
       )}
 
       {needsDate ? (
@@ -118,34 +131,7 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
           id="bank-transfer-procedure-candidate-list"
           className="bg-m3-surface-container-low rounded-xl flex flex-col max-h-48 overflow-y-auto"
         >
-          {filteredCandidates.map((proc) => (
-            <label
-              key={proc.procedure_id}
-              className="flex items-center gap-3 px-3 py-3 hover:bg-m3-surface-container-high cursor-pointer transition-colors"
-            >
-              <input
-                id={`bank-transfer-procedure-candidate-check-${proc.procedure_id}`}
-                type="checkbox"
-                checked={selectedProcedureIds.includes(proc.procedure_id)}
-                onChange={() => toggleProcedure(proc)}
-                className="w-4 h-4 shrink-0"
-              />
-              <div className="flex flex-1 items-center justify-between gap-2 text-sm min-w-0">
-                <span
-                  className="font-medium text-m3-on-surface truncate"
-                  title={getPatientName(proc.patient_id)}
-                >
-                  {getPatientName(proc.patient_id)}
-                </span>
-                <span className="text-m3-on-surface-variant text-xs whitespace-nowrap">
-                  {formatDate(proc.procedure_date)}
-                </span>
-                <span className="font-semibold whitespace-nowrap text-m3-on-surface">
-                  {formatCurrency(proc.billed_amount ?? 0)}
-                </span>
-              </div>
-            </label>
-          ))}
+          {filteredCandidates.map((proc) => renderRow(proc, "candidate"))}
         </div>
       )}
 
