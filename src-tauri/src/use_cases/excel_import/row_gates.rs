@@ -11,6 +11,7 @@ use crate::use_cases::excel_import::dto::ParseExcelResponse;
 use crate::use_cases::excel_import::excel_codec::{
     sheet_nominal_month, ExcelProcedure, SkipReason, SkippedRow,
 };
+use crate::use_cases::excel_import::workbook_patients::RowPatients;
 
 /// The default type a mapping may hold (EXI-130). It has no row of its own.
 pub(super) const DEFAULT_TYPE_ID: &str = "imported-from-excel";
@@ -47,8 +48,8 @@ pub(super) struct RowGates<'a> {
     /// Sheet → its month (YYYY-MM), for the blocked ones (EXI-160).
     pub blocked_sheets: &'a HashMap<String, String>,
     pub workbook_year: Option<i32>,
-    /// `temp_id` → id of the patient, of the fund.
-    pub patients: &'a HashMap<String, String>,
+    pub patients: &'a RowPatients<'a>,
+    /// `temp_id` → id of the fund.
     pub funds: &'a HashMap<String, String>,
     pub type_mapping: &'a HashMap<String, String>,
 }
@@ -106,10 +107,7 @@ impl RowGates<'_> {
                 month: month.clone(),
             });
         }
-        let patient_id = self
-            .patients
-            .get(&row.patient_temp_id)
-            .ok_or(SkipReason::PatientNotResolved)?;
+        let patient_id = self.patients.patient_of(row)?;
         // EXI-150
         let procedure_type_id = self
             .type_mapping
@@ -143,7 +141,7 @@ impl RowGates<'_> {
         }
 
         Ok(ProcedureCandidate {
-            patient_id: patient_id.clone(),
+            patient_id: patient_id.to_string(),
             fund_id: row
                 .fund_temp_id
                 .as_ref()

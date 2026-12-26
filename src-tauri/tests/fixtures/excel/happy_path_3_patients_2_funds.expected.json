@@ -19,6 +19,21 @@
       "latest_fund": "FUND-B"
     }
   ],
+  "patients_listed": true,
+  "row_ssns": [
+    {
+      "sheet": "Mars",
+      "row_number": 0,
+      "name": "Bob Durand",
+      "ssn": "9876543210987"
+    },
+    {
+      "sheet": "Mars",
+      "row_number": 0,
+      "name": "Carol Bernard",
+      "ssn": "5555555555555"
+    }
+  ],
   "funds": [
     {
       "temp_id": "fund-1",

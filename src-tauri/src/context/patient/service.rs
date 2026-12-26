@@ -80,15 +80,6 @@ impl PatientService {
         })
     }
 
-    /// Look up a patient by name (case-insensitive). SSN-bearing rows win
-    /// over blank-SSN rows when multiple names match. See EXI-080.
-    pub async fn find_patient_by_name(&self, name: &str) -> Result<Option<Patient>, PatientError> {
-        self.repository.find_patient_by_name(name).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "find_patient_by_name: repository failed");
-            PatientError::DatabaseError
-        })
-    }
-
     /// Get all patients
     pub async fn get_all_patients(&self) -> Result<Vec<Patient>, PatientError> {
         self.repository.read_all_patients().await.map_err(|e| {
@@ -189,7 +180,6 @@ mod tests {
             .returning(|_| Err(anyhow::anyhow!("Not implemented in mock")));
         mock.expect_update_patient().returning(Ok);
         mock.expect_find_patient_by_ssn().returning(|_| Ok(None));
-        mock.expect_find_patient_by_name().returning(|_| Ok(None));
         Arc::new(mock)
     }
 
@@ -204,8 +194,6 @@ mod tests {
         mock.expect_update_patient()
             .returning(|_| Err(anyhow::anyhow!("Update failed")));
         mock.expect_find_patient_by_ssn()
-            .returning(|_| Err(anyhow::anyhow!("Mock repository error")));
-        mock.expect_find_patient_by_name()
             .returning(|_| Err(anyhow::anyhow!("Mock repository error")));
         Arc::new(mock)
     }
@@ -289,28 +277,6 @@ mod tests {
         let service = PatientService::new(repo, event_bus);
         let result = service.find_patient_by_ssn("1234567890123").await.unwrap();
         assert!(result.is_none());
-    }
-
-    // --- find_patient_by_name ---
-
-    #[tokio::test]
-    async fn find_patient_by_name_returns_none_when_not_found() {
-        let repo = make_repo_ok();
-        let event_bus = Arc::new(EventBus::new());
-        let service = PatientService::new(repo, event_bus);
-        let result = service.find_patient_by_name("Marie Dupont").await.unwrap();
-        assert!(result.is_none());
-    }
-
-    #[tokio::test]
-    async fn find_patient_by_name_propagates_repository_match() {
-        let mut mock = MockPatientRepository::new();
-        mock.expect_find_patient_by_name()
-            .returning(|_| Ok(Some(make_patient_with_id("patient-77"))));
-        let event_bus = Arc::new(EventBus::new());
-        let service = PatientService::new(Arc::new(mock), event_bus);
-        let result = service.find_patient_by_name("Marie Dupont").await.unwrap();
-        assert_eq!(result.map(|p| p.id), Some("patient-77".to_string()));
     }
 
     // --- edit_patient ---
@@ -477,16 +443,6 @@ mod tests {
             .returning(|_| Err(anyhow::anyhow!("conn refused")));
         let service = PatientService::new(Arc::new(mock), Arc::new(EventBus::new()));
         let result = service.find_patient_by_ssn("1234567890123").await;
-        assert!(matches!(result, Err(PatientError::DatabaseError)));
-    }
-
-    #[tokio::test]
-    async fn find_patient_by_name_translates_repo_failure_to_database_error() {
-        let mut mock = MockPatientRepository::new();
-        mock.expect_find_patient_by_name()
-            .returning(|_| Err(anyhow::anyhow!("conn refused")));
-        let service = PatientService::new(Arc::new(mock), Arc::new(EventBus::new()));
-        let result = service.find_patient_by_name("Marie Dupont").await;
         assert!(matches!(result, Err(PatientError::DatabaseError)));
     }
 

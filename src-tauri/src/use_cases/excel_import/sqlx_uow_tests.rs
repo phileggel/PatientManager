@@ -121,6 +121,8 @@ fn row(sheet: &str, date: &str) -> ExcelProcedure {
 /// A workbook bringing one patient and one fund the database does not hold.
 fn workbook(procedures: Vec<ExcelProcedure>) -> ParseExcelResponse {
     ParseExcelResponse {
+        patients_listed: true,
+        row_ssns: vec![],
         sheets: vec![],
         patients: vec![ExcelPatient {
             temp_id: "tmp-new".to_string(),

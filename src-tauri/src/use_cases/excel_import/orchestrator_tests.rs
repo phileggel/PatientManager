@@ -240,6 +240,8 @@ fn refused(sheet: &str, reason: RefusedSheetReason) -> Vec<RefusedSheet> {
 
 fn empty_parse_result() -> ParseExcelResponse {
     ParseExcelResponse {
+        patients_listed: true,
+        row_ssns: vec![],
         sheets: vec![],
         patients: vec![],
         funds: vec![],
@@ -297,8 +299,8 @@ async fn execute_import_empty_input_returns_all_zeros() {
 #[tokio::test]
 async fn execute_import_reuses_existing_patient_by_ssn() {
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "existing-id".to_string(),
             false,
             Some("Marie Dupont".to_string()),
@@ -307,7 +309,7 @@ async fn execute_import_reuses_existing_patient_by_ssn() {
             None,
             None,
             None,
-        )))
+        )])
     });
 
     let mut parse_result = empty_parse_result();
@@ -338,9 +340,8 @@ async fn execute_import_reuses_existing_patient_by_ssn() {
 #[tokio::test]
 async fn execute_import_with_empty_ssn_reuses_patient_by_name() {
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().times(0); // never called: row has no SSN
-    patient_repo.expect_find_patient_by_name().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "existing-id".to_string(),
             false,
             Some("Marie Dupont".to_string()),
@@ -349,7 +350,7 @@ async fn execute_import_with_empty_ssn_reuses_patient_by_name() {
             None,
             None,
             None,
-        )))
+        )])
     });
 
     let mut parse_result = empty_parse_result();
@@ -378,10 +379,9 @@ async fn execute_import_with_empty_ssn_reuses_patient_by_name() {
 #[tokio::test]
 async fn execute_import_with_empty_ssn_creates_new_when_name_not_in_db() {
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().times(0);
     patient_repo
-        .expect_find_patient_by_name()
-        .returning(|_| Ok(None));
+        .expect_read_all_patients()
+        .returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
@@ -408,8 +408,8 @@ async fn execute_import_with_empty_ssn_creates_new_when_name_not_in_db() {
 async fn execute_import_creates_new_patient_when_not_found() {
     let mut patient_repo = MockPatientRepository::new();
     patient_repo
-        .expect_find_patient_by_ssn()
-        .returning(|_| Ok(None));
+        .expect_read_all_patients()
+        .returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
@@ -520,8 +520,8 @@ async fn debt_031_a_blocked_month_is_neither_deleted_nor_recreated() {
         .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -530,7 +530,7 @@ async fn debt_031_a_blocked_month_is_neither_deleted_nor_recreated() {
             None,
             None,
             None,
-        )))
+        )])
     });
 
     let mut parse_result = empty_parse_result();
@@ -648,8 +648,8 @@ async fn execute_import_creates_new_fund_when_not_found() {
 #[tokio::test]
 async fn execute_import_skips_procedure_for_unmapped_type() {
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -658,7 +658,7 @@ async fn execute_import_skips_procedure_for_unmapped_type() {
             None,
             None,
             None,
-        )))
+        )])
     });
 
     let mut proc_repo = MockProcedureRepository::new();
@@ -819,8 +819,8 @@ async fn exi_280_malformed_procedure_date_skips_row_with_raw_text_in_reason() {
         .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -829,7 +829,7 @@ async fn exi_280_malformed_procedure_date_skips_row_with_raw_text_in_reason() {
             None,
             None,
             None,
-        )))
+        )])
     });
 
     let mut parse_result = empty_parse_result();
@@ -891,8 +891,8 @@ async fn exi_280_malformed_confirmed_payment_date_skips_row_with_raw_text_in_rea
         .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -901,7 +901,7 @@ async fn exi_280_malformed_confirmed_payment_date_skips_row_with_raw_text_in_rea
             None,
             None,
             None,
-        )))
+        )])
     });
 
     let mut parse_result = empty_parse_result();
@@ -963,8 +963,8 @@ async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
         .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -973,7 +973,7 @@ async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
             None,
             None,
             None,
-        )))
+        )])
     });
 
     patient_repo.expect_read_patients_by_ids().returning(|_| {
@@ -1041,8 +1041,8 @@ async fn exi_281_procedure_date_in_wrong_month_skips_row_with_parsed_date_in_rea
         .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -1051,7 +1051,7 @@ async fn exi_281_procedure_date_in_wrong_month_skips_row_with_parsed_date_in_rea
             None,
             None,
             None,
-        )))
+        )])
     });
 
     let mut parse_result = empty_parse_result();
@@ -1113,8 +1113,8 @@ async fn exi_281_procedure_date_in_correct_month_is_accepted() {
         .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -1123,7 +1123,7 @@ async fn exi_281_procedure_date_in_correct_month_is_accepted() {
             None,
             None,
             None,
-        )))
+        )])
     });
 
     patient_repo.expect_read_patients_by_ids().returning(|_| {
@@ -1191,8 +1191,8 @@ async fn test_621_exi_180_the_writes_follow_the_execution_order() {
         .returning(|_| Ok(vec![]));
     let mut patient_repo = MockPatientRepository::new();
     patient_repo
-        .expect_find_patient_by_name()
-        .returning(|_| Ok(None));
+        .expect_read_all_patients()
+        .returning(|| Ok(vec![]));
     let mut fund_repo = MockFundRepository::new();
     fund_repo.expect_read_all_funds().returning(|| Ok(vec![]));
 
@@ -1256,8 +1256,8 @@ async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
         .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -1266,7 +1266,7 @@ async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
             None,
             None,
             None,
-        )))
+        )])
     });
 
     patient_repo.expect_read_patients_by_ids().returning(|_| {
@@ -1335,8 +1335,8 @@ async fn exi_281_unknown_sheet_name_soft_skips_row_without_panic() {
         .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -1345,7 +1345,7 @@ async fn exi_281_unknown_sheet_name_soft_skips_row_without_panic() {
             None,
             None,
             None,
-        )))
+        )])
     });
 
     let mut parse_result = empty_parse_result();
@@ -1424,8 +1424,8 @@ async fn exi_290_skipped_rows_count_covers_all_gate_failures() {
         .returning(|_| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -1434,7 +1434,7 @@ async fn exi_290_skipped_rows_count_covers_all_gate_failures() {
             None,
             None,
             None,
-        )))
+        )])
     });
 
     let mut parse_result = empty_parse_result();
@@ -1507,8 +1507,8 @@ async fn exi_290_skipped_rows_count_covers_all_gate_failures() {
 #[tokio::test]
 async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_report() {
     let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().returning(|_| {
-        Ok(Some(crate::context::patient::Patient::restore(
+    patient_repo.expect_read_all_patients().returning(|| {
+        Ok(vec![crate::context::patient::Patient::restore(
             "patient-1".to_string(),
             false,
             Some("Test".to_string()),
@@ -1517,7 +1517,7 @@ async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_repo
             None,
             None,
             None,
-        )))
+        )])
     });
 
     // Strict mock: find_blocking_in_months must NEVER be called
@@ -1627,44 +1627,17 @@ async fn empty_workbook_no_procedures_skips_block_delete_returns_zeros() {
 // --- Error paths: infrastructure failures collapse to ImportFailed ---
 
 #[tokio::test]
-async fn execute_import_patient_ssn_lookup_db_error_returns_import_failed() {
+async fn execute_import_patient_lookup_db_error_returns_import_failed() {
     let mut patient_repo = MockPatientRepository::new();
     patient_repo
-        .expect_find_patient_by_ssn()
-        .returning(|_| Err(anyhow::anyhow!("db down")));
+        .expect_read_all_patients()
+        .returning(|| Err(anyhow::anyhow!("db down")));
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
         temp_id: "tmp-1".to_string(),
         name: "Marie Dupont".to_string(),
         ssn: "1234567890123".to_string(),
-        latest_fund: None,
-    }];
-
-    let orchestrator = make_orchestrator(OrchestratorMocks {
-        patient_repo,
-        ..Default::default()
-    });
-    let err = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
-        .await
-        .unwrap_err();
-    assert_eq!(err, ExcelImportError::ImportFailed);
-}
-
-#[tokio::test]
-async fn execute_import_patient_name_lookup_db_error_returns_import_failed() {
-    let mut patient_repo = MockPatientRepository::new();
-    patient_repo.expect_find_patient_by_ssn().times(0); // row has no SSN
-    patient_repo
-        .expect_find_patient_by_name()
-        .returning(|_| Err(anyhow::anyhow!("db down")));
-
-    let mut parse_result = empty_parse_result();
-    parse_result.patients = vec![ExcelPatient {
-        temp_id: "tmp-1".to_string(),
-        name: "Marie Dupont".to_string(),
-        ssn: String::new(),
         latest_fund: None,
     }];
 
@@ -1709,8 +1682,8 @@ async fn execute_import_fund_lookup_db_error_returns_import_failed() {
 async fn execute_import_patient_write_error_returns_import_failed() {
     let mut patient_repo = MockPatientRepository::new();
     patient_repo
-        .expect_find_patient_by_ssn()
-        .returning(|_| Ok(None));
+        .expect_read_all_patients()
+        .returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {

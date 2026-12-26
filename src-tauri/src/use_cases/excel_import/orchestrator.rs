@@ -18,13 +18,7 @@ use crate::use_cases::excel_import::procedure_batch::{patient_tracking_updates, 
 use crate::use_cases::excel_import::report::merge_skipped_rows;
 use crate::use_cases::excel_import::row_gates::{workbook_year, RowGates, DEFAULT_TYPE_ID};
 use crate::use_cases::excel_import::uow::ExcelImportTransactionManager;
-
-/// The patients of a workbook: each `temp_id` with its id, and the ones to create.
-struct ResolvedPatients {
-    ids: HashMap<String, String>,
-    new: Vec<Patient>,
-    reused: u32,
-}
+use crate::use_cases::excel_import::workbook_patients::resolve_patients;
 
 /// The funds of a workbook: each `temp_id` with its id, and the ones to create.
 struct ResolvedFunds {
@@ -177,11 +171,9 @@ impl ExcelImportOrchestrator {
 
         self.check_mapped_types(&procedure_type_mapping).await?;
 
-        let ResolvedPatients {
-            ids: patients_map,
-            new: new_patients,
-            reused: patients_reused,
-        } = self.resolve_patients(&parsed_data.patients).await?;
+        let recorded_patients = self.recorded_patients(&parsed_data.patients).await?;
+        let patients = resolve_patients(&parsed_data, &recorded_patients)?;
+        let new_patients = patients.new;
         let patients_created = new_patients.len() as u32;
 
         let ResolvedFunds {
@@ -199,7 +191,7 @@ impl ExcelImportOrchestrator {
             selected_sheets: &selected_sheets,
             blocked_sheets: &blocked_sheets,
             workbook_year: year,
-            patients: &patients_map,
+            patients: &patients.rows,
             funds: &funds_map,
             type_mapping: &procedure_type_mapping,
         }
@@ -264,7 +256,7 @@ impl ExcelImportOrchestrator {
 
         Ok(ImportExecutionResult {
             patients_created,
-            patients_reused,
+            patients_reused: patients.reused,
             funds_created,
             funds_reused,
             procedures_created,
@@ -309,62 +301,19 @@ impl ExcelImportOrchestrator {
         Ok(())
     }
 
-    /// EXI-080 — each patient of the workbook, found or to create.
-    async fn resolve_patients(
+    /// The patients recorded before the import, that the workbook's are compared with
+    /// (EXI-080).
+    async fn recorded_patients(
         &self,
-        excel_patients: &[ExcelPatient],
-    ) -> Result<ResolvedPatients, ExcelImportError> {
-        let mut ids: HashMap<String, String> = HashMap::new();
-        let mut reused = 0u32;
-        let mut new: Vec<Patient> = Vec::new();
-
-        for excel_patient in excel_patients {
-            // EXI-080: prefer SSN-based lookup when an SSN is present;
-            // otherwise fall back to a case-insensitive name lookup so a
-            // repeated import does not stack a fresh blank-SSN row.
-            let existing = if !excel_patient.ssn.is_empty() {
-                self.patient_service
-                    .find_patient_by_ssn(&excel_patient.ssn)
-                    .await
-                    .map_err(|e| {
-                        // reviewer-backend FP: err = ?e carries no PII — PatientError
-                        // variants hold only IDs, never SSN/name (see PR #59).
-                        tracing::error!(target: BACKEND, err = ?e, "Failed to look up patient by SSN");
-                        ExcelImportError::ImportFailed
-                    })?
-            } else if !excel_patient.name.is_empty() {
-                self.patient_service
-                    .find_patient_by_name(&excel_patient.name)
-                    .await
-                    .map_err(|e| {
-                        tracing::error!(target: BACKEND, err = ?e, "Failed to look up patient by name");
-                        ExcelImportError::ImportFailed
-                    })?
-            } else {
-                None
-            };
-
-            if let Some(existing) = existing {
-                reused += 1;
-                ids.insert(excel_patient.temp_id.clone(), existing.id);
-                continue;
-            }
-
-            let patient = Patient::new_with_temp_id(
-                false,
-                (!excel_patient.name.is_empty()).then(|| excel_patient.name.clone()),
-                (!excel_patient.ssn.is_empty()).then(|| excel_patient.ssn.clone()),
-                excel_patient.temp_id.clone(),
-            )
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "Invalid patient in the workbook");
-                ExcelImportError::PatientInvalid
-            })?;
-            ids.insert(excel_patient.temp_id.clone(), patient.id.clone());
-            new.push(patient);
+        workbook: &[ExcelPatient],
+    ) -> Result<Vec<Patient>, ExcelImportError> {
+        if workbook.is_empty() {
+            return Ok(Vec::new());
         }
-        tracing::info!(target: BACKEND, created = new.len(), reused, "Patients resolved");
-        Ok(ResolvedPatients { ids, new, reused })
+        self.patient_service.get_all_patients().await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "Failed to read the recorded patients");
+            ExcelImportError::ImportFailed
+        })
     }
 
     /// Each fund of the workbook, found or to create.

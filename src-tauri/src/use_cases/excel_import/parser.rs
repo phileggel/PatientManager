@@ -2,10 +2,11 @@ use crate::shared::logger::BACKEND;
 use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::excel_codec as codec;
 use crate::use_cases::excel_import::excel_codec::{
-    ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, SkipReason, SkippedRow,
+    ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, RowSsn, SkipReason,
+    SkippedRow,
 };
 use crate::use_cases::excel_import::monthly_row::{
-    is_excel_error, is_n_a, procedure_from_row, valid_ssn, ColIdx, RowLookups,
+    is_excel_error, is_n_a, procedure_from_row, row_ssn, valid_ssn, ColIdx, RowLookups,
 };
 use crate::use_cases::excel_import::workbook_file;
 use calamine::{Reader, Xlsx};
@@ -71,6 +72,7 @@ impl ExcelParserService {
         tracing::debug!(target: BACKEND, "Parsed {} patients from Patiente sheet", patients.len());
 
         // Fallback: if Patiente sheet was absent, extract patients from monthly sheets
+        let patients_listed = !patients.is_empty();
         let patients = if patients.is_empty() {
             tracing::debug!(target: BACKEND, "Patiente sheet absent — extracting patients from monthly sheets");
             Self::extract_patients_from_monthly_sheets(&mut workbook)
@@ -101,9 +103,11 @@ impl ExcelParserService {
             .collect();
 
         // Parse monthly sheets (uses temp_ids from patients/funds)
+        let mut row_ssns = Vec::new();
         let mut procedures = Self::parse_procedures_sheets(
             &mut workbook,
             &mut parsing_issues,
+            &mut row_ssns,
             &patient_ssn_to_temp_id,
             &patient_name_to_temp_id,
             &patient_without_ssn_name_to_temp_id,
@@ -128,6 +132,8 @@ impl ExcelParserService {
 
         let result = ParsedExcelData {
             patients,
+            patients_listed,
+            row_ssns,
             funds,
             procedures,
             parsing_issues,
@@ -395,6 +401,7 @@ impl ExcelParserService {
     fn parse_procedures_sheets(
         workbook: &mut Xlsx<File>,
         parsing_issues: &mut ParsingIssues,
+        row_ssns: &mut Vec<RowSsn>,
         patient_ssn_to_temp_id: &HashMap<String, String>,
         patient_name_to_temp_id: &HashMap<String, String>,
         patient_without_ssn_name_to_temp_id: &HashMap<String, String>,
@@ -451,6 +458,7 @@ impl ExcelParserService {
                             continue;
                         };
 
+                        row_ssns.extend(row_ssn(row, idx, canonical_month, row_number));
                         if let Some(procedure) = procedure_from_row(
                             row,
                             idx,

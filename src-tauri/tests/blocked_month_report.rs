@@ -205,6 +205,8 @@ async fn refund(ctx: &Ctx, source: &str, date: &str) -> anyhow::Result<()> {
 /// Imports one February row, of 15/02/2026.
 async fn import_february(ctx: &Ctx) -> anyhow::Result<ImportExecutionResult> {
     let workbook = ParseExcelResponse {
+        patients_listed: true,
+        row_ssns: vec![],
         sheets: vec![],
         patients: vec![ExcelPatient {
             temp_id: "tmp-patient".to_string(),

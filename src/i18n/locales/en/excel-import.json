@@ -118,7 +118,9 @@
       "missing_date": "Missing date",
       "unmapped_amount": "No procedure type mapped to this amount",
       "month_blocked": "Month {{month}} blocked: it holds a payment or a written-off procedure",
-      "patient_not_resolved": "Patient not found in the file"
+      "patient_not_resolved": "Patient not found in the file",
+      "name_shared": "Several patients are named '{{name}}': type the SSN in the CODE column",
+      "ssn_not_on_record": "No record named '{{name}}' has the SSN of the CODE column"
     }
   },
   "blocked": {

@@ -235,6 +235,33 @@ async fn exi_030_monthly_sheet_patients_read_an_ssn_typed_with_spaces() {
     assert_eq!(patients, vec![("Patient A", "1234567890123")]);
 }
 
+/// EXI-034 (#1135): a row's SSN is kept with its name when the row itself is skipped.
+#[cfg(feature = "dev-fixtures")]
+#[tokio::test]
+async fn exi_034_a_skipped_rows_ssn_is_kept_with_its_name() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("skipped_row.xlsx");
+    let rows = [
+        ["1 234567890123", " Patient A ", "", "", "", "50", "no date"],
+        ["1234567890123", "#REF!", "", "", "", "50", "16/01/2026"],
+        ["12", "Patient A", "", "", "", "50", "17/01/2026"],
+    ];
+    save_monthly_sheets(&path, &[("Jan", &rows)]);
+
+    let parsed = ExcelParserService::parse_excel(&path)
+        .await
+        .expect("parses");
+
+    let kept = RowSsn {
+        sheet: "Jan".to_string(),
+        row_number: 2,
+        name: "Patient A".to_string(),
+        ssn: "1234567890123".to_string(),
+    };
+    assert_eq!(parsed.row_ssns, vec![kept]);
+    assert!(!parsed.patients_listed);
+}
+
 /// EXI-060, EXI-070: the rows of one amount share one temporary type, two amounts never do,
 /// and a second parse gives new ones.
 #[cfg(feature = "dev-fixtures")]

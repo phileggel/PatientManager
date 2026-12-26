@@ -41,7 +41,7 @@ Source: practitioner's monthly accounting spreadsheet (`.xlsx`). Spec: `docs/spe
 
 **Two-phase**: `parse_excel_file` → `execute_excel_import`. Parsing generates session-only `procedure_type_tmp_id` UUIDs; re-parsing would regenerate them and break the user's type-mapping choices, so a type mapping holds for the parse that produced it, and `execute_excel_import` receives both (EXI-070).
 
-**Patient dedup priority**: SSN if valid, else case-insensitive Unicode-aware name match (EXI-080).
+**Patient dedup priority**: SSN if valid, else case-insensitive Unicode-aware name match (EXI-080); a row whose name several persons can have is reported, not imported (EXI-033, `workbook_patients.rs`).
 
 ### 2. Fund payment reconciliation
 
