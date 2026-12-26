@@ -2,14 +2,11 @@ use chrono::NaiveDate;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use super::dto::AutoCorrection;
+use super::dto::{AutoCorrection, FundPaymentGroupCandidate};
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
-use super::fund_label::loggable_fund_identifier;
 use super::uow::StatementValidationTransactionManager;
-use super::validation_plan::ValidationPlan;
-use crate::context::fund::{
-    FundError, FundPaymentGroup, FundPaymentGroupCandidate, FundPaymentService, FundService,
-};
+use super::validation_plan::{PlacedProcedure, ValidationPlan};
+use crate::context::fund::{FundError, FundPaymentGroup, FundPaymentService, FundService};
 use crate::context::patient::PatientService;
 use crate::context::procedure::{Procedure, ProcedureService, ProcedureStatus};
 use crate::shared::logger::BACKEND;
@@ -252,17 +249,16 @@ impl FundPaymentReconciliationOrchestrator {
             .await?;
 
         let mut candidates = candidates;
-        for (fund_label, payment_date, proc_id) in created_procs {
+        for placed in created_procs {
             if let Some(candidate) = candidates
                 .iter_mut()
-                .find(|c| c.fund_label == fund_label && c.payment_date == payment_date)
+                .find(|candidate| candidate.line_indexes.contains(&placed.line_index))
             {
-                candidate.procedure_ids.push(proc_id);
+                candidate.procedure_ids.push(placed.procedure_id);
             } else {
                 tracing::warn!(
                     target: BACKEND,
-                    fund_identifier = loggable_fund_identifier(&fund_label),
-                    payment_date = %payment_date,
+                    line_index = placed.line_index,
                     "Created procedure has no matching candidate group"
                 );
             }
@@ -377,13 +373,13 @@ impl FundPaymentReconciliationOrchestrator {
     /// 3. Refund links (negative lines), settled before a patient is created (FPA-242)
     /// 4. Creation corrections (new procedures, and their patient when unknown)
     ///
-    /// Returns (fund_label, payment_date, procedure_id) for each created or linked procedure.
+    /// Returns each created or linked procedure with its line.
     async fn plan_auto_corrections(
         &self,
         plan: &mut ValidationPlan,
         auto_corrections: &[AutoCorrection],
         patient_service: &PatientService,
-    ) -> Result<Vec<(String, NaiveDate, String)>, FundPaymentReconciliationError> {
+    ) -> Result<Vec<PlacedProcedure>, FundPaymentReconciliationError> {
         let ssns = ValidationPlan::line_ssns(auto_corrections);
         plan.read_holders(ssns, patient_service).await?;
         let update_stats = self.plan_update_corrections(plan, auto_corrections).await?;
@@ -528,6 +524,8 @@ mod tests {
             procedure_ids: vec![],
             matched_amount: 0,
             is_fully_covered: false,
+            line_indexes: vec![0],
+            recorded_for_others: vec![],
         }
     }
 
@@ -711,6 +709,8 @@ mod tests {
             procedure_ids: procedure_ids.iter().map(|id| id.to_string()).collect(),
             matched_amount: total_amount,
             is_fully_covered: true,
+            line_indexes: vec![0],
+            recorded_for_others: vec![],
         }
     }
 
@@ -729,8 +729,8 @@ mod tests {
         });
         let mut fund_payment_repo = MockFundPaymentRepository::new();
         fund_payment_repo
-            .expect_exists_group()
-            .returning(|_, _, _| Ok(false));
+            .expect_find_equal_group_ids()
+            .returning(|_, _, _| Ok(vec![]));
         let mut procedure_repo = MockProcedureRepository::new();
         procedure_repo
             .expect_read_procedures_by_ids()
@@ -844,10 +844,10 @@ mod tests {
                 pdf_amount: 60_000,
             },
             AutoCorrection::CreateProcedure {
+                line_index: 0,
                 ssn: "1234567890123".to_string(),
                 patient_name: "Nom Prenom".to_string(),
                 procedure_date: NaiveDate::from_ymd_opt(2026, 1, 10).unwrap(),
-                payment_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
                 billed_amount: 40_000,
                 pdf_fund_label: "CPAM n° 75".to_string(),
             },
@@ -930,10 +930,10 @@ mod tests {
             .expect_read_procedure()
             .returning(|_| Ok(None));
         let create = |billed_amount: i64| AutoCorrection::CreateProcedure {
+            line_index: 0,
             ssn: "1234567890123".to_string(),
             patient_name: "Nom Prenom".to_string(),
             procedure_date: NaiveDate::from_ymd_opt(2026, 1, 10).unwrap(),
-            payment_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
             billed_amount,
             pdf_fund_label: "CPAM n° 75".to_string(),
         };
@@ -968,7 +968,7 @@ mod tests {
         amount: i64,
     ) -> crate::use_cases::fund_payment_reconciliation::fund_pdf_codec::NormalizedPdfLine {
         crate::use_cases::fund_payment_reconciliation::fund_pdf_codec::NormalizedPdfLine {
-            line_index: 4,
+            line_index: 0,
             payment_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
             invoice_number: "F-1".to_string(),
             fund_name: "CPAM n° 75".to_string(),
@@ -1130,7 +1130,7 @@ mod tests {
                         pdf_date,
                     },
                     AutoCorrection::LinkProcedure {
-                        line_index: 1,
+                        line_index: 0,
                         procedure_id: "linked".to_string(),
                         pdf_ssn: "2222222222222".to_string(),
                         pdf_fund_label: "CPAM n° 75".to_string(),
@@ -1219,8 +1219,8 @@ mod tests {
 
         let mut fund_payment_repo = MockFundPaymentRepository::new();
         fund_payment_repo
-            .expect_exists_group()
-            .returning(|_, _, _| Ok(true));
+            .expect_find_equal_group_ids()
+            .returning(|_, _, _| Ok(vec!["recorded".to_string()]));
 
         let procedure_repo = MockProcedureRepository::new();
         let patient_repo = MockPatientRepository::new();
@@ -1238,6 +1238,8 @@ mod tests {
                     procedure_ids: vec!["proc-1".to_string()],
                     matched_amount: 75_000,
                     is_fully_covered: true,
+                    line_indexes: vec![0],
+                    recorded_for_others: vec![],
                 }],
                 vec![AutoCorrection::AmountMismatch {
                     procedure_id: "proc-1".to_string(),
@@ -1287,6 +1289,8 @@ mod tests {
                     procedure_ids: vec!["proc-1".to_string()],
                     matched_amount: 40_000,
                     is_fully_covered: true,
+                    line_indexes: vec![0],
+                    recorded_for_others: vec![],
                 }],
                 vec![
                     AutoCorrection::DisputeAmount {

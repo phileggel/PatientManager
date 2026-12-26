@@ -162,18 +162,18 @@ impl FundPaymentService {
         })
     }
 
-    /// Check if a group with matching (fund_id, payment_date, total_amount) already exists
-    pub async fn exists_group(
+    /// The ids of the groups with this fund, payment date and total, in a stable order
+    pub async fn find_equal_group_ids(
         &self,
         fund_id: &str,
         payment_date: &str,
         total_amount: i64,
-    ) -> Result<bool, FundError> {
+    ) -> Result<Vec<String>, FundError> {
         self.repository
-            .exists_group(fund_id, payment_date, total_amount)
+            .find_equal_group_ids(fund_id, payment_date, total_amount)
             .await
             .map_err(|e| {
-                tracing::error!(target: BACKEND, error = %e, "Failed to check fund payment group existence");
+                tracing::error!(target: BACKEND, error = %e, "Failed to find equal fund payment groups");
                 FundError::DatabaseError
             })
     }

@@ -1,117 +1,70 @@
 /// Group reconciliation results into fund payment candidates.
 use crate::use_cases::fund_payment_reconciliation::dto::{
-    FundPaymentCandidateFromPdf, PdfProcedureGroup, ReconciliationMatch, ReconciliationResult,
+    DbMatch, FundPaymentGroupCandidate, ReconciliationMatch, ReconciliationResult,
 };
+use crate::use_cases::fund_payment_reconciliation::service::GroupToReconcile;
 use std::collections::HashMap;
 
 pub(crate) struct PdfCandidateMapper;
 
 impl PdfCandidateMapper {
-    /// Map reconciliation results and PDF groups into fund payment candidates, in the
-    /// order of the groups in the statement (FPA-260).
+    /// One candidate per group that has lines, with the procedures its own lines found
+    /// (FPA-022), in the order of the groups in the statement (FPA-260).
     pub(crate) fn map(
         reconciliation: &ReconciliationResult,
-        groups: &[PdfProcedureGroup],
-    ) -> anyhow::Result<Vec<FundPaymentCandidateFromPdf>> {
-        // Build group totals keyed by (fund_label, payment_date)
-        let mut pdf_group_totals: HashMap<(String, chrono::NaiveDate), i64> = HashMap::new();
-        for group in groups {
-            pdf_group_totals.insert(
-                (group.fund_label.clone(), group.payment_date),
-                group.total_amount,
-            );
-        }
+        groups: &[GroupToReconcile],
+    ) -> Vec<FundPaymentGroupCandidate> {
+        let found_of: HashMap<u32, &[DbMatch]> =
+            reconciliation.matches.iter().map(found_for_line).collect();
 
-        let mut procedure_groups: HashMap<(String, chrono::NaiveDate), Vec<String>> =
-            HashMap::new();
-        let mut group_amounts: HashMap<(String, chrono::NaiveDate), i64> = HashMap::new();
-
-        for match_result in &reconciliation.matches {
-            match match_result {
-                ReconciliationMatch::PerfectSingleMatch { pdf_line, db_match } => {
-                    let key = (pdf_line.fund_name.clone(), pdf_line.payment_date);
-                    procedure_groups
-                        .entry(key.clone())
-                        .or_default()
-                        .push(db_match.procedure_id.clone());
-                    *group_amounts.entry(key).or_insert(0) += db_match.amount.unwrap_or(0);
+        groups
+            .iter()
+            .filter(|to_reconcile| !to_reconcile.group.lines.is_empty())
+            .map(|to_reconcile| {
+                let group = &to_reconcile.group;
+                let line_indexes: Vec<u32> =
+                    group.lines.iter().map(|line| line.line_index).collect();
+                let found: Vec<&DbMatch> = line_indexes
+                    .iter()
+                    .filter_map(|index| found_of.get(index))
+                    .flat_map(|found| found.iter())
+                    .collect();
+                let matched_amount = found.iter().filter_map(|found| found.amount).sum();
+                FundPaymentGroupCandidate {
+                    fund_label: group.fund_label.clone(),
+                    payment_date: group.payment_date,
+                    total_amount: group.total_amount,
+                    procedure_ids: found
+                        .iter()
+                        .map(|found| found.procedure_id.clone())
+                        .collect(),
+                    matched_amount,
+                    is_fully_covered: group.total_amount == matched_amount,
+                    line_indexes,
+                    recorded_for_others: to_reconcile.recorded_for_others.clone(),
                 }
-                ReconciliationMatch::PerfectGroupMatch {
-                    pdf_line,
-                    db_matches,
-                } => {
-                    let key = (pdf_line.fund_name.clone(), pdf_line.payment_date);
-                    for m in db_matches {
-                        procedure_groups
-                            .entry(key.clone())
-                            .or_default()
-                            .push(m.procedure_id.clone());
-                        *group_amounts.entry(key.clone()).or_insert(0) += m.amount.unwrap_or(0);
-                    }
-                }
-                ReconciliationMatch::SingleMatchIssue { pdf_line, db_match } => {
-                    let key = (pdf_line.fund_name.clone(), pdf_line.payment_date);
-                    procedure_groups
-                        .entry(key.clone())
-                        .or_default()
-                        .push(db_match.procedure_id.clone());
-                    *group_amounts.entry(key).or_insert(0) += db_match.amount.unwrap_or(0);
-                }
-                ReconciliationMatch::GroupMatchIssue {
-                    pdf_line,
-                    db_matches,
-                } => {
-                    let key = (pdf_line.fund_name.clone(), pdf_line.payment_date);
-                    for m in db_matches {
-                        procedure_groups
-                            .entry(key.clone())
-                            .or_default()
-                            .push(m.procedure_id.clone());
-                        *group_amounts.entry(key.clone()).or_insert(0) += m.amount.unwrap_or(0);
-                    }
-                }
-                ReconciliationMatch::NotFoundIssue { pdf_line, .. } => {
-                    let key = (pdf_line.fund_name.clone(), pdf_line.payment_date);
-                    procedure_groups.entry(key.clone()).or_default();
-                    group_amounts.entry(key).or_insert(0);
-                }
-                ReconciliationMatch::TooManyMatchIssue { pdf_line, .. } => {
-                    let key = (pdf_line.fund_name.clone(), pdf_line.payment_date);
-                    procedure_groups.entry(key.clone()).or_default();
-                    group_amounts.entry(key).or_insert(0);
-                }
-            }
-        }
-
-        let mut candidates = Vec::new();
-        for ((fund_label, payment_date), procedure_ids) in procedure_groups {
-            let total_amount = pdf_group_totals
-                .get(&(fund_label.clone(), payment_date))
-                .copied()
-                .unwrap_or(0);
-            let matched_amount = group_amounts
-                .get(&(fund_label.clone(), payment_date))
-                .copied()
-                .unwrap_or(0);
-            candidates.push(FundPaymentCandidateFromPdf {
-                fund_label,
-                payment_date,
-                total_amount,
-                procedure_ids,
-                matched_amount,
-                is_fully_covered: total_amount == matched_amount,
-            });
-        }
-
-        let position = |candidate: &FundPaymentCandidateFromPdf| {
-            groups.iter().position(|group| {
-                group.fund_label == candidate.fund_label
-                    && group.payment_date == candidate.payment_date
             })
-        };
-        candidates.sort_by_key(position);
+            .collect()
+    }
+}
 
-        Ok(candidates)
+/// A line, by its index, and the procedures the matching gave it.
+fn found_for_line(found: &ReconciliationMatch) -> (u32, &[DbMatch]) {
+    match found {
+        ReconciliationMatch::PerfectSingleMatch { pdf_line, db_match }
+        | ReconciliationMatch::SingleMatchIssue { pdf_line, db_match } => {
+            (pdf_line.line_index, std::slice::from_ref(db_match))
+        }
+        ReconciliationMatch::PerfectGroupMatch {
+            pdf_line,
+            db_matches,
+        }
+        | ReconciliationMatch::GroupMatchIssue {
+            pdf_line,
+            db_matches,
+        } => (pdf_line.line_index, db_matches),
+        ReconciliationMatch::NotFoundIssue { pdf_line, .. }
+        | ReconciliationMatch::TooManyMatchIssue { pdf_line, .. } => (pdf_line.line_index, &[]),
     }
 }
 
@@ -119,7 +72,7 @@ impl PdfCandidateMapper {
 mod tests {
     use super::*;
     use crate::use_cases::fund_payment_reconciliation::dto::{
-        AnomalyType, DbMatch, NormalizedPdfLine,
+        AnomalyType, NormalizedPdfLine, PdfProcedureGroup,
     };
     use chrono::NaiveDate;
 
@@ -149,48 +102,52 @@ mod tests {
         }
     }
 
-    fn make_group(
-        fund_label: &str,
-        payment_date: NaiveDate,
-        total_amount: i64,
-    ) -> PdfProcedureGroup {
-        PdfProcedureGroup {
-            fund_label: fund_label.to_string(),
-            fund_full_name: fund_label.to_string(),
-            payment_date,
-            total_amount,
-            is_read: true,
-            is_total_valid: true,
-            lines_total: total_amount,
-            lines: vec![],
+    /// A group of one line.
+    fn group_of(line: &NormalizedPdfLine, total_amount: i64) -> GroupToReconcile {
+        GroupToReconcile {
+            group: PdfProcedureGroup {
+                fund_label: line.fund_name.clone(),
+                fund_full_name: line.fund_name.clone(),
+                payment_date: line.payment_date,
+                total_amount,
+                is_read: true,
+                is_total_valid: true,
+                lines_total: total_amount,
+                lines: vec![line.clone()],
+            },
+            recorded_for_others: vec![],
         }
     }
 
     #[test]
     fn test_empty_result() {
         let result = ReconciliationResult { matches: vec![] };
-        let candidates = PdfCandidateMapper::map(&result, &[]).unwrap();
+        let candidates = PdfCandidateMapper::map(&result, &[]);
         assert_eq!(candidates.len(), 0);
     }
 
     #[test]
     fn fpa_260_the_candidates_are_in_the_order_of_the_statement() {
         let labels: Vec<String> = (0..12).rev().map(|n| format!("Fund {n}")).collect();
-        let groups: Vec<_> = labels
-            .iter()
-            .map(|label| make_group(label, make_line(label, 1).payment_date, 1))
+        let lines: Vec<_> = (0..)
+            .zip(&labels)
+            .map(|(line_index, label)| NormalizedPdfLine {
+                line_index,
+                ..make_line(label, 1)
+            })
             .collect();
-        let not_found = |label: &String| ReconciliationMatch::NotFoundIssue {
-            pdf_line: make_line(label, 1),
+        let groups: Vec<_> = lines.iter().map(|line| group_of(line, 1)).collect();
+        let not_found = |line: &NormalizedPdfLine| ReconciliationMatch::NotFoundIssue {
+            pdf_line: line.clone(),
             nearby_candidates: vec![],
             refund_sources: Default::default(),
             ssn_holder: None,
         };
         let result = ReconciliationResult {
-            matches: labels.iter().rev().map(not_found).collect(),
+            matches: lines.iter().rev().map(not_found).collect(),
         };
 
-        let candidates = PdfCandidateMapper::map(&result, &groups).unwrap();
+        let candidates = PdfCandidateMapper::map(&result, &groups);
 
         let order: Vec<_> = candidates.into_iter().map(|c| c.fund_label).collect();
         assert_eq!(order, labels);
@@ -200,12 +157,11 @@ mod tests {
     fn test_perfect_single_match_creates_candidate() {
         let pdf_line = make_line("CPAM 93", 50000);
         let db_match = make_db_match("proc-1", 50000);
-        let payment_date = pdf_line.payment_date;
-        let groups = vec![make_group("CPAM 93", payment_date, 50000)];
+        let groups = vec![group_of(&pdf_line, 50000)];
         let result = ReconciliationResult {
             matches: vec![ReconciliationMatch::PerfectSingleMatch { pdf_line, db_match }],
         };
-        let candidates = PdfCandidateMapper::map(&result, &groups).unwrap();
+        let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
         assert_eq!(candidates[0].procedure_ids, vec!["proc-1"]);
         assert_eq!(candidates[0].matched_amount, 50000);
@@ -215,19 +171,18 @@ mod tests {
     #[test]
     fn test_perfect_group_match_includes_all_procedures() {
         let pdf_line = make_line("CPAM 93", 80000);
-        let payment_date = pdf_line.payment_date;
         let db_matches = vec![
             make_db_match("proc-a", 50000),
             make_db_match("proc-b", 30000),
         ];
-        let groups = vec![make_group("CPAM 93", payment_date, 80000)];
+        let groups = vec![group_of(&pdf_line, 80000)];
         let result = ReconciliationResult {
             matches: vec![ReconciliationMatch::PerfectGroupMatch {
                 pdf_line,
                 db_matches,
             }],
         };
-        let candidates = PdfCandidateMapper::map(&result, &groups).unwrap();
+        let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
         assert_eq!(candidates[0].procedure_ids.len(), 2);
         assert_eq!(candidates[0].matched_amount, 80000);
@@ -244,12 +199,11 @@ mod tests {
             amount: Some(48000),
             anomalies: vec![AnomalyType::AmountMismatch],
         };
-        let payment_date = pdf_line.payment_date;
-        let groups = vec![make_group("CPAM 93", payment_date, 50000)];
+        let groups = vec![group_of(&pdf_line, 50000)];
         let result = ReconciliationResult {
             matches: vec![ReconciliationMatch::SingleMatchIssue { pdf_line, db_match }],
         };
-        let candidates = PdfCandidateMapper::map(&result, &groups).unwrap();
+        let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
         assert_eq!(candidates[0].matched_amount, 48000);
         assert!(!candidates[0].is_fully_covered);
@@ -258,19 +212,18 @@ mod tests {
     #[test]
     fn test_group_match_issue_includes_all_procedures() {
         let pdf_line = make_line("CPAM 93", 80000);
-        let payment_date = pdf_line.payment_date;
         let db_matches = vec![
             make_db_match("proc-x", 40000),
             make_db_match("proc-y", 40000),
         ];
-        let groups = vec![make_group("CPAM 93", payment_date, 80000)];
+        let groups = vec![group_of(&pdf_line, 80000)];
         let result = ReconciliationResult {
             matches: vec![ReconciliationMatch::GroupMatchIssue {
                 pdf_line,
                 db_matches,
             }],
         };
-        let candidates = PdfCandidateMapper::map(&result, &groups).unwrap();
+        let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
         assert_eq!(candidates[0].procedure_ids.len(), 2);
     }
@@ -278,8 +231,7 @@ mod tests {
     #[test]
     fn test_not_found_issue_creates_empty_candidate() {
         let pdf_line = make_line("CPAM 93", 50000);
-        let payment_date = pdf_line.payment_date;
-        let groups = vec![make_group("CPAM 93", payment_date, 50000)];
+        let groups = vec![group_of(&pdf_line, 50000)];
         let result = ReconciliationResult {
             matches: vec![ReconciliationMatch::NotFoundIssue {
                 pdf_line,
@@ -288,7 +240,7 @@ mod tests {
                 ssn_holder: None,
             }],
         };
-        let candidates = PdfCandidateMapper::map(&result, &groups).unwrap();
+        let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
         assert_eq!(candidates[0].procedure_ids.len(), 0);
         assert_eq!(candidates[0].total_amount, 50000);
@@ -297,15 +249,14 @@ mod tests {
     #[test]
     fn test_too_many_match_issue_creates_empty_candidate() {
         let pdf_line = make_line("CPAM 93", 50000);
-        let payment_date = pdf_line.payment_date;
-        let groups = vec![make_group("CPAM 93", payment_date, 50000)];
+        let groups = vec![group_of(&pdf_line, 50000)];
         let result = ReconciliationResult {
             matches: vec![ReconciliationMatch::TooManyMatchIssue {
                 pdf_line,
                 candidate_ids: vec!["a".into(), "b".into()],
             }],
         };
-        let candidates = PdfCandidateMapper::map(&result, &groups).unwrap();
+        let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
         assert_eq!(candidates[0].procedure_ids.len(), 0);
     }

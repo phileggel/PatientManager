@@ -4,13 +4,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::NaiveDate;
-
 use super::create_corrections::PlannedSource;
 use super::dto::{AutoCorrection, NormalizedPdfLine};
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::orchestrator::FundPaymentReconciliationOrchestrator;
-use super::validation_plan::ValidationPlan;
+use super::validation_plan::{PlacedProcedure, ValidationPlan};
 use crate::context::fund::FundPaymentGroup;
 use crate::context::patient::{Patient, PatientService};
 use crate::context::procedure::{Procedure, ProcedureRefund};
@@ -28,8 +26,6 @@ struct ProcedureLink<'a> {
     line_index: u32,
     procedure_id: &'a str,
     ssn: &'a str,
-    fund_label: &'a str,
-    payment_date: NaiveDate,
 }
 
 impl<'a> ProcedureLink<'a> {
@@ -39,14 +35,11 @@ impl<'a> ProcedureLink<'a> {
                 line_index,
                 procedure_id,
                 pdf_ssn,
-                pdf_fund_label,
-                payment_date,
+                ..
             } => Some(Self {
                 line_index: *line_index,
                 procedure_id,
                 ssn: pdf_ssn,
-                fund_label: pdf_fund_label,
-                payment_date: *payment_date,
             }),
             _ => None,
         }
@@ -59,13 +52,13 @@ impl FundPaymentReconciliationOrchestrator {
     /// statement being right. The holders of these SSNs are read before. A procedure on
     /// two lines is refused (FPA-248).
     ///
-    /// Returns (fund_label, payment_date, procedure_id) for each linked procedure.
+    /// Returns each linked procedure with its line.
     pub(super) async fn plan_link_corrections(
         &self,
         plan: &mut ValidationPlan,
         auto_corrections: &[AutoCorrection],
         patient_service: &PatientService,
-    ) -> Result<Vec<(String, NaiveDate, String)>, FundPaymentReconciliationError> {
+    ) -> Result<Vec<PlacedProcedure>, FundPaymentReconciliationError> {
         let mut links: Vec<ProcedureLink> = auto_corrections
             .iter()
             .filter_map(ProcedureLink::of)
@@ -110,12 +103,9 @@ impl FundPaymentReconciliationOrchestrator {
 
         Ok(links
             .into_iter()
-            .map(|link| {
-                (
-                    link.fund_label.to_string(),
-                    link.payment_date,
-                    link.procedure_id.to_string(),
-                )
+            .map(|link| PlacedProcedure {
+                line_index: link.line_index,
+                procedure_id: link.procedure_id.to_string(),
             })
             .collect())
     }
@@ -124,13 +114,13 @@ impl FundPaymentReconciliationOrchestrator {
     /// each, for its patient (FPA-242), and its source, both checked (FPA-243).
     /// They become a refund once their group is planned (`settle_refund_links`).
     ///
-    /// Returns (fund_label, payment_date, procedure_id) for each line's procedure.
+    /// Returns the procedure of each line, with the line.
     pub(super) async fn plan_refund_links(
         &self,
         plan: &mut ValidationPlan,
         auto_corrections: &[AutoCorrection],
         patient_service: &PatientService,
-    ) -> Result<Vec<(String, NaiveDate, String)>, FundPaymentReconciliationError> {
+    ) -> Result<Vec<PlacedProcedure>, FundPaymentReconciliationError> {
         let mut links: Vec<(&NormalizedPdfLine, &str)> = auto_corrections
             .iter()
             .filter_map(|correction| match correction {
@@ -196,11 +186,10 @@ impl FundPaymentReconciliationOrchestrator {
                     patient_service,
                 )
                 .await?;
-            result.push((
-                line.fund_name.clone(),
-                line.payment_date,
-                line_procedure_id.clone(),
-            ));
+            result.push(PlacedProcedure {
+                line_index: line.line_index,
+                procedure_id: line_procedure_id.clone(),
+            });
             plan.refund_links.push(PlannedRefundLink {
                 source,
                 line_procedure_id,

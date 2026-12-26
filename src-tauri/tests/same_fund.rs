@@ -128,10 +128,10 @@ async fn validate(
         .filter_map(|found| match found {
             ReconciliationMatch::NotFoundIssue { pdf_line, .. } => {
                 Some(AutoCorrection::CreateProcedure {
+                    line_index: pdf_line.line_index,
                     ssn: pdf_line.ssn.clone(),
                     patient_name: pdf_line.patient_name.clone(),
                     procedure_date: pdf_line.procedure_start_date,
-                    payment_date: pdf_line.payment_date,
                     billed_amount: pdf_line.amount,
                     pdf_fund_label: pdf_line.fund_name.clone(),
                 })

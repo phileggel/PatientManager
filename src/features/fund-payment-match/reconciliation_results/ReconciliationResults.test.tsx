@@ -75,10 +75,10 @@ describe("ReconciliationResults interactions", () => {
 
     expect(onAcceptCorrection).toHaveBeenCalledWith("CreateProcedure-1", {
       CreateProcedure: {
+        line_index: 1,
         ssn: "9876543210987",
         patient_name: "AUTRE PATIENT",
         procedure_date: "2025-02-06",
-        payment_date: "2025-02-10",
         billed_amount: 50000,
         pdf_fund_label: "MGEN",
       },

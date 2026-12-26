@@ -1,5 +1,5 @@
 use super::*;
-use crate::context::fund::{MockFundPaymentRepository, MockFundRepository};
+use crate::context::fund::{Fund, FundPaymentLine, MockFundPaymentRepository, MockFundRepository};
 use crate::context::patient::{test_helpers::make_patient_with_id, MockPatientRepository};
 use crate::context::procedure::{
     MockProcedureRefundRepository, MockProcedureRepository,
@@ -611,6 +611,91 @@ async fn fpa_247_a_holder_that_cannot_be_read_is_an_error() {
 
     assert!(matches!(
         result,
+        Err(FundPaymentReconciliationError::Task(
+            FundPaymentReconciliationTask::DatabaseError
+        ))
+    ));
+}
+
+/// Reads two equal groups of a statement, one recorded payment equal to both, whose lines
+/// are answered as given. Returns the lines left to handle.
+async fn left_beside_a_recorded_payment(
+    lines: fn() -> anyhow::Result<Vec<FundPaymentLine>>,
+) -> Result<Vec<String>, FundPaymentReconciliationError> {
+    let mut funds = MockFundRepository::new();
+    funds.expect_read_all_funds().returning(|| {
+        Ok(vec![Fund::restore(
+            "fund-1".to_string(),
+            "CPAM 75".to_string(),
+            "CPAM 75".to_string(),
+        )])
+    });
+    let mut payments = MockFundPaymentRepository::new();
+    payments
+        .expect_find_equal_group_ids()
+        .returning(|_, _, _| Ok(vec!["recorded".to_string()]));
+    payments
+        .expect_read_lines_of_groups()
+        .returning(move |_| lines());
+    let mut procedures = MockProcedureRepository::new();
+    procedures
+        .expect_read_procedures_by_ids()
+        .returning(|_| Ok(vec![]));
+    procedures
+        .expect_find_procedures_by_ssns_and_date_range_with_ssn()
+        .returning(|_, _, _| Ok(vec![]));
+    procedures
+        .expect_find_unreconciled_by_date_range()
+        .returning(|_, _| Ok(vec![]));
+    let mut patients = MockPatientRepository::new();
+    patients
+        .expect_read_patients_by_ids()
+        .returning(|_| Ok(vec![]));
+    patients
+        .expect_find_patients_by_ssns()
+        .returning(|_| Ok(vec![]));
+    let service = ReconciliationService::new(
+        Arc::new(procedures),
+        Arc::new(funds),
+        Arc::new(payments),
+        Arc::new(patients),
+        Arc::new(MockProcedureRefundRepository::new()),
+    );
+    let mut second = make_group("2222222222222", 60_000, "2026-01-10");
+    second.lines[0].line_index = 1;
+    let parsed = PdfParseResult {
+        groups: vec![make_group("1111111111111", 60_000, "2026-01-10"), second],
+        unparsed_line_count: 0,
+        unparsed_lines: vec![],
+        unclosed_dates: None,
+    };
+
+    let read = service.reconcile(parsed).await?;
+    Ok(read
+        .candidates
+        .iter()
+        .flat_map(|candidate| &candidate.line_indexes)
+        .map(|index| format!("line {index}"))
+        .collect())
+}
+
+/// FPA-061 — A recorded payment with no patient to know it by stands for the first group.
+#[tokio::test]
+async fn fpa_061_a_recorded_payment_of_nobody_stands_for_the_first_group() {
+    let left = left_beside_a_recorded_payment(|| Ok(vec![]))
+        .await
+        .expect("read");
+
+    assert_eq!(left, ["line 1"]);
+}
+
+/// Whom a recorded payment paid for cannot be read: an error, never a guess.
+#[tokio::test]
+async fn fpa_061_a_recorded_payment_that_cannot_be_read_is_an_error() {
+    let left = left_beside_a_recorded_payment(|| Err(anyhow::anyhow!("the disk is gone"))).await;
+
+    assert!(matches!(
+        left,
         Err(FundPaymentReconciliationError::Task(
             FundPaymentReconciliationTask::DatabaseError
         ))

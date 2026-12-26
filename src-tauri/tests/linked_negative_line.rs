@@ -23,7 +23,7 @@ use patient_manager_app::{
         uow::SqlxTransactionManager,
     },
     use_cases::fund_payment_reconciliation::{
-        AutoCorrection, FundPaymentCandidateFromPdf, FundPaymentReconciliationError,
+        AutoCorrection, FundPaymentGroupCandidate, FundPaymentReconciliationError,
         FundPaymentReconciliationOrchestrator, LineRefundSources, NormalizedPdfLine,
         PdfParseResult, PdfProcedureGroup, ReconciliationMatch, ReconciliationService, SplitPart,
     },
@@ -170,7 +170,7 @@ fn taken_back(index: u32) -> NormalizedPdfLine {
 
 /// A statement read: what each negative line is offered, and the payment to validate.
 struct Statement {
-    candidates: Vec<FundPaymentCandidateFromPdf>,
+    candidates: Vec<FundPaymentGroupCandidate>,
     offered: Vec<LineRefundSources>,
 }
 
@@ -454,10 +454,10 @@ async fn fpa_242_the_first_line_of_an_unknown_ssn_names_its_patient() -> anyhow:
         statement,
         vec![
             AutoCorrection::CreateProcedure {
+                line_index: created.line_index,
                 ssn: created.ssn,
                 patient_name: created.patient_name,
                 procedure_date: created.procedure_start_date,
-                payment_date: created.payment_date,
                 billed_amount: created.amount,
                 pdf_fund_label: created.fund_name,
             },
@@ -559,8 +559,7 @@ async fn fpa_243_a_link_refused_writes_nothing() -> anyhow::Result<()> {
     .await?;
     let mut positive = taken_back(1);
     positive.amount = 76_800;
-    let mut of_no_payment = taken_back(1);
-    of_no_payment.payment_date = day(11, 21);
+    let of_no_payment = taken_back(3);
 
     let statement = read_statement(&ctx, vec![taken_back(1), taken_back(2)]).await?;
     let procedures = count(&ctx, "\"procedure\"").await?;
@@ -622,10 +621,10 @@ async fn fpa_040_a_negative_line_with_no_source_is_created_with_no_link() -> any
         &ctx,
         statement,
         vec![AutoCorrection::CreateProcedure {
+            line_index: line.line_index,
             ssn: line.ssn,
             patient_name: line.patient_name,
             procedure_date: line.procedure_start_date,
-            payment_date: line.payment_date,
             billed_amount: line.amount,
             pdf_fund_label: line.fund_name,
         }],

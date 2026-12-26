@@ -428,13 +428,18 @@ pub trait FundPaymentRepository: Send + Sync {
         group_id: &str,
         status: FundPaymentGroupStatus,
     ) -> anyhow::Result<()>;
-    /// Check if a group with matching (fund_id, payment_date, total_amount) already exists
-    async fn exists_group(
+    /// The ids of the groups with this fund, payment date and total, in a stable order
+    async fn find_equal_group_ids(
         &self,
         fund_id: &str,
         payment_date: &str,
         total_amount: i64,
-    ) -> anyhow::Result<bool>;
+    ) -> anyhow::Result<Vec<String>>;
+    /// The lines of these groups, read in one query
+    async fn read_lines_of_groups(
+        &self,
+        group_ids: &[String],
+    ) -> anyhow::Result<Vec<FundPaymentLine>>;
 }
 
 #[cfg(test)]

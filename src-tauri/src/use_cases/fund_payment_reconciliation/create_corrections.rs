@@ -7,7 +7,7 @@ use super::dto::AutoCorrection;
 use super::error::FundPaymentReconciliationError;
 use super::orchestrator::FundPaymentReconciliationOrchestrator;
 use super::split::read_split;
-use super::validation_plan::ValidationPlan;
+use super::validation_plan::{PlacedProcedure, ValidationPlan};
 use crate::context::patient::{Patient, PatientService};
 use crate::context::procedure::{PaymentMethod, Procedure, ProcedureStatus};
 use crate::shared::logger::BACKEND;
@@ -25,22 +25,22 @@ impl FundPaymentReconciliationOrchestrator {
     /// by SSN, already planned, or new) and its fund. A split is read again
     /// here: the backend judges it at validation too (FPA-258).
     ///
-    /// Returns (fund_label, payment_date, procedure_id) for each planned procedure.
+    /// Returns each planned procedure with its line.
     pub(super) async fn plan_create_corrections(
         &self,
         plan: &mut ValidationPlan,
         auto_corrections: &[AutoCorrection],
         patient_service: &PatientService,
-    ) -> Result<Vec<(String, NaiveDate, String)>, FundPaymentReconciliationError> {
+    ) -> Result<Vec<PlacedProcedure>, FundPaymentReconciliationError> {
         let mut result = Vec::new();
 
         for correction in auto_corrections {
             match correction {
                 AutoCorrection::CreateProcedure {
+                    line_index,
                     ssn,
                     patient_name,
                     procedure_date,
-                    payment_date,
                     billed_amount,
                     pdf_fund_label,
                 } => {
@@ -58,7 +58,10 @@ impl FundPaymentReconciliationOrchestrator {
                             patient_service,
                         )
                         .await?;
-                    result.push((pdf_fund_label.clone(), *payment_date, id));
+                    result.push(PlacedProcedure {
+                        line_index: *line_index,
+                        procedure_id: id,
+                    });
                 }
                 AutoCorrection::SplitIntoProcedures { line, parts } => {
                     let read = read_split(line, parts)?;
@@ -77,7 +80,10 @@ impl FundPaymentReconciliationOrchestrator {
                                 patient_service,
                             )
                             .await?;
-                        result.push((line.fund_name.clone(), line.payment_date, id));
+                        result.push(PlacedProcedure {
+                            line_index: line.line_index,
+                            procedure_id: id,
+                        });
                     }
                 }
                 // Corrections of existing procedures create nothing here.

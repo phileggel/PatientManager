@@ -202,7 +202,8 @@ fn make_payment_repo_ok() -> MockFundPaymentRepository {
             crate::context::fund::GroupOrigin::Payment,
         )))
     });
-    mock.expect_exists_group().returning(|_, _, _| Ok(false));
+    mock.expect_find_equal_group_ids()
+        .returning(|_, _, _| Ok(vec![]));
     mock.expect_update_group_status().returning(|_, _| Ok(()));
     mock
 }
@@ -216,14 +217,14 @@ async fn fund_payment_service_read_all_groups_returns_empty() {
 }
 
 #[tokio::test]
-async fn fund_payment_service_exists_group_returns_false() {
+async fn fund_payment_service_finds_no_equal_group() {
     let service =
         FundPaymentService::new(Arc::new(make_payment_repo_ok()), Arc::new(EventBus::new()));
     let result = service
-        .exists_group("fund-1", "2026-01-15", 10000)
+        .find_equal_group_ids("fund-1", "2026-01-15", 10000)
         .await
         .unwrap();
-    assert!(!result);
+    assert!(result.is_empty());
 }
 
 // --- FundService: uncovered paths ---
@@ -366,13 +367,15 @@ async fn fund_payment_service_read_all_groups_repository_error_translates() {
 }
 
 #[tokio::test]
-async fn exists_group_repo_error_maps_to_database_error() {
+async fn find_equal_group_ids_repo_error_maps_to_database_error() {
     let mut mock = MockFundPaymentRepository::new();
-    mock.expect_exists_group()
+    mock.expect_find_equal_group_ids()
         .returning(|_, _, _| Err(anyhow!("db down")));
     let service = FundPaymentService::new(Arc::new(mock), Arc::new(EventBus::new()));
 
-    let result = service.exists_group("fund-1", "2026-01-15", 10000).await;
+    let result = service
+        .find_equal_group_ids("fund-1", "2026-01-15", 10000)
+        .await;
 
     assert!(
         matches!(result, Err(FundError::DatabaseError)),
