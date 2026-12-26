@@ -1184,6 +1184,35 @@ async fn stored_total(ctx: &Ctx, group_id: &str) -> anyhow::Result<i64> {
     Ok(stored.expect("the group is stored").total_amount)
 }
 
+async fn reconciled_on(ctx: &Ctx, id: &str) -> anyhow::Result<Option<NaiveDate>> {
+    Ok(
+        sqlx::query_scalar(r#"SELECT fund_reconciliation_date FROM "procedure" WHERE id = ?"#)
+            .bind(id)
+            .fetch_one(&ctx.pool)
+            .await?,
+    )
+}
+
+/// FPM-S2 — the procedures a group keeps take its corrected date.
+#[tokio::test]
+async fn fpm_s2_a_date_change_reaches_the_procedures_kept() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, proc_a, proc_b) = seeded_group(&ctx).await?;
+
+    ctx.orchestrator
+        .update_group(
+            group.id.clone(),
+            "2026-01-13".to_string(),
+            vec![proc_a.clone(), proc_b.clone()],
+        )
+        .await?;
+
+    let corrected = NaiveDate::from_ymd_opt(2026, 1, 13);
+    assert_eq!(reconciled_on(&ctx, &proc_a).await?, corrected);
+    assert_eq!(reconciled_on(&ctx, &proc_b).await?, corrected);
+    Ok(())
+}
+
 /// FPM-S3 — a disputed difference stays when the date alone changes.
 #[tokio::test]
 async fn fpm_s3_a_date_change_keeps_what_the_fund_paid() -> anyhow::Result<()> {
@@ -1199,6 +1228,10 @@ async fn fpm_s3_a_date_change_keeps_what_the_fund_paid() -> anyhow::Result<()> {
         .await?;
 
     assert_eq!(stored_total(&ctx, &group.id).await?, 25_000);
+    assert_eq!(
+        reconciled_on(&ctx, &disputed).await?,
+        NaiveDate::from_ymd_opt(2026, 10, 3)
+    );
     assert_eq!(
         status_of(&ctx, &disputed).await?,
         ProcedureStatus::PartiallyReconciled
