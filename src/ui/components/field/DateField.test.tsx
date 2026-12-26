@@ -70,3 +70,20 @@ describe("DateField — the keyboard (#1155)", () => {
     expect(screen.getByLabelText("Next")).toHaveFocus();
   });
 });
+
+describe("DateField — the calendar (#1155)", () => {
+  it.each([
+    ["previous", "2024-02-15"],
+    ["next", "2024-04-15"],
+  ])("the %s arrow then a day set the date", async (arrow, expected) => {
+    render(<DateField id="any-date" label="Date" value="2024-03-10" onChange={onChange} />);
+    await userEvent.click(screen.getByLabelText("Date"));
+
+    await userEvent.click(document.getElementById(`any-date-${arrow}-month`) as HTMLElement);
+    await userEvent.click(document.getElementById("any-date-day-15") as HTMLElement);
+
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ target: expect.objectContaining({ value: expected }) }),
+    );
+  });
+});
