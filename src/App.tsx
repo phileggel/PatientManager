@@ -48,6 +48,9 @@ function AppContent() {
   const [isManagementOpen, setIsManagementOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [pendingFilePath, setPendingFilePath] = useState<string | null>(null);
+  // #1154 — the Excel page leaves the menu within reach: each choice of a workbook, the same
+  // one included, starts its import again.
+  const [fileChoice, setFileChoice] = useState(0);
 
   // Initialize app data and event listeners
   useCacheSync();
@@ -64,6 +67,7 @@ function AppContent() {
   const handleImportFileSelected = useCallback(
     (page: "excel-import" | "fund-payment-match" | "bank-statement-match", filePath: string) => {
       setPendingFilePath(filePath);
+      setFileChoice((count) => count + 1);
       handleNavigate(page);
     },
     [handleNavigate],
@@ -152,7 +156,11 @@ function AppContent() {
           {currentPage === "procedures" && <ProcedurePage />}
           {currentPage === "procedure-types" && <ProcedureTypeManager />}
           {currentPage === "excel-import" && pendingFilePath && (
-            <ImportExcelPage filePath={pendingFilePath} onClose={handleCloseImportPage} />
+            <ImportExcelPage
+              key={fileChoice}
+              filePath={pendingFilePath}
+              onClose={handleCloseImportPage}
+            />
           )}
           {currentPage === "fund-payment" && <FundPaymentManager />}
           {currentPage === "fund-payment-match" && pendingFilePath && (
