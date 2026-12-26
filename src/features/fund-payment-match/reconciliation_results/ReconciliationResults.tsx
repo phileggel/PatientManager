@@ -15,10 +15,11 @@ import { Tag } from "@/ui/components/tag/Tag";
 import {
   buildAutoCorrection,
   buildCorrectionKey,
-  buildDisputeKey,
   buildNotFoundCorrection,
   buildNotFoundKey,
+  comparedProcedure,
   correctionKeysForMatch,
+  openDifferences,
 } from "../shared/correctionPresenter";
 import { offeredNearbyCandidates } from "../shared/nearbyCandidatePresenter";
 import { hasRefundSource, offeredRefundSources } from "../shared/refundSourcePresenter";
@@ -73,6 +74,7 @@ export function ReconciliationResultsView({
     autoCorrections,
     onReportResolvedCount,
     onReportUnresolvedGroupCount,
+    onUnacceptCorrection,
   );
 
   // Whether the current card has its split editor (PDM-070) or a confirmation open,
@@ -92,26 +94,19 @@ export function ReconciliationResultsView({
         goNext();
         return;
       }
-      if (currentIssue.type === "NotFoundIssue") {
+      const compared = comparedProcedure(currentIssue, acceptedKeys);
+      if (compared) {
+        const [first] = openDifferences(compared, acceptedKeys);
+        if (first) {
+          onAcceptCorrection(
+            buildCorrectionKey(first, compared.procedure_id),
+            buildAutoCorrection(first, currentIssue.data.pdf_line, compared),
+          );
+        }
+      } else if (currentIssue.type === "NotFoundIssue") {
         if (hasRefundSource(currentIssue.data, autoCorrections)) return; // PDM-053
         const key = buildNotFoundKey(currentIssue.data.pdf_line);
         onAcceptCorrection(key, buildNotFoundCorrection(currentIssue.data.pdf_line));
-      } else if (currentIssue.type === "SingleMatchIssue") {
-        const { pdf_line, db_match } = currentIssue.data;
-        const firstUnresolved = db_match.anomalies.find((a) => {
-          if (a === "AmountMismatch")
-            return (
-              !acceptedKeys.has(buildCorrectionKey(a, db_match.procedure_id)) &&
-              !acceptedKeys.has(buildDisputeKey(db_match.procedure_id))
-            );
-          return !acceptedKeys.has(buildCorrectionKey(a, db_match.procedure_id));
-        });
-        if (firstUnresolved) {
-          onAcceptCorrection(
-            buildCorrectionKey(firstUnresolved, db_match.procedure_id),
-            buildAutoCorrection(firstUnresolved, pdf_line, db_match),
-          );
-        }
       } else if (currentIssue.type === "TooManyMatchIssue") {
         goNext();
       }
@@ -138,6 +133,10 @@ export function ReconciliationResultsView({
       </div>
     );
   }
+
+  const undoCurrent = () => {
+    if (currentIssue) onUnacceptCorrection(correctionKeysForMatch(currentIssue, acceptedKeys));
+  };
 
   const total = sortedIssues.length;
   const progressPct = total > 0 ? Math.round((resolvedCount / total) * 100) : 0;
@@ -188,7 +187,7 @@ export function ReconciliationResultsView({
               <button
                 type="button"
                 id="reconciliation-undo-correction"
-                onClick={() => onUnacceptCorrection(correctionKeysForMatch(currentIssue))}
+                onClick={undoCurrent}
                 className="inline-flex items-center gap-1 text-xs font-medium text-m3-primary hover:underline"
                 aria-label={t("results.action.undo_aria")}
               >
@@ -224,6 +223,7 @@ export function ReconciliationResultsView({
               acceptedKeys={acceptedKeys}
               autoCorrections={autoCorrections}
               onAcceptCorrection={onAcceptCorrection}
+              onUnlink={undoCurrent}
               onBusyChange={setCardBusy}
             />
           )}
@@ -232,7 +232,6 @@ export function ReconciliationResultsView({
               pdfLine={currentIssue.data.pdf_line}
               dbMatch={currentIssue.data.db_match}
               acceptedKeys={acceptedKeys}
-              autoCorrections={autoCorrections}
               onAcceptCorrection={onAcceptCorrection}
             />
           )}

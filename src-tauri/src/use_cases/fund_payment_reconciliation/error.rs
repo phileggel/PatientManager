@@ -73,6 +73,11 @@ pub enum FundPaymentReconciliationTask {
     #[error("Procedure {procedure_id} is on several lines")]
     ProcedureLinkedTwice { procedure_id: String },
 
+    /// A procedure linked by hand differs from its line, and the difference is neither
+    /// corrected nor disputed (FPA-240B).
+    #[error("Linked procedure {procedure_id} differs from its line")]
+    LinkedProcedureDiffers { procedure_id: String },
+
     /// One procedure is linked to several negative lines (FPA-243): the money it
     /// received is taken back once.
     #[error("Procedure {procedure_id} is linked to several negative lines")]
@@ -243,6 +248,16 @@ mod tests {
         assert_eq!(
             to_value(&linked_twice).unwrap(),
             json!({ "code": "ProcedureLinkedTwice", "procedure_id": "proc-1" }),
+        );
+
+        let differs: FundPaymentReconciliationError =
+            FundPaymentReconciliationTask::LinkedProcedureDiffers {
+                procedure_id: "proc-1".to_string(),
+            }
+            .into();
+        assert_eq!(
+            to_value(&differs).unwrap(),
+            json!({ "code": "LinkedProcedureDiffers", "procedure_id": "proc-1" }),
         );
 
         // Task unit variants must still emit their code (never null).

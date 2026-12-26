@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AutoCorrection, ReconciliationMatch } from "@/bindings";
+import type { AutoCorrection, NotFoundCandidate, ReconciliationMatch } from "@/bindings";
 
 vi.mock("@/infra/logger", () => ({
   logger: { info: vi.fn(), error: vi.fn(), debug: vi.fn(), warn: vi.fn() },
@@ -68,7 +68,10 @@ function linkedLine(procedure_id: string, patient_name: string): ReconciliationM
           patient_name,
           ssn: "",
           procedure_date: "2025-04-05",
+          fund_id: "fund-line",
           amount: 50000,
+          gap: 0,
+          differences: [],
           is_other_patients: false,
         },
       ],
@@ -117,6 +120,33 @@ describe("buildCorrectionGroups — DisputeAmount variant (FPR-042)", () => {
     expect(row).toMatch(/50,00\s€ → 45,00\s€/);
   });
 
+  it("#1161: the corrections of a procedure linked by hand name its patient, date and values", () => {
+    const line = linkedLine("proc-2", "PATIENT B");
+    if (line.type !== "NotFoundIssue") throw new Error("a line not found");
+    const { line_index } = line.data.pdf_line;
+    line.data.nearby_candidates = [
+      { ...line.data.nearby_candidates[0], amount: 80000, fund_id: null } as NotFoundCandidate,
+    ];
+    const LinkProcedure = {
+      line_index,
+      procedure_id: "proc-2",
+      pdf_ssn: "5555555555555",
+      pdf_fund_label: "CPAM 931",
+      pdf_amount: 50000,
+      payment_date: "2025-05-02",
+    };
+    const corrections = new Map<string, AutoCorrection>([
+      ["link", { LinkProcedure }],
+      ["dispute", { DisputeAmount: { procedure_id: "proc-2", paid_amount: 50000 } }],
+      ["fund", { FundMismatch: { procedure_id: "proc-2", pdf_fund_label: "CPAM 931" } }],
+    ]);
+
+    const rows = buildCorrectionGroups(makeInput(corrections, [line])).map((g) => g.rows[0]);
+
+    expect(rows[0]).toMatch(/^PATIENT B \| 05\/04\/2025 \| 80,00\s€ → 50,00\s€$/);
+    expect(rows[2]).toBe("PATIENT B | 05/04/2025 | — → CPAM 931");
+  });
+
   it("a correction whose procedure is in no match is logged, its row drawn blank", () => {
     const corrections = new Map<string, AutoCorrection>([
       ["DisputeAmount-gone", { DisputeAmount: { procedure_id: "gone", paid_amount: 45000 } }],
@@ -140,6 +170,7 @@ describe("buildCorrectionGroups — DisputeAmount variant (FPR-042)", () => {
             procedure_id: "gone",
             pdf_ssn: "5555555555555",
             pdf_fund_label: "CPAM 931",
+            pdf_amount: 50000,
             payment_date: "2025-05-02",
           },
         },
@@ -244,6 +275,7 @@ describe("buildCorrectionGroups — LinkProcedure variant (FPR-042)", () => {
             procedure_id: "proc-2",
             pdf_ssn: "5555555555555",
             pdf_fund_label: "CPAM 931",
+            pdf_amount: 50000,
             payment_date: "2025-05-02",
           },
         },
@@ -356,6 +388,7 @@ describe("buildCorrectionGroups — FPR-041 priority ordering", () => {
             procedure_id: "proc-l",
             pdf_ssn: "5555555555555",
             pdf_fund_label: "CPAM 931",
+            pdf_amount: 50000,
             payment_date: "2025-05-02",
           },
         },

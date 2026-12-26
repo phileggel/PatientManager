@@ -1,11 +1,11 @@
 //! What a validation does of the links the user chose: an existing procedure to a
-//! line of the statement (FPA-240, FPA-245, FPA-246), a negative line to the procedure it takes back
-//! (FPA-241 to FPA-243).
+//! line of the statement (FPA-240, FPA-240A, FPA-240B, FPA-245, FPA-246), a negative line to the procedure it
+//! takes back (FPA-241 to FPA-243).
 
 use std::collections::{HashMap, HashSet};
 
 use super::create_corrections::PlannedSource;
-use super::dto::{AutoCorrection, NormalizedPdfLine};
+use super::dto::{AnomalyType, AutoCorrection, NormalizedPdfLine};
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::orchestrator::FundPaymentReconciliationOrchestrator;
 use super::validation_plan::{PlacedProcedure, ValidationPlan};
@@ -26,6 +26,8 @@ struct ProcedureLink<'a> {
     line_index: u32,
     procedure_id: &'a str,
     ssn: &'a str,
+    fund_label: &'a str,
+    amount: i64,
 }
 
 impl<'a> ProcedureLink<'a> {
@@ -35,11 +37,15 @@ impl<'a> ProcedureLink<'a> {
                 line_index,
                 procedure_id,
                 pdf_ssn,
+                pdf_fund_label,
+                pdf_amount,
                 ..
             } => Some(Self {
                 line_index: *line_index,
                 procedure_id,
                 ssn: pdf_ssn,
+                fund_label: pdf_fund_label,
+                amount: *pdf_amount,
             }),
             _ => None,
         }
@@ -50,7 +56,8 @@ impl FundPaymentReconciliationOrchestrator {
     /// Plan the link corrections, in the statement's order (FPA-246): the patient of a
     /// linked procedure takes the first SSN of its lines that they may (FPA-245), the
     /// statement being right. The holders of these SSNs are read before. A procedure on
-    /// two lines is refused (FPA-248).
+    /// two lines is refused (FPA-248), as is one that still differs from its line once the
+    /// other corrections are planned (FPA-240B).
     ///
     /// Returns each linked procedure with its line.
     pub(super) async fn plan_link_corrections(
@@ -70,10 +77,12 @@ impl FundPaymentReconciliationOrchestrator {
         ensure_linked_once(plan, &links)?;
 
         let procedure_ids = links.iter().map(|l| l.procedure_id.to_string()).collect();
-        let patient_of: HashMap<String, String> = self
+        let read = self
             .procedure_service
             .read_procedures_by_ids(procedure_ids)
-            .await?
+            .await?;
+        ensure_settled(plan, &links, &read, auto_corrections)?;
+        let patient_of: HashMap<String, String> = read
             .into_iter()
             .map(|procedure| (procedure.id, procedure.patient_id))
             .collect();
@@ -312,7 +321,63 @@ fn ensure_linked_once(
     Ok(())
 }
 
-/// FPA-243, FPA-248 — the whole validation is refused, before its first write.
+/// FPA-240A — what a procedure linked by hand differs by from its line, the amount first.
+/// The one statement of the rule.
+pub(super) fn linked_differences(
+    billed_amount: i64,
+    fund_id: Option<&str>,
+    line_amount: i64,
+    line_funds: &[String],
+) -> Vec<AnomalyType> {
+    let mut differences = Vec::new();
+    if billed_amount != line_amount {
+        differences.push(AnomalyType::AmountMismatch);
+    }
+    if !fund_id.is_some_and(|fund_id| line_funds.iter().any(|id| id == fund_id)) {
+        differences.push(AnomalyType::FundMismatch);
+    }
+    differences
+}
+
+/// FPA-240B — no linked procedure, as the corrections leave it, differs from its line, but
+/// for an amount disputed at the line's.
+fn ensure_settled(
+    plan: &ValidationPlan,
+    links: &[ProcedureLink],
+    read: &[Procedure],
+    auto_corrections: &[AutoCorrection],
+) -> Result<(), FundPaymentReconciliationError> {
+    for link in links {
+        let stored = || read.iter().find(|p| p.id == link.procedure_id);
+        let corrected = plan.procedures_to_update.get(link.procedure_id);
+        // One that is gone is refused with its own error (FPA-249).
+        let Some(procedure) = corrected.or_else(stored) else {
+            continue;
+        };
+        let is_disputed = auto_corrections.iter().any(|correction| {
+            matches!(correction, AutoCorrection::DisputeAmount { procedure_id, paid_amount }
+                if procedure_id == link.procedure_id && *paid_amount == link.amount)
+        });
+        let differs = linked_differences(
+            procedure.billed_amount,
+            procedure.fund_id.as_deref(),
+            link.amount,
+            &plan.fund_ids_named(link.fund_label),
+        )
+        .into_iter()
+        .any(|difference| !(is_disputed && difference == AnomalyType::AmountMismatch));
+        if differs {
+            return Err(refused(
+                FundPaymentReconciliationTask::LinkedProcedureDiffers {
+                    procedure_id: link.procedure_id.to_string(),
+                },
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// FPA-240B, FPA-243, FPA-248 — the whole validation is refused, before its first write.
 fn refused(reason: FundPaymentReconciliationTask) -> FundPaymentReconciliationError {
     tracing::warn!(target: BACKEND, %reason, "Validation refused: a link cannot be made");
     reason.into()

@@ -465,6 +465,8 @@ export type AutoCorrection =
 	procedure_id: string,
 	pdf_ssn: string,
 	pdf_fund_label: string,
+	/**  The line's amount, which the procedure must have in the end (FPA-240B). */
+	pdf_amount: number,
 	payment_date: string,
 } }) & { AmountMismatch?: never; CreateProcedure?: never; DateMismatch?: never; DisputeAmount?: never; FundMismatch?: never; LinkRefund?: never; SplitIntoProcedures?: never } | 
 /**
@@ -1451,6 +1453,11 @@ export type FundPaymentReconciliationTask =
 /**  A procedure linked by hand to a line is on another line too, linked or matched (FPA-248). */
 { code: "ProcedureLinkedTwice"; procedure_id: string } | 
 /**
+ *  A procedure linked by hand differs from its line, and the difference is neither
+ *  corrected nor disputed (FPA-240B).
+ */
+{ code: "LinkedProcedureDiffers"; procedure_id: string } | 
+/**
  *  One procedure is linked to several negative lines (FPA-243): the money it
  *  received is taken back once.
  */
@@ -1680,7 +1687,12 @@ export type NotFoundCandidate = {
 	patient_name: string,
 	ssn: string,
 	procedure_date: string,
+	fund_id: string | null,
 	amount: number,
+	/**  What it is billed beyond the line's amount; negative when less. */
+	gap: number,
+	/**  What differs from the line (FPA-240A), the amount first. */
+	differences: AnomalyType[],
 	/**  Another patient than the procedure's holds the line's SSN (FPA-247). */
 	is_other_patients: boolean,
 };

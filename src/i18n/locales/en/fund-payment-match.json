@@ -171,7 +171,8 @@
       "undo_aria": "Modify this correction and choose again",
       "corrected": "Corrected",
       "disputed": "Disputed",
-      "create_unlinked": "Create with no link"
+      "create_unlinked": "Create with no link",
+      "unlink": "Do not link this procedure"
     },
     "link_confirm": {
       "title": "Link another patient's procedure?",
@@ -181,7 +182,8 @@
       "effect_unnamed": "This procedure will be linked to this line, but its patient's record will not take this SSN."
     },
     "nearby": {
-      "title": "Nearby procedures (different SSN)"
+      "title": "Nearby procedures (different SSN)",
+      "no_fund": "No fund"
     },
     "distribution": {
       "total": "Current total",
@@ -219,6 +221,7 @@
     "unexpected": "An unexpected error occurred during reconciliation.",
     "split_invalid": "This split does not add up to the line, or one of its parts is not valid.",
     "procedure_linked_twice": "A procedure is linked to several lines of the statement: nothing was saved. Change one of these links, then validate again.",
+    "linked_procedure_differs": "A procedure linked to a line of this statement was changed in the meantime: nothing was saved. Close this window and reconcile the statement again.",
     "refund_source_not_eligible": "The procedure chosen for an amount taken back can no longer be linked: it was refunded or is no longer paid. Change this choice, then validate again."
   },
   "split": {

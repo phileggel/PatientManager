@@ -353,14 +353,22 @@ describe("useReconciliationResults — two NotFound lines sharing candidates (#6
       patient_name: "Test",
       ssn: "",
       procedure_date: "2026-04-29",
+      fund_id: "fund-line",
       amount: 23000,
+      gap: 0,
+      differences: [],
+      is_other_patients: false,
     },
     {
       procedure_id: "proc-350",
       patient_name: "Test",
       ssn: "",
       procedure_date: "2026-04-29",
+      fund_id: "fund-line",
       amount: 3500,
+      gap: 0,
+      differences: [],
+      is_other_patients: false,
     },
   ];
 
@@ -371,6 +379,7 @@ describe("useReconciliationResults — two NotFound lines sharing candidates (#6
         data: {
           pdf_line: { ...makePdfLine(0), amount: 23000 },
           nearby_candidates: sharedCandidates,
+          ssn_holder: null,
           refund_sources: NO_SOURCES,
         },
       } as ReconciliationMatch,
@@ -379,6 +388,7 @@ describe("useReconciliationResults — two NotFound lines sharing candidates (#6
         data: {
           pdf_line: { ...makePdfLine(1), amount: 3500 },
           nearby_candidates: sharedCandidates,
+          ssn_holder: null,
           refund_sources: NO_SOURCES,
         },
       } as ReconciliationMatch,

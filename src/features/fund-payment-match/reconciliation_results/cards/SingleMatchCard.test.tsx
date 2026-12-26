@@ -36,7 +36,6 @@ const dbMatchAmountMismatch: DbMatch = {
 const baseProps = {
   pdfLine,
   acceptedKeys: new Set<string>(),
-  autoCorrections: new Map(),
   onAcceptCorrection: vi.fn(),
 };
 
@@ -88,25 +87,10 @@ describe("SingleMatchCard — correct or dispute, not both (PDM-021)", () => {
   };
 
   it.each([
-    [
-      "the dispute",
-      "DisputeAmount-proc-2",
-      { DisputeAmount: { procedure_id: "proc-2", paid_amount: 5000 } },
-    ],
-    [
-      "the amount correction",
-      "AmountMismatch-proc-2",
-      { AmountMismatch: { procedure_id: "proc-2", pdf_amount: 5000 } },
-    ],
-  ] as const)("offers neither once %s is staged", (_, key, correction) => {
-    render(
-      <SingleMatchCard
-        {...baseProps}
-        dbMatch={dbMatch}
-        acceptedKeys={new Set([key])}
-        autoCorrections={new Map([[key, correction]])}
-      />,
-    );
+    ["the dispute", "DisputeAmount-proc-2"],
+    ["the amount correction", "AmountMismatch-proc-2"],
+  ] as const)("offers neither once %s is staged", (_, key) => {
+    render(<SingleMatchCard {...baseProps} dbMatch={dbMatch} acceptedKeys={new Set([key])} />);
 
     expect(screen.queryByRole("button", { name: /apply pdf amount/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /dispute/i })).not.toBeInTheDocument();

@@ -295,7 +295,10 @@ describe("useReconciliationModal — handleAutoCorrectAll with two shared-candid
       patient_name: "DUPONT",
       ssn: "",
       procedure_date: "2026-02-28",
+      fund_id: "fund-line",
       amount: 23000,
+      gap: 0,
+      differences: [],
     },
   ];
 
@@ -352,6 +355,7 @@ describe("useReconciliationModal — handleAutoCorrectAll with two shared-candid
           procedure_id: "proc-a",
           pdf_ssn: "123",
           pdf_fund_label: "CPAM",
+          pdf_amount: 23000,
           payment_date: "2026-03-10",
         },
       }),

@@ -744,6 +744,34 @@ async fn find_unreconciled_by_date_range_returns_created_not_in_group() {
     assert_eq!(result.len(), 1);
     assert_eq!(result[0].procedure_id, created.id);
     assert_eq!(result[0].patient_ssn, Some("444444444444".to_string()));
+    assert_eq!(result[0].fund_id, None);
+}
+
+#[tokio::test]
+async fn fpa_161_an_unreconciled_procedure_is_read_with_its_fund() {
+    let repo = setup().await;
+    seed_patient(&repo.pool, "patient-1", "444444444444").await;
+    repo.create_procedure(
+        "patient-1".into(),
+        Some("fund-1".into()),
+        "t1".into(),
+        d("2026-02-10"),
+        1000,
+        PaymentMethod::None,
+        None,
+        None,
+        None,
+        ProcedureStatus::Created,
+    )
+    .await
+    .unwrap();
+
+    let result = repo
+        .find_unreconciled_by_date_range(d("2026-02-01"), d("2026-02-28"))
+        .await
+        .unwrap();
+
+    assert_eq!(result[0].fund_id.as_deref(), Some("fund-1"));
 }
 
 /// #365 — both reads take a `Created` procedure in no fund payment line; only the bank's leaves

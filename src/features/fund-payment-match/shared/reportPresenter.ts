@@ -53,37 +53,45 @@ interface RowEntry {
   text: string;
 }
 
+/** The procedure as the application holds it, when the line was matched or linked by hand to it. */
+function procedureOf(match: ReconciliationMatch, procedureId: string, linkedLine?: number) {
+  switch (match.type) {
+    case "SingleMatchIssue":
+    case "PerfectSingleMatch":
+      return [match.data.db_match].find((p) => p.procedure_id === procedureId);
+    case "GroupMatchIssue":
+    case "PerfectGroupMatch":
+      return match.data.db_matches.find((p) => p.procedure_id === procedureId);
+    case "NotFoundIssue":
+      // FPA-240A — a procedure linked by hand is one of its line's nearby ones.
+      if (match.data.pdf_line.line_index !== linkedLine) return undefined;
+      return match.data.nearby_candidates.find((p) => p.procedure_id === procedureId);
+    default:
+      return undefined;
+  }
+}
+
 function findMatchData(
-  matches: ReconciliationMatch[],
+  { matches, autoCorrections }: CorrectionGroupsInput,
   procedureId: string,
-): { pdfPatient: string; dbDate: string; dbAmount: number | null; dbFundId: string | null } | null {
+): { pdfPatient: string; dbDate: string; dbAmount: number | null; dbFundId: string | null } {
+  const linkedLine = [...autoCorrections.values()].find(
+    ({ LinkProcedure }) => LinkProcedure?.procedure_id === procedureId,
+  )?.LinkProcedure?.line_index;
   for (const match of matches) {
-    if (
-      (match.type === "SingleMatchIssue" || match.type === "PerfectSingleMatch") &&
-      match.data.db_match.procedure_id === procedureId
-    ) {
+    const procedure = procedureOf(match, procedureId, linkedLine);
+    if (procedure) {
       return {
         pdfPatient: match.data.pdf_line.patient_name,
-        dbDate: match.data.db_match.procedure_date,
-        dbAmount: match.data.db_match.amount,
-        dbFundId: match.data.db_match.fund_id,
+        dbDate: procedure.procedure_date,
+        dbAmount: procedure.amount,
+        dbFundId: procedure.fund_id,
       };
-    }
-    if (match.type === "GroupMatchIssue" || match.type === "PerfectGroupMatch") {
-      const dbMatch = match.data.db_matches.find((m) => m.procedure_id === procedureId);
-      if (dbMatch) {
-        return {
-          pdfPatient: match.data.pdf_line.patient_name,
-          dbDate: dbMatch.procedure_date,
-          dbAmount: dbMatch.amount,
-          dbFundId: dbMatch.fund_id,
-        };
-      }
     }
   }
   // #550 — the row is drawn blank: say so.
   logger.warn("[report] a correction's procedure has no match", { procedure_id: procedureId });
-  return null;
+  return { pdfPatient: "", dbDate: "", dbAmount: null, dbFundId: null };
 }
 
 /** The patient of the line a procedure was linked to by hand (FPA-240). */
@@ -103,7 +111,7 @@ function linkedLinePatient(
 }
 
 function fundLabel(fundId: string | null, fundIdToLabel: Map<string, string>): string {
-  if (!fundId) return "";
+  if (!fundId) return "—";
   return fundIdToLabel.get(fundId) ?? fundId;
 }
 
@@ -120,13 +128,10 @@ function rowFor(
 
   if (type === "DisputeAmount" && correction.DisputeAmount) {
     const { procedure_id, paid_amount } = correction.DisputeAmount;
-    const m = findMatchData(matches, procedure_id);
-    const patient = m?.pdfPatient ?? "";
-    const date = m?.dbDate ?? "";
-    const billed = m?.dbAmount ?? 0;
+    const { pdfPatient, dbDate, dbAmount } = findMatchData(input, procedure_id);
     return {
-      sortKey: date,
-      text: `${patient} | ${formatShortDate(date, locale)} | ${formatCurrency(billed, locale)} → ${formatCurrency(paid_amount, locale)}`,
+      sortKey: dbDate,
+      text: `${pdfPatient} | ${formatShortDate(dbDate, locale)} | ${formatCurrency(dbAmount ?? 0, locale)} → ${formatCurrency(paid_amount, locale)}`,
     };
   }
 
@@ -158,36 +163,29 @@ function rowFor(
 
   if (type === "AmountMismatch" && correction.AmountMismatch) {
     const { procedure_id, pdf_amount } = correction.AmountMismatch;
-    const m = findMatchData(matches, procedure_id);
-    const patient = m?.pdfPatient ?? "";
-    const date = m?.dbDate ?? "";
-    const original = m?.dbAmount ?? 0;
+    const { pdfPatient, dbDate, dbAmount } = findMatchData(input, procedure_id);
     return {
-      sortKey: date,
-      text: `${patient} | ${formatShortDate(date, locale)} | ${formatCurrency(original, locale)} → ${formatCurrency(pdf_amount, locale)}`,
+      sortKey: dbDate,
+      text: `${pdfPatient} | ${formatShortDate(dbDate, locale)} | ${formatCurrency(dbAmount ?? 0, locale)} → ${formatCurrency(pdf_amount, locale)}`,
     };
   }
 
   if (type === "FundMismatch" && correction.FundMismatch) {
     const { procedure_id, pdf_fund_label } = correction.FundMismatch;
-    const m = findMatchData(matches, procedure_id);
-    const patient = m?.pdfPatient ?? "";
-    const date = m?.dbDate ?? "";
-    const original = fundLabel(m?.dbFundId ?? null, fundIdToLabel);
+    const { pdfPatient, dbDate, dbFundId } = findMatchData(input, procedure_id);
+    const original = fundLabel(dbFundId, fundIdToLabel);
     return {
-      sortKey: date,
-      text: `${patient} | ${formatShortDate(date, locale)} | ${original} → ${pdf_fund_label}`,
+      sortKey: dbDate,
+      text: `${pdfPatient} | ${formatShortDate(dbDate, locale)} | ${original} → ${pdf_fund_label}`,
     };
   }
 
   if (type === "DateMismatch" && correction.DateMismatch) {
     const { procedure_id, pdf_date } = correction.DateMismatch;
-    const m = findMatchData(matches, procedure_id);
-    const patient = m?.pdfPatient ?? "";
-    const original = m?.dbDate ?? "";
+    const { pdfPatient, dbDate } = findMatchData(input, procedure_id);
     return {
-      sortKey: original,
-      text: `${patient} | ${formatShortDate(original, locale)} → ${formatShortDate(pdf_date, locale)}`,
+      sortKey: dbDate,
+      text: `${pdfPatient} | ${formatShortDate(dbDate, locale)} → ${formatShortDate(pdf_date, locale)}`,
     };
   }
 

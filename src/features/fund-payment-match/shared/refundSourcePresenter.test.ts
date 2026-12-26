@@ -38,6 +38,6 @@ describe("the sources offered for a negative line (REF-251)", () => {
   });
 
   it("PDM-062: the link is one of the keys a change of mind clears", () => {
-    expect(correctionKeysForMatch(takenBackIssue(1))).toContain("LinkRefund-1");
+    expect(correctionKeysForMatch(takenBackIssue(1), new Set())).toContain("LinkRefund-1");
   });
 });

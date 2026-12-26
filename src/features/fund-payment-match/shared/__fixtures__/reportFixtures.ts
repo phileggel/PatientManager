@@ -133,6 +133,7 @@ export const mockAutoCorrections: Map<string, AutoCorrection> = new Map([
         procedure_id: "proc-link",
         pdf_ssn: "9999999999999",
         pdf_fund_label: "CPAM 75",
+        pdf_amount: 50_000,
         payment_date: "2026-04-25",
       },
     },

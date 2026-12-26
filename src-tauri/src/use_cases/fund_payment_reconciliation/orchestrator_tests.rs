@@ -618,7 +618,12 @@ async fn test_fpa_240_fpa_230_a_link_gives_the_ssn_and_a_date_correction_the_dat
                     procedure_id: "linked".to_string(),
                     pdf_ssn: "2222222222222".to_string(),
                     pdf_fund_label: "CPAM n° 75".to_string(),
+                    pdf_amount: 50_000,
                     payment_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+                },
+                AutoCorrection::FundMismatch {
+                    procedure_id: "linked".to_string(),
+                    pdf_fund_label: "CPAM n° 75".to_string(),
                 },
             ],
             patient_service,

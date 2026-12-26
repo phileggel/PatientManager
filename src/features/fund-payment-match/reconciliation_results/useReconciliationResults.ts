@@ -7,11 +7,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AutoCorrection, ReconciliationMatch, ReconciliationResult } from "@/bindings";
 import {
-  buildCorrectionKey,
-  buildDisputeKey,
-  buildLinkProcedureKey,
   buildNotFoundKey,
   buildRefundLinkKey,
+  comparedProcedure,
+  correctionKeysForMatch,
+  isLinkBeingSettled,
+  openDifferences,
 } from "../shared/correctionPresenter";
 import { isDistributionResolved } from "../shared/distributionPresenter";
 import { sortIssuesByPriority } from "../shared/issuePresenter";
@@ -22,6 +23,7 @@ export function useReconciliationResults(
   autoCorrections: Map<string, AutoCorrection>,
   onReportResolvedCount?: (count: number) => void,
   onReportUnresolvedGroupCount?: (count: number) => void,
+  onUnacceptCorrection?: (keys: string[]) => void,
 ) {
   // Sorted list of actionable issues (perfect matches excluded)
   const sortedIssues = useMemo(() => sortIssuesByPriority(result.matches), [result.matches]);
@@ -64,30 +66,15 @@ export function useReconciliationResults(
 
   const isResolved = useCallback(
     (match: ReconciliationMatch): boolean => {
+      // One procedure, found or linked by hand (PDM-022): nothing left to settle.
+      const compared = comparedProcedure(match, acceptedKeys);
+      if (compared) return openDifferences(compared, acceptedKeys).length === 0;
+
       if (match.type === "NotFoundIssue") {
         return (
           acceptedKeys.has(buildNotFoundKey(match.data.pdf_line)) ||
-          acceptedKeys.has(buildRefundLinkKey(match.data.pdf_line)) ||
-          match.data.nearby_candidates.some((c) =>
-            acceptedKeys.has(buildLinkProcedureKey(match.data.pdf_line.line_index, c.procedure_id)),
-          )
+          acceptedKeys.has(buildRefundLinkKey(match.data.pdf_line))
         );
-      }
-
-      if (match.type === "SingleMatchIssue") {
-        const { pdf_line, db_match } = match.data;
-        const disputed = acceptedKeys.has(buildDisputeKey(db_match.procedure_id));
-        const allAnomaliesResolved = db_match.anomalies.every((a) => {
-          if (a === "AmountMismatch")
-            return acceptedKeys.has(buildCorrectionKey(a, db_match.procedure_id)) || disputed;
-          return acceptedKeys.has(buildCorrectionKey(a, db_match.procedure_id));
-        });
-        const corr = autoCorrections.get(
-          buildCorrectionKey("AmountMismatch", db_match.procedure_id),
-        );
-        const amount = corr?.AmountMismatch ? corr.AmountMismatch.pdf_amount : db_match.amount || 0;
-        const amountOk = disputed || pdf_line.amount === amount;
-        return allAnomaliesResolved && amountOk;
       }
 
       if (match.type === "GroupMatchIssue") {
@@ -129,6 +116,15 @@ export function useReconciliationResults(
   }, [unresolvedGroupCount, onReportUnresolvedGroupCount]);
 
   const currentIssue = sortedIssues[currentIndex] ?? null;
+
+  // PDM-023 — a link left unsettled on a card no longer shown is dropped with its choices.
+  useEffect(() => {
+    const dropped = sortedIssues.filter(
+      (issue, index) => index !== currentIndex && isLinkBeingSettled(issue, acceptedKeys),
+    );
+    if (dropped.length === 0) return;
+    onUnacceptCorrection?.(dropped.flatMap((issue) => correctionKeysForMatch(issue, acceptedKeys)));
+  }, [sortedIssues, currentIndex, acceptedKeys, onUnacceptCorrection]);
 
   // The card that became resolved while shown, waiting to give way; one already resolved
   // when the user goes to it is none.

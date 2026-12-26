@@ -29,6 +29,7 @@ const baseProps = {
   acceptedKeys: new Set<string>(),
   autoCorrections: new Map<string, AutoCorrection>(),
   onAcceptCorrection: vi.fn(),
+  onUnlink: vi.fn(),
 };
 
 describe("NotFoundCard — split into procedures", () => {
@@ -38,7 +39,10 @@ describe("NotFoundCard — split into procedures", () => {
       patient_name: "Claire Exemple",
       ssn: "",
       procedure_date: "2026-09-02",
+      fund_id: "fund-line",
       amount: 135000,
+      gap: 0,
+      differences: [],
       is_other_patients: false,
     };
     render(<NotFoundCard {...baseProps} nearbyCandidates={[nearby]} />);
@@ -201,7 +205,10 @@ describe("NotFoundCard — link to another patient's procedure (FPA-247)", () =>
     patient_name: "Julie Modèle",
     ssn: "2850000000002",
     procedure_date: "2026-09-14",
+    fund_id: "fund-line",
     amount: 60000,
+    gap: 0,
+    differences: [],
     is_other_patients: true,
   };
   const claire = { name: "Claire Exemple" };
@@ -213,6 +220,7 @@ describe("NotFoundCard — link to another patient's procedure (FPA-247)", () =>
         procedure_id: candidate.procedure_id,
         pdf_ssn: line.ssn,
         pdf_fund_label: line.fund_name,
+        pdf_amount: line.amount,
         payment_date: line.payment_date,
       },
     },
