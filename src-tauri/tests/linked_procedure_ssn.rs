@@ -194,6 +194,7 @@ fn link(line: &NormalizedPdfLine, procedure: &str) -> AutoCorrection {
         procedure_id: procedure.to_string(),
         pdf_ssn: line.ssn.clone(),
         pdf_fund_label: line.fund_name.clone(),
+        pdf_amount: line.amount,
         payment_date: line.payment_date,
     }
 }
@@ -209,7 +210,24 @@ fn create(line: &NormalizedPdfLine) -> AutoCorrection {
     }
 }
 
-/// Reads these lines and validates them with these corrections, in the order given.
+/// The fund of the statement given to each procedure linked, which has none (FPA-240B).
+fn with_the_fund(corrections: Vec<AutoCorrection>) -> Vec<AutoCorrection> {
+    let funds: Vec<_> = (corrections.iter())
+        .filter_map(|correction| match correction {
+            AutoCorrection::LinkProcedure { procedure_id, .. } => {
+                Some(AutoCorrection::FundMismatch {
+                    procedure_id: procedure_id.clone(),
+                    pdf_fund_label: FUND.to_string(),
+                })
+            }
+            _ => None,
+        })
+        .collect();
+    corrections.into_iter().chain(funds).collect()
+}
+
+/// Reads these lines and validates them with these corrections, in the order given, the
+/// linked procedures taking the statement's fund.
 async fn validate(
     ctx: &Ctx,
     lines: &[NormalizedPdfLine],
@@ -219,7 +237,7 @@ async fn validate(
     ctx.validation
         .create_multiple_with_auto_corrections(
             statement.candidates,
-            corrections,
+            with_the_fund(corrections),
             ctx.patients.clone(),
         )
         .await?;

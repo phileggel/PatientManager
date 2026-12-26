@@ -133,6 +133,7 @@ async fn find_unreconciled_in_range_maps_rows_and_fpa_500a_leaves_out_a_written_
                 patient_name: Some("Marie Dupont".to_string()),
                 patient_ssn: Some("1234567890123".to_string()),
                 procedure_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
+                fund_id: None,
                 amount: Some(10000),
                 written_off,
             };
@@ -167,6 +168,7 @@ async fn find_unreconciled_in_range_uses_defaults_for_none_fields() {
                 patient_name: None,
                 patient_ssn: None,
                 procedure_date: NaiveDate::from_ymd_opt(2026, 2, 1).unwrap(),
+                fund_id: None,
                 amount: None,
                 written_off: false,
             }])
@@ -407,6 +409,7 @@ async fn fpa_161_nearby_candidates_window_and_matched_exclusion() {
         patient_name: None,
         patient_ssn: None,
         procedure_date: NaiveDate::from_ymd_opt(2026, 1, 16).unwrap(),
+        fund_id: None,
         amount: Some(30000),
         written_off,
     };
@@ -553,6 +556,7 @@ async fn read_a_line_beside(
                     patient_name: None,
                     patient_ssn: Some(ssn.to_string()),
                     procedure_date: NaiveDate::from_ymd_opt(2026, 1, 16).unwrap(),
+                    fund_id: None,
                     amount: Some(30_000),
                     written_off: false,
                 })

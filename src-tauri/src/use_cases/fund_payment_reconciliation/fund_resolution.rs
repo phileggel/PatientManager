@@ -38,6 +38,18 @@ impl ValidationPlan {
     }
 }
 
+impl ValidationPlan {
+    /// Every fund a label names (FPA-055), recorded or planned by this validation.
+    pub(super) fn fund_ids_named(&self, fund_label: &str) -> Vec<String> {
+        let identifier = fund_identifier_of(fund_label);
+        same_funds(&self.recorded_funds, &identifier)
+            .into_iter()
+            .chain(same_funds(&self.new_funds, &identifier))
+            .map(|fund| fund.id.clone())
+            .collect()
+    }
+}
+
 impl FundPaymentReconciliationOrchestrator {
     /// FPA-052 — refuse a validation holding a payment already imported, before the
     /// first write: the groups already imported were set aside before the matching.

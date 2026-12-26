@@ -21,8 +21,8 @@ use patient_manager_app::{
     use_cases::fund_payment_reconciliation::{
         AnomalyType, AutoCorrection, FundPaymentReconciliationError,
         FundPaymentReconciliationOrchestrator, FundPaymentReconciliationTask, NormalizedPdfLine,
-        PdfParseResult, PdfProcedureGroup, ReconcileAndCandidatesResponse, ReconciliationMatch,
-        ReconciliationService,
+        NotFoundCandidate, PdfParseResult, PdfProcedureGroup, ReconcileAndCandidatesResponse,
+        ReconciliationMatch, ReconciliationService,
     },
 };
 use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
@@ -30,6 +30,8 @@ use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 const FUND: &str = "CPAM n° 93";
 const CLAIRE_SSN: &str = "2850000000001";
 const SESSION: i64 = 23_000;
+/// The line a procedure is linked to by hand.
+const LINKED: i64 = 60_000;
 
 struct Ctx {
     reading: ReconciliationService,
@@ -182,6 +184,7 @@ fn link(line: &NormalizedPdfLine, procedure: &str) -> AutoCorrection {
         procedure_id: procedure.to_string(),
         pdf_ssn: line.ssn.clone(),
         pdf_fund_label: line.fund_name.clone(),
+        pdf_amount: line.amount,
         payment_date: line.payment_date,
     }
 }
@@ -475,5 +478,162 @@ async fn fpa_100_the_better_match_takes_the_procedure() -> anyhow::Result<()> {
             .collect();
         assert_eq!(perfect, [1]);
     }
+    Ok(())
+}
+
+/// Claire's procedure of 1 September, billed this much to CPAM Paris or to no fund, and a
+/// 60,00 € line of that day with an SSN no record holds.
+async fn one_to_link(
+    ctx: &Ctx,
+    billed: i64,
+    has_fund: bool,
+) -> anyhow::Result<(String, NormalizedPdfLine, String)> {
+    let paris = ctx
+        .funds
+        .create_fund("93".to_string(), "CPAM Paris".to_string())
+        .await?;
+    let fund = has_fund.then_some(paris.id.as_str());
+    let ids = sessions(ctx, fund, &[billed]).await?;
+    let mut line = pdf_line(0, 1, 1, LINKED);
+    line.ssn = "2850000000009".to_string();
+    Ok((ids[0].clone(), line, paris.id))
+}
+
+/// The procedure offered for the only line of a statement.
+fn offered(read: &ReconcileAndCandidatesResponse) -> &NotFoundCandidate {
+    match read.reconciliation.matches.as_slice() {
+        [ReconciliationMatch::NotFoundIssue {
+            nearby_candidates, ..
+        }] => &nearby_candidates[0],
+        other => panic!("the line finds nothing, not {other:?}"),
+    }
+}
+
+/// FPA-S32 — the fund paid less than the procedure linked: it is said, then disputed.
+#[tokio::test]
+async fn fpa_s32_a_linked_procedure_paid_less_stays_awaited() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let (procedure_id, line, paris) = one_to_link(&ctx, 80_000, true).await?;
+
+    let read = read_statement(&ctx, vec![line.clone()]).await?;
+    let offer = offered(&read);
+    assert_eq!(offer.fund_id, Some(paris));
+    assert_eq!(offer.gap, 20_000);
+    assert_eq!(offer.differences, [AnomalyType::AmountMismatch]);
+    let disputed = AutoCorrection::DisputeAmount {
+        procedure_id: procedure_id.clone(),
+        paid_amount: LINKED,
+    };
+    validate(&ctx, read, vec![disputed, link(&line, &procedure_id)]).await?;
+
+    let procedure = ctx.procedures.read_procedure(&procedure_id).await?;
+    let procedure = procedure.expect("the procedure is stored");
+    assert_eq!(
+        procedure.payment_status,
+        ProcedureStatus::PartiallyReconciled
+    );
+    assert_eq!(procedure.billed_amount, 80_000);
+    assert_eq!(procedure.paid_amount, Some(LINKED));
+    assert!(procedure.is_unpaid(), "20,00 € are still awaited");
+    let total: i64 = sqlx::query_scalar("SELECT total_amount FROM fund_payment_group")
+        .fetch_one(&ctx.pool)
+        .await?;
+    assert_eq!(total, LINKED);
+    Ok(())
+}
+
+/// FPA-S33 — the procedure linked has no fund: it is said, and takes the statement's.
+#[tokio::test]
+async fn fpa_s33_a_linked_procedure_with_no_fund_takes_the_lines() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let (procedure_id, line, paris) = one_to_link(&ctx, LINKED, false).await?;
+
+    let read = read_statement(&ctx, vec![line.clone()]).await?;
+    assert_eq!(offered(&read).fund_id, None);
+    assert_eq!(offered(&read).differences, [AnomalyType::FundMismatch]);
+    let corrected = AutoCorrection::FundMismatch {
+        procedure_id: procedure_id.clone(),
+        pdf_fund_label: FUND.to_string(),
+    };
+    validate(&ctx, read, vec![link(&line, &procedure_id), corrected]).await?;
+
+    let procedure = ctx.procedures.read_procedure(&procedure_id).await?;
+    let procedure = procedure.expect("the procedure is stored");
+    assert_eq!(procedure.payment_status, ProcedureStatus::Reconciled);
+    assert_eq!(procedure.fund_id, Some(paris));
+    Ok(())
+}
+
+/// FPA-S34 — the amount of the procedure linked was wrong: it takes the line's.
+#[tokio::test]
+async fn fpa_s34_a_linked_procedure_takes_the_lines_amount() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let (procedure_id, line, _) = one_to_link(&ctx, 80_000, true).await?;
+
+    let read = read_statement(&ctx, vec![line.clone()]).await?;
+    let corrected = AutoCorrection::AmountMismatch {
+        procedure_id: procedure_id.clone(),
+        pdf_amount: LINKED,
+    };
+    validate(&ctx, read, vec![corrected, link(&line, &procedure_id)]).await?;
+
+    let procedure = ctx.procedures.read_procedure(&procedure_id).await?;
+    let procedure = procedure.expect("the procedure is stored");
+    assert_eq!(procedure.payment_status, ProcedureStatus::Reconciled);
+    assert_eq!(procedure.billed_amount, LINKED);
+    Ok(())
+}
+
+/// FPA-240B — a difference left open, or disputed at another amount than the line's, refuses
+/// the validation: nothing is written.
+#[tokio::test]
+async fn fpa_240b_a_difference_left_open_refuses_the_validation() -> anyhow::Result<()> {
+    for (billed, has_fund, paid) in [
+        (80_000, true, None),
+        (80_000, true, Some(50_000)),
+        (LINKED, false, None),
+        (80_000, false, Some(LINKED)),
+    ] {
+        let ctx = build_ctx().await?;
+        let (procedure_id, line, _) = one_to_link(&ctx, billed, has_fund).await?;
+        let read = read_statement(&ctx, vec![line.clone()]).await?;
+        let mut corrections = vec![link(&line, &procedure_id)];
+        corrections.extend(paid.map(|paid_amount| AutoCorrection::DisputeAmount {
+            procedure_id: procedure_id.clone(),
+            paid_amount,
+        }));
+
+        let refused = validate(&ctx, read, corrections).await;
+
+        match refused {
+            Err(FundPaymentReconciliationError::Task(
+                FundPaymentReconciliationTask::LinkedProcedureDiffers { procedure_id: said },
+            )) => assert_eq!(said, procedure_id),
+            other => panic!("{billed}, {has_fund}, {paid:?}: refused, not {other:?}"),
+        }
+        assert_eq!(
+            statuses(&ctx, &[procedure_id]).await?,
+            [ProcedureStatus::Created]
+        );
+        assert_eq!(payments_of(&ctx).await?, []);
+    }
+    Ok(())
+}
+
+/// FPA-161, FPA-240A — a procedure of the line's amount and fund, the fund written another way,
+/// differs in nothing.
+#[tokio::test]
+async fn fpa_240a_a_procedure_like_its_line_differs_in_nothing() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let (procedure_id, line, _) = one_to_link(&ctx, LINKED, true).await?;
+
+    let read = read_statement(&ctx, vec![line.clone()]).await?;
+    assert_eq!(offered(&read).differences, []);
+    validate(&ctx, read, vec![link(&line, &procedure_id)]).await?;
+
+    assert_eq!(
+        statuses(&ctx, &[procedure_id]).await?,
+        [ProcedureStatus::Reconciled]
+    );
     Ok(())
 }

@@ -28,12 +28,13 @@ import {
   reconcileAndCreateCandidates,
 } from "../gateway";
 import {
+  buildAutoCorrection,
   buildCorrectionKey,
-  buildDisputeKey,
-  buildLinkProcedureKey,
   buildNotFoundCorrection,
   buildNotFoundKey,
   buildRefundLinkKey,
+  comparedProcedure,
+  openDifferences,
 } from "../shared/correctionPresenter";
 import type { ReconciliationErrorState } from "../shared/errorPresenter";
 import { toReadingWarnings } from "../shared/readingWarningsPresenter";
@@ -151,54 +152,24 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
     const newAutoCorrections = new Map(autoCorrections);
 
     for (const match of reconciliationData.reconciliation.matches) {
-      if (match.type === "NotFoundIssue") {
+      const compared = comparedProcedure(match, newAcceptedKeys);
+      if (compared) {
+        // Each difference left, of a procedure found or of a link being settled (PDM-064);
+        // a disputed amount takes no correction (FPA-211).
+        for (const anomaly of openDifferences(compared, newAcceptedKeys)) {
+          const key = buildCorrectionKey(anomaly, compared.procedure_id);
+          newAcceptedKeys.add(key);
+          newAutoCorrections.set(key, buildAutoCorrection(anomaly, match.data.pdf_line, compared));
+        }
+      } else if (match.type === "NotFoundIssue") {
         const key = buildNotFoundKey(match.data.pdf_line);
-        const isAlreadyLinked = match.data.nearby_candidates.some((c) =>
-          newAcceptedKeys.has(
-            buildLinkProcedureKey(match.data.pdf_line.line_index, c.procedure_id),
-          ),
-        );
         // PDM-064 — a negative line with a source to offer is the user's choice.
         const isLeftToUser =
           newAcceptedKeys.has(buildRefundLinkKey(match.data.pdf_line)) ||
           hasRefundSource(match.data, newAutoCorrections);
-        if (!newAcceptedKeys.has(key) && !isAlreadyLinked && !isLeftToUser) {
+        if (!newAcceptedKeys.has(key) && !isLeftToUser) {
           newAcceptedKeys.add(key);
           newAutoCorrections.set(key, buildNotFoundCorrection(match.data.pdf_line));
-        }
-      } else if (match.type === "SingleMatchIssue") {
-        const { pdf_line, db_match } = match.data;
-        // FPA-211: a procedure with a dispute staged takes no amount correction.
-        const isDisputed = newAcceptedKeys.has(buildDisputeKey(db_match.procedure_id));
-        for (const anomaly of db_match.anomalies) {
-          if (anomaly === "AmountMismatch" && isDisputed) continue;
-          const key = buildCorrectionKey(anomaly, db_match.procedure_id);
-          if (!newAcceptedKeys.has(key)) {
-            newAcceptedKeys.add(key);
-            let correction: AutoCorrection;
-            if (anomaly === "AmountMismatch")
-              correction = {
-                AmountMismatch: {
-                  procedure_id: db_match.procedure_id,
-                  pdf_amount: pdf_line.amount,
-                },
-              };
-            else if (anomaly === "FundMismatch")
-              correction = {
-                FundMismatch: {
-                  procedure_id: db_match.procedure_id,
-                  pdf_fund_label: pdf_line.fund_name,
-                },
-              };
-            else
-              correction = {
-                DateMismatch: {
-                  procedure_id: db_match.procedure_id,
-                  pdf_date: pdf_line.procedure_start_date,
-                },
-              };
-            newAutoCorrections.set(key, correction);
-          }
         }
       }
     }

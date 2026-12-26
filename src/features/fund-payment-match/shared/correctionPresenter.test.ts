@@ -102,6 +102,7 @@ describe("buildLinkProcedureCorrection", () => {
         procedure_id: "p-2",
         pdf_ssn: "1234567890123",
         pdf_fund_label: "CPAM",
+        pdf_amount: 10000,
         payment_date: "2025-05-01",
       },
     });
@@ -141,7 +142,7 @@ describe("correctionKeysForMatch", () => {
         db_match: { ...makeDbMatch("p1"), anomalies: ["AmountMismatch", "DateMismatch"] },
       },
     } as ReconciliationMatch;
-    expect(correctionKeysForMatch(match)).toEqual([
+    expect(correctionKeysForMatch(match, new Set())).toEqual([
       "AmountMismatch-p1",
       "DateMismatch-p1",
       "DisputeAmount-p1",
@@ -161,12 +162,16 @@ describe("correctionKeysForMatch", () => {
             patient_name: "X",
             ssn: "1",
             procedure_date: "2025-05-01",
+            fund_id: "fund-line",
             amount: 1,
+            gap: 0,
+            differences: [],
+            is_other_patients: false,
           },
         ],
       },
     } as ReconciliationMatch;
-    expect(correctionKeysForMatch(match)).toEqual([
+    expect(correctionKeysForMatch(match, new Set())).toEqual([
       "CreateProcedure-2",
       "LinkRefund-2",
       "LinkProcedure-2-p-near",
@@ -186,7 +191,7 @@ describe("correctionKeysForMatch", () => {
     } as ReconciliationMatch;
     // p1's AmountMismatch appears via both the anomaly map and the always-staged
     // amount key — deduped to a single entry.
-    expect(correctionKeysForMatch(match)).toEqual([
+    expect(correctionKeysForMatch(match, new Set())).toEqual([
       "AmountMismatch-p1",
       "DisputeAmount-p1",
       "DateMismatch-p2",
@@ -200,6 +205,6 @@ describe("correctionKeysForMatch", () => {
       type: "TooManyMatchIssue",
       data: { pdf_line: makePdfLine(0), candidate_ids: ["a", "b"] },
     } as ReconciliationMatch;
-    expect(correctionKeysForMatch(match)).toEqual([]);
+    expect(correctionKeysForMatch(match, new Set())).toEqual([]);
   });
 });

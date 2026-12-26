@@ -11,6 +11,7 @@ use crate::context::procedure::domain::{OpenProcedureCandidate, UnreconciledProc
 struct UnheldRow {
     procedure_id: String,
     procedure_date: NaiveDate,
+    fund_id: Option<String>,
     billed_amount: i64,
     written_off: bool,
     patient_name: Option<String>,
@@ -31,6 +32,7 @@ async fn created_and_unheld(
         r#"
         SELECT p.id AS procedure_id,
                p.procedure_date AS "procedure_date: NaiveDate",
+               p.fund_id,
                p.billed_amount,
                p.written_off_on IS NOT NULL AS "written_off!: bool",
                pat.name AS patient_name, pat.ssn AS patient_ssn
@@ -66,6 +68,7 @@ pub(super) async fn unreconciled_in(
             patient_name: row.patient_name,
             patient_ssn: row.patient_ssn,
             procedure_date: row.procedure_date,
+            fund_id: row.fund_id,
             amount: Some(row.billed_amount),
             written_off: row.written_off,
         })

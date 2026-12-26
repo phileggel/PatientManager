@@ -15,6 +15,7 @@ use super::dto::{
 };
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::loggable_fund_identifier;
+use super::link_corrections::linked_differences;
 use super::output::PdfCandidateMapper;
 use super::reconciliation::ReconciliationPass;
 use super::unread_groups::split_out_unread_groups;
@@ -358,7 +359,7 @@ impl ReconciliationService {
                         (Vec::new(), sources)
                     } else {
                         let nearby = self
-                            .nearby_candidates(&normalized_line, &already_matched_ids)
+                            .nearby_candidates(&normalized_line, &already_matched_ids, fund_cache)
                             .await;
                         (nearby, LineRefundSources::default())
                     };
@@ -393,6 +394,7 @@ impl ReconciliationService {
         &self,
         line: &NormalizedPdfLine,
         already_matched_ids: &HashSet<String>,
+        fund_cache: &FundCache,
     ) -> Vec<super::dto::NotFoundCandidate> {
         let start = line.procedure_start_date - chrono::Duration::days(1);
         let end = line.procedure_end_date + chrono::Duration::days(1);
@@ -403,18 +405,30 @@ impl ReconciliationService {
             .inspect_err(|e| tracing::warn!(target: BACKEND, error = %e, "Failed to fetch nearby candidates for NotFound line"))
             .unwrap_or_default();
 
+        let line_funds = fund_cache.fund_ids_of(&line.fund_name);
         candidate_rows
             .into_iter()
             // FPA-042 — a negative procedure is for a negative line only.
             .filter(|r| r.amount.unwrap_or(0) >= 0)
             .filter(|r| !already_matched_ids.contains(&r.procedure_id))
-            .map(|r| super::dto::NotFoundCandidate {
-                procedure_id: r.procedure_id,
-                patient_name: r.patient_name.unwrap_or_default(),
-                ssn: r.patient_ssn.unwrap_or_default(),
-                procedure_date: r.procedure_date,
-                amount: r.amount.unwrap_or(0),
-                is_other_patients: false,
+            .map(|r| {
+                let amount = r.amount.unwrap_or(0);
+                super::dto::NotFoundCandidate {
+                    differences: linked_differences(
+                        amount,
+                        r.fund_id.as_deref(),
+                        line.amount,
+                        &line_funds,
+                    ),
+                    procedure_id: r.procedure_id,
+                    patient_name: r.patient_name.unwrap_or_default(),
+                    ssn: r.patient_ssn.unwrap_or_default(),
+                    procedure_date: r.procedure_date,
+                    fund_id: r.fund_id,
+                    amount,
+                    gap: amount - line.amount,
+                    is_other_patients: false,
+                }
             })
             .collect()
     }

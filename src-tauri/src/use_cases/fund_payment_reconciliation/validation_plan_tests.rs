@@ -56,6 +56,7 @@ fn line_ssns_are_those_of_the_creations_splits_and_links() {
             procedure_id: "linked".to_string(),
             pdf_ssn: "3333333333333".to_string(),
             pdf_fund_label: "CPAM n° 75".to_string(),
+            pdf_amount: 60_000,
             payment_date: created.payment_date,
         },
         AutoCorrection::AmountMismatch {

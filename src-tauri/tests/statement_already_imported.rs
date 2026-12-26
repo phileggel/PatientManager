@@ -657,6 +657,7 @@ async fn fpa_022_a_line_created_or_linked_joins_its_own_payment() -> anyhow::Res
                 procedure_id: due.clone(),
                 pdf_ssn: lucies.ssn,
                 pdf_fund_label: lucies.fund_name,
+                pdf_amount: lucies.amount,
                 payment_date: lucies.payment_date,
             };
             let line = not_found(&read).remove(2);

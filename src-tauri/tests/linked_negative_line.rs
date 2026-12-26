@@ -526,6 +526,7 @@ async fn fpa_246_an_ssn_a_link_gave_names_the_patient_of_a_negative_line() -> an
         procedure_id: due,
         pdf_ssn: line.ssn,
         pdf_fund_label: line.fund_name,
+        pdf_amount: line.amount,
         payment_date: line.payment_date,
     };
     validate(

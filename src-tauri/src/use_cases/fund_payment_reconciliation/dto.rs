@@ -46,7 +46,12 @@ pub struct NotFoundCandidate {
     pub ssn: String,
     #[specta(type = String)]
     pub procedure_date: NaiveDate,
+    pub fund_id: Option<String>,
     pub amount: i64,
+    /// What it is billed beyond the line's amount; negative when less.
+    pub gap: i64,
+    /// What differs from the line (FPA-240A), the amount first.
+    pub differences: Vec<AnomalyType>,
     /// Another patient than the procedure's holds the line's SSN (FPA-247).
     pub is_other_patients: bool,
 }
@@ -305,6 +310,8 @@ pub enum AutoCorrection {
         procedure_id: String,
         pdf_ssn: String,
         pdf_fund_label: String,
+        /// The line's amount, which the procedure must have in the end (FPA-240B).
+        pdf_amount: i64,
         #[specta(type = String)]
         payment_date: NaiveDate,
     },

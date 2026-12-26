@@ -171,7 +171,8 @@
       "undo_aria": "Modifier cette correction et choisir de nouveau",
       "corrected": "Corrigé",
       "disputed": "Contesté",
-      "create_unlinked": "Créer sans lien"
+      "create_unlinked": "Créer sans lien",
+      "unlink": "Ne pas lier cet acte"
     },
     "link_confirm": {
       "title": "Lier l'acte d'un autre patient ?",
@@ -181,7 +182,8 @@
       "effect_unnamed": "Cet acte sera lié à cette ligne, mais la fiche de son patient ne prendra pas cet INS."
     },
     "nearby": {
-      "title": "Actes proches (INS différent)"
+      "title": "Actes proches (INS différent)",
+      "no_fund": "Sans caisse"
     },
     "distribution": {
       "total": "Total saisi",
@@ -219,6 +221,7 @@
     "unexpected": "Une erreur inattendue s'est produite lors du rapprochement.",
     "split_invalid": "Cette répartition ne correspond pas à la ligne, ou l'un de ses actes n'est pas valide.",
     "procedure_linked_twice": "Un acte est lié à plusieurs lignes du relevé : rien n'a été enregistré. Modifiez l'un de ces liens, puis validez à nouveau.",
+    "linked_procedure_differs": "Un acte lié à une ligne de ce relevé a été modifié entre-temps : rien n'a été enregistré. Fermez cette fenêtre et relancez le rapprochement du relevé.",
     "refund_source_not_eligible": "L'acte choisi pour une somme reprise ne peut plus être lié : il a été remboursé ou n'est plus réglé. Modifiez ce choix, puis validez à nouveau."
   },
   "split": {

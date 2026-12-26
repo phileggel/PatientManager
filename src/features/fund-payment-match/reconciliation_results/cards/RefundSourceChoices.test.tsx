@@ -25,6 +25,7 @@ function renderCard(refundSources: LineRefundSources, staged: [string, AutoCorre
       acceptedKeys={new Set(staged.map(([key]) => key))}
       autoCorrections={new Map(staged)}
       onAcceptCorrection={onAcceptCorrection}
+      onUnlink={vi.fn()}
     />,
   );
   return onAcceptCorrection;

@@ -46,17 +46,20 @@ const claires: NotFoundCandidate = {
   patient_name: "Claire Exemple",
   ssn: "",
   procedure_date: "2026-09-14",
+  fund_id: "fund-line",
   amount: 60000,
+  gap: 0,
+  differences: [],
   is_other_patients: false,
 };
 
-const notFound = (line: NormalizedPdfLine, nearby: NotFoundCandidate[] = []) =>
+const notFound = (line: NormalizedPdfLine, nearby: NotFoundCandidate[] = [], isHeld = false) =>
   ({
     type: "NotFoundIssue",
     data: {
       pdf_line: line,
       nearby_candidates: nearby,
-      ssn_holder: null,
+      ssn_holder: isHeld ? { name: "Julie Modèle" } : null,
       refund_sources: NO_SOURCES,
     },
   }) as ReconciliationMatch;
@@ -172,6 +175,149 @@ describe("a nearby procedure linked to a line (PDM-068)", () => {
     });
     expect(said).toHaveTextContent(
       "A procedure is linked to several lines of the statement: nothing was saved. Change one of these links, then validate again.",
+    );
+  });
+});
+
+describe("a nearby procedure that differs from its line (FPA-240A)", () => {
+  /** Billed 80, with no fund, for a line of 60. */
+  const differs: NotFoundCandidate = {
+    ...claires,
+    fund_id: null,
+    amount: 80000,
+    gap: 20000,
+    differences: ["AmountMismatch", "FundMismatch"],
+  };
+  const button = (name: string | RegExp) => screen.getByRole("button", { name });
+  const linkIt = async (...lines: ReconciliationMatch[]) => {
+    const user = await open([notFound(pdfLine(0), [differs]), ...lines]);
+    await user.click(button("Link this procedure"));
+    return user;
+  };
+  const sent = () =>
+    vi.mocked(gateway.createFundPaymentWithAutoCorrections).mock.calls[0]?.[0].auto_corrections;
+  const link = { LinkProcedure: expect.objectContaining({ pdf_amount: 60000 }) };
+  const itsFund = { FundMismatch: { procedure_id: "p-claire", pdf_fund_label: "CPAM n° 931" } };
+
+  beforeEach(() => {
+    vi.mocked(gateway.createFundPaymentWithAutoCorrections).mockResolvedValue({
+      success: false,
+      error: { code: "LinkedProcedureDiffers", procedure_id: "p-claire" },
+    });
+  });
+
+  it("FPA-161: says its fund and how it differs before it is linked", async () => {
+    await open([notFound(pdfLine(0), [differs])]);
+
+    expect(screen.getByText(/No fund/)).toHaveTextContent("20.00 more than the line");
+    expect(screen.getByText(/No fund/)).toHaveTextContent("Fund mismatch");
+  });
+
+  it("FPA-S32, FPA-S33: is linked once its amount is disputed and its fund corrected", async () => {
+    const user = await linkIt();
+    expect(screen.queryByText("Will be linked")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Create|Split/ })).not.toBeInTheDocument();
+    expect(validate()).toBeDisabled();
+
+    await user.click(button(/^Dispute/));
+    expect(validate()).toBeDisabled();
+    await user.click(button("Apply PDF fund"));
+
+    expect(screen.getByText("Will be linked")).toBeInTheDocument();
+    expect(screen.getByText(/80\.00 · Disputed/)).toBeInTheDocument();
+    await user.click(validate());
+    const dispute = { DisputeAmount: { procedure_id: "p-claire", paid_amount: 60000 } };
+    expect(sent()).toEqual([link, dispute, itsFund]);
+  });
+
+  it("FPA-S34, PDM-057: Enter corrects the amount, then the fund", async () => {
+    const user = await linkIt();
+    (document.activeElement as HTMLElement).blur();
+
+    await user.keyboard("{Enter}{Enter}");
+
+    await user.click(validate());
+    const amount = { AmountMismatch: { procedure_id: "p-claire", pdf_amount: 60000 } };
+    expect(sent()).toEqual([link, amount, itsFund]);
+  });
+
+  it("PDM-064: the automatic correction corrects a link being settled, but not a dispute", async () => {
+    const user = await linkIt();
+    await user.click(button(/^Dispute/));
+
+    await user.click(button("Auto-correct all"));
+
+    await user.click(validate());
+    expect(sent()).toEqual([link, { DisputeAmount: expect.anything() }, itsFund]);
+  });
+
+  it("PDM-023: `Do not link` gives the card's actions back and drops what was chosen", async () => {
+    const user = await linkIt();
+    await user.click(button(/^Dispute/));
+
+    await user.click(button("Do not link this procedure"));
+    await user.click(button("Link this procedure"));
+
+    expect(button(/^Dispute/)).toBeInTheDocument();
+  });
+
+  it("PDM-023: another card shown drops the link and what was chosen", async () => {
+    const user = await linkIt(notFound(pdfLine(1), [differs]));
+    await user.click(button(/^Dispute/));
+
+    await user.click(button("Next anomaly"));
+    expect(button("Link this procedure")).toBeInTheDocument();
+    await user.click(button("Previous anomaly"));
+    await user.click(button("Link this procedure"));
+
+    expect(button(/^Dispute/)).toBeInTheDocument();
+  });
+
+  it("PDM-062: Modify on another line keeps what was chosen for the procedure", async () => {
+    const user = await linkIt(notFound(pdfLine(1), [differs]));
+    await user.click(button(/^Dispute/));
+    await user.click(button("Apply PDF fund"));
+    await screen.findByText("Anomaly 2 of 2");
+    await user.click(button("Create new procedure"));
+
+    await user.click(button(/Modify/));
+
+    await user.click(button("Previous anomaly"));
+    expect(screen.getByText("Will be linked")).toBeInTheDocument();
+  });
+
+  it("PDM-022: another patient's procedure is settled once its link is confirmed", async () => {
+    const user = await open([
+      notFound(pdfLine(0), [{ ...differs, is_other_patients: true }], true),
+    ]);
+    await user.click(button("Link this procedure"));
+    expect(screen.queryByRole("button", { name: /^Dispute/ })).not.toBeInTheDocument();
+
+    const dialog = screen.getByRole("dialog", { name: "Link another patient's procedure?" });
+    await user.click(within(dialog).getByRole("button", { name: "Link this procedure" }));
+
+    expect(button(/^Dispute/)).toBeInTheDocument();
+  });
+
+  it("PDM-062: Modify on a settled link drops it and its corrections", async () => {
+    const user = await linkIt();
+    await user.click(button("Auto-correct all"));
+
+    await user.click(button(/Modify/));
+    await user.click(button("Link this procedure"));
+
+    expect(button(/^Dispute/)).toBeInTheDocument();
+    expect(button("Apply PDF fund")).toBeInTheDocument();
+  });
+
+  it("PDM-104: a refused validation says that a linked procedure was changed", async () => {
+    const user = await linkIt();
+    await user.click(button("Auto-correct all"));
+
+    await user.click(validate());
+
+    expect(await screen.findByText(/A procedure linked to a line/)).toHaveTextContent(
+      "was changed in the meantime: nothing was saved. Close this window and reconcile the statement again.",
     );
   });
 });

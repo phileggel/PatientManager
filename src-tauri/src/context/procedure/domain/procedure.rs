@@ -472,6 +472,7 @@ pub struct UnreconciledProcedure {
     pub patient_name: Option<String>,
     pub patient_ssn: Option<String>,
     pub procedure_date: NaiveDate,
+    pub fund_id: Option<String>,
     pub amount: Option<i64>,
     /// PRO-340 — its awaited amount was written off: the FPA-500 report
     /// leaves it out, FPA-161's candidates keep it (PRO-342A).

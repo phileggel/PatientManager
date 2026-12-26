@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n        SELECT p.id AS procedure_id,\n               p.procedure_date AS \"procedure_date: NaiveDate\",\n               p.billed_amount,\n               p.written_off_on IS NOT NULL AS \"written_off!: bool\",\n               pat.name AS patient_name, pat.ssn AS patient_ssn\n        FROM \"procedure\" p\n        JOIN patient pat ON p.patient_id = pat.id\n        WHERE p.payment_status = 'CREATED'\n          AND p.id NOT IN (SELECT procedure_id FROM fund_payment_line)\n          AND ($1 IS NULL OR p.fund_id = $1)\n          AND ($2 IS NULL OR p.procedure_date BETWEEN $2 AND $3)\n        ORDER BY p.procedure_date\n        ",
+  "query": "\n        SELECT p.id AS procedure_id,\n               p.procedure_date AS \"procedure_date: NaiveDate\",\n               p.fund_id,\n               p.billed_amount,\n               p.written_off_on IS NOT NULL AS \"written_off!: bool\",\n               pat.name AS patient_name, pat.ssn AS patient_ssn\n        FROM \"procedure\" p\n        JOIN patient pat ON p.patient_id = pat.id\n        WHERE p.payment_status = 'CREATED'\n          AND p.id NOT IN (SELECT procedure_id FROM fund_payment_line)\n          AND ($1 IS NULL OR p.fund_id = $1)\n          AND ($2 IS NULL OR p.procedure_date BETWEEN $2 AND $3)\n        ORDER BY p.procedure_date\n        ",
   "describe": {
     "columns": [
       {
@@ -26,8 +26,19 @@
         }
       },
       {
-        "name": "billed_amount",
+        "name": "fund_id",
         "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure",
+            "name": "fund_id"
+          }
+        }
+      },
+      {
+        "name": "billed_amount",
+        "ordinal": 3,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -38,13 +49,13 @@
       },
       {
         "name": "written_off!: bool",
-        "ordinal": 3,
+        "ordinal": 4,
         "type_info": "Integer",
         "origin": "Expression"
       },
       {
         "name": "patient_name",
-        "ordinal": 4,
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -55,7 +66,7 @@
       },
       {
         "name": "patient_ssn",
-        "ordinal": 5,
+        "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -71,11 +82,12 @@
     "nullable": [
       false,
       false,
+      true,
       false,
       false,
       true,
       true
     ]
   },
-  "hash": "ec73f6f4d58fb3e962481e86c5f4bc2f53646b6c3456375d627b21a0630db525"
+  "hash": "13acf71e001fe5a42e27e842ccf73e12d9e1ba65aa335a242a08b3132a63127c"
 }

@@ -4,6 +4,7 @@
  */
 
 import type {
+  AnomalyType,
   AutoCorrection,
   DbMatch,
   LineRefundSource,
@@ -36,23 +37,89 @@ export function buildDisputeKey(procedureId: string): string {
   return `DisputeAmount-${procedureId}`;
 }
 
+/** What differs, as the cards name it. */
+export function anomalyLabelKey(anomaly: AnomalyType): string {
+  if (anomaly === "AmountMismatch") return "results.badge.amount_mismatch";
+  if (anomaly === "FundMismatch") return "results.badge.fund_mismatch";
+  return "results.badge.date_mismatch";
+}
+
+// ─── What is left to settle ──────────────────────────────────────────────────
+
+/** What differs between a procedure and its line and is neither corrected nor disputed. */
+export function openDifferences(
+  { procedure_id, anomalies }: DbMatch,
+  acceptedKeys: ReadonlySet<string>,
+): AnomalyType[] {
+  return anomalies.filter(
+    (anomaly) =>
+      !acceptedKeys.has(buildCorrectionKey(anomaly, procedure_id)) &&
+      !(anomaly === "AmountMismatch" && acceptedKeys.has(buildDisputeKey(procedure_id))),
+  );
+}
+
+/** The nearby procedure a line not found is linked to, once chosen. */
+export function linkedCandidate(
+  line: NormalizedPdfLine,
+  candidates: NotFoundCandidate[],
+  acceptedKeys: ReadonlySet<string>,
+): NotFoundCandidate | undefined {
+  return candidates.find((candidate) =>
+    acceptedKeys.has(buildLinkProcedureKey(line.line_index, candidate.procedure_id)),
+  );
+}
+
+/** A nearby procedure as the one its line takes (FPA-240A). */
+export function asMatch(candidate: NotFoundCandidate): DbMatch {
+  const { procedure_id, procedure_date, fund_id, amount, differences } = candidate;
+  return { procedure_id, procedure_date, fund_id, amount, anomalies: differences };
+}
+
+/** The one procedure an issue compares with its line: the one found, or the one linked. */
+export function comparedProcedure(
+  match: ReconciliationMatch,
+  acceptedKeys: ReadonlySet<string>,
+): DbMatch | null {
+  if (match.type === "SingleMatchIssue") return match.data.db_match;
+  if (match.type !== "NotFoundIssue") return null;
+  const { pdf_line, nearby_candidates } = match.data;
+  const linked = linkedCandidate(pdf_line, nearby_candidates, acceptedKeys);
+  return linked ? asMatch(linked) : null;
+}
+
+/** PDM-022 — whether an issue is a link with a difference left to settle. */
+export function isLinkBeingSettled(
+  match: ReconciliationMatch,
+  acceptedKeys: ReadonlySet<string>,
+): boolean {
+  if (match.type !== "NotFoundIssue") return false;
+  const linked = comparedProcedure(match, acceptedKeys);
+  return linked !== null && openDifferences(linked, acceptedKeys).length > 0;
+}
+
+function correctionKeysOfProcedure({ procedure_id, anomalies }: DbMatch): string[] {
+  return [
+    ...anomalies.map((a) => buildCorrectionKey(a, procedure_id)),
+    buildDisputeKey(procedure_id),
+  ];
+}
+
 /**
  * Every correction key an issue could possibly hold, regardless of which the
- * user actually accepted. Used to un-handle (PDM-062): clearing all of these
+ * user actually accepted; of the nearby procedures, the corrections of the one linked
+ * only, another line may hold the others'. Used to un-handle (PDM-062): clearing all of these
  * from the staged correction state returns the issue to its unresolved,
  * editable form. `TooManyMatchIssue` is unresolvable, so it contributes none.
  */
-export function correctionKeysForMatch(match: ReconciliationMatch): string[] {
+export function correctionKeysForMatch(
+  match: ReconciliationMatch,
+  acceptedKeys: ReadonlySet<string>,
+): string[] {
   let keys: string[];
   switch (match.type) {
-    case "SingleMatchIssue": {
-      const { procedure_id, anomalies } = match.data.db_match;
-      keys = [
-        ...anomalies.map((a) => buildCorrectionKey(a, procedure_id)),
-        buildDisputeKey(procedure_id),
-      ];
+    case "SingleMatchIssue":
+      keys = correctionKeysOfProcedure(match.data.db_match);
       break;
-    }
     case "GroupMatchIssue":
       // The distribution always stages an AmountMismatch correction per match
       // (the AmountField), even when AmountMismatch isn't a flagged anomaly.
@@ -62,15 +129,18 @@ export function correctionKeysForMatch(match: ReconciliationMatch): string[] {
         buildDisputeKey(m.procedure_id),
       ]);
       break;
-    case "NotFoundIssue":
+    case "NotFoundIssue": {
+      const linked = comparedProcedure(match, acceptedKeys);
       keys = [
         buildNotFoundKey(match.data.pdf_line),
         buildRefundLinkKey(match.data.pdf_line),
         ...match.data.nearby_candidates.map((c) =>
           buildLinkProcedureKey(match.data.pdf_line.line_index, c.procedure_id),
         ),
+        ...(linked ? correctionKeysOfProcedure(linked) : []),
       ];
       break;
+    }
     default:
       return [];
   }
@@ -119,6 +189,7 @@ export function buildLinkProcedureCorrection(
       procedure_id: candidate.procedure_id,
       pdf_ssn: pdfLine.ssn,
       pdf_fund_label: pdfLine.fund_name,
+      pdf_amount: pdfLine.amount,
       payment_date: pdfLine.payment_date,
     },
   };

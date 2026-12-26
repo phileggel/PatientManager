@@ -954,6 +954,7 @@ async fn a_validation_naming_a_deleted_procedure_says_which_and_writes_nothing()
         procedure_id: "deleted".to_string(),
         pdf_ssn: "1111111111111".to_string(),
         pdf_fund_label: "CPAM n° 941".to_string(),
+        pdf_amount: 38_400,
         payment_date,
     };
 
@@ -1086,13 +1087,20 @@ async fn ssn_after_the_link(held_by_another: bool) -> Option<String> {
 
     let request = CreateFundPaymentWithAutoCorrectionsRequest {
         candidates: read.candidates,
-        auto_corrections: vec![AutoCorrection::LinkProcedure {
-            line_index: 0,
-            procedure_id: procedure.id,
-            pdf_ssn: ssn.clone(),
-            pdf_fund_label: fund_label,
-            payment_date,
-        }],
+        auto_corrections: vec![
+            AutoCorrection::FundMismatch {
+                procedure_id: procedure.id.clone(),
+                pdf_fund_label: fund_label.clone(),
+            },
+            AutoCorrection::LinkProcedure {
+                line_index: 0,
+                procedure_id: procedure.id,
+                pdf_ssn: ssn.clone(),
+                pdf_fund_label: fund_label,
+                pdf_amount: 38_400,
+                payment_date,
+            },
+        ],
     };
     create_fund_payment_with_auto_corrections_fn(
         request,

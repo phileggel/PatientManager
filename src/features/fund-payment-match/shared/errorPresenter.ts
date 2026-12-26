@@ -116,6 +116,9 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     // PDM-083 — the cards offer a procedure once, but a match may hold it too (FPA-248).
     case "ProcedureLinkedTwice":
       return { key: "fund-payment-match:errors.procedure_linked_twice" };
+    // PDM-104 — changed since the statement was read (FPA-240B).
+    case "LinkedProcedureDiffers":
+      return { key: "fund-payment-match:errors.linked_procedure_differs" };
     // FPA-243 — the card offers neither of these links.
     case "RefundSourceLinkedTwice":
     case "LinkedLineNotNegative":
