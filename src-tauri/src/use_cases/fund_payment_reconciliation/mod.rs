@@ -24,6 +24,8 @@ pub mod fund_pdf_codec;
 // Public API layer
 #[cfg(feature = "app")]
 pub mod api;
+/// Creating the procedure of a line not found, or those of its split (FPA-250 to FPA-259).
+mod create_corrections;
 /// Types the core and the command adapters both use (B47).
 mod dto;
 pub mod error;
