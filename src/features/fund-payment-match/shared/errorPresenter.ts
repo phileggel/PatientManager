@@ -113,6 +113,9 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     // FPA-243 — a source may have been refunded since the statement was read.
     case "RefundSourceNotEligible":
       return { key: "fund-payment-match:errors.refund_source_not_eligible" };
+    // PDM-083 — the cards offer a procedure once, but a match may hold it too (FPA-248).
+    case "ProcedureLinkedTwice":
+      return { key: "fund-payment-match:errors.procedure_linked_twice" };
     // FPA-243 — the card offers neither of these links.
     case "RefundSourceLinkedTwice":
     case "LinkedLineNotNegative":

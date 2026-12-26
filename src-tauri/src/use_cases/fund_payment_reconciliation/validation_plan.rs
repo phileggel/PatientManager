@@ -1,10 +1,10 @@
 //! What a statement's validation will write, as it is decided (FPA-076).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::link_corrections::PlannedRefundLink;
 use super::AutoCorrection;
-use crate::context::fund::Fund;
+use crate::context::fund::{Fund, FundPaymentGroupCandidate};
 use crate::context::patient::{other_ssn_holder, Patient, PatientError, PatientService};
 use crate::context::procedure::{Procedure, ProcedureError, ProcedureRefund};
 use crate::shared::logger::BACKEND;
@@ -17,6 +17,8 @@ pub(super) struct ValidationPlan {
     pub(super) recorded_funds: Vec<Fund>,
     /// The label of each group, in the statement's order (FPA-260).
     pub(super) statement_labels: Vec<String>,
+    /// The procedures the matching gave the lines of the statement (FPA-248).
+    pub(super) matched_procedures: HashSet<String>,
     pub(super) new_funds: Vec<Fund>,
     pub(super) new_patients: Vec<Patient>,
     pub(super) patients_to_update: Vec<Patient>,
@@ -32,6 +34,19 @@ pub(super) struct ValidationPlan {
 }
 
 impl ValidationPlan {
+    /// The plan of a validation that starts: what is recorded and what the matching found,
+    /// before any correction.
+    pub(super) fn of(recorded_funds: Vec<Fund>, candidates: &[FundPaymentGroupCandidate]) -> Self {
+        Self {
+            recorded_funds,
+            statement_labels: candidates.iter().map(|c| c.fund_label.clone()).collect(),
+            matched_procedures: (candidates.iter())
+                .flat_map(|candidate| candidate.procedure_ids.iter().cloned())
+                .collect(),
+            ..Self::default()
+        }
+    }
+
     /// The SSNs of the lines a validation creates or links (FPA-250, FPA-257, FPA-240,
     /// FPA-241).
     pub(super) fn line_ssns(corrections: &[AutoCorrection]) -> Vec<&str> {

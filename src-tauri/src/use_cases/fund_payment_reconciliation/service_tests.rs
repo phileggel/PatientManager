@@ -6,7 +6,7 @@ use crate::context::procedure::{
     UnreconciledProcedure as DomainUnreconciled,
 };
 use crate::use_cases::fund_payment_reconciliation::dto::{
-    NormalizedPdfLine, PdfParseResult, PdfProcedureGroup, ReconciliationMatch,
+    AnomalyType, NormalizedPdfLine, PdfParseResult, PdfProcedureGroup, ReconciliationMatch,
 };
 use chrono::NaiveDate;
 
@@ -518,15 +518,12 @@ async fn reconcile_single_match_with_amount_issue_detected() {
         .unwrap();
 
     assert_eq!(result.reconciliation.matches.len(), 1);
-    // Amount mismatch → either SingleMatchIssue or NotFoundIssue depending on pass
-    // Pass 3+ use closest match, so it should eventually find the procedure
-    let m = &result.reconciliation.matches[0];
-    assert!(
-        matches!(m, ReconciliationMatch::SingleMatchIssue { .. })
-            || matches!(m, ReconciliationMatch::NotFoundIssue { .. }),
-        "Expected SingleMatchIssue or NotFoundIssue, got {:?}",
-        m
-    );
+    match &result.reconciliation.matches[0] {
+        ReconciliationMatch::SingleMatchIssue { db_match, .. } => {
+            assert_eq!(db_match.anomalies, [AnomalyType::AmountMismatch]);
+        }
+        other => panic!("the closest amount is taken, not {other:?}"),
+    }
 }
 
 /// A line with the SSN of `make_patient_with_id`, which finds no procedure, read beside

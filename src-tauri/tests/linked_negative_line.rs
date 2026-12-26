@@ -508,6 +508,40 @@ async fn fpa_242_an_ssn_just_taken_is_not_replaced_by_another_line() -> anyhow::
     Ok(())
 }
 
+/// FPA-246 — A negative line's SSN is the patient's a link gave it to in the same
+/// validation, not the patient's whose procedure it takes back.
+#[tokio::test]
+async fn fpa_246_an_ssn_a_link_gave_names_the_patient_of_a_negative_line() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let claire = patient(&ctx, "Claire EXEMPLE", None).await?;
+    let julie = patient(&ctx, "Julie EXEMPLE", Some(OTHER_SSN)).await?;
+    let source = paid(&ctx, &julie, day(9, 14), 76_800).await?;
+    let due = procedure(&ctx, &claire, day(8, 3), 60_000, ProcedureStatus::Created).await?;
+    let line = pdf_line(2, LINE_SSN, "EXEMPLE CLAIRE", day(10, 1), 60_000);
+
+    let statement = read_statement(&ctx, vec![taken_back(1), line.clone()]).await?;
+    let link_due = AutoCorrection::LinkProcedure {
+        line_index: line.line_index,
+        procedure_id: due,
+        pdf_ssn: line.ssn,
+        pdf_fund_label: line.fund_name,
+        payment_date: line.payment_date,
+    };
+    validate(
+        &ctx,
+        statement,
+        vec![link(taken_back(1), &source), link_due],
+    )
+    .await?;
+
+    assert_eq!(
+        record_of(&ctx, &claire).await?.ssn.as_deref(),
+        Some(LINE_SSN)
+    );
+    assert_eq!(refund_of(&ctx, &source).await?.patient_id, claire);
+    Ok(())
+}
+
 /// FPA-243 — A link that cannot be made rejects the whole validation.
 #[tokio::test]
 async fn fpa_243_a_link_refused_writes_nothing() -> anyhow::Result<()> {
@@ -602,10 +636,10 @@ async fn fpa_040_a_negative_line_with_no_source_is_created_with_no_link() -> any
     Ok(())
 }
 
-/// FPA-040, FPA-257 — A negative line split in two is created as two negative
+/// FPA-257 — A negative line split in two is created as two negative
 /// procedures with no link, whose amounts add up to the line's.
 #[tokio::test]
-async fn fpa_040_a_negative_line_split_in_two_gives_two_procedures_with_no_link(
+async fn fpa_257_a_negative_line_split_in_two_gives_two_procedures_with_no_link(
 ) -> anyhow::Result<()> {
     let ctx = build_ctx().await?;
     let line = taken_back(1);

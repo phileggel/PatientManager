@@ -127,7 +127,7 @@ describe("GroupMatchCard — a procedure paid less asks for a choice (PDM-034)",
     const { staged, accepted } = typedBelow();
     renderCard(staged, { accepted });
 
-    expect(screen.queryByRole("button", { name: /contest \(/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /dispute \(/i })).not.toBeInTheDocument();
   });
 });
 
@@ -167,6 +167,20 @@ describe("GroupMatchCard — correct or dispute a procedure (PDM-030, PDM-031)",
     expect(onAcceptCorrection).toHaveBeenCalledWith(
       "DisputeAmount-proc-a",
       dispute("proc-a", 30000),
+    );
+  });
+
+  it("PDM-030: correcting a disputed procedure drops its dispute", () => {
+    const { onAcceptCorrection, onUnacceptCorrection } = renderCard(
+      new Map<string, AutoCorrection>([["DisputeAmount-proc-a", dispute("proc-a", 30000)]]),
+    );
+
+    fireEvent.click(choice("correct", "proc-a"));
+
+    expect(onUnacceptCorrection).toHaveBeenCalledWith(["DisputeAmount-proc-a"]);
+    expect(onAcceptCorrection).toHaveBeenCalledWith(
+      "AmountMismatch-proc-a",
+      amountCorrection("proc-a", 30000),
     );
   });
 
@@ -230,19 +244,25 @@ describe("GroupMatchCard — an amount typed after a choice (PDM-035)", () => {
     expect(onStageCorrection).not.toHaveBeenCalled();
   });
 
-  it("clears a dispute and corrects once the amount reaches the billed one", () => {
-    const { onAcceptCorrection, onUnacceptCorrection } = renderCard(
-      new Map<string, AutoCorrection>([["DisputeAmount-proc-a", dispute("proc-a", 30000)]]),
-    );
+  it.each([
+    ["40", 40000],
+    ["45", 45000],
+  ])(
+    "clears a dispute and corrects once the amount is at or above the billed one: %s",
+    (typed, amount) => {
+      const { onAcceptCorrection, onUnacceptCorrection } = renderCard(
+        new Map<string, AutoCorrection>([["DisputeAmount-proc-a", dispute("proc-a", 30000)]]),
+      );
 
-    typeAmount("proc-a", "45");
+      typeAmount("proc-a", typed);
 
-    expect(onUnacceptCorrection).toHaveBeenCalledWith(["DisputeAmount-proc-a"]);
-    expect(onAcceptCorrection).toHaveBeenCalledWith(
-      "AmountMismatch-proc-a",
-      amountCorrection("proc-a", 45000),
-    );
-  });
+      expect(onUnacceptCorrection).toHaveBeenCalledWith(["DisputeAmount-proc-a"]);
+      expect(onAcceptCorrection).toHaveBeenCalledWith(
+        "AmountMismatch-proc-a",
+        amountCorrection("proc-a", amount),
+      );
+    },
+  );
 
   it("asks again when an amount at or above the billed one drops below it", () => {
     const { onAcceptCorrection, onStageCorrection } = renderCard(
@@ -306,6 +326,12 @@ describe("GroupMatchCard — validate distribution (PDM-037)", () => {
 
 // Ticket #422 (PDM-036): a disputed procedure counts with its paid amount.
 describe("GroupMatchCard — a disputed group resolves once its amounts add up (PDM-036)", () => {
+  it("an amount that cannot be read counts for nothing in the total", () => {
+    renderCard(new Map(), { unread: ["proc-a"] });
+
+    expect(screen.getByText(/^Current total/).parentElement).toHaveTextContent(/€40\.00.*€20\.00/);
+  });
+
   it("stays unresolved while the paid amounts do not add up to the PDF amount", () => {
     renderCard(
       new Map<string, AutoCorrection>([

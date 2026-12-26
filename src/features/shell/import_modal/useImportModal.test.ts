@@ -89,7 +89,8 @@ describe("useImportModal", () => {
     expect(mockPickPdf).not.toHaveBeenCalled();
   });
 
-  it("handleFundReconciliation: funds exist, cancelled — does nothing", async () => {
+  it("handleFundReconciliation: funds exist, cancelled — does nothing, keeps the folder (PDM-091)", async () => {
+    setLastFolder("fund-pdf", "/saved/fund/folder");
     useCacheStore.setState({ funds: [makeFund({ id: "f1" })], bankAccounts: [] });
     mockPickPdf.mockResolvedValue(null);
     const { result } = renderModal();
@@ -99,6 +100,7 @@ describe("useImportModal", () => {
     });
 
     expect(onFileSelected).not.toHaveBeenCalled();
+    expect(getLastFolder("fund-pdf")).toBe("/saved/fund/folder");
     expect(onClose).not.toHaveBeenCalled();
   });
 

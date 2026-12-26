@@ -235,6 +235,51 @@ describe("useReconciliationResults — auto-advance", () => {
     expect(result.current.currentIndex).toBe(1);
   });
 
+  describe("PDM-010", () => {
+    const issues = makeResult(["NotFoundIssue", "NotFoundIssue", "NotFoundIssue"]);
+    const created = (...lines: number[]) => new Set(lines.map((i) => `CreateProcedure-${i}`));
+    const show = (keys: Set<string>) =>
+      renderHook((props) => useReconciliationResults(issues, props.keys, props.corrections), {
+        initialProps: { keys, corrections: emptyCorrections },
+      });
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+    it("goes past the resolved cards to the next open one", () => {
+      const { result, rerender } = show(created(1));
+      rerender({ keys: created(0, 1), corrections: emptyCorrections });
+      wait(500);
+      expect(result.current.currentIndex).toBe(2);
+    });
+
+    it("stays when only an earlier card is open", () => {
+      const { result, rerender } = show(created(1));
+      act(() => result.current.goTo(2));
+      rerender({ keys: created(1, 2), corrections: emptyCorrections });
+      wait(500);
+      expect(result.current.currentIndex).toBe(2);
+    });
+
+    it("waits half a second after the last change of a resolved card, then goes", () => {
+      const { result, rerender } = show(created());
+      rerender({ keys: created(0), corrections: emptyCorrections });
+      wait(300);
+      rerender({ keys: created(0), corrections: new Map() });
+      wait(300);
+      expect(result.current.currentIndex).toBe(0);
+      wait(200);
+      expect(result.current.currentIndex).toBe(1);
+    });
+
+    it("stays on a resolved card the user goes back to", () => {
+      const { result, rerender } = show(created());
+      rerender({ keys: created(0), corrections: emptyCorrections });
+      wait(500);
+      act(() => result.current.goPrev());
+      wait(500);
+      expect(result.current.currentIndex).toBe(0);
+    });
+  });
+
   it("does not advance when all issues are resolved", () => {
     const resolvedKeys = new Set(["CreateProcedure-0"]);
     const { result, rerender } = renderHook(

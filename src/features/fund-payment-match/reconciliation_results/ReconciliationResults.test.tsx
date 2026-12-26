@@ -191,7 +191,7 @@ describe("ReconciliationResults interactions", () => {
     });
   });
 
-  it("FPA-247: with the link's confirmation open, Enter does not create a procedure", async () => {
+  it("PDM-056: with the link's confirmation open, Enter does not create a procedure", async () => {
     const user = userEvent.setup();
     const onAcceptCorrection = vi.fn();
     const candidate = {
@@ -320,49 +320,6 @@ describe("ReconciliationResults interactions", () => {
 
     await user.click(screen.getByText("Modify"));
     expect(onUnacceptCorrection.mock.calls.flat(2)).toContain("LinkProcedure-1-proc-nearby");
-  });
-
-  it("candidate stays available when the SAME procedure was linked for ANOTHER line (#61)", () => {
-    // The same procedure linked under a DIFFERENT line (index 0) must NOT
-    // suppress this line's (index 1) proposal — the core #61 regression.
-    const acceptedKeys = new Set(["LinkProcedure-0-proc-nearby"]);
-
-    const result: ReconciliationResult = {
-      matches: [
-        {
-          type: "NotFoundIssue",
-          data: {
-            pdf_line: mockPdfLine, // line_index 1
-            refund_sources: NO_SOURCES,
-            ssn_holder: null,
-            nearby_candidates: [
-              {
-                procedure_id: "proc-nearby",
-                patient_name: "AUTRE PATIENT",
-                ssn: "9876543210000",
-                procedure_date: "2025-02-06",
-                amount: 50000,
-                is_other_patients: false,
-              },
-            ],
-          },
-        } as ReconciliationMatch,
-      ],
-    };
-
-    render(
-      <ReconciliationResultsView
-        result={result}
-        acceptedKeys={acceptedKeys}
-        autoCorrections={new Map()}
-        onAcceptCorrection={vi.fn()}
-        onStageCorrection={vi.fn()}
-        onUnacceptCorrection={vi.fn()}
-      />,
-    );
-
-    // Still offered: the link under line 0 does not resolve line 1.
-    expect(screen.queryByText(/Link this procedure/)).not.toBeNull();
   });
 });
 
@@ -655,6 +612,22 @@ describe("ReconciliationResults — Enter on each card kind (PDM-050, PDM-053 to
 
     expect(onAcceptCorrection).toHaveBeenCalledTimes(1);
     expect(onAcceptCorrection).toHaveBeenCalledWith("AmountMismatch-proc-1", expect.anything());
+  });
+
+  it("PDM-050: corrects the first difference the card shows", () => {
+    const onAcceptCorrection = renderWith([
+      {
+        type: "SingleMatchIssue",
+        data: {
+          pdf_line: mockPdfLine,
+          db_match: { ...amountMatch, anomalies: ["FundMismatch", "AmountMismatch"] },
+        },
+      },
+    ]);
+
+    pressEnter();
+
+    expect(onAcceptCorrection.mock.calls.map(([key]) => key)).toEqual(["FundMismatch-proc-1"]);
   });
 
   it("skips an anomaly already handled and stages the next one on a SingleMatch card", () => {

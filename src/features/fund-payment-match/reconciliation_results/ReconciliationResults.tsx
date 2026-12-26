@@ -20,6 +20,7 @@ import {
   buildNotFoundKey,
   correctionKeysForMatch,
 } from "../shared/correctionPresenter";
+import { offeredNearbyCandidates } from "../shared/nearbyCandidatePresenter";
 import { hasRefundSource, offeredRefundSources } from "../shared/refundSourcePresenter";
 import { GroupMatchCard } from "./cards/GroupMatchCard";
 import { NotFoundCard } from "./cards/NotFoundCard";
@@ -217,7 +218,7 @@ export function ReconciliationResultsView({
             <NotFoundCard
               key={currentIssue.data.pdf_line.line_index}
               line={currentIssue.data.pdf_line}
-              nearbyCandidates={currentIssue.data.nearby_candidates}
+              nearbyCandidates={offeredNearbyCandidates(currentIssue.data, autoCorrections)}
               ssnHolder={currentIssue.data.ssn_holder}
               refundSources={offeredRefundSources(currentIssue.data, autoCorrections)}
               acceptedKeys={acceptedKeys}

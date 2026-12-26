@@ -247,11 +247,7 @@ impl FundPaymentReconciliationOrchestrator {
         self.ensure_none_already_imported(&recorded_funds, &candidates)
             .await?;
 
-        let mut plan = ValidationPlan {
-            recorded_funds,
-            statement_labels: candidates.iter().map(|c| c.fund_label.clone()).collect(),
-            ..ValidationPlan::default()
-        };
+        let mut plan = ValidationPlan::of(recorded_funds, &candidates);
         let created_procs = self
             .plan_auto_corrections(&mut plan, &auto_corrections, &patient_service)
             .await?;

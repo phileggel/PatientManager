@@ -6,7 +6,7 @@
  * backend's refusals come back as messages under the total and each row.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { NormalizedPdfLine, SplitPart } from "@/bindings";
 import { logger } from "@/infra/logger";
@@ -37,6 +37,15 @@ export function useSplitEditor(line: NormalizedPdfLine, onAccept: (parts: SplitP
   const [rows, setRows] = useState<SplitRow[]>([{ date: line.procedure_start_date, amount: null }]);
   const [errors, setErrors] = useState<SplitErrors>(NO_ERRORS);
   const [checking, setChecking] = useState(false);
+
+  // PDM-072: the rows are lost with the editor, so an answer that comes after is ignored.
+  const isOpenRef = useRef(false);
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
 
   // A row's message clears once that field is edited (F30); the split's, once any amount is.
   const clearPartError = useCallback((index: number, field: "date" | "amount") => {
@@ -90,6 +99,7 @@ export function useSplitEditor(line: NormalizedPdfLine, onAccept: (parts: SplitP
     setChecking(true);
     try {
       const result = await gateway.checkSplitIntoProcedures(line, parts);
+      if (!isOpenRef.current) return;
       if (result.success) {
         onAccept(parts);
         return;

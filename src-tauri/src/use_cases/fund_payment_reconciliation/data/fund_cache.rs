@@ -1,5 +1,5 @@
 /// Fund caching to eliminate N+1 queries
-use crate::context::fund::{same_funds, Fund, FundRepository};
+use crate::context::fund::{is_same_identifier, same_funds, Fund, FundRepository};
 use crate::context::procedure::Procedure;
 use crate::shared::domain::folded_text::fold_words;
 use crate::shared::logger::BACKEND;
@@ -48,10 +48,12 @@ impl FundCache {
     ) -> Option<AnomalyType> {
         if let Some(db_fund_id) = &procedure.fund_id {
             if let Some(fund) = self.funds.iter().find(|fund| fund.id == *db_fund_id) {
-                // FPA-110 — case and accents ignored.
-                let label = fold_words(&pdf_line.fund_name);
-                let fund_matches = label.contains(&fold_words(&fund.name))
-                    || label.contains(&fold_words(&fund.fund_identifier));
+                // FPA-110 — whole words: the fund 93 is not in "CPAM n° 931".
+                let label = &pdf_line.fund_name;
+                let fund_matches =
+                    is_same_identifier(&fund_identifier_of(label), &fund.fund_identifier)
+                        || holds_words(label, &fund.name)
+                        || holds_words(label, &fund.fund_identifier);
                 if !fund_matches {
                     return Some(AnomalyType::FundMismatch);
                 }
@@ -59,6 +61,11 @@ impl FundCache {
         }
         None
     }
+}
+
+/// Whether a text holds these words, whole and in this order, case and accents ignored.
+fn holds_words(text: &str, words: &str) -> bool {
+    format!(" {} ", fold_words(text)).contains(&format!(" {} ", fold_words(words)))
 }
 
 #[cfg(test)]
@@ -147,16 +154,19 @@ mod tests {
     }
 
     #[test]
-    fn test_check_fund_anomaly_matching() {
-        let fund = Fund::new("fund-931".to_string(), "CPAM 931".to_string())
-            .expect("Fund creation failed");
+    fn fpa_110_a_number_is_compared_whole() {
+        for (label, identifier, expected) in [
+            ("CPAM n° 931", "931", None),
+            ("CPAM n°931", "931", None),
+            ("CPAM n° 931", "93", Some(AnomalyType::FundMismatch)),
+        ] {
+            let fund = Fund::new(identifier.to_string(), "Autre".to_string()).expect("a fund");
+            let proc = create_procedure(Some(&fund.id));
+            let cache = FundCache::for_test(vec![fund]);
 
-        let cache = FundCache::for_test(vec![fund]);
-        let pdf_line = create_pdf_line("CPAM 931");
-        let proc = create_procedure(Some("fund-931"));
-
-        let anomaly = cache.check_fund_anomaly(&pdf_line, &proc);
-        assert_eq!(anomaly, None); // Matching fund = no anomaly
+            let anomaly = cache.check_fund_anomaly(&create_pdf_line(label), &proc);
+            assert_eq!(anomaly, expected, "{label}, {identifier}");
+        }
     }
 
     #[test]

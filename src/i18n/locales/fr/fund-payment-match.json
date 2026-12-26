@@ -218,6 +218,7 @@
     "database_error": "Une erreur de base de données s'est produite. Veuillez réessayer.",
     "unexpected": "Une erreur inattendue s'est produite lors du rapprochement.",
     "split_invalid": "Cette répartition ne correspond pas à la ligne, ou l'un de ses actes n'est pas valide.",
+    "procedure_linked_twice": "Un acte est lié à plusieurs lignes du relevé : rien n'a été enregistré. Modifiez l'un de ces liens, puis validez à nouveau.",
     "refund_source_not_eligible": "L'acte choisi pour une somme reprise ne peut plus être lié : il a été remboursé ou n'est plus réglé. Modifiez ce choix, puis validez à nouveau."
   },
   "split": {

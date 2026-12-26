@@ -14,7 +14,7 @@
     "section2": {
       "heading": "Corrections applied",
       "groups": {
-        "DisputeAmount": "Contested amounts",
+        "DisputeAmount": "Disputed amounts",
         "CreateProcedure": "Created procedures",
         "LinkProcedure": "Linked procedures",
         "AmountMismatch": "Amount corrections",
@@ -166,7 +166,7 @@
       "correct_fund": "Apply PDF fund",
       "correct_date": "Apply PDF date",
       "validate_distribution": "Validate this distribution",
-      "dispute_amount": "Contest (actual amount: {{amount}})",
+      "dispute_amount": "Dispute (actual amount: {{amount}})",
       "undo": "Modify",
       "undo_aria": "Modify this correction and choose again",
       "corrected": "Corrected",
@@ -218,6 +218,7 @@
     "database_error": "A database error occurred. Please try again.",
     "unexpected": "An unexpected error occurred during reconciliation.",
     "split_invalid": "This split does not add up to the line, or one of its parts is not valid.",
+    "procedure_linked_twice": "A procedure is linked to several lines of the statement: nothing was saved. Change one of these links, then validate again.",
     "refund_source_not_eligible": "The procedure chosen for an amount taken back can no longer be linked: it was refunded or is no longer paid. Change this choice, then validate again."
   },
   "split": {

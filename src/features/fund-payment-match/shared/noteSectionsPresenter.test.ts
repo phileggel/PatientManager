@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLeftOutSection, buildReadingWarningsSection } from "./noteSectionsPresenter";
+import { toReadingWarnings } from "./readingWarningsPresenter";
 
 describe("buildLeftOutSection (FPR-050, FPR-051)", () => {
   const t = (key: string) => key;
@@ -59,6 +60,31 @@ describe("buildReadingWarningsSection (FPR-060 to FPR-063)", () => {
     expect(section?.rows[2]).toBe("14/11/26 931 ACTE ");
     expect(section?.rows[3]?.length).toBe(90);
     expect(section?.rows[4]).toBe("NEL ");
+  });
+
+  it("FPA-020A: a group left out whose total does not match is in both sections", () => {
+    const group = {
+      fund_label: "CPAM 75",
+      fund_full_name: "CPAM 75",
+      payment_date: "2026-03-12",
+      total_amount: -76800,
+      is_read: true,
+      is_total_valid: false,
+      lines_total: -60000,
+      lines: [],
+    };
+    const warnings = toReadingWarnings({
+      groups: [group],
+      unparsed_line_count: 0,
+      unparsed_lines: [],
+    });
+
+    for (const section of [
+      buildLeftOutSection([group], "fr", t),
+      buildReadingWarningsSection(warnings, [], "fr", t),
+    ]) {
+      expect(section?.rows).toEqual([expect.stringContaining("CPAM 75")]);
+    }
   });
 
   it("test_662_fpr_061_only_the_parts_with_something_to_list", () => {

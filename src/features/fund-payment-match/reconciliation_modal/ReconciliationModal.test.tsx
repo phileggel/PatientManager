@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import en from "@/i18n/locales/en/fund-payment-match.json";
 import * as gateway from "../gateway";
 import { NO_SOURCES } from "../shared/__fixtures__/refundSources";
 import { ReconciliationModal } from "./ReconciliationModal";
@@ -289,7 +290,13 @@ describe("ReconciliationModal", () => {
   it("shows the already-imported empty state and never dispatches downstream commands when the backend flags the PDF as already imported", async () => {
     (gateway.reconcileAndCreateCandidates as ReturnType<typeof vi.fn>).mockResolvedValue({
       success: true,
-      data: { ...mockReconciliationNoAnomalies, already_imported: true },
+      data: {
+        ...mockReconciliationNoAnomalies,
+        already_imported: true,
+        left_out_groups: [
+          { fund_label: "CPAM n° 951", payment_date: "2025-05-02", total_amount: -23000 },
+        ],
+      },
     });
 
     render(<ReconciliationModal filePath={mockFilePath} onClose={mockOnClose} />);
@@ -297,6 +304,9 @@ describe("ReconciliationModal", () => {
     await waitFor(() => {
       expect(screen.getByText(/PDF already imported/i)).toBeInTheDocument();
     });
+    // PDM-084, FPA-058: the whole message, and no group named beside it.
+    expect(screen.getByText(en.modal.already_imported.body)).toBeInTheDocument();
+    expect(screen.queryByText(/CPAM n° 951/)).not.toBeInTheDocument();
 
     // Downstream commands must NOT fire — the bug-#1 regression depends on
     // never calling create_fund_payment_with_auto_corrections on a duplicate.

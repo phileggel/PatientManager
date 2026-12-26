@@ -230,6 +230,32 @@ mod tests {
     }
 
     #[test]
+    fn fpa_256_a_date_is_within_the_line_s_first_day_and_last() {
+        let whole_month = line(45_000);
+        let mut one_day = line(45_000);
+        one_day.procedure_end_date = one_day.procedure_start_date;
+        for (line, date) in [(whole_month, "2026-08-31"), (one_day, "2026-09-02")] {
+            let refused = read_split(&line, &[part(date, Some(45_000))]).unwrap_err();
+            let (_, parts) = refusal(refused);
+            assert_eq!(
+                parts,
+                vec![vec![SplitPartInvalidReason::DateOutOfRange]],
+                "{date}"
+            );
+        }
+    }
+
+    #[test]
+    fn fpa_258_two_parts_may_have_one_date() {
+        let parts = [
+            part("2026-09-04", Some(45_000)),
+            part("2026-09-04", Some(90_000)),
+        ];
+        let read = read_split(&line(135_000), &parts).unwrap();
+        assert_eq!(read.len(), 2);
+    }
+
+    #[test]
     fn test_fpa_255_a_split_with_no_part_is_refused() {
         let (reasons, parts) = refusal(read_split(&line(135_000), &[]).unwrap_err());
         assert_eq!(reasons, vec![SplitInvalidReason::NoPart]);
