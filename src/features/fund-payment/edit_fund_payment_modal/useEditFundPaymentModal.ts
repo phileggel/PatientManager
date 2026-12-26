@@ -70,13 +70,20 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
   // Load edit data (classified server-side) when payment changes
   useEffect(() => {
     if (!paymentId) return;
+    // The payment before leaves nothing, and its late answer is ignored (#1159).
+    let left = false;
+    setPaymentDate(paymentInitialDate);
+    setErrors({});
+    setCurrentProcedures([]);
+    setAvailableProcedures([]);
+    setAddedProcedures([]);
+    setSelectedIds(new Set());
     const load = async () => {
       setLoading(true);
       try {
         const result = await getFundPaymentGroupEditData(paymentId);
+        if (left) return;
         if (result.success) {
-          setPaymentDate(paymentInitialDate);
-          setErrors({});
           setCurrentProcedures(result.data.current_procedures);
           setAvailableProcedures(result.data.available_procedures);
           setSelectedIds(new Set(result.data.current_procedures.map((p) => p.id)));
@@ -85,13 +92,16 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
         }
       } catch (error) {
         logger.error("[useEditFundPaymentModal] Failed to fetch edit data", { error });
-        toastService.show("error", t("edit.error_load_details"));
+        if (!left) toastService.show("error", t("edit.error_load_details"));
       } finally {
-        setLoading(false);
+        if (!left) setLoading(false);
       }
     };
 
     load();
+    return () => {
+      left = true;
+    };
   }, [paymentId, paymentInitialDate, t]);
 
   const toggleId = useCallback((id: string) => {
@@ -123,7 +133,8 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
       setAddedProcedures((prev) => [...prev, ...newOnes]);
       setSelectedIds((prev) => {
         const next = new Set(prev);
-        for (const p of newOnes) next.add(p.id);
+        // One already listed but unticked is ticked again (#1159).
+        for (const p of procedures) next.add(p.id);
         return next;
       });
       setIsSelectModalOpen(false);

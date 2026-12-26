@@ -218,6 +218,109 @@ describe("useEditFundPaymentModal", () => {
     expect(result.current.totalAmount).toBe(125000);
   });
 
+  const editData = (current: Procedure[], available: Procedure[]) => ({
+    success: true as const,
+    data: { current_procedures: current, available_procedures: available },
+  });
+
+  it("lists each procedure once when reopened after one was added (#1159)", async () => {
+    vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValue(
+      editData([mockCurrentProcedure], [mockAvailableProcedure]),
+    );
+    const { result, rerender } = renderHook(
+      ({ payment }: { payment: FundPaymentGroup | null }) =>
+        useEditFundPaymentModal(payment, vi.fn()),
+      { initialProps: { payment: makePayment() as FundPaymentGroup | null } },
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.handleProceduresAdded([mockAvailableProcedure]));
+
+    rerender({ payment: null });
+    vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValue(
+      editData([mockCurrentProcedure, mockAvailableProcedure], []),
+    );
+    rerender({ payment: makePayment({ total_amount: 125000 }) });
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.listedProcedures.map((p) => p.id)).toEqual(["proc-1", "proc-2"]);
+    expect(result.current.totalAmount).toBe(125000);
+  });
+
+  it("adds a procedure picked again after a cancel (#1159)", async () => {
+    vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValue(
+      editData([mockCurrentProcedure], [mockAvailableProcedure]),
+    );
+    const { result, rerender } = renderHook(
+      ({ payment }: { payment: FundPaymentGroup | null }) =>
+        useEditFundPaymentModal(payment, vi.fn()),
+      { initialProps: { payment: makePayment() as FundPaymentGroup | null } },
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.handleProceduresAdded([mockAvailableProcedure]));
+
+    rerender({ payment: null });
+    rerender({ payment: makePayment() });
+    await waitFor(() => expect(result.current.proceduresForModal).toHaveLength(1));
+    act(() => result.current.handleProceduresAdded([mockAvailableProcedure]));
+
+    expect(result.current.listedProcedures.map((p) => p.id)).toEqual(["proc-1", "proc-2"]);
+    expect([...result.current.selectedIds]).toEqual(["proc-1", "proc-2"]);
+  });
+
+  it("ticks a procedure picked again after being unticked (#1159)", async () => {
+    vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValue(
+      editData([mockCurrentProcedure], [mockAvailableProcedure]),
+    );
+    const { result } = renderHook(() => useEditFundPaymentModal(makePayment(), vi.fn()));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.handleProceduresAdded([mockAvailableProcedure]));
+    act(() => result.current.toggleId("proc-2"));
+    act(() => result.current.handleProceduresAdded([mockAvailableProcedure]));
+
+    expect(result.current.selectedIds.has("proc-2")).toBe(true);
+    expect(result.current.listedProcedures).toHaveLength(2);
+  });
+
+  it("ignores a late answer for the payment left (#1159)", async () => {
+    type Answer = Awaited<ReturnType<typeof gateway.getFundPaymentGroupEditData>>;
+    const answers: ((answer: Answer) => void)[] = [];
+    vi.mocked(gateway.getFundPaymentGroupEditData).mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const { result, rerender } = renderHook(
+      ({ payment }) => useEditFundPaymentModal(payment, vi.fn()),
+      { initialProps: { payment: makePayment({ id: "left" }) } },
+    );
+    rerender({ payment: makePayment({ id: "shown" }) });
+
+    await act(async () => answers[0]?.(editData([mockCurrentProcedure], [])));
+    expect(result.current.loading).toBe(true);
+    await act(async () => answers[1]?.(editData([mockAvailableProcedure], [])));
+
+    expect(result.current.listedProcedures.map((p) => p.id)).toEqual(["proc-2"]);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it("shows nothing of the payment before when the one opened does not load (#1159)", async () => {
+    vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValueOnce(
+      editData([mockCurrentProcedure], []),
+    );
+    const { result, rerender } = renderHook(
+      ({ payment }) => useEditFundPaymentModal(payment, vi.fn()),
+      { initialProps: { payment: makePayment() } },
+    );
+    await waitFor(() => expect(result.current.listedProcedures).toHaveLength(1));
+
+    vi.mocked(gateway.getFundPaymentGroupEditData).mockRejectedValueOnce(new Error("no answer"));
+    rerender({ payment: makePayment({ id: "group-2" }) });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.listedProcedures).toEqual([]);
+    expect(result.current.totalAmount).toBe(0);
+  });
+
   it("getPatientName resolves patient name from store", async () => {
     vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValue({
       success: true,
