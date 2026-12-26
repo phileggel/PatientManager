@@ -1,9 +1,7 @@
 //! What a manual fund payment group may hold (FPM-120, FPM-121) and what its
-//! procedures and its total become (FPM-210, FPM-310, FPM-320, FPM-400).
+//! procedures and its total become (FPM-210, FPM-310, FPM-400).
 
 use std::collections::HashSet;
-
-use chrono::NaiveDate;
 
 use crate::context::fund::FundPaymentGroup;
 use crate::context::procedure::{Procedure, ProcedureStatus};
@@ -51,14 +49,6 @@ pub(super) fn total_after(
         .map(|p| p.billed_amount)
         .sum();
     group.total_after(taken_out, added)
-}
-
-/// FPM-320 — a procedure the group takes: reconciled on its payment date, paid
-/// its billed amount.
-pub(super) fn reconciled(mut procedure: Procedure, payment_date: NaiveDate) -> Procedure {
-    procedure.payment_status = ProcedureStatus::Reconciled;
-    procedure.paid_amount = Some(procedure.billed_amount);
-    procedure.with_fund_reconciliation_date(Some(payment_date))
 }
 
 /// FPM-310, FPM-400 — a procedure the group lets go: `Created` again, its

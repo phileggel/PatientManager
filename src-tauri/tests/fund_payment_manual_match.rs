@@ -1307,3 +1307,92 @@ async fn fpm_s5_an_edit_to_a_negative_total_is_refused() -> anyhow::Result<()> {
     assert_eq!(status_of(&ctx, &billed).await?, ProcedureStatus::Reconciled);
     Ok(())
 }
+
+/// The payments the dashboard counts in a year, as (month, total).
+async fn payments_of(ctx: &Ctx, year: i32) -> anyhow::Result<Vec<(usize, i64)>> {
+    let types = ProcedureTypeService::new(
+        Arc::new(SqliteProcedureTypeRepository::new(ctx.pool.clone())),
+        ctx.bus.clone(),
+    );
+    let metrics = ctx.procedure_service.read_yearly_metrics(&types).await?;
+    Ok((metrics.years.iter())
+        .filter(|figures| figures.year == year)
+        .flat_map(|figures| (1..).zip(&figures.payments.months))
+        .filter(|(_, month)| month.procedure_count > 0)
+        .map(|(number, month)| (number, month.total))
+        .collect())
+}
+
+/// A `Created` procedure an import gave a payment date, 2026-01-10, and no amount paid.
+async fn imported_with_a_date(ctx: &Ctx) -> anyhow::Result<String> {
+    let id = create_procedure(ctx, 30_000, ProcedureStatus::Created).await;
+    sqlx::query(r#"UPDATE "procedure" SET confirmed_payment_date = '2026-01-10' WHERE id = ?"#)
+        .bind(&id)
+        .execute(&ctx.pool)
+        .await?;
+    Ok(id)
+}
+
+/// DSH-S3, FPM-320 — a payment announced counts for nothing before the bank entry, then at
+/// the entry's date.
+#[tokio::test]
+async fn dsh_s3_an_announced_payment_is_not_a_payment_received() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let id = imported_with_a_date(&ctx).await?;
+
+    ctx.orchestrator
+        .create_group(
+            ctx.fund_id.clone(),
+            "2026-02-05".to_string(),
+            vec![id.clone()],
+        )
+        .await?;
+    assert_eq!(payments_of(&ctx, 2026).await?, []);
+
+    let held = ctx
+        .procedure_service
+        .read_procedure(&id)
+        .await?
+        .expect("the procedure is stored");
+    let wired = held.settle_by_fund_group(NaiveDate::from_ymd_opt(2026, 3, 2).unwrap())?;
+    ctx.procedure_service
+        .update_procedures_batch(vec![wired], false)
+        .await?;
+    assert_eq!(payments_of(&ctx, 2026).await?, [(3, 30_000)]);
+    Ok(())
+}
+
+/// FPM-310, FPM-400 — the date an import gave is not given back.
+#[tokio::test]
+async fn fpm_310_fpm_400_a_procedure_let_go_has_no_payment_date() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let taken_out = imported_with_a_date(&ctx).await?;
+    let kept = imported_with_a_date(&ctx).await?;
+    let group = ctx
+        .orchestrator
+        .create_group(
+            ctx.fund_id.clone(),
+            "2026-02-05".to_string(),
+            vec![taken_out.clone(), kept.clone()],
+        )
+        .await?;
+
+    ctx.orchestrator
+        .update_group(
+            group.id.clone(),
+            "2026-02-05".to_string(),
+            vec![kept.clone()],
+        )
+        .await?;
+    ctx.orchestrator
+        .delete_group_with_cleanup(&group.id)
+        .await?;
+
+    for id in [taken_out, kept] {
+        let let_go = ctx.procedure_service.read_procedure(&id).await?;
+        let let_go = let_go.expect("the procedure is stored");
+        assert_eq!(let_go.payment_status, ProcedureStatus::Created);
+        assert_eq!(let_go.confirmed_payment_date, None);
+    }
+    Ok(())
+}
