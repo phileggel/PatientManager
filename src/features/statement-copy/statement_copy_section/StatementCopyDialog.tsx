@@ -92,6 +92,7 @@ export function StatementCopyDialog({
             {t("refused.message")}
           </ErrorNotice>
           <Places
+            label={t("refused.title")}
             rows={view.places.map(({ page, line, kind }) => ({
               id: `${page}-${line}-${kind}`,
               place: t("place", { page, line }),
@@ -129,6 +130,7 @@ function CopyToCheck({ copy, saveErrorKey }: { copy: StatementCopy; saveErrorKey
           <Heading>{t("check.unread_title")}</Heading>
           <p>{t("check.unread_text")}</p>
           <Places
+            label={t("check.unread_title")}
             rows={copy.unread_lines.map(({ page, line, text }) => ({
               id: `${page}-${line}`,
               place: t("place", { page, line }),
@@ -139,12 +141,11 @@ function CopyToCheck({ copy, saveErrorKey }: { copy: StatementCopy; saveErrorKey
       )}
       <div className="flex flex-col gap-2">
         <Heading>{t("check.copy_title")}</Heading>
-        <pre
-          id="statement-copy-text"
-          className="max-h-56 overflow-auto rounded-xl bg-m3-surface-container-high p-3 font-mono text-xs leading-5 text-m3-on-surface"
-        >
-          {copy.lines.join("\n")}
-        </pre>
+        <ScrollArea label={t("check.copy_title")}>
+          <pre id="statement-copy-text" className="font-mono text-xs leading-5 text-m3-on-surface">
+            {copy.lines.join("\n")}
+          </pre>
+        </ScrollArea>
       </div>
       {saveErrorKey && (
         <ErrorNotice id="statement-copy-save-error" variant="text">
@@ -159,18 +160,37 @@ function Heading({ children }: { children: ReactNode }) {
   return <h4 className="text-sm font-medium text-m3-on-surface">{children}</h4>;
 }
 
-function Places({ rows }: { rows: { id: string; place: string; text: string }[] }) {
+/** What is too long for the window. WebKitGTK scrolls with the keyboard only what has the focus. */
+function ScrollArea({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul
-      id="statement-copy-places"
-      className="flex max-h-56 flex-col gap-1 overflow-y-auto rounded-xl bg-m3-surface-container-high p-3"
+    <section
+      aria-label={label}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: its content scrolls (#1131)
+      tabIndex={0}
+      className="max-h-56 overflow-auto rounded-xl bg-m3-surface-container-high p-3"
     >
-      {rows.map(({ id, place, text }) => (
-        <li key={id} className="flex items-baseline gap-3 text-sm">
-          <span className="w-32 shrink-0 text-m3-on-surface">{place}</span>
-          <span className="font-mono text-xs break-all">{text}</span>
-        </li>
-      ))}
-    </ul>
+      {children}
+    </section>
+  );
+}
+
+function Places({
+  label,
+  rows,
+}: {
+  label: string;
+  rows: { id: string; place: string; text: string }[];
+}) {
+  return (
+    <ScrollArea label={label}>
+      <ul id="statement-copy-places" className="flex flex-col gap-1">
+        {rows.map(({ id, place, text }) => (
+          <li key={id} className="flex items-baseline gap-3 text-sm">
+            <span className="w-32 shrink-0 text-m3-on-surface">{place}</span>
+            <span className="font-mono text-xs break-all">{text}</span>
+          </li>
+        ))}
+      </ul>
+    </ScrollArea>
   );
 }
