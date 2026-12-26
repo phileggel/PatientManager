@@ -6,6 +6,7 @@ import { useSplitEditor } from "./useSplitEditor";
 vi.mock("../../gateway", () => ({ checkSplitIntoProcedures: vi.fn() }));
 vi.mock("@/ui/components/snackbar", () => ({ toastService: { show: vi.fn() } }));
 
+import { toastService } from "@/ui/components/snackbar";
 import * as gateway from "../../gateway";
 
 const LINE: NormalizedPdfLine = {
@@ -50,6 +51,38 @@ describe("useSplitEditor", () => {
     await checked;
 
     expect(onAccept).not.toHaveBeenCalled();
+  });
+
+  it("PDM-072: a check that throws once the editor is closed shows no message", async () => {
+    let fail: (reason: Error) => void = () => {};
+    vi.mocked(gateway.checkSplitIntoProcedures).mockReturnValue(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    const { result, unmount } = renderHook(() => useSplitEditor(LINE, onAccept));
+    let checked: Promise<void> = Promise.resolve();
+    act(() => {
+      checked = result.current.validate();
+    });
+
+    unmount();
+    fail(new Error("the call is lost"));
+    await checked;
+
+    expect(toastService.show).not.toHaveBeenCalled();
+  });
+
+  it("PDM-076: a check that throws while the editor is open says so", async () => {
+    vi.mocked(gateway.checkSplitIntoProcedures).mockRejectedValue(new Error("the call is lost"));
+    const { result } = renderHook(() => useSplitEditor(LINE, onAccept));
+
+    await act(async () => {
+      await result.current.validate();
+    });
+
+    expect(toastService.show).toHaveBeenCalledWith("error", expect.any(String));
+    expect(result.current.checking).toBe(false);
   });
 
   it("PDM-079: the total is the sum of the rows, for display only", () => {
@@ -168,7 +201,6 @@ describe("useSplitEditor", () => {
   });
 
   it("PDM-076: a failure that is not a split refusal goes to the snackbar", async () => {
-    const { toastService } = await import("@/ui/components/snackbar");
     vi.mocked(gateway.checkSplitIntoProcedures).mockResolvedValue({
       success: false,
       error: { code: "DatabaseError" },
