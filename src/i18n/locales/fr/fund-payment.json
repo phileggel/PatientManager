@@ -101,6 +101,7 @@
     "group_locked": "Ce paiement annoncé contient des actes rapprochés en banque et ne peut pas être modifié.",
     "group_holds_refund": "Ce paiement annoncé contient un acte remboursé ou repris par la caisse : annulez d'abord le remboursement ou le lien.",
     "refund_group_protected": "Ce paiement annoncé fait partie d'un remboursement et ne peut être supprimé qu'en annulant le remboursement.",
+    "total_not_positive": "Le montant total doit être supérieur à 0",
     "group_not_found": "Ce paiement annoncé n'existe plus. Veuillez actualiser et réessayer.",
     "database_error": "Une erreur de base de données inattendue s'est produite. Veuillez réessayer.",
     "unexpected": "Une erreur inattendue s'est produite. Veuillez réessayer."

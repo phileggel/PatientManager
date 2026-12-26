@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FundPaymentGroup, Patient, Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
+import { toastService } from "@/ui/components/snackbar";
 import * as gateway from "../gateway";
 
 vi.mock("../gateway");
@@ -70,6 +71,10 @@ describe("useEditFundPaymentModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useCacheStore.setState({ patients: mockPatients, funds: [] });
+    vi.mocked(gateway.getFundPaymentGroupTotalWith).mockResolvedValue({
+      success: true,
+      data: 150000,
+    });
   });
 
   it("loads nothing without a payment", () => {
@@ -197,7 +202,7 @@ describe("useEditFundPaymentModal", () => {
     expect(result.current.isSelectModalOpen).toBe(false);
   });
 
-  it("totalAmount reflects selected procedures", async () => {
+  it("fpm-s4 shows the total the selection gives", async () => {
     vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValue({
       success: true,
       data: {
@@ -205,17 +210,59 @@ describe("useEditFundPaymentModal", () => {
         available_procedures: [mockAvailableProcedure],
       },
     });
+    vi.mocked(gateway.getFundPaymentGroupTotalWith).mockImplementation(async (_, ids) => ({
+      success: true,
+      data: ids.includes("proc-2") ? 55000 : 25000,
+    }));
+    const payment = makePayment({ total_amount: 25000 });
+    const { result } = renderHook(() => useEditFundPaymentModal(payment, vi.fn()));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.totalAmount).toBe(25000);
 
+    act(() => result.current.handleProceduresAdded([mockAvailableProcedure]));
+
+    await waitFor(() => expect(result.current.totalAmount).toBe(55000));
+    expect(gateway.getFundPaymentGroupTotalWith).toHaveBeenLastCalledWith("group-1", [
+      "proc-1",
+      "proc-2",
+    ]);
+  });
+
+  it("fpm-560 drops the total of a selection changed since", async () => {
+    type Answer = Awaited<ReturnType<typeof gateway.getFundPaymentGroupTotalWith>>;
+    const answers: ((answer: Answer) => void)[] = [];
+    vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValue({
+      success: true,
+      data: { current_procedures: [mockCurrentProcedure], available_procedures: [] },
+    });
+    vi.mocked(gateway.getFundPaymentGroupTotalWith).mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const { result } = renderHook(() => useEditFundPaymentModal(makePayment(), vi.fn()));
+    await waitFor(() => expect(answers).toHaveLength(1));
+
+    act(() => result.current.toggleId("proc-1"));
+    await act(async () => answers[1]?.({ success: true, data: 0 }));
+    await act(async () => answers[0]?.({ success: true, data: 150000 }));
+
+    expect(result.current.totalAmount).toBe(0);
+  });
+
+  it("fpm-560 says when the total cannot be computed", async () => {
+    vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValue({
+      success: true,
+      data: { current_procedures: [mockCurrentProcedure], available_procedures: [] },
+    });
+    vi.mocked(gateway.getFundPaymentGroupTotalWith)
+      .mockResolvedValueOnce({ success: false, error: { code: "DatabaseError" } })
+      .mockRejectedValueOnce(new Error("no answer"));
+    const show = vi.spyOn(toastService, "show");
     const { result } = renderHook(() => useEditFundPaymentModal(makePayment(), vi.fn()));
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(show).toHaveBeenCalledWith("error", expect.any(String)));
+    act(() => result.current.toggleId("proc-1"));
 
-    // Only proc-1 (75000) is selected
-    expect(result.current.totalAmount).toBe(75000);
-
-    // Add proc-2 (50000)
-    act(() => result.current.handleProceduresAdded([mockAvailableProcedure]));
-    expect(result.current.totalAmount).toBe(125000);
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(2));
   });
 
   const editData = (current: Procedure[], available: Procedure[]) => ({
@@ -244,7 +291,6 @@ describe("useEditFundPaymentModal", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(result.current.listedProcedures.map((p) => p.id)).toEqual(["proc-1", "proc-2"]);
-    expect(result.current.totalAmount).toBe(125000);
   });
 
   it("adds a procedure picked again after a cancel (#1159)", async () => {
@@ -318,7 +364,7 @@ describe("useEditFundPaymentModal", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(result.current.listedProcedures).toEqual([]);
-    expect(result.current.totalAmount).toBe(0);
+    expect(result.current.selectedIds.size).toBe(0);
   });
 
   it("getPatientName resolves patient name from store", async () => {

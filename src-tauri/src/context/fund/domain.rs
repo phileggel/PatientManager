@@ -204,15 +204,22 @@ impl FundPaymentGroup {
         })
     }
 
+    /// FPM-210 — the total once edited: what it was, less what the fund paid for the
+    /// procedures taken out, plus the billed amounts of those added.
+    pub fn total_after(&self, taken_out: i64, added: i64) -> i64 {
+        self.total_amount - taken_out + added
+    }
+
     /// What this group becomes when a user edits it: a new payment date, a
     /// new total, one new line per procedure; the id, the fund and the status
-    /// kept.
+    /// kept. A total not above 0 is refused (FPM-210).
     pub fn edit(
         &self,
         payment_date: NaiveDate,
         procedure_ids: Vec<String>,
         total_amount: i64,
     ) -> Result<Self, FundError> {
+        Self::validate(&self.fund_id, total_amount)?;
         Ok(Self {
             payment_date,
             total_amount,

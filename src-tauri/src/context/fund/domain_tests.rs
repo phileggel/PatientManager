@@ -185,6 +185,18 @@ fn todo_019_an_edit_changes_date_total_and_lines_and_keeps_the_rest() {
 }
 
 #[test]
+fn fpm_210_an_edit_to_a_total_not_above_0_is_refused() {
+    for total in [0, -20_000] {
+        let refusal = active_group().edit(payment_date(), vec!["p1".to_string()], total);
+
+        assert!(
+            matches!(refusal, Err(FundError::TotalAmountNotPositive)),
+            "{total}"
+        );
+    }
+}
+
+#[test]
 fn todo_019_confirm_bank_payment_settles_and_locks_the_group() {
     let mut g = active_group();
 

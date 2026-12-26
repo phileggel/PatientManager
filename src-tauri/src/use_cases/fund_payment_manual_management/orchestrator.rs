@@ -100,7 +100,7 @@ impl FundPaymentManualManagementOrchestrator {
         Ok(group)
     }
 
-    /// Edit a group's date and procedures (FPM-300A, FPM-120, FPM-300B, FPM-310,
+    /// Edit a group's date and procedures (FPM-210, FPM-300A, FPM-120, FPM-300B, FPM-310,
     /// FPM-320, FPM-330).
     pub async fn update_group(
         &self,
@@ -118,14 +118,7 @@ impl FundPaymentManualManagementOrchestrator {
 
         let group = self.read_group(&group_id).await?;
         let kept: HashSet<String> = group.lines.iter().map(|l| l.procedure_id.clone()).collect();
-        let mut asked: Vec<String> = group.lines.iter().map(|l| l.procedure_id.clone()).collect();
-        asked.extend(
-            new_procedure_ids
-                .iter()
-                .filter(|id| !kept.contains(*id))
-                .cloned(),
-        );
-        let procedures = self.procedure_service.read_procedures_by_ids(asked).await?;
+        let procedures = self.read_procedures(&group, &new_procedure_ids).await?;
         let read = FormReadings {
             fund_unknown: false,
             procedures_refused: holding::refuses(
@@ -148,10 +141,7 @@ impl FundPaymentManualManagementOrchestrator {
         }
 
         let staying: HashSet<String> = new_procedure_ids.iter().cloned().collect();
-        let total_amount = (procedures.iter())
-            .filter(|p| staying.contains(&p.id))
-            .map(|p| p.billed_amount)
-            .sum();
+        let total_amount = holding::total_after(&group, &procedures, &staying);
         let edited = group.edit(date, new_procedure_ids, total_amount)?;
         let changed: Vec<Procedure> = (procedures.into_iter())
             .filter_map(|p| match (kept.contains(&p.id), staying.contains(&p.id)) {
@@ -172,6 +162,18 @@ impl FundPaymentManualManagementOrchestrator {
         tracing::info!(target: BACKEND, group_id = %group_id, "Manual fund payment group updated");
         self.publish();
         Ok(FundPaymentGroupEdit::Updated { group: edited })
+    }
+
+    /// FPM-560 — the total a group would have with these procedures, nothing written.
+    pub async fn total_with(
+        &self,
+        group_id: &str,
+        procedure_ids: Vec<String>,
+    ) -> Result<i64, FundPaymentManualManagementError> {
+        let group = self.read_group(group_id).await?;
+        let procedures = self.read_procedures(&group, &procedure_ids).await?;
+        let staying: HashSet<String> = procedure_ids.into_iter().collect();
+        Ok(holding::total_after(&group, &procedures, &staying))
     }
 
     /// Delete a group, its procedures `Created` again (FPM-400); a refund's group
@@ -213,6 +215,21 @@ impl FundPaymentManualManagementOrchestrator {
             .ok_or_else(|| FundError::PaymentGroupNotFound {
                 fund_payment_group_id: group_id.to_string(),
             })?)
+    }
+
+    /// The procedures of a group, then those asked that it does not hold.
+    async fn read_procedures(
+        &self,
+        group: &FundPaymentGroup,
+        asked: &[String],
+    ) -> Result<Vec<Procedure>, FundPaymentManualManagementError> {
+        let mut ids: Vec<String> = group.lines.iter().map(|l| l.procedure_id.clone()).collect();
+        let added: Vec<String> = (asked.iter())
+            .filter(|id| !ids.contains(id))
+            .cloned()
+            .collect();
+        ids.extend(added);
+        Ok(self.procedure_service.read_procedures_by_ids(ids).await?)
     }
 
     async fn run(

@@ -1,10 +1,11 @@
 //! What a manual fund payment group may hold (FPM-120, FPM-121) and what its
-//! procedures become in it (FPM-310, FPM-320, FPM-400).
+//! procedures and its total become (FPM-210, FPM-310, FPM-320, FPM-400).
 
 use std::collections::HashSet;
 
 use chrono::NaiveDate;
 
+use crate::context::fund::FundPaymentGroup;
 use crate::context::procedure::{Procedure, ProcedureStatus};
 
 /// FPM-120 — whether the group refuses what it is given: a procedure given twice
@@ -30,6 +31,26 @@ pub(super) fn refuses(
         let other_fund = fund.is_some_and(|fund| procedure.fund_id.as_deref() != Some(fund));
         procedure.payment_status != ProcedureStatus::Created || other_fund
     })
+}
+
+/// FPM-210 — the total of a group once it holds the `staying` procedures. `procedures`
+/// holds the group's own and those added.
+pub(super) fn total_after(
+    group: &FundPaymentGroup,
+    procedures: &[Procedure],
+    staying: &HashSet<String>,
+) -> i64 {
+    let (own, added): (Vec<&Procedure>, Vec<&Procedure>) =
+        (procedures.iter()).partition(|p| group.lines.iter().any(|line| line.procedure_id == p.id));
+    let taken_out = (own.iter())
+        .filter(|p| !staying.contains(&p.id))
+        .map(|p| p.amount_in_fund_payment())
+        .sum();
+    let added = (added.iter())
+        .filter(|p| staying.contains(&p.id))
+        .map(|p| p.billed_amount)
+        .sum();
+    group.total_after(taken_out, added)
 }
 
 /// FPM-320 — a procedure the group takes: reconciled on its payment date, paid

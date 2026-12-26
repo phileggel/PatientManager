@@ -101,6 +101,7 @@
     "group_locked": "This announced payment contains bank-reconciled procedures and cannot be changed.",
     "group_holds_refund": "This announced payment contains a procedure refunded or taken back by the fund: cancel the refund or the link first.",
     "refund_group_protected": "This announced payment is part of a refund and can only be removed by cancelling the refund.",
+    "total_not_positive": "The total amount must be greater than 0",
     "group_not_found": "This announced payment no longer exists. Please refresh and try again.",
     "database_error": "An unexpected database error occurred. Please try again.",
     "unexpected": "An unexpected error occurred. Please try again."

@@ -195,6 +195,12 @@ impl Procedure {
         (self.billed_amount - self.paid_amount.unwrap_or(0)).max(0)
     }
 
+    /// FPM-210 — what a fund payment holds for the procedure: what the fund paid, else its
+    /// billed amount.
+    pub fn amount_in_fund_payment(&self) -> i64 {
+        self.paid_amount.unwrap_or(self.billed_amount)
+    }
+
     /// PRO-332 — whom the awaited amount is awaited from: the procedure's fund
     /// when it has one, else its patient. Derived, never stored.
     pub fn awaited_from(&self) -> AwaitedFrom {
