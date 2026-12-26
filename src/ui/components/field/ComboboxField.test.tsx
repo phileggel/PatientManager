@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ModalContainer } from "../modal/ModalContainer";
 import { ComboboxField } from "./ComboboxField";
@@ -86,5 +87,88 @@ describe("ComboboxField — in a modal (#807)", () => {
     expect(option.closest("dialog")?.id).toBe("fund-modal");
     await userEvent.click(option);
     expect(onChange).toHaveBeenCalledWith("f-1");
+  });
+});
+
+const PATIENTS = [
+  { id: "1", label: "Durand Hugo" },
+  { id: "2", label: "Martin Lucie" },
+];
+
+function Form({ initial, isClearable }: { initial: string; isClearable?: boolean }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <>
+      <ComboboxField
+        id="patient"
+        label="Patient"
+        items={PATIENTS}
+        displayKey="label"
+        idKey="id"
+        value={value}
+        onChange={setValue}
+        isClearable={isClearable}
+      />
+      <button type="button">Elsewhere</button>
+      <output>{value || "none"}</output>
+    </>
+  );
+}
+
+describe("ComboboxField — what it shows is what is saved (#1153)", () => {
+  const field = () => screen.getByLabelText("Patient");
+  const leave = () => userEvent.click(screen.getByText("Elsewhere"));
+
+  it("shows the value held again when a name is typed and none is picked", async () => {
+    render(<Form initial="1" />);
+    await userEvent.clear(field());
+    await userEvent.type(field(), "Martin Lucie");
+    await screen.findByRole("option", { name: "Martin Lucie" });
+
+    await leave();
+
+    await waitFor(() => expect(field()).toHaveValue("Durand Hugo"));
+    expect(screen.getByRole("status")).toHaveTextContent("1");
+  });
+
+  it("is empty again when a name is typed, none is picked and it held nothing", async () => {
+    render(<Form initial="" />);
+    await userEvent.type(field(), "Martin");
+
+    await leave();
+
+    await waitFor(() => expect(field()).toHaveValue(""));
+  });
+
+  it("shows the value held again when it is emptied and cannot be cleared", async () => {
+    render(<Form initial="1" />);
+    await userEvent.clear(field());
+
+    await leave();
+
+    await waitFor(() => expect(field()).toHaveValue("Durand Hugo"));
+    expect(screen.getByRole("status")).toHaveTextContent("1");
+  });
+
+  it("holds nothing once emptied, when it can be cleared", async () => {
+    render(<Form initial="1" isClearable />);
+    await userEvent.clear(field());
+
+    await leave();
+
+    expect(field()).toHaveValue("");
+    expect(screen.getByRole("status")).toHaveTextContent("none");
+  });
+
+  it("holds the option picked", async () => {
+    render(<Form initial="1" isClearable />);
+    await userEvent.clear(field());
+    await userEvent.type(field(), "Martin");
+    await userEvent.click(await screen.findByRole("option", { name: "Martin Lucie" }));
+
+    await leave();
+
+    expect(field()).toHaveValue("Martin Lucie");
+    expect(screen.getByRole("status")).toHaveTextContent("2");
   });
 });

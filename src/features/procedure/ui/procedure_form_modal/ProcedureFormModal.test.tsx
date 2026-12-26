@@ -639,3 +639,33 @@ describe("ProcedureFormModal — overpaid mode (REF-190)", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 });
+
+describe("ProcedureFormModal — the search fields show what is saved (#1153)", () => {
+  const leave = () => userEvent.click(screen.getByLabelText("Amount"));
+
+  it("shows the patient held again when another name is typed and none is picked", async () => {
+    render(<ProcedureFormModal mode="edit" procedure={MOCK_PROCEDURE} isOpen onClose={vi.fn()} />);
+    const patient = screen.getByLabelText("Patient");
+    await userEvent.clear(patient);
+    await userEvent.type(patient, "Someone else");
+
+    await leave();
+
+    await waitFor(() => expect(patient).toHaveValue("Marie Dupont (1234567890123)"));
+  });
+
+  it("saves no fund once the fund is emptied", async () => {
+    renderCreate();
+    await pick("Patient", "Marie", "Marie Dupont (1234567890123)");
+    await pick("Fund", "CP", "CPAM");
+    fireEvent.change(screen.getByLabelText("Procedure Type"), { target: { value: "pt1" } });
+    enterDate("01/05/2026");
+    await userEvent.clear(screen.getByLabelText("Fund"));
+    await leave();
+
+    fireEvent.submit(document.getElementById("procedure-form") as HTMLFormElement);
+
+    await waitFor(() => expect(procedureGateway.addProcedure).toHaveBeenCalled());
+    expect(vi.mocked(procedureGateway.addProcedure).mock.calls[0]?.[1]).toBeNull();
+  });
+});

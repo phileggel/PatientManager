@@ -186,6 +186,7 @@ export function ProcedureFormModal({
               value={fundId}
               onChange={setFundId}
               placeholder={t("form.select_fund")}
+              isClearable
             />
           ) : (
             <SelectField

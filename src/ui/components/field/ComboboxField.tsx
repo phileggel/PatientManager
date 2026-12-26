@@ -28,6 +28,9 @@ interface ComboboxFieldProps<T extends object> {
   /** Keeps the label for screen readers only, when the row already says what
    *  the field is (#697). */
   hideLabel?: boolean;
+  /** Emptying the field removes the value (`onChange("")`); without it, the field shows
+   *  the value again once left. */
+  isClearable?: boolean;
 }
 
 const CREATE_MARKER = "@@CREATE";
@@ -70,6 +73,7 @@ export function ComboboxField<T extends object>({
   createLabel,
   noResultLabel,
   hideLabel = false,
+  isClearable = false,
 }: ComboboxFieldProps<T>) {
   const { query, setQuery, filteredItems, isNoResult } = useComboboxField(
     items,
@@ -90,7 +94,12 @@ export function ComboboxField<T extends object>({
   const showDropdown = query.length >= 2 && (hasResults || !!onCreateNew || showNoResult);
 
   const handleChange = (selected: T | typeof CREATE_MARKER | typeof NO_RESULT_MARKER | null) => {
-    if (!selected || selected === NO_RESULT_MARKER) return;
+    if (selected === NO_RESULT_MARKER) return;
+    if (!selected) {
+      // The field was emptied.
+      if (isClearable) onChange("");
+      return;
+    }
     if (selected === CREATE_MARKER) {
       onCreateNew?.(query);
     } else {
@@ -113,7 +122,14 @@ export function ComboboxField<T extends object>({
         {label}
       </label>
 
-      <Combobox disabled={disabled} value={selectedItem} onChange={handleChange}>
+      <Combobox
+        disabled={disabled}
+        value={selectedItem}
+        onChange={handleChange}
+        // #1153 — left with nothing picked, the field shows its value again, never the text
+        // typed: what it shows is what is saved.
+        onClose={() => setQuery("")}
+      >
         <div className="relative group">
           <ComboboxInput
             id={id}
