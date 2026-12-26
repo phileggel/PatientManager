@@ -66,16 +66,15 @@ export async function clickWhenSettled(selector: string, timeout = 8000): Promis
 }
 
 /**
- * Wait until no animation runs in the window. WebDriver reads where an element is, then
+ * Wait until the window holds no animation. WebDriver reads where an element is, then
  * clicks there: on a message that still slides in, the click can land beside it (#967).
+ * An animation whose time is over is `finished` before its last frame is drawn, the element
+ * still on its way: only its absence says the window is still (#1194).
  * `what` names what was moving in the failure.
  */
 export async function waitUntilStill(what: string, timeout = 8000): Promise<void> {
   await browser.waitUntil(
-    async () =>
-      browser.execute(() =>
-        document.getAnimations().every((animation) => animation.playState !== "running"),
-      ),
+    async () => browser.execute(() => document.getAnimations().length === 0),
     { timeout, timeoutMsg: `${what} was still moving after ${timeout} ms` },
   );
 }
