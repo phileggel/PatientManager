@@ -73,7 +73,9 @@
   "updater": {
     "available": "Mise à jour v{{version}} disponible —",
     "install": "Installer et redémarrer",
-    "downloading": "Téléchargement en cours..."
+    "downloading": "Téléchargement en cours...",
+    "summary": "Nouveautés",
+    "summary_title": "Nouveautés de la version {{version}}"
   },
   "status": {
     "none": "—",

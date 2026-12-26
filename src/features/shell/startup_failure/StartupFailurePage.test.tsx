@@ -33,7 +33,12 @@ const failure: StartupFailure = {
 
 describe("StartupFailurePage", () => {
   beforeEach(() => {
-    vi.mocked(useUpdater).mockReturnValue({ state: "idle", version: null, install: vi.fn() });
+    vi.mocked(useUpdater).mockReturnValue({
+      state: "idle",
+      version: null,
+      summary: null,
+      install: vi.fn(),
+    });
   });
 
   it("test_dgr_041_says_what_failed_and_that_the_backup_was_taken", () => {
@@ -54,6 +59,7 @@ describe("StartupFailurePage", () => {
     vi.mocked(useUpdater).mockReturnValue({
       state: "available",
       version: "0.31.1",
+      summary: null,
       install: vi.fn(),
     });
 
