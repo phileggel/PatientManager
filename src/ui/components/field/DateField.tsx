@@ -1,6 +1,5 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { InputHTMLAttributes } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { useDateField } from "./useDateField";
@@ -47,7 +46,6 @@ export function DateField({
     currentMonth,
     setCurrentMonth,
     inputRef,
-    calendarRef,
     monthYear,
     openCalendar,
     closeCalendar,
@@ -75,6 +73,7 @@ export function DateField({
           id={`${id}-day-${day}`}
           key={day}
           type="button"
+          tabIndex={-1}
           onMouseDown={(e) => {
             e.preventDefault();
             handleDateSelect(date);
@@ -129,89 +128,86 @@ export function DateField({
             <X size={14} />
           </button>
         )}
-        {showCalendar &&
-          !disabled &&
-          createPortal(
-            // popover="manual" promotes the calendar into the browser top
-            // layer so it paints above native <dialog> modals (ADR-008) —
-            // unlike showModal(), showPopover() neither steals focus nor
-            // inerts the page, so the blur-based close keeps working.
-            // Engines without the Popover API fall back to a plain fixed div.
-            <div
-              ref={(node) => {
-                calendarRef.current = node;
-                if (node?.showPopover) {
-                  try {
-                    if (!node.matches(":popover-open")) node.showPopover();
-                  } catch {
-                    // Popover API unsupported — plain fixed positioning applies.
-                  }
+        {showCalendar && !disabled && (
+          // popover="manual" promotes the calendar into the browser top
+          // layer so it paints above native <dialog> modals (ADR-008) —
+          // unlike showModal(), showPopover() neither steals focus nor
+          // inerts the page, so the blur-based close keeps working.
+          // Engines without the Popover API fall back to a plain fixed div.
+          // It stays inside the field: a window makes all that is outside it
+          // inert, and a click would go through to what is behind (#1155).
+          // Its buttons are for the mouse: Tab goes on to the next field.
+          <div
+            ref={(node) => {
+              if (node?.showPopover) {
+                try {
+                  if (!node.matches(":popover-open")) node.showPopover();
+                } catch {
+                  // Popover API unsupported — plain fixed positioning applies.
                 }
-              }}
-              popover="manual"
-              onMouseDown={(e) => e.preventDefault()}
-              role="dialog"
-              style={{
-                top: calendarPos.top,
-                left: calendarPos.left,
-                right: "auto",
-                bottom: "auto",
-              }}
-              className="fixed m-0 border-0 bg-m3-surface-container-lowest rounded-2xl shadow-elevation-3 p-3 w-64"
-            >
-              <div className="flex items-center justify-between mb-3">
-                <button
-                  id={`${id}-previous-month`}
-                  type="button"
-                  aria-label={t("field.previous_month")}
-                  onClick={() =>
-                    setCurrentMonth(
-                      new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1),
-                    )
-                  }
-                  className="p-1.5 hover:bg-m3-surface-variant rounded-xl transition-colors"
-                >
-                  <ChevronLeft size={18} className="text-m3-on-surface" />
-                </button>
-                <span className="text-xs font-medium text-m3-on-surface flex-1 text-center">
-                  {monthYear}
-                </span>
-                <button
-                  id={`${id}-next-month`}
-                  type="button"
-                  aria-label={t("field.next_month")}
-                  onClick={() =>
-                    setCurrentMonth(
-                      new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1),
-                    )
-                  }
-                  className="p-1.5 hover:bg-m3-surface-variant rounded-xl transition-colors"
-                >
-                  <ChevronRight size={18} className="text-m3-on-surface" />
-                </button>
-              </div>
+              }
+            }}
+            popover="manual"
+            onMouseDown={(e) => e.preventDefault()}
+            role="dialog"
+            style={{
+              top: calendarPos.top,
+              left: calendarPos.left,
+              right: "auto",
+              bottom: "auto",
+            }}
+            className="fixed m-0 border-0 bg-m3-surface-container-lowest rounded-2xl shadow-elevation-3 p-3 w-64"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <button
+                id={`${id}-previous-month`}
+                type="button"
+                tabIndex={-1}
+                aria-label={t("field.previous_month")}
+                onClick={() =>
+                  setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))
+                }
+                className="p-1.5 hover:bg-m3-surface-variant rounded-xl transition-colors"
+              >
+                <ChevronLeft size={18} className="text-m3-on-surface" />
+              </button>
+              <span className="text-xs font-medium text-m3-on-surface flex-1 text-center">
+                {monthYear}
+              </span>
+              <button
+                id={`${id}-next-month`}
+                type="button"
+                tabIndex={-1}
+                aria-label={t("field.next_month")}
+                onClick={() =>
+                  setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))
+                }
+                className="p-1.5 hover:bg-m3-surface-variant rounded-xl transition-colors"
+              >
+                <ChevronRight size={18} className="text-m3-on-surface" />
+              </button>
+            </div>
 
-              <div className="grid grid-cols-7 gap-0.5 mb-2">
-                {Array.from({ length: 7 }, (_, i) => {
-                  const date = new Date(1970, 0, 4 + i);
-                  const dayLabel = new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(
-                    date,
-                  );
-                  return (
-                    <div
-                      key={date.toISOString()}
-                      className="h-9 flex items-center justify-center text-xs font-medium text-m3-on-surface-variant"
-                    >
-                      {dayLabel.toUpperCase()}
-                    </div>
-                  );
-                })}
-              </div>
+            <div className="grid grid-cols-7 gap-0.5 mb-2">
+              {Array.from({ length: 7 }, (_, i) => {
+                const date = new Date(1970, 0, 4 + i);
+                const dayLabel = new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(
+                  date,
+                );
+                return (
+                  <div
+                    key={date.toISOString()}
+                    className="h-9 flex items-center justify-center text-xs font-medium text-m3-on-surface-variant"
+                  >
+                    {dayLabel.toUpperCase()}
+                  </div>
+                );
+              })}
+            </div>
 
-              <div className="grid grid-cols-7 gap-0.5">{renderCalendar()}</div>
-            </div>,
-            document.body,
-          )}
+            <div className="grid grid-cols-7 gap-0.5">{renderCalendar()}</div>
+          </div>
+        )}
       </div>
       {error && (
         <p role="alert" className="text-xs text-m3-error mt-1 ml-1">

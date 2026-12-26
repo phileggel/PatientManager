@@ -53,3 +53,37 @@ describe("DateField — the clear button (#1063)", () => {
     expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument();
   });
 });
+
+describe("DateField — the keyboard (#1155)", () => {
+  it("goes from an empty field to the next one, not into the calendar", async () => {
+    render(
+      <>
+        <DateField id="empty-date" label="Date" value="" onChange={onChange} />
+        <DateField id="next-date" label="Next" value="" onChange={onChange} />
+      </>,
+    );
+    await userEvent.click(screen.getByLabelText("Date"));
+    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
+
+    await userEvent.tab();
+
+    expect(screen.getByLabelText("Next")).toHaveFocus();
+  });
+});
+
+describe("DateField — the calendar (#1155)", () => {
+  it.each([
+    ["previous", "2024-02-15"],
+    ["next", "2024-04-15"],
+  ])("the %s arrow then a day set the date", async (arrow, expected) => {
+    render(<DateField id="any-date" label="Date" value="2024-03-10" onChange={onChange} />);
+    await userEvent.click(screen.getByLabelText("Date"));
+
+    await userEvent.click(document.getElementById(`any-date-${arrow}-month`) as HTMLElement);
+    await userEvent.click(document.getElementById("any-date-day-15") as HTMLElement);
+
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ target: expect.objectContaining({ value: expected }) }),
+    );
+  });
+});
