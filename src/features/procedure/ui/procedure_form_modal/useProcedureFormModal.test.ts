@@ -187,6 +187,25 @@ describe("create mode — #606 pre-fill", () => {
     expect(result.current.patientId).toBe("p-new");
     expect(result.current.procedureDate).toBe(todayIsoDate());
   });
+
+  it("a patient created from the form empties what the one before pre-filled (#1158)", async () => {
+    const { createNewPatient } = await import("@/features/procedure/api/gateway");
+    vi.mocked(createNewPatient).mockResolvedValueOnce({
+      success: true,
+      data: makePatient({ id: "p-new" }),
+    });
+    const { result } = makeHook({ mode: "create", onClose: vi.fn() });
+    act(() => result.current.handlePatientChange("p1"));
+    expect(result.current.fundId).toBe("f1");
+
+    await act(async () => {
+      await result.current.handlePatientCreated({ name: "Léa Fontaine" });
+    });
+
+    expect(result.current.fundId).toBe("");
+    expect(result.current.procedureTypeId).toBe("");
+    expect(result.current.billedAmount).toBeNull();
+  });
 });
 
 describe("create mode — amount propagation on type change", () => {
@@ -357,7 +376,7 @@ describe("create mode — gateway arguments on submit", () => {
 
     act(() => {
       result.current.handlePatientChange("p2");
-      result.current.setProcedureTypeId("pt1");
+      result.current.handleProcedureTypeChange("pt1");
       result.current.setProcedureDate("2026-03-01");
     });
 
@@ -367,7 +386,7 @@ describe("create mode — gateway arguments on submit", () => {
       } as unknown as FormEvent);
     });
 
-    expect(mockAdd).toHaveBeenCalledWith("p2", null, "pt1", "2026-03-01", null);
+    expect(mockAdd).toHaveBeenCalledWith("p2", null, "pt1", "2026-03-01", 25000);
   });
 
   it("sends no billed_amount when the form was never touched (PRO-120)", async () => {
@@ -395,7 +414,7 @@ describe("create mode — gateway arguments on submit", () => {
 
     act(() => {
       result.current.handlePatientChange("p2");
-      result.current.setProcedureTypeId("pt1");
+      result.current.handleProcedureTypeChange("pt1");
       result.current.setProcedureDate("2026-03-01");
       result.current.setBilledAmount(null);
     });
@@ -635,7 +654,7 @@ describe("view mode — calls updateProcedure with only procedure_type_id change
     const { result } = makeHook({ mode: "view", procedure, onClose: vi.fn() });
 
     act(() => {
-      result.current.setProcedureTypeId("pt1");
+      result.current.handleProcedureTypeChange("pt1");
     });
 
     await act(async () => {
@@ -705,7 +724,7 @@ describe("view mode — confirmed_payment_date empty string is sent as null", ()
     const { result } = makeHook({ mode: "view", procedure, onClose: vi.fn() });
 
     act(() => {
-      result.current.setProcedureTypeId("pt1");
+      result.current.handleProcedureTypeChange("pt1");
     });
 
     await act(async () => {

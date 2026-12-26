@@ -32,6 +32,9 @@ interface UseProcedureFormModalOptions {
   onClose: () => void;
 }
 
+/** The fields filled from the patient, not by the user: another patient replaces them (#1158). */
+const NOTHING_PREFILLED = { fund: false, type: false, amount: false };
+
 export function useProcedureFormModal({
   mode,
   procedure,
@@ -57,6 +60,8 @@ export function useProcedureFormModal({
     if (!isOpen) setIsAmountUnread(false);
   }, [isOpen]);
 
+  const [prefilled, setPrefilled] = useState(NOTHING_PREFILLED);
+
   // Creation modal state (create mode only)
   const [patientModal, setPatientModal] = useState({ open: false, query: "" });
 
@@ -67,6 +72,7 @@ export function useProcedureFormModal({
     setProcedureDate("");
     setBilledAmount(null);
     setIsAmountUnread(false);
+    setPrefilled(NOTHING_PREFILLED);
   }, []);
 
   const { loading, fieldErrors, setFieldErrors, clearFieldError, handleSubmit } =
@@ -78,6 +84,13 @@ export function useProcedureFormModal({
       onSuccess,
       onClose,
     });
+
+  // A cancelled creation leaves nothing for the next one (#1158).
+  useEffect(() => {
+    if (isOpen || mode !== "create") return;
+    reset();
+    setFieldErrors({});
+  }, [isOpen, mode, reset, setFieldErrors]);
 
   // Extract primitives to use as stable effect deps (avoids object identity issues)
   const initPatientId = procedure?.patient_id ?? "";
@@ -112,10 +125,16 @@ export function useProcedureFormModal({
     [clearFieldError],
   );
 
+  const changeFund = useCallback((id: string) => {
+    setFundId(id);
+    setPrefilled((prev) => ({ ...prev, fund: false }));
+  }, []);
+
   const changeBilledAmount = useCallback(
     (amount: number | null, isUnread = false) => {
       setBilledAmount(amount);
       setIsAmountUnread(isUnread);
+      setPrefilled((prev) => ({ ...prev, amount: false }));
       clearFieldError("billedAmount");
     },
     [clearFieldError],
@@ -123,42 +142,45 @@ export function useProcedureFormModal({
 
   const isAmountEmpty = billedAmount == null && !isAmountUnread;
 
-  // Auto-fill on patient selection (create mode only).
-  // Each field is propagated only when it is still in its not-initialized state
-  // (the user has not entered a value).
+  // Auto-fill from the patient (create mode only): a field still empty, or filled from the
+  // patient chosen before, takes this one's value; what the user entered stays.
+  const fillFrom = useCallback(
+    (patient: Patient) => {
+      const type = procedureTypes.find((pt) => pt.id === patient.latest_procedure_type);
+      const fills = {
+        fund: !fundId || prefilled.fund,
+        type: !procedureTypeId || prefilled.type,
+        amount: isAmountEmpty || prefilled.amount,
+      };
+      if (fills.fund) setFundId(patient.latest_fund ?? "");
+      if (fills.type) setProcedureTypeId(type?.id ?? "");
+      // #606 — a pre-filled type answers « Choose a procedure type. ».
+      if (fills.type && type) clearFieldError("procedureTypeId");
+      if (fills.amount) setBilledAmount(toEuros(patient.latest_procedure_amount));
+      if (fills.amount && patient.latest_procedure_amount != null) clearFieldError("billedAmount");
+      if (!procedureDate) changeProcedureDate(todayIsoDate());
+      setPrefilled(fills);
+    },
+    [
+      procedureTypes,
+      fundId,
+      procedureTypeId,
+      procedureDate,
+      isAmountEmpty,
+      prefilled,
+      clearFieldError,
+      changeProcedureDate,
+    ],
+  );
+
   const handlePatientChange = useCallback(
     (id: string) => {
       setPatientId(id);
       clearFieldError("patientId");
-      if (!id || mode !== "create") return;
       const patient = patients.find((p) => p.id === id);
-      if (!patient) return;
-      if (!fundId && patient.latest_fund) setFundId(patient.latest_fund);
-      if (
-        !procedureTypeId &&
-        patient.latest_procedure_type &&
-        procedureTypes.some((pt) => pt.id === patient.latest_procedure_type)
-      ) {
-        setProcedureTypeId(patient.latest_procedure_type);
-        // #606 — a pre-filled type answers « Choose a procedure type. ».
-        clearFieldError("procedureTypeId");
-      }
-      if (!procedureDate) changeProcedureDate(todayIsoDate());
-      if (isAmountEmpty && patient.latest_procedure_amount != null)
-        changeBilledAmount(toEuros(patient.latest_procedure_amount));
+      if (patient && mode === "create") fillFrom(patient);
     },
-    [
-      patients,
-      procedureTypes,
-      procedureTypeId,
-      fundId,
-      procedureDate,
-      isAmountEmpty,
-      mode,
-      clearFieldError,
-      changeProcedureDate,
-      changeBilledAmount,
-    ],
+    [patients, mode, clearFieldError, fillFrom],
   );
 
   // Auto-fill amount on procedure type selection (create mode only).
@@ -166,6 +188,7 @@ export function useProcedureFormModal({
   const handleProcedureTypeChange = useCallback(
     (id: string) => {
       setProcedureTypeId(id);
+      setPrefilled((prev) => ({ ...prev, type: false }));
       clearFieldError("procedureTypeId");
       if (!id || mode !== "create") return;
       if (!isAmountEmpty) return;
@@ -193,11 +216,11 @@ export function useProcedureFormModal({
       setPatientId(patient.id);
       clearFieldError("patientId");
       // #606 — a patient created here gets today's date like a chosen one.
-      if (mode === "create" && !procedureDate) changeProcedureDate(todayIsoDate());
+      if (mode === "create") fillFrom(patient);
       setPatientModal({ open: false, query: "" });
       return {};
     },
-    [clearFieldError, mode, procedureDate, changeProcedureDate, patients],
+    [clearFieldError, mode, fillFrom, patients],
   );
 
   const selectedPatient = useMemo(
@@ -233,9 +256,8 @@ export function useProcedureFormModal({
     patientId,
     handlePatientChange,
     fundId,
-    setFundId,
+    setFundId: changeFund,
     procedureTypeId,
-    setProcedureTypeId,
     handleProcedureTypeChange,
     procedureDate,
     setProcedureDate: changeProcedureDate,
