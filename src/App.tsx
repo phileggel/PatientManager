@@ -30,6 +30,7 @@ import {
 import { DesignSystemPage } from "@/features/shell/DesignSystemPage";
 import { UpdateBanner } from "@/features/shell/UpdateBanner";
 import { useUpdater } from "@/features/shell/useUpdater";
+import { StatementCopySection } from "@/features/statement-copy";
 import { useCacheSync } from "@/infra/cache/sync";
 import { logger } from "@/infra/logger";
 import { APP_NAME, APP_VERSION } from "@/lib/version";
@@ -182,6 +183,7 @@ function AppContent() {
         isOpen={isDbBackupOpen}
         onClose={() => setIsDbBackupOpen(false)}
         diagnosticReport={(disabled) => <DiagnosticReportSection disabled={disabled} />}
+        statementCopy={(disabled) => <StatementCopySection disabled={disabled} />}
       />
       <ImportModal
         isOpen={isImportOpen}

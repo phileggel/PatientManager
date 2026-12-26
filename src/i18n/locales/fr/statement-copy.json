@@ -1,0 +1,50 @@
+{
+  "title": "Copie anonyme d'un relevé",
+  "description": "Quand un relevé de caisse est mal lu, enregistrez-en une copie à envoyer au support : les noms, les numéros de sécurité sociale, la caisse et les numéros de facture y sont remplacés.",
+  "choose": "Choisir un relevé",
+  "cancel": "Annuler",
+  "save": "Enregistrer la copie",
+  "close": "Fermer",
+  "pick_title": "Choisir le relevé à copier",
+  "pick_filter": "Relevé de caisse (PDF)",
+  "save_title": "Enregistrer la copie anonyme",
+  "save_filter": "Copie anonyme",
+  "file_name": "releve-anonyme",
+  "place": "Page {{page}}, ligne {{line}}",
+  "check": {
+    "intro": "Les noms, les numéros de sécurité sociale, la caisse et les numéros de facture sont remplacés. Les dates et les montants sont ceux du relevé. L'application n'envoie rien elle-même.",
+    "all_read_one": "{{count}} ligne lue, reconnue.",
+    "all_read_other": "{{count}} lignes lues, toutes reconnues.",
+    "read_one": "{{count}} ligne lue",
+    "read_other": "{{count}} lignes lues",
+    "unread_one": "{{count}} ligne non reconnue",
+    "unread_other": "{{count}} lignes non reconnues",
+    "some_unread": "{{read}}, {{unread}}.",
+    "unread_title": "Lignes non reconnues",
+    "unread_text": "Voici leur place dans le relevé et leur texte dans la copie, sans nom ni numéro réel.",
+    "copy_title": "La copie"
+  },
+  "saved": {
+    "file": "Copie enregistrée :",
+    "send": "Envoyez ce fichier au support. Il ne permet pas de retrouver les noms remplacés."
+  },
+  "refused": {
+    "title": "La copie ne peut pas être enregistrée",
+    "message": "Elle contient encore des données de votre base. Rien n'a été enregistré.",
+    "name": "un nom de patient",
+    "ssn": "un numéro de sécurité sociale"
+  },
+  "nothing": {
+    "title": "Aucune ligne de paiement reconnue",
+    "message": "Ce fichier ne semble pas être un relevé de caisse. Aucune copie n'est proposée."
+  },
+  "errors": {
+    "home_unresolved": "Impossible de localiser votre dossier personnel. Veuillez réessayer.",
+    "pdf_path_rejected": "Ce fichier ne peut pas être ouvert. Choisissez un PDF dans votre répertoire personnel.",
+    "pdf_extraction_failed": "Ce fichier n'a pas pu être lu comme un PDF.",
+    "path_rejected": "L'emplacement sélectionné n'est pas autorisé. Choisissez un dossier dans votre répertoire personnel.",
+    "copy_failed": "La copie n'a pas pu être faite. Veuillez réessayer.",
+    "database_error": "Une erreur de base de données s'est produite. Veuillez réessayer.",
+    "unexpected": "Une erreur inattendue s'est produite. Veuillez réessayer."
+  }
+}

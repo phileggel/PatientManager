@@ -15,6 +15,7 @@ import overpaymentEn from "./locales/en/overpayment.json";
 import patientEn from "./locales/en/patient.json";
 import procedureEn from "./locales/en/procedure.json";
 import procedureTypeEn from "./locales/en/procedure-type.json";
+import statementCopyEn from "./locales/en/statement-copy.json";
 import bankFr from "./locales/fr/bank.json";
 import commonFr from "./locales/fr/common.json";
 import dashboardFr from "./locales/fr/dashboard.json";
@@ -30,6 +31,7 @@ import overpaymentFr from "./locales/fr/overpayment.json";
 import patientFr from "./locales/fr/patient.json";
 import procedureFr from "./locales/fr/procedure.json";
 import procedureTypeFr from "./locales/fr/procedure-type.json";
+import statementCopyFr from "./locales/fr/statement-copy.json";
 
 // `VITE_LOCALE` is read from `.env.<mode>` files at build time:
 //   - `.env.test` (vitest)              → "en" — invariant for unit tests
@@ -58,6 +60,7 @@ i18n.use(initReactI18next).init({
     "import-modal",
     "management-modal",
     "overpayment",
+    "statement-copy",
   ],
   resources: {
     fr: {
@@ -76,6 +79,7 @@ i18n.use(initReactI18next).init({
       "import-modal": importModalFr,
       "management-modal": managementModalFr,
       overpayment: overpaymentFr,
+      "statement-copy": statementCopyFr,
     },
     en: {
       common: commonEn,
@@ -93,6 +97,7 @@ i18n.use(initReactI18next).init({
       "import-modal": importModalEn,
       "management-modal": managementModalEn,
       overpayment: overpaymentEn,
+      "statement-copy": statementCopyEn,
     },
   },
   interpolation: {

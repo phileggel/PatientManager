@@ -47,6 +47,10 @@ declare global {
       pickDiagnosticReportPath?: string | null;
       /** Stub return value for `shell/gateway.ts::pickStartupFailureReportPath`. */
       pickStartupFailureReportPath?: string | null;
+      /** Stub return value for `statement-copy/gateway.ts::pickStatementToCopyPath`. */
+      pickStatementToCopyPath?: string | null;
+      /** Stub return value for `statement-copy/gateway.ts::pickStatementCopyPath`. */
+      pickStatementCopyPath?: string | null;
     };
   }
 }

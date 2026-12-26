@@ -5,6 +5,8 @@
 //! `.expected.json` snapshot. Sibling to `fixtures_excel` per IFC-023 — the
 //! two surfaces share NO traits, helpers, or constants.
 
+/// A PDF from the anonymised copy of a statement (IFC-066, IFC-067).
+pub mod copy;
 pub mod scenarios;
 pub mod writer;
 

@@ -4,7 +4,7 @@ What this project adds to daneel's common rules (`rules/e2e.md` of `app@daneel`,
 
 Rule numbers (E1, E2, …) are stable IDs, never reused: the code cites them. A rule that became common is listed in § Common rules, with the rule that replaces it, while something still cites its number. Numbers up to E14 are taken, whether or not the rule is still here (#1090).
 
-**The journeys** (TE-2): each management page opened and its main actions played; a bank statement reconciled from its PDF; a fund payment report read and a line split; a fund wire entered on open procedures; the diagnostic report; the key screens, listed in `e2e/shell/screens.test.ts` and captured by `captureScreen` (#842); and what only the real window shows (a panel's size, a field out of view, a native dialog). A clause of an issue that only the real window can prove adds its own.
+**The journeys** (TE-2): each management page opened and its main actions played; a bank statement reconciled from its PDF; a fund payment report read and a line split; a fund wire entered on open procedures; the diagnostic report; the anonymised copy of a statement; the key screens, listed in `e2e/shell/screens.test.ts` and captured by `captureScreen` (#842); and what only the real window shows (a panel's size, a field out of view, a native dialog). A clause of an issue that only the real window can prove adds its own.
 
 ## E2 — A `ui/` component forwards its `id` to the DOM element
 
