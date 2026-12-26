@@ -80,7 +80,7 @@ fn read_pdf(file_path: &Path) -> anyhow::Result<Vec<u8>> {
         return Err(anyhow!("File not found"));
     }
 
-    if file_path.extension().and_then(|s| s.to_str()) != Some("pdf") {
+    if !(file_path.extension()).is_some_and(|extension| extension.eq_ignore_ascii_case("pdf")) {
         return Err(anyhow!("File is not a PDF"));
     }
 
@@ -235,5 +235,21 @@ mod tests {
             .expect_err("expected not-a-PDF error")
             .to_string();
         assert!(err.contains("File is not a PDF"));
+    }
+
+    /// #1130 — a name in capitals is a PDF's too.
+    #[test]
+    fn the_case_of_the_extension_does_not_matter() {
+        let statement = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/fund_pdf/unparsed_line_present.pdf");
+        let expected = extract_pdf_text(&statement).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["STATEMENT.PDF", "Statement.Pdf"] {
+            let renamed = dir.path().join(name);
+            fs::copy(&statement, &renamed).unwrap();
+
+            let read = extract_pdf_text(&renamed).unwrap();
+            assert_eq!(read, expected, "{name}");
+        }
     }
 }
