@@ -669,3 +669,102 @@ describe("ProcedureFormModal — the search fields show what is saved (#1153)", 
     expect(vi.mocked(procedureGateway.addProcedure).mock.calls[0]?.[1]).toBeNull();
   });
 });
+
+describe("ProcedureFormModal — a new procedure starts clean (#1158)", () => {
+  const HUGO = "Hugo Durand (1111111111111)";
+  const LUCIE = "Lucie Martin (2222222222222)";
+  const LEA = "Léa Fontaine (3333333333333)";
+
+  beforeEach(() => {
+    useCacheStore.setState({
+      patients: [
+        {
+          ...makePatient({
+            id: "hugo",
+            latest_fund: "f1",
+            latest_procedure_type: "pt1",
+            latest_procedure_amount: 42500,
+          }),
+          name: "Hugo Durand",
+          ssn: "1111111111111",
+        },
+        {
+          ...makePatient({
+            id: "lucie",
+            latest_fund: "f2",
+            latest_procedure_type: "pt2",
+            latest_procedure_amount: 30000,
+          }),
+          name: "Lucie Martin",
+          ssn: "2222222222222",
+        },
+        { ...makePatient({ id: "lea" }), name: "Léa Fontaine", ssn: "3333333333333" },
+      ],
+      funds: [FUND, { id: "f2", fund_identifier: "MGEN", name: "MGEN", temp_id: null }],
+      procedureTypes: [
+        PROCEDURE_TYPE,
+        { id: "pt2", name: "Radio", default_amount: 50000, category: null },
+      ],
+    });
+  });
+
+  async function changePatient(typed: string, option: string) {
+    await userEvent.clear(screen.getByLabelText("Patient"));
+    await pick("Patient", typed, option);
+  }
+
+  const shown = () => ({
+    fund: (screen.getByLabelText("Fund") as HTMLInputElement).value,
+    type: (screen.getByLabelText("Procedure Type") as HTMLSelectElement).value,
+    amount: (screen.getByLabelText("Amount") as HTMLInputElement).value,
+  });
+
+  it("another patient replaces the values pre-filled from the first", async () => {
+    renderCreate();
+    await pick("Patient", "Hugo", HUGO);
+    expect(shown()).toEqual({ fund: "CPAM", type: "pt1", amount: "42,50" });
+
+    await changePatient("Lucie", LUCIE);
+
+    expect(shown()).toEqual({ fund: "MGEN", type: "pt2", amount: "30,00" });
+  });
+
+  it("a patient without a procedure empties the values pre-filled from the first", async () => {
+    renderCreate();
+    await pick("Patient", "Hugo", HUGO);
+
+    await changePatient("Léa", LEA);
+
+    expect(shown()).toEqual({ fund: "", type: "", amount: "" });
+  });
+
+  it("another patient leaves what the user entered", async () => {
+    renderCreate();
+    await pick("Patient", "Hugo", HUGO);
+    await userEvent.clear(screen.getByLabelText("Fund"));
+    await pick("Fund", "MG", "MGEN");
+    fireEvent.change(screen.getByLabelText("Procedure Type"), { target: { value: "pt2" } });
+    await userEvent.clear(screen.getByLabelText("Amount"));
+    await userEvent.type(screen.getByLabelText("Amount"), "12");
+    await userEvent.tab();
+    const entered = shown();
+
+    await changePatient("Léa", LEA);
+
+    expect(shown()).toEqual(entered);
+    expect(entered).toMatchObject({ fund: "MGEN", type: "pt2" });
+  });
+
+  it("opens empty after a cancelled entry", async () => {
+    const props = { mode: "create" as const, onClose: vi.fn() };
+    const { rerender } = render(<ProcedureFormModal {...props} isOpen />);
+    await pick("Patient", "Hugo", HUGO);
+
+    rerender(<ProcedureFormModal {...props} isOpen={false} />);
+    rerender(<ProcedureFormModal {...props} isOpen />);
+
+    expect(screen.getByLabelText("Patient")).toHaveValue("");
+    expect(screen.getByLabelText("Procedure Date")).toHaveValue("");
+    expect(shown()).toEqual({ fund: "", type: "", amount: "" });
+  });
+});
