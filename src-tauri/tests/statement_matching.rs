@@ -154,6 +154,7 @@ fn statement_of(lines: Vec<NormalizedPdfLine>) -> PdfParseResult {
         }],
         unparsed_line_count: 0,
         unparsed_lines: vec![],
+        unclosed_dates: None,
     }
 }
 

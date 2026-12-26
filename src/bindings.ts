@@ -1863,6 +1863,11 @@ export type PdfParseResult = {
 	unparsed_line_count: number,
 	/**  Sample unparsed lines for debugging (max 5) */
 	unparsed_lines: string[],
+	/**
+	 *  The dates of the lines no total closes (FPA-035), counted among the unparsed ones:
+	 *  `None` when there is none.
+	 */
+	unclosed_dates: PdfDateRange | null,
 };
 
 /**  A group of procedure lines paid by the same fund on the same date */
@@ -2231,8 +2236,8 @@ export type ReconcileAndCandidatesResponse = {
 	pdf_date_range: PdfDateRange | null,
 	/**
 	 *  `true` when every group left to reconcile is already imported (FPA-058), and every
-	 *  one could be read (FPA-054): the
-	 *  frontend shows an "already imported" empty state, with nothing to validate.
+	 *  group and line could be read (FPA-054): the frontend shows
+	 *  an "already imported" empty state, with nothing to validate.
 	 */
 	already_imported: boolean,
 	/**  Groups already imported (FPA-051), in the order of the PDF. */

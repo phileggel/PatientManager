@@ -130,6 +130,7 @@ beforeEach(() => {
     groups: [],
     unparsed_line_count: 0,
     unparsed_lines: [],
+    unclosed_dates: null,
   });
 });
 
@@ -390,6 +391,7 @@ describe("what of the statement could not be read (PDM-088)", () => {
       ],
       unparsed_line_count: 2,
       unparsed_lines: ["a line", "another line"],
+      unclosed_dates: null,
     });
     vi.mocked(gateway.createFundPaymentWithAutoCorrections).mockResolvedValue({
       success: true,

@@ -3,7 +3,7 @@ use regex::Regex;
 
 use crate::context::fund::FundPaymentGroup;
 use crate::use_cases::fund_payment_reconciliation::dto::{
-    NormalizedPdfLine, PdfParseResult, PdfProcedureGroup,
+    NormalizedPdfLine, PdfDateRange, PdfParseResult, PdfProcedureGroup,
 };
 use crate::use_cases::fund_payment_reconciliation::parsing::dates::{
     convert_french_date_to_naive_date, parse_date_range,
@@ -134,21 +134,8 @@ fn looks_like_a_payment_line(line: &str) -> bool {
     line.contains('/') && line.chars().any(|c| c.is_ascii_digit()) && line.chars().count() > 30
 }
 
-/// The lines that could not be read: how many, and the first five (FPA-031).
-#[derive(Default)]
-struct UnparsedLines {
-    count: u32,
-    samples: Vec<String>,
-}
-
-impl UnparsedLines {
-    fn add(&mut self, line: &str) {
-        self.count += 1;
-        if self.samples.len() < 5 {
-            self.samples.push(line.trim().to_string());
-        }
-    }
-}
+/// How many of the lines that could not be read are shown (FPA-031).
+const MAX_SAMPLES: usize = 5;
 
 /// Parse PDF text into a normalized PdfParseResult.
 /// French date parsing happens here — lines with unparseable dates are counted
@@ -158,7 +145,7 @@ pub fn parse_pdf_text(text: &str) -> PdfParseResult {
 
     let mut raw_data_lines: Vec<(usize, RawDataLine)> = Vec::new();
     let mut total_lines: Vec<(usize, ParsedTotal)> = Vec::new();
-    let mut unparsed = UnparsedLines::default();
+    let mut unparsed: Vec<usize> = Vec::new();
 
     for (idx, line) in all_lines.iter().enumerate() {
         let trimmed = line.trim();
@@ -171,7 +158,7 @@ pub fn parse_pdf_text(text: &str) -> PdfParseResult {
         } else if let Some(total) = parse_total_line(trimmed) {
             total_lines.push((idx, total));
         } else if looks_like_a_payment_line(trimmed) {
-            unparsed.add(trimmed);
+            unparsed.push(idx);
         }
     }
 
@@ -185,16 +172,30 @@ pub fn parse_pdf_text(text: &str) -> PdfParseResult {
         {
             match normalize_data_line(raw) {
                 Some(line) => lines.push(line),
-                None => unparsed.add(all_lines.get(line_idx).copied().unwrap_or_default()),
+                None => unparsed.push(line_idx),
             }
         }
         groups.extend(read_group(total, lines));
     }
 
+    // FPA-035 — what is left after the last total belongs to no group.
+    let mut unclosed = Vec::new();
+    for (line_idx, raw) in raw_data_lines {
+        unparsed.push(line_idx);
+        unclosed.extend(normalize_data_line(raw));
+    }
+
+    // FPA-031 — the first ones in the order of the statement.
+    unparsed.sort_unstable();
     PdfParseResult {
         groups,
-        unparsed_line_count: unparsed.count,
-        unparsed_lines: unparsed.samples,
+        unparsed_line_count: unparsed.len() as u32,
+        unparsed_lines: (unparsed.iter())
+            .filter_map(|&idx| all_lines.get(idx))
+            .take(MAX_SAMPLES)
+            .map(|line| line.trim().to_string())
+            .collect(),
+        unclosed_dates: PdfDateRange::covering(&unclosed),
     }
 }
 
@@ -480,5 +481,26 @@ Total réglé le 02/05/2025 par la Caisse (n° 931) 25,00 €"#;
         );
         let group = &result.groups[0];
         assert_eq!((group.is_read, group.is_total_valid), (false, false));
+    }
+
+    /// FPA-031 — the first five in the order of the statement, whatever made each one unread.
+    #[test]
+    fn fpa_031_the_unread_lines_are_shown_in_the_order_of_the_statement() {
+        let impossible_date =
+            "31/02/2025 001 CPAM n° 931 LINE ONE 1111111111111 SF 28/04/2025 25,00 €";
+        let not_recognised = "02/05/2025 002 CPAM n° 931 LINE TWO 2222 SF 28/04/2025 15,00 €";
+        let no_total = "02/05/2025 003 CPAM n° 931 LINE THREE 3333333333333 SF 28/04/2025 10,00 €";
+        let result = parse_pdf_text(&format!(
+            "{impossible_date}\n\
+             02/05/2025 004 CPAM n° 931 LINE FOUR 4444444444444 SF 28/04/2025 10,00 €\n\
+             {not_recognised}\n\
+             Total réglé le 02/05/2025 par la Caisse (n° 931) 10,00 €\n\
+             {no_total}"
+        ));
+        assert_eq!(result.unparsed_line_count, 3);
+        assert_eq!(
+            result.unparsed_lines,
+            [impossible_date, not_recognised, no_total]
+        );
     }
 }

@@ -7,12 +7,14 @@ use specta::Type;
 use super::split::SplitPart;
 use crate::context::procedure::ProcedureStatus;
 
-// `NormalizedPdfLine`, `PdfProcedureGroup`, and `PdfParseResult` are the
+// `NormalizedPdfLine`, `PdfProcedureGroup`, `PdfDateRange` and `PdfParseResult` are the
 // fund-PDF codec contract — moved to `fund_pdf_codec.rs` per IFC-060. This
 // re-export preserves the existing import paths used by `service.rs`,
 // `output/`, `data/`, `reconciliation/`, `parsing/pdf_parser.rs`, and the
 // Specta-generated `parse_pdf_text` Tauri command.
-pub use super::fund_pdf_codec::{NormalizedPdfLine, PdfParseResult, PdfProcedureGroup};
+pub use super::fund_pdf_codec::{
+    NormalizedPdfLine, PdfDateRange, PdfParseResult, PdfProcedureGroup,
+};
 
 /// Type of detected anomaly
 #[derive(Debug, Clone, Serialize, Deserialize, Type, PartialEq, Eq)]
@@ -169,31 +171,6 @@ impl ReconciliationResult {
     }
 }
 
-/// The first and last procedure dates of a PDF, both included.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
-pub struct PdfDateRange {
-    #[specta(type = String)]
-    pub start: NaiveDate,
-    #[specta(type = String)]
-    pub end: NaiveDate,
-}
-
-impl PdfDateRange {
-    /// The dates every line of the PDF covers, those of a group left out, not read
-    /// or already imported included (FPA-053, FPA-079, FPA-074); `None` when no group has a line.
-    pub(crate) fn of(parse_result: &PdfParseResult) -> Option<Self> {
-        let dates = parse_result
-            .groups
-            .iter()
-            .flat_map(|group| &group.lines)
-            .flat_map(|line| [line.procedure_start_date, line.procedure_end_date]);
-        Some(Self {
-            start: dates.clone().min()?,
-            end: dates.max()?,
-        })
-    }
-}
-
 // ============ Fund Payment Reconciliation DTOs ============
 
 /// Type alias for backwards compatibility with Tauri API responses
@@ -253,8 +230,8 @@ pub struct ReconcileAndCandidatesResponse {
     /// The dates of the unreconciled-procedures report (FPA-500).
     pub pdf_date_range: Option<PdfDateRange>,
     /// `true` when every group left to reconcile is already imported (FPA-058), and every
-    /// one could be read (FPA-054): the
-    /// frontend shows an "already imported" empty state, with nothing to validate.
+    /// group and line could be read (FPA-054): the frontend shows
+    /// an "already imported" empty state, with nothing to validate.
     pub already_imported: bool,
     /// Groups already imported (FPA-051), in the order of the PDF.
     pub already_imported_groups: Vec<AlreadyImportedPdfGroup>,

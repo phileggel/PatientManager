@@ -87,6 +87,9 @@ impl ReconciliationService {
             .set_aside_imported_groups(parse_result.groups, &fund_cache)
             .await?;
 
+        // FPA-054 — a line or a group that could not be read is still to be made known.
+        let is_all_read = unread_groups.is_empty() && parse_result.unparsed_line_count == 0;
+
         // Run matching algorithm
         let reconciliation = self.reconcile_groups(&groups, &fund_cache).await?;
 
@@ -101,7 +104,7 @@ impl ReconciliationService {
             pdf_date_range,
             reconciliation,
             // FPA-058 — nothing is left to reconcile beside them, nor to enter by hand (FPA-054).
-            already_imported: unread_groups.is_empty()
+            already_imported: is_all_read
                 && !already_imported_groups.is_empty()
                 && groups.iter().all(|group| group.lines.is_empty()),
             already_imported_groups,
@@ -391,7 +394,8 @@ fn log_outcome(matches: &[ReconciliationMatch]) {
 
 /// A PDF whose text yields no PDF line gives nothing to review and nothing to
 /// validate: it is refused before the matching pass, where an empty result would
-/// otherwise read as "no anomaly" (FPA-065). Groups left out or not read are answered (FPA-072).
+/// otherwise read as "no anomaly" (FPA-065). Groups left out or not read are answered
+/// (FPA-072), and so are lines no total closes (FPA-035).
 fn ensure_something_to_reconcile(
     parse_result: &PdfParseResult,
     left_out_groups: &[LeftOutPdfGroup],
@@ -399,6 +403,7 @@ fn ensure_something_to_reconcile(
 ) -> Result<(), FundPaymentReconciliationError> {
     if left_out_groups.is_empty()
         && unread_groups.is_empty()
+        && parse_result.unclosed_dates.is_none()
         && parse_result.groups.iter().all(|g| g.lines.is_empty())
     {
         tracing::warn!(target: BACKEND, "PDF text yields no PDF line");

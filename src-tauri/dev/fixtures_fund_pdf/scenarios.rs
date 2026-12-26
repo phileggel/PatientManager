@@ -108,6 +108,7 @@ pub fn happy_path_multi_fund() -> PdfParseResult {
         groups: vec![group_cpam, group_mgen],
         unparsed_line_count: 0,
         unparsed_lines: vec![],
+        unclosed_dates: None,
     }
 }
 
@@ -158,6 +159,7 @@ pub fn unparsed_line_present() -> PdfParseResult {
         groups: vec![group],
         unparsed_line_count: 1,
         unparsed_lines: vec![unparsed],
+        unclosed_dates: None,
     }
 }
 

@@ -199,6 +199,7 @@ async fn read_statement(ctx: &Ctx, lines: Vec<NormalizedPdfLine>) -> anyhow::Res
             }],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         })
         .await?;
     let offered = read

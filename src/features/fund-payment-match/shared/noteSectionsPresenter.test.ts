@@ -77,6 +77,7 @@ describe("buildReadingWarningsSection (FPR-060 to FPR-063)", () => {
       groups: [group],
       unparsed_line_count: 0,
       unparsed_lines: [],
+      unclosed_dates: null,
     });
 
     for (const section of [

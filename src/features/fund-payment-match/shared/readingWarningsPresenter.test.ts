@@ -19,6 +19,7 @@ const parsed = (overrides: Partial<PdfParseResult>): PdfParseResult => ({
   groups: [group({})],
   unparsed_line_count: 0,
   unparsed_lines: [],
+  unclosed_dates: null,
   ...overrides,
 });
 

@@ -165,6 +165,7 @@ async fn read_statement(ctx: &Ctx, lines: &[NormalizedPdfLine]) -> anyhow::Resul
             }],
             unparsed_line_count: 0,
             unparsed_lines: vec![],
+            unclosed_dates: None,
         })
         .await?;
     let (mut holders, mut others) = (Vec::new(), Vec::new());
