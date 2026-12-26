@@ -692,5 +692,5 @@
 
 /* Animation classes */
 .animate-slide-in-from-bottom {
-  animation: slideInFromBottom 0.3s ease-out forwards;
+  animation: slideInFromBottom 0.3s ease-out;
 }
