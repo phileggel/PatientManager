@@ -29,15 +29,15 @@ use super::scenarios;
 
 // Roboto regular, kept for the fixture writers only (the report renderer uses
 // Liberation Sans).
-const FONT_REGULAR: &[u8] = include_bytes!("../../resources/fonts/Roboto-Regular.ttf");
+pub(super) const FONT_REGULAR: &[u8] = include_bytes!("../../resources/fonts/Roboto-Regular.ttf");
 
 // A4 portrait — same geometry as the FPR renderer.
-const PAGE_W: Mm = Mm(210.0);
+pub(super) const PAGE_W: Mm = Mm(210.0);
 const PAGE_H: Mm = Mm(297.0);
-const MARGIN_X: f32 = 20.0;
+pub(super) const MARGIN_X: f32 = 20.0;
 const MARGIN_TOP: f32 = 280.0;
-const LINE_STEP: f32 = 8.0;
-const FONT_SIZE_PT: f32 = 9.0;
+pub(super) const LINE_STEP: f32 = 8.0;
+pub(super) const FONT_SIZE_PT: f32 = 9.0;
 
 /// Render the scenario's PDF to `path` atomically.
 ///
@@ -84,7 +84,13 @@ fn render_pdf_bytes(scenario_name: &str, lines: &[String]) -> Result<Vec<u8>> {
 /// Emit one logical text op per line — its own `StartTextSection`/`EndTextSection`
 /// envelope is what makes `pdf_extract::extract_text` insert the blank
 /// separator the spike-locked `line_index` values depend on.
-fn text_ops(font: &PdfFontHandle, size_pt: f32, x_mm: f32, y_mm: f32, s: &str) -> Vec<Op> {
+pub(super) fn text_ops(
+    font: &PdfFontHandle,
+    size_pt: f32,
+    x_mm: f32,
+    y_mm: f32,
+    s: &str,
+) -> Vec<Op> {
     vec![
         Op::StartTextSection,
         Op::SetTextCursor {
@@ -106,7 +112,7 @@ fn text_ops(font: &PdfFontHandle, size_pt: f32, x_mm: f32, y_mm: f32, s: &str) -
 
 // --- atomic write helpers (IFC-034) -----------------------------------------
 
-fn atomic_write_bytes(final_path: &Path, contents: &[u8]) -> Result<()> {
+pub(super) fn atomic_write_bytes(final_path: &Path, contents: &[u8]) -> Result<()> {
     let temp_path = temp_path_for(final_path)?;
     let result = (|| -> Result<()> {
         if let Some(parent) = final_path.parent() {

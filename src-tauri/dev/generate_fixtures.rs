@@ -16,7 +16,7 @@ mod fixtures_fund_pdf;
 
 use anyhow::{Context, Result};
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
@@ -39,6 +39,16 @@ fn run() -> Result<()> {
     let surface = args[0].as_str();
     let scenario = args.get(1).map(String::as_str);
 
+    if surface == "fund-pdf-copy" {
+        let [_, copy, pdf] = args.as_slice() else {
+            print_usage();
+            anyhow::bail!(
+                "fund-pdf-copy takes the file of a copy and the path of the PDF to write"
+            );
+        };
+        return fixtures_fund_pdf::copy::write_pdf_of_copy(Path::new(copy), Path::new(pdf));
+    }
+
     let manifest_dir = env::var("CARGO_MANIFEST_DIR")
         .context("CARGO_MANIFEST_DIR not set; run via `cargo run`")?;
     let fixtures_root = PathBuf::from(manifest_dir).join("tests").join("fixtures");
@@ -58,6 +68,7 @@ fn run() -> Result<()> {
 
 fn print_usage() {
     eprintln!("Usage: generate_fixtures <surface> [scenario]");
+    eprintln!("       generate_fixtures fund-pdf-copy <copy.txt> <out.pdf>");
     eprintln!();
     eprintln!("Surfaces:");
     eprintln!("  excel      Excel xlsx fixtures");

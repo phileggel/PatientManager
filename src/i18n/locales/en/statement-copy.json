@@ -1,0 +1,50 @@
+{
+  "title": "Anonymised copy of a statement",
+  "description": "When a fund's payment statement is read badly, save a copy of it to send to support: the names, the social security numbers, the fund and the invoice numbers are replaced in it.",
+  "choose": "Choose a statement",
+  "cancel": "Cancel",
+  "save": "Save the copy",
+  "close": "Close",
+  "pick_title": "Choose the statement to copy",
+  "pick_filter": "Fund payment statement (PDF)",
+  "save_title": "Save the anonymised copy",
+  "save_filter": "Anonymised copy",
+  "file_name": "anonymised-statement",
+  "place": "Page {{page}}, line {{line}}",
+  "check": {
+    "intro": "The names, the social security numbers, the fund and the invoice numbers are replaced. The dates and the amounts are those of the statement. The application sends nothing itself.",
+    "all_read_one": "{{count}} line read, recognised.",
+    "all_read_other": "{{count}} lines read, all recognised.",
+    "read_one": "{{count}} line read",
+    "read_other": "{{count}} lines read",
+    "unread_one": "{{count}} line not recognised",
+    "unread_other": "{{count}} lines not recognised",
+    "some_unread": "{{read}}, {{unread}}.",
+    "unread_title": "Lines not recognised",
+    "unread_text": "Here is their place in the statement and their text in the copy, with no real name or number.",
+    "copy_title": "The copy"
+  },
+  "saved": {
+    "file": "Copy saved:",
+    "send": "Send this file to support. The replaced names cannot be found from it."
+  },
+  "refused": {
+    "title": "The copy cannot be saved",
+    "message": "It still holds data of your database. Nothing was saved.",
+    "name": "a patient's name",
+    "ssn": "a social security number"
+  },
+  "nothing": {
+    "title": "No payment line recognised",
+    "message": "This file does not look like a fund payment statement. No copy is offered."
+  },
+  "errors": {
+    "home_unresolved": "Your home folder could not be found. Please try again.",
+    "pdf_path_rejected": "This file cannot be opened. Choose a PDF in your home folder.",
+    "pdf_extraction_failed": "This file could not be read as a PDF.",
+    "path_rejected": "The selected location is not allowed. Choose a folder in your home directory.",
+    "copy_failed": "The copy could not be made. Please try again.",
+    "database_error": "A database error occurred. Please try again.",
+    "unexpected": "An unexpected error occurred. Please try again."
+  }
+}

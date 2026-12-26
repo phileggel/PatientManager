@@ -82,7 +82,7 @@ Use cases may import from contexts; never from another use case. Today only `app
 
 - **`procedure_orchestration`** — Procedure CRUD + patient tracking, written as one (#705) + FK validation; the deletion of a procedure type, a fund or a patient, refused while procedures use it. (spec: `docs/spec/core/procedure-orchestration.md`)
 - **`excel_import`** — Procedure + Patient + Fund + ProcedureType from `.xlsx`. A refused month names what blocks it, read across Fund, Bank and Procedure (`blocked_months.rs`). (spec: `docs/spec/core/excel-import.md`)
-- **`fund_payment_reconciliation`** — PDF-driven auto-reconciliation: parse PDF → match procedures → create groups. (spec: `docs/spec/core/fund-payment-auto-match.md`)
+- **`fund_payment_reconciliation`** — PDF-driven auto-reconciliation: parse PDF → match procedures → create groups. `statement_copy/` makes the anonymised copy of a statement for support, read by the same parser. (specs: `docs/spec/core/fund-payment-auto-match.md`, `docs/spec/core/statement-copy.md`)
 - **`fund_payment_manual_management`** — Manual CRUD on fund payment groups from the FundPaymentManager page (list delete, Add panel create, Edit modal update). Coordinates group lifecycle + linked procedure statuses. (spec: `docs/spec/core/fund-payment-manual-match.md`)
 - **`fund_payment_report_pdf`** — Post-reconciliation summary PDF; FE pre-resolves all strings (ADR-006). (spec: `docs/spec/core/fund-payment-report.md`)
 - **`bank_statement_reconciliation`** — BankEntry ← bank PDF ↔ FundPaymentGroup. (spec: `docs/spec/core/bank-statement-auto-match.md`)
@@ -128,7 +128,7 @@ The non-obvious facts that constrain future work — things you'd never guess fr
 - **Migrations are sqlx-managed**: no `BEGIN`/`COMMIT` in `migrations/*.sql` (sqlx wraps each in a transaction). Apply with `just migrate`; regen the offline query cache with `just prepare-sqlx`; nuke + re-apply locally with `just clean-db`.
 - **Dev binaries live under `src-tauri/dev/`** and never ship in production. They are NOT placed in `src-tauri/src/bin/` — Tauri's NSIS bundler walks that directory on disk and fails on phantom `.exe` candidates (CI guards this; see gh#41).
   - `generate_bindings` — regenerates `src/bindings.ts` from Specta types. Run via `just generate-types`.
-  - `generate_fixtures` (feature `dev-fixtures`) — inverse of import parsers; writes fixture `.xlsx` / `.pdf` artifacts under `src-tauri/tests/fixtures/{surface}/`.
+  - `generate_fixtures` (feature `dev-fixtures`) — inverse of import parsers; writes fixture `.xlsx` / `.pdf` artifacts under `src-tauri/tests/fixtures/{surface}/`. `just statement-copy-pdf` makes a PDF from the anonymised copy of a statement, outside the repository.
 - **Import codec pattern**: each import surface (Excel, fund-PDF, bank-PDF) has a single typed contract with two peer consumers — the production parser and the dev generator — wired for round-trip equality (`parse(generate(scenario)) == scenario`). See `docs/spec/core/import-codec-fixtures.md`. The round-trip integration tests live under `src-tauri/tests/codec_round_trip*.rs` and only compile under `--features dev-fixtures` (CI workflow: `.github/workflows/codec-gate.yml`).
 
 ---
@@ -167,7 +167,7 @@ Three generations coexist. The **bit-by-bit rule** applies (`loop.md` § 6): new
 - **Layer-first (middle, do not replicate)** — `api/` + `presentation/` split.
   Examples: `excel-import`, `procedure`.
 - **Feature-first (gold)** — `gateway.ts` at root + sub-feature directories with colocated component + hook + test.
-  Examples: `bank-account` (the reference), `bank-transfer`, `db-backup`, `diagnostic-report`.
+  Examples: `bank-account` (the reference), `bank-transfer`, `db-backup`, `diagnostic-report`, `statement-copy`.
 
 The tree is daneel's FE-1, with **F0** in `docs/frontend-rules.md`.
 

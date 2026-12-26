@@ -12,13 +12,20 @@ interface DbBackupModalProps {
   onClose: () => void;
   /** DGR-010 — the diagnostic report's section, off while the dialog is busy. */
   diagnosticReport: (disabled: boolean) => ReactNode;
+  /** The section that copies a statement for support (ASC), off as the report's is. */
+  statementCopy: (disabled: boolean) => ReactNode;
 }
 
 /**
  * Database backup modal — export and import (R1–R6).
  * Opened from the Maintenance section of the navigation drawer.
  */
-export function DbBackupModal({ isOpen, onClose, diagnosticReport }: DbBackupModalProps) {
+export function DbBackupModal({
+  isOpen,
+  onClose,
+  diagnosticReport,
+  statementCopy,
+}: DbBackupModalProps) {
   const { t } = useTranslation("db-backup");
   const {
     isExporting,
@@ -99,6 +106,8 @@ export function DbBackupModal({ isOpen, onClose, diagnosticReport }: DbBackupMod
           </div>
 
           {diagnosticReport(isBusy)}
+
+          {statementCopy(isBusy)}
 
           {/* Progress indicator — visible during export, import, and relaunch wait */}
           {isBusy && (

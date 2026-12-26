@@ -114,6 +114,11 @@ generate-types: (_used "generate-types")
 regen-fixtures SURFACE='excel' SCENARIO='': (_used "regen-fixtures")
     cd src-tauri && cargo run --features dev-fixtures --bin generate_fixtures -- {{SURFACE}} {{SCENARIO}}
 
+# Make a PDF from the anonymised copy of a fund payment statement (IFC-066), to import it.
+# Both paths absolute; the PDF is refused inside the repository (IFC-067).
+statement-copy-pdf COPY PDF: (_used "statement-copy-pdf")
+    cd src-tauri && cargo run --features dev-fixtures --bin generate_fixtures -- fund-pdf-copy "$1" "$2"
+
 # Generate frontend coverage report (outputs coverage/frontend/lcov.info)
 coverage-fe: (_used "coverage-fe")
     npm run test:coverage

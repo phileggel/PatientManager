@@ -38,6 +38,8 @@ export interface E2eOverrides {
   pickImportPath?: string | null;
   pickDiagnosticReportPath?: string | null;
   pickStartupFailureReportPath?: string | null;
+  pickStatementToCopyPath?: string | null;
+  pickStatementCopyPath?: string | null;
 }
 
 /**

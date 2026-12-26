@@ -47,6 +47,8 @@ mod split;
 mod sqlx_uow;
 /// Who holds the SSN of a line no procedure was found for (FPA-247).
 mod ssn_holders;
+/// The anonymised copy of a statement, saved for support (ASC).
+pub mod statement_copy;
 /// The groups of the PDF that could not be read (FPA-073).
 mod unread_groups;
 /// The validation's unit of work, as the orchestrator sees it (FPA-076).
@@ -58,7 +60,9 @@ mod validation_plan;
 #[cfg(feature = "app")]
 pub use api::*;
 pub use dto::*;
-pub use error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
+pub use error::{
+    FundPaymentReconciliationError, FundPaymentReconciliationTask, StatementCopyError,
+};
 pub use orchestrator::FundPaymentReconciliationOrchestrator;
 pub use service::ReconciliationService;
 pub use split::{read_split, SplitInvalidReason, SplitPart, SplitPartInvalidReason};

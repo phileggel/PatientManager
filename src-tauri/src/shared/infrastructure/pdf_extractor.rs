@@ -1,6 +1,9 @@
+use std::cell::RefCell;
+use std::fmt;
 use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
+use std::rc::Rc;
 
 use anyhow::{anyhow, Context};
 
@@ -16,8 +19,63 @@ const MAX_PDF_BYTES: u64 = 50 * 1024 * 1024;
 /// # Arguments
 /// * `file_path` - Path to the PDF file
 pub fn extract_pdf_text<P: AsRef<Path>>(file_path: P) -> anyhow::Result<String> {
-    let file_path = file_path.as_ref();
+    extract_pdf_text_from_bytes(&read_pdf(file_path.as_ref())?)
+}
 
+/// The text [`extract_pdf_text`] gives, with the place where each page starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PagedText {
+    pub(crate) text: String,
+    /// The byte of `text` each page starts at, in page order.
+    pub(crate) page_starts: Vec<usize>,
+}
+
+/// Extract the text of a PDF file with its pages. The text is read in one go, as
+/// [`extract_pdf_text`] reads it: page by page, a line could be cut in two.
+pub(crate) fn extract_paged_pdf_text(file_path: &Path) -> anyhow::Result<PagedText> {
+    paged_text(&read_pdf(file_path)?).context("Failed to extract PDF text")
+}
+
+fn paged_text(bytes: &[u8]) -> Result<PagedText, pdf_extract::OutputError> {
+    let mut document = pdf_extract::Document::load_mem(bytes)?;
+    if document.is_encrypted() {
+        document.decrypt("")?;
+    }
+    let text = SharedText::default();
+    let mut page_starts = Vec::new();
+    {
+        let mut output = pdf_extract::PlainTextOutput::new(text.clone());
+        for page in document.get_pages().into_keys() {
+            page_starts.push(text.0.borrow().len());
+            pdf_extract::output_doc_page(&document, &mut output, page)?;
+        }
+    }
+    Ok(PagedText {
+        text: text.0.take(),
+        page_starts,
+    })
+}
+
+/// A text read while the extraction still writes it.
+#[derive(Clone, Default)]
+struct SharedText(Rc<RefCell<String>>);
+
+impl fmt::Write for SharedText {
+    fn write_str(&mut self, text: &str) -> fmt::Result {
+        self.0.borrow_mut().push_str(text);
+        Ok(())
+    }
+}
+
+impl pdf_extract::ConvertToFmt for SharedText {
+    type Writer = Self;
+    fn convert(self) -> Self {
+        self
+    }
+}
+
+/// The bytes of a PDF file, refused above the size cap.
+fn read_pdf(file_path: &Path) -> anyhow::Result<Vec<u8>> {
     if !file_path.exists() {
         return Err(anyhow!("File not found"));
     }
@@ -38,7 +96,7 @@ pub fn extract_pdf_text<P: AsRef<Path>>(file_path: P) -> anyhow::Result<String> 
         );
     }
 
-    extract_pdf_text_from_bytes(&bytes)
+    Ok(bytes)
 }
 
 /// What kind of failure an extraction error is, for a log: an I/O kind, or the
@@ -81,6 +139,53 @@ mod tests {
             let err = format!("{:#}", extract_pdf_text(&path).expect_err("must fail"));
             assert!(!err.contains("someone"), "{err}");
         }
+    }
+
+    /// One line on each page, all at the same height.
+    fn three_pages() -> Vec<u8> {
+        use printpdf::*;
+        let font = ParsedFont::from_bytes(
+            include_bytes!("../../../resources/fonts/Roboto-Regular.ttf"),
+            0,
+            &mut Vec::new(),
+        )
+        .unwrap();
+        let mut doc = PdfDocument::new("pages");
+        let font = PdfFontHandle::External(doc.add_font(&font));
+        let page = |text: &str| {
+            let ops = vec![
+                Op::StartTextSection,
+                Op::SetTextCursor {
+                    pos: Point::new(Mm(20.0), Mm(200.0)),
+                },
+                Op::SetFont {
+                    font: font.clone(),
+                    size: Pt(9.0),
+                },
+                Op::ShowText {
+                    items: vec![TextItem::Text(text.to_string())],
+                },
+                Op::EndTextSection,
+            ];
+            PdfPage::new(Mm(210.0), Mm(297.0), ops)
+        };
+        let pages = ["un", "deux", "trois"].map(page).to_vec();
+        doc.with_pages(pages)
+            .save(&PdfSaveOptions::default(), &mut Vec::new())
+    }
+
+    #[test]
+    fn asc_040_the_paged_text_is_the_text_the_import_reads() {
+        let bytes = three_pages();
+        let paged = paged_text(&bytes).unwrap();
+        let read_by_the_import = extract_pdf_text_from_bytes(&bytes).unwrap();
+        assert_eq!(paged.text, read_by_the_import);
+        let ends = [&paged.page_starts[1..], &[paged.text.len()]].concat();
+        let pages: Vec<&str> = (paged.page_starts.iter())
+            .zip(ends)
+            .map(|(start, end)| paged.text[*start..end].trim())
+            .collect();
+        assert_eq!(pages, ["un", "deux", "trois"]);
     }
 
     #[test]

@@ -40,6 +40,7 @@ use crate::use_cases::excel_import::{
     AmountMappingOrchestrator, BlockedMonthReader, ExcelImportOrchestrator,
 };
 use crate::use_cases::fund_payment_manual_management::FundPaymentManualManagementOrchestrator;
+use crate::use_cases::fund_payment_reconciliation::statement_copy::StatementCopyService;
 use crate::use_cases::fund_payment_reconciliation::{
     FundPaymentReconciliationOrchestrator, ReconciliationService,
 };
@@ -210,6 +211,11 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     ));
     tracing::info!(target: BACKEND, "Reconciliation service created");
 
+    let statement_copy_service = Arc::new(StatementCopyService::new(
+        patient_repository.clone(),
+        fund_repository.clone(),
+    ));
+
     // Create fund payment service with database as repository and event bus
     let fund_payment_service = Arc::new(FundPaymentService::new(
         fund_payment_repository,
@@ -357,6 +363,7 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     app.manage(deletion_orchestrator);
     app.manage(procedure_type_service);
     app.manage(reconciliation_service);
+    app.manage(statement_copy_service);
     app.manage(fund_payment_service);
     app.manage(bank_transfer_service);
     app.manage(bank_account_service);

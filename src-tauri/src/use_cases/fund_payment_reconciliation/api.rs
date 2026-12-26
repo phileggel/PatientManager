@@ -1,15 +1,19 @@
-use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
+use super::error::{
+    FundPaymentReconciliationError, FundPaymentReconciliationTask, StatementCopyError,
+};
 use super::parsing::pdf_parser;
 use super::service::{ensure_has_text, ReconciliationService};
 use crate::shared::logger::BACKEND;
 use crate::shared::pdf_extractor;
 use crate::shared::secure_path::{self, PathPolicy};
 use chrono::NaiveDate;
+use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::State;
 
 use super::dto::*;
 use super::split::SplitPart;
+use super::statement_copy::{StatementCopy, StatementCopyService};
 
 // ============ Standalone functions (thin wrappers — testable without Tauri State) ============
 
@@ -57,21 +61,8 @@ pub async fn get_unreconciled_procedures_in_range_fn(
 pub async fn extract_pdf_text(file_path: String) -> Result<String, FundPaymentReconciliationError> {
     tracing::info!(target: BACKEND, "Extracting text from PDF");
 
-    let allowed_root = secure_path::user_home().ok_or_else(|| {
-        tracing::error!(target: BACKEND, "Cannot resolve user home directory");
-        FundPaymentReconciliationError::from(FundPaymentReconciliationTask::PdfPathRejected)
-    })?;
-    let canonical = secure_path::validate_user_path(
-        &file_path,
-        &allowed_root,
-        PathPolicy::ExistingFile {
-            extensions: &["pdf"],
-        },
-    )
-    .map_err(|e| {
-        tracing::warn!(target: BACKEND, error = %e, "PDF path rejected by validator");
-        FundPaymentReconciliationError::from(FundPaymentReconciliationTask::PdfPathRejected)
-    })?;
+    let canonical = validated_path(&file_path, secure_path::user_home(), PICKED_PDF)
+        .map_err(|_| FundPaymentReconciliationTask::PdfPathRejected)?;
     let result = pdf_extractor::extract_pdf_text(&canonical).map_err(|e| {
         tracing::error!(target: BACKEND, kind = %pdf_extractor::failure_kind(&e), "PDF text extraction failed");
         FundPaymentReconciliationError::from(FundPaymentReconciliationTask::PdfExtractionFailed)
@@ -85,6 +76,76 @@ pub async fn extract_pdf_text(file_path: String) -> Result<String, FundPaymentRe
     );
 
     Ok(result)
+}
+
+const PICKED_PDF: PathPolicy = PathPolicy::ExistingFile {
+    extensions: &["pdf"],
+};
+
+const NEW_TEXT_FILE: PathPolicy = PathPolicy::NewFileInExistingDir {
+    extensions: &["txt"],
+};
+
+/// Why a picked path is not used; the cause is in the log.
+#[derive(Debug, PartialEq)]
+enum PathRefusal {
+    HomeUnresolved,
+    Rejected,
+}
+
+/// The canonical path of a file the user picked under their home folder.
+fn validated_path(
+    path: &str,
+    home: Option<PathBuf>,
+    policy: PathPolicy,
+) -> Result<PathBuf, PathRefusal> {
+    let allowed_root = home.ok_or_else(|| {
+        tracing::error!(target: BACKEND, "Cannot resolve user home directory");
+        PathRefusal::HomeUnresolved
+    })?;
+    secure_path::validate_user_path(path, &allowed_root, policy).map_err(|e| {
+        tracing::warn!(target: BACKEND, error = %e, "Path rejected by validator");
+        PathRefusal::Rejected
+    })
+}
+
+/// Makes the anonymised copy of a statement (ASC-010 to ASC-031) and gives it to be read
+/// before it is saved.
+#[tauri::command]
+pub async fn prepare_statement_copy(
+    file_path: String,
+    service: State<'_, Arc<StatementCopyService>>,
+) -> Result<StatementCopy, StatementCopyError> {
+    let pdf_path =
+        validated_path(&file_path, secure_path::user_home(), PICKED_PDF).map_err(|refusal| {
+            match refusal {
+                PathRefusal::HomeUnresolved => StatementCopyError::HomeUnresolved,
+                PathRefusal::Rejected => StatementCopyError::PdfPathRejected,
+            }
+        })?;
+    service.prepare(&pdf_path).await
+}
+
+/// ASC-032 — writes the copy prepared last to a new `.txt` file under the home folder.
+#[tauri::command]
+pub async fn save_statement_copy(
+    dest_path: String,
+    service: State<'_, Arc<StatementCopyService>>,
+) -> Result<(), StatementCopyError> {
+    let dest =
+        validated_path(&dest_path, secure_path::user_home(), NEW_TEXT_FILE).map_err(|refusal| {
+            match refusal {
+                PathRefusal::HomeUnresolved => StatementCopyError::HomeUnresolved,
+                PathRefusal::Rejected => StatementCopyError::PathRejected,
+            }
+        })?;
+    service.save(&dest).await
+}
+
+/// ASC-014 — gives up the copy prepared last, or the one being prepared.
+#[tauri::command]
+pub fn discard_statement_copy(service: State<'_, Arc<StatementCopyService>>) {
+    service.discard();
 }
 
 /// Handler for parsing extracted PDF text into structured procedure groups.
@@ -209,6 +270,27 @@ mod tests {
             amount: Some(100),
             anomalies: vec![],
         }
+    }
+
+    #[test]
+    fn asc_032_a_copy_is_saved_as_a_text_file_under_the_home_folder() {
+        let home = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let picked = |folder: &tempfile::TempDir, name: &str| {
+            let path = folder.path().join(name);
+            validated_path(
+                path.to_str().unwrap(),
+                Some(home.path().to_path_buf()),
+                NEW_TEXT_FILE,
+            )
+        };
+        let accepted = picked(&home, "copy.txt");
+        assert!(accepted.is_ok());
+        for refused in [picked(&home, "copy.pdf"), picked(&elsewhere, "copy.txt")] {
+            assert_eq!(refused, Err(PathRefusal::Rejected));
+        }
+        let homeless = validated_path("copy.txt", None, NEW_TEXT_FILE);
+        assert_eq!(homeless, Err(PathRefusal::HomeUnresolved));
     }
 
     #[test]

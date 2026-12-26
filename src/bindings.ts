@@ -98,6 +98,15 @@ export const commands = {
 	 * dates are counted as unparsed rather than propagating errors.
 	 */
 	parsePdfText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<PdfParseResult>("parse_pdf_text", { text }, options),
+	/**
+	 * Makes the anonymised copy of a statement (ASC-010 to ASC-031) and gives it to be read
+	 * before it is saved.
+	 */
+	prepareStatementCopy: (filePath: string, options?: InvokeOptions) => typedError<StatementCopy, StatementCopyError>(__TAURI_INVOKE("prepare_statement_copy", { filePath }, options)),
+	/** ASC-032 — writes the copy prepared last to a new `.txt` file under the home folder. */
+	saveStatementCopy: (destPath: string, options?: InvokeOptions) => typedError<null, StatementCopyError>(__TAURI_INVOKE("save_statement_copy", { destPath }, options)),
+	/** ASC-014 — gives up the copy prepared last, or the one being prepared. */
+	discardStatementCopy: (options?: InvokeOptions) => __TAURI_INVOKE<void>("discard_statement_copy", undefined, options),
 	/** Handler for complete reconciliation workflow: reconcile PDF and group into candidates */
 	reconcileAndCreateCandidates: (parseResult: PdfParseResult, options?: InvokeOptions) => typedError<ReconcileAndCandidatesResponse, FundPaymentReconciliationError>(__TAURI_INVOKE("reconcile_and_create_candidates", { parseResult }, options)),
 	/**
@@ -936,6 +945,13 @@ export type BlockingProcedure = {
  */
 export type CancelOverpaymentRequest = {
 	source_procedure_id: string,
+};
+
+/**  A line the import could not read, at its place in the statement (ASC-021). */
+export type CopiedLine = {
+	page: number,
+	line: number,
+	text: string,
 };
 
 /**
@@ -2229,6 +2245,16 @@ export type RawProcedureType = {
 	category: string | null,
 };
 
+/**  What a place of a copy still holds (ASC-034); never the value. */
+export type RealDataKind = "Name" | "Ssn";
+
+/**  Where a copy still holds real data (ASC-034), counted as the unread lines are. */
+export type RealDataPlace = {
+	page: number,
+	line: number,
+	kind: RealDataKind,
+};
+
 /**  Response from PDF reconciliation workflow */
 export type ReconcileAndCandidatesResponse = {
 	/**  Grouped payment candidates ready for user validation */
@@ -2502,6 +2528,37 @@ export type StartupFailure = {
 
 /**  DGR-040 — the step of the start that failed. */
 export type StartupStage = "pending_import" | "open" | "backup" | "checksum_repair" | "repair" | "migration" | "other";
+
+/**  What the window shows of a copy before it is saved. */
+export type StatementCopy = {
+	/**  ASC-023 */
+	read_count: number,
+	unread_lines: CopiedLine[],
+	/**  The text of the copy, line by line. */
+	lines: string[],
+};
+
+/**
+ *  Why a statement has no anonymised copy, or why it is not saved (ASC). Tagged with
+ *  `code`; the detail is logged where it fails and never crosses the wire.
+ */
+export type StatementCopyError = 
+/**  The user's home folder could not be resolved (DGR-026). */
+{ code: "HomeUnresolved" } | 
+/**  The supplied PDF path was rejected by the path validator. */
+{ code: "PdfPathRejected" } | 
+/**  ASC-031 — the file cannot be opened or read as a PDF. */
+{ code: "PdfExtractionFailed" } | 
+/**  ASC-031 — no payment line and no unread line. */
+{ code: "NothingToCopy" } | 
+/**  ASC-030, ASC-034 — the copy still holds data of the database. */
+{ code: "HoldsRealData"; places: RealDataPlace[] } | 
+/**  The destination was rejected by the path validator (ASC-032). */
+{ code: "PathRejected" } | 
+/**  The copy could not be made, or not be written. */
+{ code: "CopyFailed" } | 
+/**  The patients or the funds could not be read. */
+{ code: "DatabaseError" };
 
 /**  PRO-330 to PRO-332 — an unpaid procedure, read with what is awaited and from whom. */
 export type UnpaidProcedure = {

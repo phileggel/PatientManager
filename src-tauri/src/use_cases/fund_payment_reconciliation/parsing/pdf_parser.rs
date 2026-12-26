@@ -1,3 +1,6 @@
+use std::ops::Range;
+use std::sync::OnceLock;
+
 use chrono::NaiveDate;
 use regex::Regex;
 
@@ -18,6 +21,22 @@ fn parse_french_date(s: &str) -> Option<NaiveDate> {
 
 /// Data line regex pattern (SSN as anchor)
 const DATA_LINE_PATTERN: &str = r"^\s*(\d{2}/\d{2}/\d{4})\s+(\d+)\s+(.+)\s+(\d{13})\s+([A-Z]{1,4})\s+(\d{2}/\d{2}/\d{4}(?:\s+au\s+\d{2}/\d{2}/\d{4})?)\s+(-?[\d\s]+,\d{2})\s*€?\s*$";
+
+/// Each pattern compiled once. It is always valid; the crate denies `expect_used`, so a
+/// failure would leave every line unread.
+fn compiled(cell: &'static OnceLock<Option<Regex>>, pattern: &str) -> Option<&'static Regex> {
+    cell.get_or_init(|| Regex::new(pattern).ok()).as_ref()
+}
+
+fn data_line_regex() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    compiled(&RE, DATA_LINE_PATTERN)
+}
+
+fn total_line_regex() -> Option<&'static Regex> {
+    static RE: OnceLock<Option<Regex>> = OnceLock::new();
+    compiled(&RE, TOTAL_LINE_PATTERN)
+}
 
 /// Parse a French-formatted amount string into i64 thousandths of a euro
 fn parse_amount(raw: &str) -> Option<i64> {
@@ -40,9 +59,7 @@ struct RawDataLine {
 }
 
 fn parse_raw_data_line(line: &str, line_index: u32) -> Option<RawDataLine> {
-    let re = Regex::new(DATA_LINE_PATTERN).ok()?;
-    let line = line.trim();
-    let caps = re.captures(line)?;
+    let caps = data_line_regex()?.captures(line.trim())?;
     let amount = parse_amount(caps.get(7)?.as_str())?;
     Some(RawDataLine {
         line_index,
@@ -93,15 +110,40 @@ struct ParsedTotal {
 }
 
 fn parse_total_line(line: &str) -> Option<ParsedTotal> {
-    let re = Regex::new(TOTAL_LINE_PATTERN).ok()?;
-    let line = line.trim();
-    let caps = re.captures(line)?;
+    let caps = total_line_regex()?.captures(line.trim())?;
     let amount = parse_amount(caps.get(3)?.as_str())?;
     let payment_date = parse_french_date(caps.get(1)?.as_str())?;
     Some(ParsedTotal {
         payment_date,
         fund_full_name: caps.get(2)?.as_str().trim().to_string(),
         amount,
+    })
+}
+
+/// Where a line the import recognises holds its names and numbers, and its amount
+/// (ASC-010, ASC-015).
+pub(crate) struct LineParts {
+    pub(crate) is_payment: bool,
+    /// From the invoice number to the SSN, or the fund's name with its number.
+    pub(crate) names: Range<usize>,
+    pub(crate) amount: Range<usize>,
+}
+
+/// The parts of a trimmed line, `None` when it is neither a payment line nor a total line.
+pub(crate) fn line_parts(line: &str) -> Option<LineParts> {
+    let is_payment = parse_raw_data_line(line, 0).is_some();
+    // The group after the names, then the amount's.
+    let (regex, after_names, amount) = if is_payment {
+        (data_line_regex()?, 5, 7)
+    } else {
+        parse_total_line(line)?;
+        (total_line_regex()?, 3, 3)
+    };
+    let caps = regex.captures(line)?;
+    Some(LineParts {
+        is_payment,
+        names: caps.get(2)?.start()..caps.get(after_names)?.start(),
+        amount: caps.get(amount)?.range(),
     })
 }
 
@@ -141,6 +183,16 @@ const MAX_SAMPLES: usize = 5;
 /// French date parsing happens here — lines with unparseable dates are counted
 /// as unparsed rather than propagating errors.
 pub fn parse_pdf_text(text: &str) -> PdfParseResult {
+    read_statement(text).0
+}
+
+/// The indexes, among the lines of the text, of those the import could not read
+/// (FPA-030, FPA-035), in order.
+pub(crate) fn unread_line_indexes(text: &str) -> Vec<usize> {
+    read_statement(text).1
+}
+
+fn read_statement(text: &str) -> (PdfParseResult, Vec<usize>) {
     let all_lines: Vec<&str> = text.lines().collect();
 
     let mut raw_data_lines: Vec<(usize, RawDataLine)> = Vec::new();
@@ -187,7 +239,7 @@ pub fn parse_pdf_text(text: &str) -> PdfParseResult {
 
     // FPA-031 — the first ones in the order of the statement.
     unparsed.sort_unstable();
-    PdfParseResult {
+    let result = PdfParseResult {
         groups,
         unparsed_line_count: unparsed.len() as u32,
         unparsed_lines: (unparsed.iter())
@@ -196,7 +248,8 @@ pub fn parse_pdf_text(text: &str) -> PdfParseResult {
             .map(|line| line.trim().to_string())
             .collect(),
         unclosed_dates: PdfDateRange::covering(&unclosed),
-    }
+    };
+    (result, unparsed)
 }
 
 #[cfg(test)]

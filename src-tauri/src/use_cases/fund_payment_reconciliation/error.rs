@@ -7,6 +7,7 @@ use crate::context::patient::PatientError;
 use crate::context::procedure::ProcedureError;
 
 use super::split::{SplitInvalidReason, SplitPartInvalidReason};
+use super::statement_copy::RealDataPlace;
 
 /// Use-case-specific guards and catch-alls for fund-payment reconciliation.
 ///
@@ -120,10 +121,82 @@ pub enum FundPaymentReconciliationError {
     Task(#[from] FundPaymentReconciliationTask),
 }
 
+/// Why a statement has no anonymised copy, or why it is not saved (ASC). Tagged with
+/// `code`; the detail is logged where it fails and never crosses the wire.
+#[derive(Debug, Clone, PartialEq, Error, Serialize, Type)]
+#[serde(tag = "code")]
+pub enum StatementCopyError {
+    /// The user's home folder could not be resolved (DGR-026).
+    #[error("Cannot resolve the user home directory")]
+    HomeUnresolved,
+
+    /// The supplied PDF path was rejected by the path validator.
+    #[error("PDF path rejected")]
+    PdfPathRejected,
+
+    /// ASC-031 — the file cannot be opened or read as a PDF.
+    #[error("Failed to extract text from PDF")]
+    PdfExtractionFailed,
+
+    /// ASC-031 — no payment line and no unread line.
+    #[error("The statement has nothing to copy")]
+    NothingToCopy,
+
+    /// ASC-030, ASC-034 — the copy still holds data of the database.
+    #[error("The copy still holds real data in {} places", places.len())]
+    HoldsRealData { places: Vec<RealDataPlace> },
+
+    /// The destination was rejected by the path validator (ASC-032).
+    #[error("The selected path was rejected")]
+    PathRejected,
+
+    /// The copy could not be made, or not be written.
+    #[error("Failed to make or write the statement copy")]
+    CopyFailed,
+
+    /// The patients or the funds could not be read.
+    #[error("An unexpected database error occurred")]
+    DatabaseError,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::{json, to_value};
+
+    #[test]
+    fn each_statement_copy_variant_emits_a_code() {
+        use crate::use_cases::fund_payment_reconciliation::statement_copy::RealDataKind;
+
+        let place = RealDataPlace {
+            page: 1,
+            line: 2,
+            kind: RealDataKind::Ssn,
+        };
+        let refused = to_value(StatementCopyError::HoldsRealData {
+            places: vec![place],
+        })
+        .unwrap();
+        assert_eq!(
+            refused,
+            json!({ "code": "HoldsRealData", "places": [{ "page": 1, "line": 2, "kind": "Ssn" }] }),
+        );
+        for (err, code) in [
+            (StatementCopyError::HomeUnresolved, "HomeUnresolved"),
+            (StatementCopyError::PdfPathRejected, "PdfPathRejected"),
+            (
+                StatementCopyError::PdfExtractionFailed,
+                "PdfExtractionFailed",
+            ),
+            (StatementCopyError::NothingToCopy, "NothingToCopy"),
+            (StatementCopyError::PathRejected, "PathRejected"),
+            (StatementCopyError::CopyFailed, "CopyFailed"),
+            (StatementCopyError::DatabaseError, "DatabaseError"),
+        ] {
+            let value = to_value(&err).unwrap();
+            assert_eq!(value, json!({ "code": code }));
+        }
+    }
 
     #[test]
     fn each_variant_emits_a_code() {
