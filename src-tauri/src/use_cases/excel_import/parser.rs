@@ -1,4 +1,4 @@
-use crate::shared::logger::BACKEND;
+use crate::shared::logger::{why_it_stopped, BACKEND};
 use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::excel_codec as codec;
 use crate::use_cases::excel_import::excel_codec::{
@@ -54,7 +54,7 @@ impl ExcelParserService {
         tokio::task::spawn_blocking(move || Self::read_workbook(&path))
             .await
             .unwrap_or_else(|joined| {
-                tracing::error!(target: BACKEND, error = %joined, "The reading of the workbook did not end");
+                tracing::error!(target: BACKEND, reason = why_it_stopped(&joined), "The reading of the workbook did not end");
                 Err(ExcelImportError::ParseError)
             })
     }

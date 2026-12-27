@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use super::db::{pending_path_for, temp_export_path, temp_import_path, Database};
 use super::db_backup_check;
 use super::export_leftover::ExportNote;
-use super::logger::BACKEND;
+use super::logger::{why_it_stopped, BACKEND};
 use super::secure_path;
 
 /// Why a backup could not be made or staged. The cause is logged where it happens.
@@ -115,7 +115,7 @@ async fn do_export(
         written
     })
     .await
-    .unwrap_or_else(|joined| Err(io::Error::other(joined)))
+    .unwrap_or_else(|joined| Err(io::Error::other(why_it_stopped(&joined))))
     .map_err(|e| {
         tracing::error!(target: BACKEND, error = %e, "Cannot write the compressed export");
         DbBackupFailure::Failed
@@ -162,7 +162,7 @@ async fn do_import(
     tokio::task::spawn_blocking(move || decompress(&source, &temp))
         .await
         .unwrap_or_else(|joined| {
-            tracing::error!(target: BACKEND, error = %joined, "The decompression did not end");
+            tracing::error!(target: BACKEND, reason = why_it_stopped(&joined), "The decompression did not end");
             Err(DbBackupFailure::Failed)
         })?;
 
