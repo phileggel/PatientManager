@@ -14,6 +14,10 @@ interface NativeDialogProps {
   children: ReactNode;
 }
 
+/** A field the user can fill: neither disabled nor read-only. */
+const FIELD_TO_FILL =
+  "input:not([disabled], [readonly]), select:not([disabled]), textarea:not([disabled], [readonly])";
+
 /**
  * Shared base for all modal primitives (ADR-008): a native `<dialog>` opened
  * via `showModal()`. The browser top layer paints above every z-index and
@@ -24,7 +28,8 @@ interface NativeDialogProps {
  *
  * Mounted ⇒ open: callers render it only while open (the legacy primitives'
  * `if (!isOpen) return null` contract), so the ref callback promotes the
- * element to the top layer on mount.
+ * element to the top layer on mount. The browser then focuses the first control, the
+ * header's cross, which Enter would press: the first field to fill takes the focus (#1239).
  */
 export function NativeDialog({
   id,
@@ -39,6 +44,7 @@ export function NativeDialog({
     dialogRef.current = node;
     if (node && !node.open) {
       node.showModal();
+      node.querySelector<HTMLElement>(FIELD_TO_FILL)?.focus();
     }
   }, []);
 

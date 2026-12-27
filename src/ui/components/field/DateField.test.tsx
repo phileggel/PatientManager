@@ -71,6 +71,31 @@ describe("DateField — the keyboard (#1155)", () => {
   });
 });
 
+// A window opens with the focus in its first field (#1239): a date is not to cover the rest.
+describe("DateField — what opens the calendar (#1239, #1240)", () => {
+  const calendar = () => screen.queryByRole("dialog", { hidden: true });
+
+  it("stays closed when the keyboard reaches the field, and opens with the down arrow", async () => {
+    render(<Form />);
+    await userEvent.tab();
+    expect(screen.getByLabelText("Date")).toHaveFocus();
+    expect(calendar()).not.toBeInTheDocument();
+
+    await userEvent.keyboard("{ArrowDown}");
+
+    expect(calendar()).toBeInTheDocument();
+  });
+
+  it("opens on a click in the field that has the focus already", async () => {
+    render(<Form />);
+    await userEvent.tab();
+
+    await userEvent.click(screen.getByLabelText("Date"));
+
+    expect(calendar()).toBeInTheDocument();
+  });
+});
+
 describe("DateField — the calendar (#1155)", () => {
   it.each([
     ["previous", "2024-02-15"],
