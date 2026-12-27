@@ -19,6 +19,8 @@ The three reconciliation flows in plain terms:
 - **Fund payment reconciliation** — match PDF statements from French health funds (Sécurité sociale, mutuelles) against procedures in the database.
 - **Bank statement reconciliation** — match bank credit lines from the practitioner's bank statement against confirmed fund payments.
 
+The two reconciliation windows differ on purpose (cards for a fund's statement, a list for the bank's) and share no component: their lines are different domain objects.
+
 Primary locale **fr-FR**; secondary **en-GB**. PDF parsing is French-format-specific (DD/MM/YYYY dates, comma decimals, accented patient names).
 
 ---
@@ -55,7 +57,7 @@ Source: PDF bank statement from the practitioner's bank. Specs: `docs/spec/core/
 
 Parses bank credit lines, resolves fund labels via `BankFundLabelMapping` (user-trained per bank account; ADR-009, ADR-011), matches each line to a `FundPaymentGroup`. Confirmed matches create `BankEntry` rows and **lock** the fund payment group (`is_locked = true`). Direct payments (cash/check/card) follow a separate manual-match flow that links bank transfers directly to procedures.
 
-The auto-match flow runs through an **ephemeral draft-recompute engine** (BAS-060–069): after parsing, `compute_bank_statement_reconciliation` derives a per-line draft (status + ranked candidates + heuristic fund suggestion) as a _pure function_ of the parsed statement plus an ordered list of correction commands (link-fund / assign-groups / acknowledge-remainder). The frontend recomputes the draft with the corrections made so far, which the engine replays in order (BAS-064A) — the draft is never persisted; `validate_bank_statement_reconciliation` recomputes server-side then commits (upserts mappings, creates one `BankEntry` per assigned group, locks groups). This handles composite credits (one line → N groups, plus an acknowledged untracked remainder; formerly issue #62). For funds that never issue a bordereau (e.g. RATP), a line can instead be settled from the fund's **open procedures** (assign-procedures correction, BAS-112–117): validate then births the missing `FundPaymentGroup` and settles it in the same pass. The UI, described by its mocks, is a two-screen flow: label→fund association first (one row per distinct label), then a document-order settlement list with per-line correction dialogs + a settlement-only guided wizard (see [`docs/reconciliation-ux-pattern.md`](docs/reconciliation-ux-pattern.md)).
+The auto-match flow runs through an **ephemeral draft-recompute engine** (BAS-060–069): after parsing, `compute_bank_statement_reconciliation` derives a per-line draft (status + ranked candidates + heuristic fund suggestion) as a _pure function_ of the parsed statement plus an ordered list of correction commands (link-fund / assign-groups / acknowledge-remainder). The frontend recomputes the draft with the corrections made so far, which the engine replays in order (BAS-064A) — the draft is never persisted; `validate_bank_statement_reconciliation` recomputes server-side then commits (upserts mappings, creates one `BankEntry` per assigned group, locks groups). This handles composite credits (one line → N groups, plus an acknowledged untracked remainder). For funds that never issue a bordereau (e.g. RATP), a line can instead be settled from the fund's **open procedures** (assign-procedures correction, BAS-112–117): validate then births the missing `FundPaymentGroup` and settles it in the same pass. The UI, described by its mocks, is a two-screen flow: label→fund association first (one row per distinct label), then a document-order settlement list with per-line correction dialogs.
 
 ---
 
@@ -72,7 +74,7 @@ Each context owns a piece of the domain. **No cross-context imports**; cross-con
 - **Bank** — `src-tauri/src/context/bank/`
   Bank accounts and transfers. Entities: `BankAccount`, `BankEntry`.
 
-Each context exposes its public surface via `api.rs` (B0). External callers (other BCs, use cases, Tauri commands) go through `api.rs` — never reach into `domain/` or `infrastructure/`.
+Each context exposes its public surface via `mod.rs` (daneel's BE-1, BE-2). Code outside it imports `crate::context::<context>::<Item>`, never a path inside the context; `api.rs` holds only its Tauri commands.
 
 ---
 
@@ -108,8 +110,8 @@ The non-obvious facts that constrain future work — things you'd never guess fr
 - **Procedure lifecycle**:
   `None → Created → {Reconciled, PartiallyReconciled, DirectlyPaid} → {FundPaid, PartiallyFundPaid}`,
   plus refund branches `Overpaid` / `OverpaymentRefund` (REF-160 / REF-090) and import variants `ImportDirectlyPaid` / `ImportFundPaid`.
-  A procedure with a "blocking status" (reconciled or paid) **cannot be deleted** without first un-reconciling (R5, REF-220, REF-230).
-- **Patient name dedup is Unicode-aware** (since 2026-05-18 fix `1a4a4d6`): comparison happens in Rust via `str::to_lowercase()`, not SQLite `LOWER()` which is ASCII-only. EXI-080 symmetry holds across accented characters.
+  A procedure with a "blocking status" (reconciled or paid) **cannot be deleted** without first un-reconciling (PRO-030A, REF-220, REF-230).
+- **Patient name dedup is Unicode-aware**: comparison happens in Rust via `str::to_lowercase()`, not SQLite `LOWER()` which is ASCII-only. EXI-080 symmetry holds across accented characters.
 - **Reserved sentinel `procedure_type.id = "import-pdf"`** (displayed as "Import" in the UI). Hidden from the type-management UI, protected against add/update/delete. Used when the fund-PDF reconciliation flow has to create a procedure for an unmatched line, and proposed by the Excel import for an amount with no remembered type (EXI-252).
 - **Technical accounts**: `cash-account-default`, `check-account-default`, `card-account-default` — the accounts a patient's direct payment of each type is recorded on, never listed or chosen (`BankAccountType`, BAC-050A to BAC-056, BSM-026).
 - **Typed errors**: [`docs/error-model.md`](docs/error-model.md).
@@ -120,8 +122,8 @@ The non-obvious facts that constrain future work — things you'd never guess fr
 - **Locale**: fr-primary, en-secondary. Every visible string flows through `t()` (F24 covers `aria-label`, `placeholder`, `title`, etc. too).
 - **Currency / date rendering**: canonical helpers in `src/ui/format/formatters.ts` (`useFormatters().formatCurrency` / `formatDate`). Hand-rolled `Intl.NumberFormat("fr-FR", …)` is forbidden.
 - **Where `commands.*` is called**: a feature's gateway or store only (F3).
-- **Three feature layout generations coexist** (Flat → Layer-first → Feature-first/gold). New features follow gold; existing features migrate bit-by-bit per `loop.md` § 6. See [Feature layout](#feature-layout) below.
-- **Event-driven state sync**: backend publishes `{Domain}Updated` events on every mutation; the FE listens via `useEffect` + the window event bus and updates `useCacheStore` (Zustand singleton at `src/infra/cache/store.ts`, bootstrapped by `useCacheSync()` in `src/infra/cache/sync.ts`). Grep `EventBus` (backend) or `useEffect.*addEventListener` (frontend) to find specific event names.
+- **Two feature layout generations coexist** (Layer-first → Feature-first/gold). New features follow gold; existing features migrate bit-by-bit per `loop.md` § 6. See [Feature layout](#feature-layout) below.
+- **Event-driven state sync**: backend publishes `{Domain}Updated` events on every mutation; `src/infra/cache/sync.ts` receives them with Tauri's `listen()` and updates `useCacheStore` (Zustand singleton at `src/infra/cache/store.ts`, bootstrapped by `useCacheSync()`); it passes `procedure_updated` and `banktransfer_updated` on as window events, for the views that read outside the cache. Event names: grep `BusTopic` (backend) or `listen(` (frontend).
 
 ### Data & infra
 
@@ -160,14 +162,12 @@ Backend publishes {Domain}Updated event
 
 ## Feature layout
 
-Three generations coexist. The **bit-by-bit rule** applies (`loop.md` § 6): new features follow gold; existing features stay in their current generation unless a touched-file edit naturally folds the migration in under the 50-LOC / locality / mechanical gates.
+Two generations coexist. The **bit-by-bit rule** applies (`loop.md` § 6): new features follow gold; existing features stay in their current generation unless a touched-file edit naturally folds the migration in under the 50-LOC / locality / mechanical gates.
 
-- **Flat (old)** — everything at root (`gateway.ts`, component, hook, `shared/`).
-  Examples: `fund`, `patient`, `fund-payment`, `bank-statement-match`, `fund-payment-match`, `procedure-type`.
-- **Layer-first (middle, do not replicate)** — `api/` + `presentation/` split.
-  Examples: `excel-import`, `procedure`.
+- **Layer-first (old, do not replicate)** — folders by kind (`api/`, `presentation/`, `hooks/`, `ui/`).
+  Today: `excel-import`, `procedure`, `dashboard`, `bank-statement-match`.
 - **Feature-first (gold)** — `gateway.ts` at root + sub-feature directories with colocated component + hook + test.
-  Examples: `bank-account` (the reference), `bank-transfer`, `db-backup`, `diagnostic-report`, `statement-copy`.
+  The others, `shell` aside (F0); `bank-account` is the reference.
 
 The tree is daneel's FE-1, with **F0** in `docs/frontend-rules.md`.
 
