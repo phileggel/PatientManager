@@ -10,14 +10,17 @@
 //! - FPM-100/110 (R1/R2) — Picker shows current + available procedures filtered by fund
 //!
 //! Tests use the public service/orchestrator API end-to-end against an
-//! in-memory SQLite. Only the bank-reconciliation transition (FUND_PAYED)
-//! is applied via raw SQL since no public path exposes it — the bank-match
-//! feature would be the natural driver but is out of scope here.
+//! in-memory SQLite. Where no test plays the wire itself, the bank-reconciliation
+//! transition (FUND_PAYED) is applied via raw SQL.
 use std::sync::Arc;
 
 use chrono::NaiveDate;
 use patient_manager_app::{
     context::{
+        bank::{
+            BankAccountService, BankEntryService, SqliteBankAccountRepository,
+            SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
+        },
         fund::{
             FundError, FundPaymentGroup, FundPaymentGroupInvalidReason, FundPaymentService,
             FundService, SqliteFundPaymentRepository, SqliteFundRepository,
@@ -32,6 +35,7 @@ use patient_manager_app::{
         event_bus::{EventBus, FundPaymentGroupUpdated, ProcedureUpdated},
         uow::SqlxTransactionManager,
     },
+    use_cases::bank_manual_match::BankManualMatchOrchestrator,
     use_cases::fund_payment_manual_management::{
         FundPaymentGroupEdit, FundPaymentManualManagementError,
         FundPaymentManualManagementOrchestrator, FundPaymentManualManagementTask,
@@ -153,10 +157,8 @@ async fn procedure_of(
         .id
 }
 
-/// Promotes a procedure to `FUND_PAYED` to simulate the bank-statement-match
-/// transition (FPM-010 Stage 2). No public service exposes this write — the
-/// production driver is the bank-match feature, which is out of scope for
-/// these tests.
+/// Promotes a procedure to `FUND_PAYED`, as a wire that settles its payment does
+/// (FPM-010 Stage 2).
 async fn mark_procedure_fund_payed(pool: &SqlitePool, proc_id: &str) {
     set_status(pool, proc_id, "FUND_PAYED").await;
     sqlx::query("UPDATE fund_payment_group SET status = 'BANK_PAYED'")
@@ -595,7 +597,7 @@ async fn manual_update_remove_reverts_procedure_to_created() -> anyhow::Result<(
 }
 
 /// FPM-320 — Adding a `Created` procedure flips it to `Reconciled`, sets
-/// `confirmed_payment_date` to the group's payment date, and sets
+/// `fund_reconciliation_date` to the group's payment date, and sets
 /// `paid_amount` to its `billed_amount`.
 #[tokio::test]
 async fn manual_update_add_flips_procedure_to_reconciled() -> anyhow::Result<()> {
@@ -762,16 +764,24 @@ async fn manual_delete_unlocked_group_resets_all_procedures() -> anyhow::Result<
 // FPM-100 / FPM-110 (R1/R2) — Picker shows current + available
 // ---------------------------------------------------------------------------
 
-/// FPM-100 + FPM-110 — `get_group_edit_data` returns (current, available):
+/// FPM-100, FPM-110, FPM-550 — `get_group_edit_data` returns (current, available):
 /// current is the procedures already in the group; available is the
 /// `Created` procedures for the same fund whose date ≤ group payment_date,
 /// minus those already in the group.
 #[tokio::test]
-async fn manual_edit_data_returns_current_and_available_for_fund() -> anyhow::Result<()> {
+async fn fpm_550_edit_data_returns_current_and_available_for_fund() -> anyhow::Result<()> {
     let ctx = build_ctx().await;
 
     let proc_in_group = create_procedure(&ctx, 50_000, ProcedureStatus::Created).await;
     let proc_available = create_procedure(&ctx, 30_000, ProcedureStatus::Created).await;
+    let of_another_fund = Some(ctx.other_fund_id.clone());
+    procedure_of(&ctx, of_another_fund, 30_000, ProcedureStatus::Created).await;
+    create_procedure(&ctx, 30_000, ProcedureStatus::Reconciled).await;
+    let later = create_procedure(&ctx, 30_000, ProcedureStatus::Created).await;
+    sqlx::query(r#"UPDATE "procedure" SET procedure_date = '2026-01-16' WHERE id = ?"#)
+        .bind(&later)
+        .execute(&ctx.pool)
+        .await?;
     let group = ctx
         .orchestrator
         .create_group(
@@ -785,14 +795,8 @@ async fn manual_edit_data_returns_current_and_available_for_fund() -> anyhow::Re
 
     assert_eq!(current.len(), 1);
     assert_eq!(current[0].id, proc_in_group);
-    assert!(
-        available.iter().any(|p| p.id == proc_available),
-        "Created procedure for this fund must appear as available"
-    );
-    assert!(
-        !available.iter().any(|p| p.id == proc_in_group),
-        "current procedure must not appear in available"
-    );
+    let available: Vec<&str> = available.iter().map(|p| p.id.as_str()).collect();
+    assert_eq!(available, [proc_available.as_str()]);
     Ok(())
 }
 
@@ -1045,6 +1049,82 @@ async fn fpm_330_a_bank_paid_group_of_overpaid_procedures_is_locked() -> anyhow:
             "got: {answer:?}"
         );
     }
+    Ok(())
+}
+
+/// FPM-S6 — A payment the bank has received is read whole (FPM-350) and not edited, then
+/// is edited again once its wire is deleted.
+#[tokio::test]
+async fn fpm_s6_a_payment_the_bank_has_received_is_read_only() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (group, proc_a, proc_b) = seeded_group(&ctx).await?;
+    let account_repo = Arc::new(SqliteBankAccountRepository::new(ctx.pool.clone()));
+    let account = BankAccountService::new(account_repo.clone(), ctx.bus.clone())
+        .create_account("Compte courant".to_string(), None)
+        .await?;
+    let wires = BankManualMatchOrchestrator::new(
+        Arc::new(BankEntryService::new(
+            Arc::new(SqliteBankEntryRepository::new(ctx.pool.clone())),
+            account_repo,
+            ctx.bus.clone(),
+        )),
+        Arc::new(SqliteBankEntryLinkRepository::new(ctx.pool.clone())),
+        ctx.fund_payment_service.clone(),
+        ctx.procedure_service.clone(),
+        Arc::new(SqlxTransactionManager::new(ctx.pool.clone())),
+    );
+    let remove_one = || {
+        ctx.orchestrator.update_group(
+            group.id.clone(),
+            "2026-01-15".to_string(),
+            vec![proc_a.clone()],
+        )
+    };
+
+    let wire = wires
+        .create_fund_transfer(account.id, "2026-01-20".to_string(), vec![group.id.clone()])
+        .await?;
+    let received = ctx.fund_payment_service.read_group(&group.id).await?;
+    let received = received.expect("the payment");
+    let (listed, _) = ctx.orchestrator.get_group_edit_data(&group.id).await?;
+    let refused = remove_one().await;
+
+    assert!(received.is_locked);
+    assert_eq!(received.fund_id, ctx.fund_id);
+    assert_eq!(received.payment_date, group.payment_date);
+    assert_eq!(received.total_amount, 100_000);
+    let mut listed: Vec<String> = listed.into_iter().map(|p| p.id).collect();
+    listed.sort();
+    let mut expected = vec![proc_a.clone(), proc_b];
+    expected.sort();
+    assert_eq!(listed, expected);
+    assert!(
+        matches!(
+            refused,
+            Err(FundPaymentManualManagementError::Task(
+                FundPaymentManualManagementTask::GroupLocked
+            ))
+        ),
+        "{refused:?}"
+    );
+
+    wires.delete_fund_transfer(wire.transfer_id).await?;
+    let edited = remove_one().await?;
+
+    assert!(matches!(edited, FundPaymentGroupEdit::Updated { .. }));
+    Ok(())
+}
+
+/// FPM-220 — Two payments of one fund on one date are two payments.
+#[tokio::test]
+async fn fpm_220_a_fund_pays_twice_on_one_date() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let (first, ..) = seeded_group(&ctx).await?;
+    let (second, ..) = seeded_group(&ctx).await?;
+
+    assert_eq!(first.fund_id, second.fund_id);
+    assert_eq!(first.payment_date, second.payment_date);
+    assert_eq!(ctx.fund_payment_service.read_all_groups().await?.len(), 2);
     Ok(())
 }
 

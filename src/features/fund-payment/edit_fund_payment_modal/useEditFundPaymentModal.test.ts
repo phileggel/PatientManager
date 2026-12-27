@@ -149,7 +149,7 @@ describe("useEditFundPaymentModal", () => {
     expect(result.current.selectedIds.has("proc-1")).toBe(false);
   });
 
-  it("handleProceduresAdded adds procedures to selectedIds", async () => {
+  it("FPM-550: handleProceduresAdded adds procedures to selectedIds", async () => {
     vi.mocked(gateway.getFundPaymentGroupEditData).mockResolvedValue({
       success: true,
       data: {

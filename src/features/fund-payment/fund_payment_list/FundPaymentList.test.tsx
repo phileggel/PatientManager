@@ -96,7 +96,7 @@ describe("FundPaymentList", () => {
     expect(screen.queryByText("150000")).not.toBeInTheDocument();
   });
 
-  describe("R18 — locked group visual feedback", () => {
+  describe("FPM-350: a locked group", () => {
     beforeEach(() => {
       vi.mocked(useFundPaymentList).mockReturnValue({
         fundPaymentRows: [makeRow("g1", true)],
@@ -235,7 +235,7 @@ describe("FundPaymentList", () => {
     });
   });
 
-  describe("delete confirmation flow", () => {
+  describe("FPM-410: delete confirmation flow", () => {
     function renderWithDelete(deleteGroup: (id: string, fundName: string) => Promise<boolean>) {
       vi.mocked(useFundPaymentList).mockReturnValue({
         fundPaymentRows: [makeRow("g1", false)],
