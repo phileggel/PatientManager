@@ -187,7 +187,7 @@ export function ProcedureSelectionModal({
               {t("select.lines_selected", { count: stats.count })}
             </p>
             <p className="text-lg font-semibold text-m3-on-surface">
-              {formatCurrency(stats.total)}
+              {stats.total === null ? "—" : formatCurrency(stats.total)}
             </p>
           </div>
           <div className="flex gap-2">

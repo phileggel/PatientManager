@@ -5,7 +5,9 @@ import {
   type BankStatementParseResult,
   type BankStatementReconciliation,
   type BankStatementReconciliationError,
+  type ChosenItems,
   commands,
+  type LineCover,
 } from "@/bindings";
 import { logger } from "@/infra/logger";
 
@@ -112,6 +114,22 @@ export async function computeBankStatementReconciliation(
     return { success: true, data: result.data };
   } catch (e) {
     logger.error(TAG, "computeBankStatementReconciliation exception", { error: e });
+    return { success: false, error: INFRA_FAILURE };
+  }
+}
+
+/** BAS-091 — what the items being chosen cover of a line. */
+export async function getBankLineCover(
+  lineAmount: number,
+  chosen: ChosenItems,
+): Promise<ServiceResult<LineCover, BankStatementReconciliationError>> {
+  try {
+    const result = await commands.getBankLineCover(lineAmount, chosen);
+    return result.status === "error"
+      ? { success: false, error: result.error }
+      : { success: true, data: result.data };
+  } catch (e) {
+    logger.error(TAG, "getBankLineCover exception", { error: e });
     return { success: false, error: INFRA_FAILURE };
   }
 }

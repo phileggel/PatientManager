@@ -7,6 +7,7 @@ use crate::context::bank::BankAccount;
 
 use super::bank_pdf_codec::BankStatementParseResult;
 use super::corrections::{BankStatementCorrection, FundAssignment};
+use super::cover::{ChosenItems, LineCover};
 use super::error::BankStatementReconciliationError;
 use super::orchestrator::BankStatementOrchestrator;
 use super::reconciliation::BankStatementReconciliation;
@@ -47,6 +48,16 @@ pub async fn compute_bank_statement_reconciliation(
     orchestrator
         .compute_reconciliation(&bank_account_id, &parse_result, &corrections)
         .await
+}
+
+/// BAS-091 — what the items being chosen cover of a line.
+#[tauri::command]
+pub async fn get_bank_line_cover(
+    line_amount: i64,
+    chosen: ChosenItems,
+    orchestrator: State<'_, Arc<BankStatementOrchestrator>>,
+) -> Result<LineCover, BankStatementReconciliationError> {
+    orchestrator.line_cover(line_amount, chosen).await
 }
 
 /// BAS-063/035/070–073/093 — commit the reconciliation (validate).

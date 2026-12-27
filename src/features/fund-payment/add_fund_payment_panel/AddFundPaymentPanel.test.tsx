@@ -3,10 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Fund } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
-import { createFundPayment } from "../gateway";
+import { makeProcedure } from "@/tests/procedure.factory";
+import { toastService } from "@/ui/components/snackbar";
+import { createFundPayment, getCreatedProceduresByFund, getNewFundPaymentTotal } from "../gateway";
 import { AddFundPaymentPanel } from "./AddFundPaymentPanel";
 
-vi.mock("../gateway", () => ({ createFundPayment: vi.fn() }));
+vi.mock("../gateway", () => ({
+  createFundPayment: vi.fn(),
+  getCreatedProceduresByFund: vi.fn(),
+  getNewFundPaymentTotal: vi.fn(),
+}));
 
 const mockFunds: Fund[] = [
   {
@@ -52,6 +58,40 @@ describe("AddFundPaymentPanel", () => {
     expect(screen.getByRole("button", { name: /Select procedures/i })).toHaveAccessibleDescription(
       "Please select at least one procedure",
     );
+  });
+
+  describe("FPM-520: the total of the procedures chosen", () => {
+    async function choose() {
+      const user = userEvent.setup();
+      vi.mocked(getCreatedProceduresByFund).mockResolvedValue({
+        success: true,
+        data: [makeProcedure({ id: "p1", billed_amount: 50_000 })],
+      });
+      render(<AddFundPaymentPanel />);
+      await user.selectOptions(screen.getByLabelText("Fund *"), "f1");
+      await user.type(screen.getByLabelText("Payment Date *"), "2025-02-15");
+      await user.click(screen.getByRole("button", { name: /Select procedures/i }));
+      await user.click(await screen.findByRole("checkbox", { hidden: true }));
+      await user.click(
+        screen.getByRole("button", { name: /^Add Procedures \(1\)/i, hidden: true }),
+      );
+    }
+
+    it("is the backend's", async () => {
+      vi.mocked(getNewFundPaymentTotal).mockResolvedValue({ success: true, data: 49_990 });
+      await choose();
+      expect(await screen.findByText("€49.99")).toBeInTheDocument();
+    });
+
+    it("is a dash, with a message, when it cannot be known", async () => {
+      vi.mocked(getNewFundPaymentTotal).mockResolvedValue({
+        success: false,
+        error: { code: "DatabaseError" },
+      });
+      await choose();
+      expect(await screen.findByText("—")).toBeInTheDocument();
+      expect(toastService.show).toHaveBeenCalledWith("error", expect.stringMatching(/database/i));
+    });
   });
 
   it("renders form with fund selector and date picker", () => {

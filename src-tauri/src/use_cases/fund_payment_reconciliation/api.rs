@@ -42,7 +42,7 @@ pub async fn get_unreconciled_procedures_in_range_fn(
     start_date: String,
     end_date: String,
     service: Arc<ReconciliationService>,
-) -> Result<Vec<UnreconciledProcedure>, FundPaymentReconciliationError> {
+) -> Result<UnreconciledReport, FundPaymentReconciliationError> {
     let parse = |raw: &str, field: &str| {
         NaiveDate::parse_from_str(raw, "%Y-%m-%d").map_err(|e| {
             tracing::warn!(target: BACKEND, field, error = %e, "Invalid date in unreconciled range query");
@@ -241,7 +241,7 @@ pub async fn get_unreconciled_procedures_in_range(
     start_date: String,
     end_date: String,
     service: State<'_, Arc<ReconciliationService>>,
-) -> Result<Vec<UnreconciledProcedure>, FundPaymentReconciliationError> {
+) -> Result<UnreconciledReport, FundPaymentReconciliationError> {
     tracing::info!(
         target: BACKEND,
         "Getting unreconciled procedures from {} to {}",

@@ -144,7 +144,7 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
       {isReportStep ? (
         <div className="min-h-0 flex-auto overflow-y-auto p-6 print:overflow-visible">
           <UnreconciledReportView
-            procedures={unreconciledReport}
+            procedures={unreconciledReport.procedures}
             startDate={reportDateRange.start}
             endDate={reportDateRange.end}
             onClose={onClose}

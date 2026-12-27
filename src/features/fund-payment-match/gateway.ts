@@ -10,7 +10,7 @@ import {
   type ReportGenerationRequest,
   type ReportPdfError,
   type SplitPart,
-  type UnreconciledProcedure,
+  type UnreconciledReport,
 } from "@/bindings";
 import { logger } from "@/infra/logger";
 import type { ServiceResult } from "@/types/api";
@@ -151,12 +151,12 @@ export async function createFundPaymentWithAutoCorrections(
  *
  * @param startDate - Start date in ISO format (YYYY-MM-DD)
  * @param endDate - End date in ISO format (YYYY-MM-DD)
- * @returns List of unreconciled procedures, or the typed error
+ * @returns The unreconciled procedures and their total, or the typed error
  */
 export async function getUnreconciledProceduresInRange(
   startDate: string,
   endDate: string,
-): Promise<ServiceResult<UnreconciledProcedure[], FundPaymentReconciliationError>> {
+): Promise<ServiceResult<UnreconciledReport, FundPaymentReconciliationError>> {
   logger.debug(TAG, "Fetching unreconciled procedures in range", { startDate, endDate });
 
   const result = await commands.getUnreconciledProceduresInRange(startDate, endDate);
@@ -166,7 +166,9 @@ export async function getUnreconciledProceduresInRange(
     return { success: false, error: result.error };
   }
 
-  logger.info(TAG, "Found unreconciled procedures in range", { count: result.data.length });
+  logger.info(TAG, "Found unreconciled procedures in range", {
+    count: result.data.procedures.length,
+  });
   return { success: true, data: result.data };
 }
 

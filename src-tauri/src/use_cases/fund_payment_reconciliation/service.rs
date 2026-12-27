@@ -438,7 +438,7 @@ impl ReconciliationService {
         &self,
         start_date: NaiveDate,
         end_date: NaiveDate,
-    ) -> Result<Vec<super::dto::UnreconciledProcedure>, FundPaymentReconciliationError> {
+    ) -> Result<super::dto::UnreconciledReport, FundPaymentReconciliationError> {
         let rows = self
             .procedure_repository
             .find_unreconciled_by_date_range(start_date, end_date)
@@ -456,7 +456,8 @@ impl ReconciliationService {
                 procedure_date: r.procedure_date,
                 amount: r.amount.unwrap_or(0),
             })
-            .collect())
+            .collect::<Vec<_>>()
+            .into())
     }
 }
 

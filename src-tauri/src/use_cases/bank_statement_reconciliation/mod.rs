@@ -2,6 +2,7 @@
 mod api;
 pub mod bank_pdf_codec;
 mod corrections;
+mod cover;
 mod error;
 mod fund_suggestion;
 mod label_rows;
@@ -18,6 +19,7 @@ mod validation;
 pub use api::*;
 pub use bank_pdf_codec::{BankStatementCreditLine, BankStatementParseResult};
 pub use corrections::{BankStatementCorrection, FundAssignment};
+pub use cover::{ChosenItems, CoverExtent, LineCover};
 pub use error::{BankStatementReconciliationError, BankStatementReconciliationTask};
 pub use label_rows::LabelRow;
 pub use orchestrator::*;

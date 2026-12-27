@@ -1995,3 +1995,48 @@ async fn bas_055_a_failed_read_of_the_wires_answers_no_draft() {
         "{result:?}"
     );
 }
+
+/// BAS-091 — an item that does not exist covers nothing.
+#[tokio::test]
+async fn bas_091_a_group_gone_covers_nothing() {
+    let orchestrator = make_orchestrator_with(vec![], vec![], None, vec![]);
+
+    let cover = orchestrator
+        .line_cover(
+            100_000,
+            ChosenItems::Groups {
+                group_ids: vec!["gone".to_string()],
+            },
+        )
+        .await
+        .expect("the cover is given");
+
+    assert_eq!(cover.covered_amount, 0);
+    assert_eq!(cover.gap_amount, 100_000);
+}
+
+/// BAS-091 — a failed read is an error, never a cover of 0.
+#[tokio::test]
+async fn bas_091_a_failed_read_gives_no_cover() {
+    let mut doubles = Doubles::new(vec![], vec![], None, vec![]);
+    doubles.procedures = MockProcedureRepository::new();
+    (doubles.procedures.expect_read_procedures_by_ids())
+        .returning(|_| Err(anyhow::anyhow!("DB error")));
+
+    let refused = doubles
+        .orchestrator()
+        .line_cover(
+            100_000,
+            ChosenItems::Procedures {
+                procedure_ids: vec!["proc-1".to_string()],
+            },
+        )
+        .await;
+
+    assert!(matches!(
+        refused,
+        Err(BankStatementReconciliationError::Task(
+            BankStatementReconciliationTask::DatabaseError
+        ))
+    ));
+}

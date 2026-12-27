@@ -1288,3 +1288,55 @@ async fn test_fpa_250_a_created_procedure_is_committed_with_its_patient_fund_and
     assert_eq!(patients.len(), 1);
     assert_eq!(created.patient_id, patients[0].id);
 }
+
+/// FPR-033 — the period's unreconciled procedures, those of its first and last days
+/// included, come with their total; one outside it counts in neither.
+#[tokio::test]
+async fn fpr_033_the_unreconciled_procedures_come_with_their_total() -> anyhow::Result<()> {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    let patient = ctx
+        .patient_service
+        .create_patient(Some("Petit Emma".to_string()), None)
+        .await?;
+    let kind = ctx
+        .procedure_type_service
+        .add_procedure_type("SF".to_string(), 0, None)
+        .await?;
+    let on = |day| chrono::NaiveDate::from_ymd_opt(2026, 1, day).expect("a date");
+    let mut seeded = Vec::new();
+    let after = on(31) + chrono::Days::new(1);
+    for (date, amount) in [(on(1), 25_000), (on(31), 40_500), (after, 9_000)] {
+        let procedure = ctx
+            .procedure_service
+            .create_procedure(
+                patient.id.clone(),
+                None,
+                kind.id.clone(),
+                date,
+                amount,
+                PaymentMethod::None,
+                None,
+                None,
+                None,
+                ProcedureStatus::Created,
+            )
+            .await?;
+        seeded.push(procedure.id);
+    }
+
+    let report = ctx
+        .reconciliation_service
+        .find_unreconciled_in_range(on(1), on(31))
+        .await?;
+
+    let mut listed: Vec<&str> = (report.procedures.iter())
+        .map(|p| p.procedure_id.as_str())
+        .collect();
+    listed.sort_unstable();
+    let mut expected = [seeded[0].as_str(), seeded[1].as_str()];
+    expected.sort_unstable();
+    assert_eq!(listed, expected);
+    assert_eq!(report.total_amount, 65_500);
+    Ok(())
+}

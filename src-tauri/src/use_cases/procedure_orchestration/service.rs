@@ -54,18 +54,6 @@ impl ProcedureOrchestrationService {
         }
     }
 
-    /// Get multiple healthcare procedures by their IDs (delegates to context service)
-    pub async fn read_procedures_by_ids(
-        &self,
-        ids: Vec<String>,
-    ) -> Result<Vec<Procedure>, ProcedureOrchestrationError> {
-        tracing::debug!(target: BACKEND, count = ids.len(), "Fetching procedures by IDs");
-        Ok(self
-            .context_procedure_service
-            .read_procedures_by_ids(ids)
-            .await?)
-    }
-
     /// PRO-170, PRO-310 — every procedure as the list shows it.
     pub async fn list_procedures(
         &self,

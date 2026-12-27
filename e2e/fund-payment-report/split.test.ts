@@ -19,6 +19,7 @@ import assert from "node:assert";
 import { tauriInvoke } from "../helpers/tauri-invoke";
 
 interface Procedure {
+  id: string;
   procedure_date: string;
   billed_amount: number;
   procedure_type_id: string;
@@ -121,12 +122,13 @@ describe("FPA-255 to FPA-258 — split a not-found line into procedures", () => 
     assert.ok(group, "a group was created");
     const ids = group.lines.map((l) => l.procedure_id);
     assert.strictEqual(ids.length, 2);
-    const read = await tauriInvoke<Procedure[]>("read_procedures_by_ids", { ids });
+    const read = await tauriInvoke<{ procedure: Procedure }[]>("read_all_procedures", {});
     assert.strictEqual(read.ok, true, read.ok ? "" : read.error);
     if (!read.ok) return;
-    const procedures = [...read.data].sort((x, y) =>
-      x.procedure_date.localeCompare(y.procedure_date),
-    );
+    const procedures = read.data
+      .map(({ procedure }) => procedure)
+      .filter(({ id }) => ids.includes(id))
+      .sort((x, y) => x.procedure_date.localeCompare(y.procedure_date));
     assert.deepStrictEqual(
       procedures.map((p) => [p.procedure_date, p.billed_amount]),
       [

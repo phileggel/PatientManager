@@ -577,7 +577,7 @@ describe("what of the statement could not be read (PDM-088)", () => {
     });
     vi.mocked(gateway.getUnreconciledProceduresInRange).mockResolvedValue({
       success: true,
-      data: [],
+      data: { procedures: [], total_amount: 0 },
     });
     const user = await open([notFound(pdfLine(0))], 1, [
       { fund_label: "CPAM n° 951", payment_date: "2026-10-05", total_amount: -23000 },

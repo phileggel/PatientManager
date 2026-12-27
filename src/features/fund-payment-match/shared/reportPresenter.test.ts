@@ -7,7 +7,7 @@ vi.mock("@/infra/logger", () => ({
 
 import { logger } from "@/infra/logger";
 import { NO_SOURCES, takenBackIssue, takenBackLine } from "./__fixtures__/refundSources";
-import { mockUnreconciledProcedures } from "./__fixtures__/reportFixtures";
+import { mockUnreconciledReport } from "./__fixtures__/reportFixtures";
 import type { CorrectionGroupsInput } from "./reportPresenter";
 import { buildCorrectionGroups, buildUnreconciledSection } from "./reportPresenter";
 
@@ -508,7 +508,11 @@ describe("buildUnreconciledSection", () => {
   const t = (key: string) => key;
 
   it("formats each row's cells in the locale (FPR-031)", () => {
-    const section = buildUnreconciledSection(mockUnreconciledProcedures.slice(0, 1), "fr", t);
+    const section = buildUnreconciledSection(
+      { ...mockUnreconciledReport, procedures: mockUnreconciledReport.procedures.slice(0, 1) },
+      "fr",
+      t,
+    );
 
     expect(section.type).toBe("Rows");
     if (section.type !== "Rows") throw new Error("expected rows");
@@ -522,17 +526,16 @@ describe("buildUnreconciledSection", () => {
     ]);
   });
 
-  it("sums the billed amounts into the total (FPR-033)", () => {
-    const section = buildUnreconciledSection(mockUnreconciledProcedures, "fr", t);
+  it("FPR-033: shows the backend's total", () => {
+    const section = buildUnreconciledSection(mockUnreconciledReport, "fr", t);
 
     if (section.type !== "Rows") throw new Error("expected rows");
     expect(section.data.total_label).toBe("print.section1.total");
-    // 85,00 + 60,00 + 110,00
-    expect(section.data.total_value).toMatch(/^255,00\s€$/);
+    expect(section.data.total_value).toMatch(/^254,99\s€$/);
   });
 
   it("sends the heading and the reassurance message when nothing is left (FPR-032)", () => {
-    expect(buildUnreconciledSection([], "fr", t)).toEqual({
+    expect(buildUnreconciledSection({ procedures: [], total_amount: 0 }, "fr", t)).toEqual({
       type: "Empty",
       data: { heading: "print.section1.heading", empty_message: "print.section1.empty" },
     });

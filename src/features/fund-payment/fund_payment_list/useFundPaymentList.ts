@@ -1,19 +1,18 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Procedure } from "@/bindings";
+import type { CarePeriod } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { useBackendRead } from "@/infra/cache/useBackendRead";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
-import { deleteFundPaymentGroup, readProceduresByIds } from "../gateway";
+import { deleteFundPaymentGroup, getFundPaymentCarePeriods } from "../gateway";
 import { formatManualManagementError } from "../shared/errorPresenter";
 import { FundPaymentPresenter } from "../shared/presenter";
 
 /**
  * Hook for FundPaymentList component
  * - Reads groups from store
- * - Fetches the procedures referenced by group lines so the presenter can
- *   derive the care-period range cell (FPM-360), again when a procedure changes
+ * - Reads the payments' care periods (FPM-360), again when a procedure changes
  * - Applies view-specific toRow() transformation
  * - Provides delete operation
  */
@@ -23,39 +22,21 @@ export function useFundPaymentList() {
   const groups = useCacheStore((state) => state.fundPaymentGroups);
   const loading = useCacheStore((state) => state.fundPaymentGroupsLoading);
 
-  const [procedures, setProcedures] = useState<Procedure[]>([]);
-
-  // String key (value-stable across re-renders that don't change procedure
-  // membership) so the list doesn't read again when a group's payment_date
-  // changes without the procedure set itself changing.
-  const procedureIdsKey = useMemo(() => {
-    const set = new Set<string>();
-    for (const g of groups) for (const l of g.lines) set.add(l.procedure_id);
-    return Array.from(set).toSorted().join(",");
-  }, [groups]);
-
-  const read = useCallback(
-    () => readProceduresByIds(procedureIdsKey ? procedureIdsKey.split(",") : []),
-    [procedureIdsKey],
-  );
-  useBackendRead(read, "procedure_updated", (result, isRefresh) => {
+  const [periods, setPeriods] = useState<CarePeriod[]>([]);
+  // Whatever changes a payment's procedures raises this event too.
+  useBackendRead(getFundPaymentCarePeriods, "procedure_updated", (result, isRefresh) => {
     if (result.success) {
-      setProcedures(result.data);
+      setPeriods(result.data);
       return;
     }
-    logger.error("[FundPaymentList] Failed to load procedures for care-period range", {
-      error: result.error,
-    });
-    if (!isRefresh) setProcedures([]);
+    if (!isRefresh) setPeriods([]);
     toastService.show("error", t("list.errors.procedures_fetch_failed"));
   });
 
-  const proceduresById = useMemo(() => new Map(procedures.map((p) => [p.id, p])), [procedures]);
-
-  const fundPaymentRows = useMemo(
-    () => groups.map((g) => FundPaymentPresenter.toRow(g, funds, proceduresById)),
-    [groups, funds, proceduresById],
-  );
+  const fundPaymentRows = useMemo(() => {
+    const periodOf = new Map(periods.map((period) => [period.group_id, period]));
+    return groups.map((g) => FundPaymentPresenter.toRow(g, funds, periodOf.get(g.id)));
+  }, [groups, funds, periods]);
 
   // Toast-in-hook like the sibling flows (`useEditFundPaymentModal`,
   // `useAddFundPaymentPanel`); returns whether the delete succeeded so the

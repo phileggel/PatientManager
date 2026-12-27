@@ -5,7 +5,7 @@ import type {
   AutoCorrection,
   ReconcileAndCandidatesResponse,
   ReportGenerationRequest,
-  UnreconciledProcedure,
+  UnreconciledReport,
 } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
@@ -28,7 +28,7 @@ function formatLongDateTime(date: Date, locale: string): string {
 interface UseReportGenerationArgs {
   filePath: string;
   reportDateRange: { start: string; end: string } | null;
-  unreconciledReport: UnreconciledProcedure[] | null;
+  unreconciledReport: UnreconciledReport | null;
   autoCorrections: Map<string, AutoCorrection>;
   reconciliationData: ReconcileAndCandidatesResponse | null;
   fundIdToLabel: Map<string, string>;

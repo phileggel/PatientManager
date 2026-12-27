@@ -11,6 +11,7 @@ vi.mock("../gateway", () => ({
   deleteFundPaymentGroup: vi.fn(),
   updatePaymentGroupWithProcedures: vi.fn(),
   getFundPaymentGroupEditData: vi.fn(),
+  getNewFundPaymentTotal: vi.fn(async () => ({ success: true, data: 0 })),
 }));
 
 import { createFundPayment } from "../gateway";
@@ -189,7 +190,7 @@ describe("useAddFundPaymentPanel", () => {
     });
 
     // Verify procedures are selected
-    expect(result.current.selectionSummary.count).toBe(1);
+    expect(result.current.selectedProcedures).toHaveLength(1);
     expect(result.current.isModalOpen).toBe(false);
   });
 

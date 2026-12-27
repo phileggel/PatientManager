@@ -9,6 +9,7 @@ use specta::Type;
 use crate::context::fund::{FundError, FundPaymentGroup};
 use crate::context::procedure::OpenProcedureCandidate;
 use crate::use_cases::bank_statement_reconciliation::{
+    cover::{CoverExtent, LineCover},
     error::{BankStatementReconciliationError, BankStatementReconciliationTask},
     reconciliation::{auto_match, BankStatementReconciliationRepos, WorkingLine},
 };
@@ -210,7 +211,7 @@ fn apply_assign_groups(
     let currently_assigned: HashSet<String> = line.assigned_group_ids.iter().cloned().collect();
 
     // Validate the whole requested set before mutating anything.
-    let mut total: i64 = 0;
+    let mut amounts: Vec<i64> = Vec::new();
     for gid in group_ids {
         let group = groups
             .iter()
@@ -232,11 +233,11 @@ fn apply_assign_groups(
             return Err(BankStatementReconciliationTask::GroupAlreadyConsumed.into());
         }
 
-        total += group.total_amount;
+        amounts.push(group.total_amount);
     }
 
     // BAS-094: the assigned total may never exceed the line amount.
-    if total > line_amount {
+    if LineCover::of(line_amount, &amounts).extent == CoverExtent::Over {
         return Err(BankStatementReconciliationTask::AssignmentOverflow.into());
     }
 
@@ -290,7 +291,7 @@ fn apply_assign_procedures(
     let currently_assigned: HashSet<String> = line.assigned_procedure_ids.iter().cloned().collect();
 
     // Validate the whole requested set before mutating anything.
-    let mut total: i64 = 0;
+    let mut amounts: Vec<i64> = Vec::new();
     for pid in procedure_ids {
         // BAS-113 eligibility: unknown / not-open / wrong-fund all reduce to
         // "not in the line's fund pool" (the pool already applies BAS-112).
@@ -304,11 +305,11 @@ fn apply_assign_procedures(
             return Err(BankStatementReconciliationTask::ProcedureAlreadyConsumed.into());
         }
 
-        total += candidate.billed_amount;
+        amounts.push(candidate.billed_amount);
     }
 
     // BAS-094 (reused verbatim): the assigned total may never exceed the line amount.
-    if total > line_amount {
+    if LineCover::of(line_amount, &amounts).extent == CoverExtent::Over {
         return Err(BankStatementReconciliationTask::AssignmentOverflow.into());
     }
 

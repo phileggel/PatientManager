@@ -265,7 +265,7 @@ describe("useReconciliationModal — a statement imported in part", () => {
     });
     vi.mocked(gateway.getUnreconciledProceduresInRange).mockResolvedValue({
       success: true,
-      data: [],
+      data: { procedures: [], total_amount: 0 },
     });
 
     const onClose = vi.fn();

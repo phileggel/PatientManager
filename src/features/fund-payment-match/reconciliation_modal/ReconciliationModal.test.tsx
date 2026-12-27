@@ -185,7 +185,7 @@ describe("ReconciliationModal", () => {
     });
     (gateway.getUnreconciledProceduresInRange as ReturnType<typeof vi.fn>).mockResolvedValue({
       success: true,
-      data: [],
+      data: { procedures: [], total_amount: 0 },
     });
   });
 
@@ -348,18 +348,21 @@ describe("ReconciliationModal", () => {
     });
     (gateway.getUnreconciledProceduresInRange as ReturnType<typeof vi.fn>).mockResolvedValue({
       success: true,
-      data: [
-        {
-          procedure_id: "proc-9",
-          patient_name: "DISCO TWO",
-          ssn: "2234567890123",
-          procedure_date: "2025-04-27",
-          fund_id: "fund-line",
-          amount: 23000,
-          gap: 0,
-          differences: [],
-        },
-      ],
+      data: {
+        total_amount: 0,
+        procedures: [
+          {
+            procedure_id: "proc-9",
+            patient_name: "DISCO TWO",
+            ssn: "2234567890123",
+            procedure_date: "2025-04-27",
+            fund_id: "fund-line",
+            amount: 23000,
+            gap: 0,
+            differences: [],
+          },
+        ],
+      },
     });
     render(<ReconciliationModal filePath={mockFilePath} onClose={mockOnClose} />);
 

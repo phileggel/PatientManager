@@ -46,8 +46,6 @@ export const commands = {
 	 * included
 	 */
 	getCreatedProceduresByFund: (fundId: string, options?: InvokeOptions) => typedError<Procedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("get_created_procedures_by_fund", { fundId }, options)),
-	/** Tauri command: Get procedures by their IDs */
-	readProceduresByIds: (ids: string[], options?: InvokeOptions) => typedError<Procedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("read_procedures_by_ids", { ids }, options)),
 	/** PRO-340, PRO-340A — writes off a procedure's awaited amount, dated today. */
 	writeOffProcedure: (id: string, options?: InvokeOptions) => typedError<Procedure, ProcedureError>(__TAURI_INVOKE("write_off_procedure", { id }, options)),
 	/** PRO-341, PRO-341A — undoes a procedure's write-off. */
@@ -122,7 +120,7 @@ export const commands = {
 	/** Handler for creating fund payment groups with auto-corrections for anomalies */
 	createFundPaymentWithAutoCorrections: (request: CreateFundPaymentWithAutoCorrectionsRequest, options?: InvokeOptions) => typedError<FundPaymentGroup[], FundPaymentReconciliationError>(__TAURI_INVOKE("create_fund_payment_with_auto_corrections", { request }, options)),
 	/** Handler for getting all unreconciled procedures in a date range (for post-reconciliation report) */
-	getUnreconciledProceduresInRange: (startDate: string, endDate: string, options?: InvokeOptions) => typedError<UnreconciledProcedure[], FundPaymentReconciliationError>(__TAURI_INVOKE("get_unreconciled_procedures_in_range", { startDate, endDate }, options)),
+	getUnreconciledProceduresInRange: (startDate: string, endDate: string, options?: InvokeOptions) => typedError<UnreconciledReport, FundPaymentReconciliationError>(__TAURI_INVOKE("get_unreconciled_procedures_in_range", { startDate, endDate }, options)),
 	/**
 	 * Tauri command: Read all fund payment groups
 	 * 
@@ -165,6 +163,10 @@ export const commands = {
 	getFundPaymentGroupEditData: (groupId: string, options?: InvokeOptions) => typedError<FundPaymentGroupEditData, FundPaymentManualManagementError>(__TAURI_INVOKE("get_fund_payment_group_edit_data", { groupId }, options)),
 	/** FPM-560 — the total a fund payment group would have with these procedures. */
 	getFundPaymentGroupTotalWith: (groupId: string, procedureIds: string[], options?: InvokeOptions) => typedError<number, FundPaymentManualManagementError>(__TAURI_INVOKE("get_fund_payment_group_total_with", { groupId, procedureIds }, options)),
+	/** FPM-520 — the total a new fund payment group of these procedures would have. */
+	getNewFundPaymentGroupTotal: (procedureIds: string[], options?: InvokeOptions) => typedError<number, FundPaymentManualManagementError>(__TAURI_INVOKE("get_new_fund_payment_group_total", { procedureIds }, options)),
+	/** FPM-361 — the care period of every fund payment group. */
+	getFundPaymentCarePeriods: (options?: InvokeOptions) => typedError<CarePeriod[], FundPaymentManualManagementError>(__TAURI_INVOKE("get_fund_payment_care_periods", undefined, options)),
 	/**
 	 * Tauri command: Read the direct payments received, with account info; neither a fund's wire
 	 * nor an overpayment refund is one
@@ -193,6 +195,8 @@ export const commands = {
 	 * superseded ones (BAS-064A).
 	 */
 	computeBankStatementReconciliation: (bankAccountId: string, parseResult: BankStatementParseResult, corrections: BankStatementCorrection[], options?: InvokeOptions) => typedError<BankStatementReconciliation, BankStatementReconciliationError>(__TAURI_INVOKE("compute_bank_statement_reconciliation", { bankAccountId, parseResult, corrections }, options)),
+	/** BAS-091 — what the items being chosen cover of a line. */
+	getBankLineCover: (lineAmount: number, chosen: ChosenItems, options?: InvokeOptions) => typedError<LineCover, BankStatementReconciliationError>(__TAURI_INVOKE("get_bank_line_cover", { lineAmount, chosen }, options)),
 	/**
 	 * BAS-063/035/070–073/093 — commit the reconciliation (validate).
 	 * 
@@ -983,6 +987,16 @@ export type CandidateLine = {
 	procedure_ids: string[],
 };
 
+/**  FPM-361 — from the earliest to the latest date of the group's procedures. */
+export type CarePeriod = {
+	group_id: string,
+	start: string,
+	end: string,
+};
+
+/**  BAS-113 — the items chosen for a line: groups or procedures, never both. */
+export type ChosenItems = { type: "Groups"; group_ids: string[] } | { type: "Procedures"; procedure_ids: string[] };
+
 /**  A line the import could not read, at its place in the statement (ASC-021). */
 export type CopiedLine = {
 	page: number,
@@ -1000,6 +1014,13 @@ export type CorrectionGroup = {
 	title: string,
 	rows: string[],
 };
+
+/**  How far the items go against the line's amount. */
+export type CoverExtent = 
+/**  No item. */
+"Nothing" | "Short" | "Exact" | 
+/**  Refused as an assignment (BAS-094). */
+"Over";
 
 /**  Request to create fund payment groups with auto-corrections */
 export type CreateFundPaymentWithAutoCorrectionsRequest = {
@@ -1597,6 +1618,17 @@ export type LeftOutPdfGroup = {
 	payment_date: string,
 	/**  Total stated in the PDF (thousandths of a euro), zero or negative */
 	total_amount: number,
+};
+
+/**  BAS-091 — the balance of a line. */
+export type LineCover = {
+	covered_amount: number,
+	/**
+	 *  What separates the items from the line's amount, never below 0: left uncovered when
+	 *  `Short`, in excess when `Over`.
+	 */
+	gap_amount: number,
+	extent: CoverExtent,
 };
 
 /**
@@ -2706,6 +2738,12 @@ export type UnreconciledProcedure = {
 	ssn: string,
 	procedure_date: string,
 	amount: number,
+};
+
+/**  FPR-030, FPR-033 — the unreconciled procedures of a period, with their total. */
+export type UnreconciledReport = {
+	procedures: UnreconciledProcedure[],
+	total_amount: number,
 };
 
 /**  One row of the unreconciled table (FPR-031). All four cells are pre-formatted. */
