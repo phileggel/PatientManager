@@ -17,7 +17,7 @@ _consumes_ the modified code is captured, light and dark. Nothing goes in a comm
 | Change type                      | Required artefact                     |
 | -------------------------------- | ------------------------------------- |
 | New component or layout change   | Every affected state, light + dark    |
-| Interaction (hover, modal, load) | A video clip, `.webm` (below)         |
+| Interaction (hover, modal, load) | Each state it leads to, light + dark  |
 | Shared / design-system component | 2–3 distinct call sites, light + dark |
 
 **States to cover for every component:** idle · loading · results/content · empty · error.
@@ -31,8 +31,8 @@ tracked in git: each commit is a point-in-time record
 The capture renders `preview.html` and `src/__preview__/main.tsx` — scaffolding, never
 committed — with the real component, the real i18n initializer and the real global CSS,
 whose paths come from `.claude/daneel.json` (`visual-proof`, project-owned; the preview port must not
-be the Tauri dev port, 1420; host `127.0.0.1`, `0.0.0.0` under WSL2). A video clip is recorded by
-hand with Playwright's `recordVideo: { dir: "screenshots/" }`: the capture script takes stills. Each state is hard-coded data in a `<div id="state-{name}">`;
+be the Tauri dev port, 1420; host `127.0.0.1`, `0.0.0.0` under WSL2).
+Each state is hard-coded data in a `<div id="state-{name}">`;
 no `invoke()` — props or mocked stores. Console errors seen during the capture are written
 to `screenshots/.console-errors.json` (never committed) and reported: a run on an unchanged
 component finds render errors, missing translations and broken data shapes.
