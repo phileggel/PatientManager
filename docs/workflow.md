@@ -62,7 +62,6 @@ reads the tests behind `dev-fixtures`. `--coverage` runs them and adds the floor
 - The backend layout (daneel's BE-1), the frontend layout (FE-1, with
   `frontend-rules.md` F0; reference feature `bank-account`), the error model
   (`error-model.md`).
-- Rule A8 freezes the logic files that remain in `src/features/`; the list only shrinks.
 
 ## Reviewers
 

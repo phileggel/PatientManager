@@ -8,13 +8,19 @@
       `.ts` file that is not a hook, a gateway, a store, a types file, a
       presenter or a style file is a logic file: no new one may appear.
       Sorting a list by a clicked column and filtering it by a search box are
-      display state and stay in hooks (owner, 2026-10-05)
+      display state and stay in hooks (owner, 2026-10-05).
+      Whatever its kind, a feature file adds up no figure by `reduce` or in a loop
+      (`.ts`, `.tsx`), and a `.ts` file holds no list of backend statuses (#1152): both
+      come from the backend
 
 The other architecture rules are common ones: daneel's `arch-check.py` checks them
 (docs/workflow.md).
 
-Known blind spot: logic written inside a hook, a presenter or a types file, which no
-file name reveals (each feature's audit covers it).
+Known blind spots, which each feature's audit covers: any other logic inside a hook, a
+presenter or a types file; two fields added (`a.x + b.x`), a `reduce` given a named
+function; statuses compared one by one (`||`, a `switch`), which a presenter also does to
+choose a word or a colour, or paired with something else in a list; a list of statuses in
+a component; which sum it is, in the files of TYPED_TOTALS.
 
 The allowlist is a ratchet: a file it does not record fails, and a recorded file that is
 gone fails too until `--write-allowlist` drops it. Nothing is ever added by the script.
@@ -32,6 +38,25 @@ FRONTEND = ROOT / "src"
 FEATURES = FRONTEND / "features"
 # A8 — the kinds of feature `.ts` file that render, hold UI state or talk to the backend.
 DISPLAY_FILE = re.compile(r"^(index|gateway|types)\.ts$|[sS]tore\.ts$|\.types\.ts$|\.styles\.ts$|[pP]resenter\.ts$")
+
+BINDINGS = FRONTEND / "bindings.ts"
+# A8 — the one sum each of these files may hold, and why (docs/frontend-rules.md F5).
+TYPED_TOTALS = {
+    "src/features/fund-payment-match/reconciliation_results/cards/GroupMatchCard.tsx": "the amounts of a distribution, being typed",
+    "src/features/fund-payment-match/reconciliation_results/cards/useSplitEditor.ts": "the amounts of a split line, being typed",
+}
+# A string is matched first, so that a comment's opening inside one is no comment.
+COMMENT = re.compile(
+    r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|/\*.*?\*/|(?<!:)//[^\n]*""", re.S
+)
+REDUCE = re.compile(r"\.reduce\s*(?:<[^(]*>)?\(")
+# What adds something other than 1 (a count of rows) or a text.
+ADDS = re.compile(r"""(?<!\+)\+(?!\+)(?!=?\s*(?:1\b|["'`]))""")
+# `total += x`, `total = total + x`.
+ADDED_IN_A_LOOP = re.compile(r"""\+=(?!\s*(?:1\b|["'`]))|\b([\w.]+)\s*=\s*\1\s*\+(?!\s*(?:1\b|["'`]))""")
+STATUS_TYPE = re.compile(r"export type \w*Status =([^;]*);")
+LIST = re.compile(r"\[[^\[\]]*\]")
+WORD = re.compile(r"""["'](\w+)["']""")
 
 
 def rel(path: Path) -> str:
@@ -57,6 +82,66 @@ def is_logic_file(path: Path) -> bool:
 def a8_frontend_logic_files() -> list[str]:
     """The feature files that hold logic by their kind; the allowlist freezes the list."""
     return sorted(rel(path) for path in FEATURES.rglob("*.ts") if is_logic_file(path))
+
+
+def without_comments(text: str) -> str:
+    """The text with its comments blanked, every line kept in its place."""
+    return COMMENT.sub(lambda found: found[1] or re.sub(r"[^\n]", " ", found[0]), text)
+
+
+def call_text(text: str, opening: int) -> str:
+    """The arguments of the call whose bracket opens at `opening`."""
+    depth = 0
+    for at in range(opening, len(text)):
+        depth += {"(": 1, ")": -1}.get(text[at], 0)
+        if depth == 0:
+            return text[opening + 1 : at]
+    return text[opening + 1 :]
+
+
+def sums_in(text: str) -> list[re.Match]:
+    """Each `reduce` that adds and each figure added up in a loop, in the file's order."""
+    calls = [(found, found.end() + len(call_text(text, found.end() - 1))) for found in REDUCE.finditer(text)]
+    reduced = [found for found, end in calls if ADDS.search(text, found.end(), end)]
+    looped = [
+        found
+        for found in ADDED_IN_A_LOOP.finditer(text)
+        if not any(call.start() < found.start() < end for call, end in calls)
+    ]
+    return sorted([*reduced, *looped], key=re.Match.start)
+
+
+def backend_statuses() -> set[str]:
+    """Every value of a `...Status` type of the bindings."""
+    types = STATUS_TYPE.findall(without_comments(BINDINGS.read_text(encoding="utf-8")))
+    return {status for values in types for status in WORD.findall(values)}
+
+
+def a8_logic_inside_files() -> list[str]:
+    """The sums and the lists of statuses written in a feature file, whatever its kind."""
+    statuses = backend_statuses()
+    hits = []
+    for path in sorted(FEATURES.rglob("*.ts*")):
+        if is_test(path) or "__fixtures__" in path.parts:
+            continue
+        text = without_comments(path.read_text(encoding="utf-8"))
+
+        def at(found: re.Match) -> str:
+            return f"A8 {rel(path)}:{text.count(chr(10), 0, found.start()) + 1}"
+
+        sums = sums_in(text)
+        if rel(path) in TYPED_TOTALS:
+            if not sums:
+                hits.append(f"A8 {rel(path)}: no longer adds up {TYPED_TOTALS[rel(path)]} — drop it from TYPED_TOTALS")
+            sums = sums[1:]
+        hits += [f"{at(found)}: a figure added up in the frontend — the backend gives it (FE-5)" for found in sums]
+        if path.suffix == ".ts":
+            hits += [
+                f"{at(found)}: a list of statuses in the frontend — the backend says what it decides (FE-5)"
+                for found in LIST.finditer(text)
+                if len(statuses.intersection(WORD.findall(found[0]))) > 1
+            ]
+    return hits
 
 
 # --- allowlist ratchet -----------------------------------------------------
@@ -97,7 +182,7 @@ def main() -> int:
     if args.write_allowlist:
         return write_allowlist(files, recorded)
 
-    hits = ratchet_files("A8", files, recorded)
+    hits = ratchet_files("A8", files, recorded) + a8_logic_inside_files()
     if hits:
         print(f"❌ architecture check: {len(hits)} violation(s)")
         for hit in hits:
