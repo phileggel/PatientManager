@@ -51,6 +51,47 @@ describe("SnackbarLayer (#349)", () => {
   });
 });
 
+// The test DOM has no popover: this one throws as the browser does on an element out of the page.
+describe("a window that closes as it shows a message (#1238)", () => {
+  const shown = vi.fn();
+  beforeEach(() => {
+    shown.mockClear();
+    HTMLElement.prototype.showPopover = function () {
+      if (!this.isConnected) throw new DOMException("not connected", "InvalidStateError");
+      shown(this.closest("dialog")?.id);
+    };
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+  });
+
+  const page = (snackbars: Snackbar[], windows: string[]) => (
+    <>
+      <p>the page</p>
+      <SnackbarLayer snackbars={snackbars} onDismiss={vi.fn()} />
+      {windows.map(windowNamed)}
+    </>
+  );
+
+  it("leaves the page there, with its message", () => {
+    const { rerender } = render(page([], ["form"]));
+
+    rerender(page([DONE], []));
+
+    expect(screen.getByText("the page")).toBeInTheDocument();
+    expect(screen.getByText("Saved.").closest("dialog")).toBeNull();
+  });
+
+  it("shows its message in the window behind it", () => {
+    const { rerender } = render(page([], ["list", "form"]));
+
+    rerender(page([DONE], ["list"]));
+
+    expect(screen.getByText("Saved.").closest("dialog")?.id).toBe("list");
+    expect(shown).toHaveBeenLastCalledWith("list");
+  });
+});
+
 describe("useSnackbar (#349)", () => {
   beforeEach(() => {
     vi.useFakeTimers();

@@ -12,8 +12,8 @@ import {
 } from "../helpers/seed";
 
 // NUM-S1 to its last step: the amount goes through the window, the command and the
-// total computed in Rust. The amounts are typed in an edit, as no E2E test drives the
-// patient's ComboboxField (E14); an add and an edit share the field and its refusal.
+// total computed in Rust. The amounts are typed in an edit, as only the test of an
+// addition drives the patient's ComboboxField (E14); an add and an edit share the field and its refusal.
 describe("an amount typed with a third decimal", () => {
   // The search on this suffix leaves these two procedures alone in the totals.
   const run = "E2E Centime 1048";

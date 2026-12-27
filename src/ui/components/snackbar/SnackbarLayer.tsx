@@ -8,7 +8,11 @@ interface SnackbarLayerProps {
   onDismiss: (id: string) => void;
 }
 
-const showPopover = (node: HTMLDivElement | null) => node?.showPopover?.();
+/** A window that closes as it shows a message is already out of the page: `showPopover()`
+ *  throws there, which emptied the screen (#1238). The next render places the message. */
+const showPopover = (node: HTMLDivElement | null) => {
+  if (node?.isConnected) node.showPopover?.();
+};
 
 /**
  * The messages at the bottom of the screen. While a window is open the browser makes
