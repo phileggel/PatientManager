@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { UnpaidProcedure } from "@/bindings";
+import type { ListedProcedure } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { getUnpaidProcedures } from "../api/gateway";
@@ -26,7 +26,7 @@ export function useUnpaidProcedures(
   reloadKey: number,
 ) {
   const { t } = useTranslation("procedure");
-  const [unpaid, setUnpaid] = useState<UnpaidProcedure[]>([]);
+  const [unpaid, setUnpaid] = useState<ListedProcedure[]>([]);
   const [loading, setLoading] = useState(false);
   const from = asMonth(period.from);
   const to = asMonth(period.to);

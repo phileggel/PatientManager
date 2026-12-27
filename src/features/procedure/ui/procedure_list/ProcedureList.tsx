@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { IconButton, SortIcon, Tag } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
 import type { WriteOffAction } from "../../hooks/useProcedureWriteOff";
-import { canWriteOff, isBlockingStatus, type ProcedureRow } from "../../model";
+import type { ProcedureRow } from "../../model";
 import { COL_WIDTHS } from "../ui.styles";
 import { StatusBadge } from "./StatusBadge";
 import { useSortProcedureList } from "./useSortProcedureList";
@@ -139,11 +139,9 @@ export function ProcedureList({
                 </td>
                 {unpaid ? (
                   <>
-                    <td className="m3-td w-28 font-semibold">
-                      {row.awaitedAmount != null ? formatEuros(row.awaitedAmount) : "—"}
-                    </td>
+                    <td className="m3-td w-28 font-semibold">{formatEuros(row.awaitedAmount)}</td>
                     <td className="m3-td w-28">
-                      {row.awaitedFrom?.kind === "Fund"
+                      {row.awaitedFrom.kind === "Fund"
                         ? t("table.awaited_from_fund", { code: row.fundIdentifier ?? "" })
                         : t("table.awaited_from_patient")}
                     </td>
@@ -202,7 +200,7 @@ export function ProcedureList({
                         shape="round"
                         aria-label={t("action.write_off.title")}
                         icon={<Ban size={16} />}
-                        disabled={!row.id || !canWriteOff(row)}
+                        disabled={!row.id || !row.actions.can_write_off}
                         onClick={() => onWriteOff(row, "write_off")}
                       />
                     )}
@@ -213,7 +211,7 @@ export function ProcedureList({
                       shape="round"
                       aria-label={t("action.delete_title")}
                       icon={<Trash size={16} />}
-                      disabled={!row.id || isBlockingStatus(row.status)}
+                      disabled={!row.id || !row.actions.can_delete}
                       onClick={() => row.id && onDelete(row.id)}
                     />
                   </div>

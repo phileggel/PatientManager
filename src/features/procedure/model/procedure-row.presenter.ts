@@ -1,20 +1,21 @@
-import type { ListedProcedure, Procedure } from "@/bindings";
+import type { ListedProcedure } from "@/bindings";
 import { toEuros } from "@/ui/format/amount";
 import type { ProcedureRow, ProcedureRowReferenceData } from "./procedure-row.types";
 
 /**
- * Converts Procedure to ProcedureRow with populated reference data
+ * Converts a listed procedure to a ProcedureRow with populated reference data
  *
  * Looks up patient, fund, and procedure type by ID to populate display fields.
  *
- * @param procedure - The Procedure from backend
+ * @param line - The procedure as the backend lists it
  * @param referenceData - Reference data (patients, funds, procedure types)
  * @returns ProcedureRow with all fields populated
  */
 export const toProcedureRow = (
-  procedure: Procedure,
+  line: ListedProcedure,
   referenceData: ProcedureRowReferenceData,
 ): ProcedureRow => {
+  const { procedure } = line;
   // Look up patient data
   const patient = procedure.patient_id
     ? referenceData.patients.find((p) => p.id === procedure.patient_id)
@@ -53,16 +54,12 @@ export const toProcedureRow = (
     fundReconciliationDate: procedure.fund_reconciliation_date,
     confirmedPaymentDate: procedure.confirmed_payment_date,
     paidAmount: toEuros(procedure.paid_amount),
-    awaitedAmount: null, // Not available from backend Procedure type
+    awaitedAmount: toEuros(line.awaited_amount),
+    awaitedFrom: line.awaited_from,
+    actions: line.actions,
     status: procedure.payment_status,
-    isOverdue: false, // PRO-310 — only the whole list knows it: toListedRow
+    isOverdue: line.is_overdue,
     writtenOffOn: procedure.written_off_on,
     id: procedure.id,
   };
 };
-
-/** A procedure of the list, with the overdue mark the backend gave it (PRO-310). */
-export const toListedRow = (
-  { procedure, is_overdue }: ListedProcedure,
-  referenceData: ProcedureRowReferenceData,
-): ProcedureRow => ({ ...toProcedureRow(procedure, referenceData), isOverdue: is_overdue });

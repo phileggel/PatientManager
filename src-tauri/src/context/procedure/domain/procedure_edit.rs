@@ -27,6 +27,14 @@ impl Procedure {
         edited.paid_amount = self.paid_amount;
         Ok(edited.carry_write_off_of(self))
     }
+
+    /// PRO-030A — a procedure its status links to a payment is not deleted.
+    pub(crate) fn ensure_deletable(&self) -> Result<(), ProcedureError> {
+        if self.payment_status.is_blocking() {
+            return Err(ProcedureError::ProcedureDeleteBlocked);
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

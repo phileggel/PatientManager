@@ -2,7 +2,12 @@
 
 import { makeFund } from "@/tests/fund.factory";
 import { makePatient } from "@/tests/patient.factory";
-import { makeProcedure, makeProcedureType } from "@/tests/procedure.factory";
+import {
+  makeActions,
+  makeListedProcedure,
+  makeProcedure,
+  makeProcedureType,
+} from "@/tests/procedure.factory";
 import { toProcedureRow } from "./procedure-row.presenter";
 import type { ProcedureRowReferenceData } from "./procedure-row.types";
 
@@ -28,7 +33,7 @@ describe("toProcedureRow - Complete Conversions", () => {
     const procedure = makeProcedure();
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     // UI metadata
     expect(result.rowId).toBeDefined();
@@ -54,12 +59,28 @@ describe("toProcedureRow - Complete Conversions", () => {
     expect(result.billedAmount).toBe(50.0); // 50000 thousandths → 50.00€
   });
 
+  test("PRO-310, PRO-331, PRO-332: carries what the backend says of the procedure", () => {
+    const line = makeListedProcedure(makeProcedure(), {
+      is_overdue: true,
+      awaited_amount: 20000,
+      awaited_from: { kind: "Patient" },
+      actions: makeActions({ can_edit: false, can_refund: true }),
+    });
+
+    const result = toProcedureRow(line, createMockReferenceData());
+
+    expect(result.isOverdue).toBe(true);
+    expect(result.awaitedAmount).toBe(20);
+    expect(result.awaitedFrom).toEqual({ kind: "Patient" });
+    expect(result.actions).toEqual(line.actions);
+  });
+
   test("generates unique rowId for each conversion", () => {
     const procedure = makeProcedure();
     const referenceData = createMockReferenceData();
 
-    const result1 = toProcedureRow(procedure, referenceData);
-    const result2 = toProcedureRow(procedure, referenceData);
+    const result1 = toProcedureRow(makeListedProcedure(procedure), referenceData);
+    const result2 = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result1.rowId).not.toBe(result2.rowId);
   });
@@ -74,7 +95,7 @@ describe("toProcedureRow - Missing References", () => {
     const procedure = makeProcedure({ patient_id: "patient-999" });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.patientId).toBe("patient-999");
     expect(result.patientName).toBeNull();
@@ -85,7 +106,7 @@ describe("toProcedureRow - Missing References", () => {
     const procedure = makeProcedure({ fund_id: "fund-999" });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.fundId).toBe("fund-999");
     expect(result.fundIdentifier).toBeNull();
@@ -96,7 +117,7 @@ describe("toProcedureRow - Missing References", () => {
     const procedure = makeProcedure({ procedure_type_id: "type-999" });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.procedureTypeId).toBe("type-999");
     expect(result.procedureName).toBeNull();
@@ -110,7 +131,7 @@ describe("toProcedureRow - Missing References", () => {
       procedureTypes: [],
     };
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.patientId).toBe("patient-1");
     expect(result.patientName).toBeNull();
@@ -132,7 +153,7 @@ describe("toProcedureRow - Null Foreign Keys", () => {
     const procedure = makeProcedure({ patient_id: "non-existent-patient" });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.patientId).toBe("non-existent-patient");
     expect(result.patientName).toBeNull();
@@ -143,7 +164,7 @@ describe("toProcedureRow - Null Foreign Keys", () => {
     const procedure = makeProcedure({ fund_id: null });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.fundId).toBeNull();
     expect(result.fundIdentifier).toBeNull();
@@ -154,7 +175,7 @@ describe("toProcedureRow - Null Foreign Keys", () => {
     const procedure = makeProcedure({ procedure_type_id: "non-existent-type" });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.procedureTypeId).toBe("non-existent-type");
     expect(result.procedureName).toBeNull();
@@ -166,7 +187,7 @@ describe("toProcedureRow - Null Foreign Keys", () => {
     });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     // Should still create a valid ProcedureRow
     expect(result.rowId).toBeDefined();
@@ -200,7 +221,7 @@ describe("toProcedureRow - Multiple References", () => {
       patients: [patient1, patient2, patient3],
     });
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.patientName).toBe("Marie Dupont");
   });
@@ -215,7 +236,7 @@ describe("toProcedureRow - Multiple References", () => {
       funds: [fund1, fund2, fund3],
     });
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.fundIdentifier).toBe("003");
     expect(result.fundName).toBe("Fund C");
@@ -231,7 +252,7 @@ describe("toProcedureRow - Multiple References", () => {
       procedureTypes: [type1, type2, type3],
     });
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.procedureName).toBe("Type A");
   });
@@ -246,7 +267,7 @@ describe("toProcedureRow - Edge Cases", () => {
     const procedure = makeProcedure({ billed_amount: 0 });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.billedAmount).toBe(0);
   });
@@ -255,7 +276,7 @@ describe("toProcedureRow - Edge Cases", () => {
     const procedure = makeProcedure({ billed_amount: -50000 }); // -50.00€ in thousandths
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.billedAmount).toBe(-50.0);
   });
@@ -264,7 +285,7 @@ describe("toProcedureRow - Edge Cases", () => {
     const procedure = makeProcedure({ billed_amount: 1000000000 }); // 1,000,000€ in thousandths
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.billedAmount).toBe(1000000);
   });
@@ -273,7 +294,7 @@ describe("toProcedureRow - Edge Cases", () => {
     const procedure = makeProcedure({ procedure_date: "2026-12-31" });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.procedureDate).toBe("2026-12-31");
   });
@@ -282,7 +303,7 @@ describe("toProcedureRow - Edge Cases", () => {
     const procedure = makeProcedure({ paid_amount: 42500 });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.paidAmount).toBe(42.5);
   });
@@ -291,7 +312,7 @@ describe("toProcedureRow - Edge Cases", () => {
     const procedure = makeProcedure({ patient_id: "" });
     const referenceData = createMockReferenceData();
 
-    const result = toProcedureRow(procedure, referenceData);
+    const result = toProcedureRow(makeListedProcedure(procedure), referenceData);
 
     expect(result.patientName).toBeNull();
     expect(result.ssn).toBeNull();

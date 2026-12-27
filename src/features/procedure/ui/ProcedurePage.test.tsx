@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { act } from "react";
 import { vi } from "vitest";
 import type { Procedure } from "@/bindings";
+import { makeActions, makeListedProcedure, makeProcedure } from "@/tests/procedure.factory";
 import * as gateway from "../api/gateway";
 import * as useProcedureDataModule from "../hooks/useProcedureData";
 import type { ProcedureRow } from "../model/procedure-row.types";
@@ -43,7 +44,7 @@ vi.mock("./procedure_list/ProcedureList", () => ({
 
 const TODAY = new Date().toISOString().slice(0, 10);
 
-const makeRow = (status: string): ProcedureRow => ({
+const makeRow = (status: string, actions = makeActions()): ProcedureRow => ({
   rowId: "r1",
   isDraft: false,
   draftPeriod: null,
@@ -63,7 +64,9 @@ const makeRow = (status: string): ProcedureRow => ({
 
   confirmedPaymentDate: null,
   paidAmount: null,
-  awaitedAmount: null,
+  awaitedAmount: 50,
+  awaitedFrom: { kind: "Patient" },
+  actions,
   status,
   isOverdue: false,
   writtenOffOn: null,
@@ -136,13 +139,13 @@ describe("ProcedurePage", () => {
   });
 });
 
-describe("ProcedurePage — R6: modal mode routing based on blocking status", () => {
+describe("ProcedurePage — R6: the window's mode follows what may be done", () => {
   beforeEach(() => {
     capturedOnEdit = null;
     vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
   });
 
-  test("opens modal in edit mode for non-blocking status", async () => {
+  test("opens modal in edit mode for a procedure that may be edited", async () => {
     render(<ProcedurePage />);
     await waitFor(() => expect(capturedOnEdit).not.toBeNull());
 
@@ -153,33 +156,29 @@ describe("ProcedurePage — R6: modal mode routing based on blocking status", ()
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  test("opens modal in view mode for blocking status RECONCILED", async () => {
+  test("PRO-190: a procedure the backend does not let edit opens in view mode", async () => {
     render(<ProcedurePage />);
     await waitFor(() => expect(capturedOnEdit).not.toBeNull());
 
     act(() => {
-      capturedOnEdit?.(makeRow("RECONCILED"));
-    });
-
-    // View mode title key is "modal.view_title" — modal should be open
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-  });
-
-  test.each([
-    "RECONCILED",
-    "PARTIALLY_RECONCILED",
-    "FUND_PAID",
-    "PARTIALLY_FUND_PAID",
-    "DIRECTLY_PAID",
-  ] as const)("PRO-190: a %s procedure opens in view mode", async (status) => {
-    render(<ProcedurePage />);
-    await waitFor(() => expect(capturedOnEdit).not.toBeNull());
-
-    act(() => {
-      capturedOnEdit?.(makeRow(status));
+      capturedOnEdit?.(makeRow("CREATED", makeActions({ can_edit: false })));
     });
 
     expect(screen.getByRole("heading", { name: "View Procedure" })).toBeInTheDocument();
+  });
+
+  test.each([
+    ["REF-010", { can_refund: true }, "Refund"],
+    ["REF-250", { can_link: true }, "Link to a procedure"],
+  ])("%s: the window offers what the row lets do (%o)", async (_rule, offered, button) => {
+    render(<ProcedurePage />);
+    await waitFor(() => expect(capturedOnEdit).not.toBeNull());
+
+    act(() => {
+      capturedOnEdit?.(makeRow("FUND_PAID", makeActions({ can_edit: false, ...offered })));
+    });
+
+    expect(screen.getByRole("button", { name: button })).toBeInTheDocument();
   });
 
   test("opens modal in overpaid mode for OVERPAID status (REF-190)", async () => {
@@ -240,8 +239,8 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
     vi.mocked(gateway.readAllProcedures).mockResolvedValue({
       success: true,
       data: [
-        { procedure: procedure("late", "2026-01-10", "CREATED"), is_overdue: true },
-        { procedure: procedure("done", "2026-02-10", "RECONCILED"), is_overdue: false },
+        makeListedProcedure(procedure("late", "2026-01-10", "CREATED"), { is_overdue: true }),
+        makeListedProcedure(procedure("done", "2026-02-10", "RECONCILED")),
       ],
     });
 
@@ -333,23 +332,7 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
 
   test("#494: the unpaid switch lists the unpaid procedures the backend reads", async () => {
     vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
-    const unpaid = (id: string) => ({
-      procedure: {
-        id,
-        patient_id: "p1",
-        fund_id: null,
-        procedure_type_id: "t1",
-        procedure_date: "2026-08-21",
-        billed_amount: 50000,
-        payment_method: "NONE",
-        fund_reconciliation_date: null,
-        confirmed_payment_date: null,
-        paid_amount: null,
-        payment_status: "CREATED",
-      } as unknown as Procedure,
-      awaited_amount: 50000,
-      awaited_from: { kind: "Patient" as const },
-    });
+    const unpaid = (id: string) => makeListedProcedure(makeProcedure({ id }));
     vi.mocked(gateway.getUnpaidProcedures).mockResolvedValue({
       success: true,
       data: [unpaid("u1"), unpaid("u2")],
@@ -372,20 +355,13 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
       vi.mocked(gateway.getWrittenOffProcedures).mockResolvedValue({
         success: true,
         data: [
-          {
-            id: "june",
-            patient_id: "p1",
-            fund_id: null,
-            procedure_type_id: "t1",
-            procedure_date: "2026-06-10",
-            billed_amount: 45000,
-            payment_method: "NONE",
-            fund_reconciliation_date: "",
-            confirmed_payment_date: "",
-            paid_amount: null,
-            payment_status: "CREATED",
-            written_off_on: "2026-12-12",
-          },
+          makeListedProcedure(
+            makeProcedure({
+              id: "june",
+              procedure_date: "2026-06-10",
+              written_off_on: "2026-12-12",
+            }),
+          ),
         ],
       });
       render(<ProcedurePage />);

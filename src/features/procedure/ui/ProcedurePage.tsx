@@ -11,8 +11,8 @@ import * as gateway from "../api/gateway";
 import { useProcedureData } from "../hooks/useProcedureData";
 import { useProcedureWriteOff } from "../hooks/useProcedureWriteOff";
 import { useShownProcedures } from "../hooks/useShownProcedures";
-import { awaitedOf, isBlockingStatus, isOverpaidStatus, isOverpaymentRefundStatus } from "../model";
-import { toListedRow } from "../model/procedure-row.presenter";
+import { isOverpaidStatus, isOverpaymentRefundStatus } from "../model";
+import { toProcedureRow } from "../model/procedure-row.presenter";
 import type { ProcedureRow } from "../model/procedure-row.types";
 import { ProcedurePageHeader } from "./ProcedurePageHeader";
 import { ProcedureFormModal } from "./procedure_form_modal/ProcedureFormModal";
@@ -66,7 +66,7 @@ export default function ProcedurePage() {
       mode = "overpaid";
     } else if (isOverpaymentRefundStatus(row.status)) {
       mode = "refund";
-    } else if (isBlockingStatus(row.status)) {
+    } else if (!row.actions.can_edit) {
       mode = "view";
     }
     setModalMode(mode);
@@ -95,7 +95,7 @@ export default function ProcedurePage() {
       toastService.show("error", t("state.reload_failed"));
       return;
     }
-    setRows(result.data.map((line) => toListedRow(line, referenceData)));
+    setRows(result.data.map((line) => toProcedureRow(line, referenceData)));
     setRowsVersion((version) => version + 1);
   }, [referenceData, t]);
 
@@ -118,7 +118,7 @@ export default function ProcedurePage() {
   const { formatEuros, formatDate } = useFormatters();
   const writeOffMessage = writeOff.pending
     ? t(`action.${writeOff.pending.action}.confirm`, {
-        amount: formatEuros(awaitedOf(writeOff.pending.row)),
+        amount: formatEuros(writeOff.pending.row.awaitedAmount),
         patient: writeOff.pending.row.patientName ?? "—",
         date: writeOff.pending.row.procedureDate
           ? formatDate(writeOff.pending.row.procedureDate)
@@ -205,6 +205,7 @@ export default function ProcedurePage() {
       <ProcedureFormModal
         mode={modalMode}
         procedure={modalMode !== "create" ? procedureForModal : null}
+        actions={editingProcedure?.actions}
         isOpen={isModalOpen}
         onClose={handleCloseModal}
         onSuccess={reloadRows}

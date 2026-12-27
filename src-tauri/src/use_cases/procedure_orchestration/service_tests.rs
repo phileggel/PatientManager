@@ -388,8 +388,8 @@ async fn test_delete_procedure_blocked_for_reconciliated() {
     let result = orchestrator.delete_procedure("proc-id-1").await;
     assert!(matches!(
         result,
-        Err(ProcedureOrchestrationError::Task(
-            ProcedureOrchestrationTask::ProcedureDeleteBlocked
+        Err(ProcedureOrchestrationError::Procedure(
+            ProcedureError::ProcedureDeleteBlocked
         ))
     ));
 }
@@ -401,8 +401,8 @@ async fn test_delete_procedure_blocked_for_partially_reconciliated() {
     let result = orchestrator.delete_procedure("proc-id-1").await;
     assert!(matches!(
         result,
-        Err(ProcedureOrchestrationError::Task(
-            ProcedureOrchestrationTask::ProcedureDeleteBlocked
+        Err(ProcedureOrchestrationError::Procedure(
+            ProcedureError::ProcedureDeleteBlocked
         ))
     ));
 }
@@ -414,8 +414,8 @@ async fn test_delete_procedure_blocked_for_fund_payed() {
     let result = orchestrator.delete_procedure("proc-id-1").await;
     assert!(matches!(
         result,
-        Err(ProcedureOrchestrationError::Task(
-            ProcedureOrchestrationTask::ProcedureDeleteBlocked
+        Err(ProcedureOrchestrationError::Procedure(
+            ProcedureError::ProcedureDeleteBlocked
         ))
     ));
 }
@@ -427,8 +427,8 @@ async fn test_delete_procedure_blocked_for_partially_fund_payed() {
     let result = orchestrator.delete_procedure("proc-id-1").await;
     assert!(matches!(
         result,
-        Err(ProcedureOrchestrationError::Task(
-            ProcedureOrchestrationTask::ProcedureDeleteBlocked
+        Err(ProcedureOrchestrationError::Procedure(
+            ProcedureError::ProcedureDeleteBlocked
         ))
     ));
 }
@@ -440,8 +440,8 @@ async fn test_delete_procedure_blocked_for_directly_payed() {
     let result = orchestrator.delete_procedure("proc-id-1").await;
     assert!(matches!(
         result,
-        Err(ProcedureOrchestrationError::Task(
-            ProcedureOrchestrationTask::ProcedureDeleteBlocked
+        Err(ProcedureOrchestrationError::Procedure(
+            ProcedureError::ProcedureDeleteBlocked
         ))
     ));
 }
@@ -457,8 +457,8 @@ async fn ref_220_230_an_overpaid_procedure_and_its_refund_are_not_deleted() {
         assert!(
             matches!(
                 result,
-                Err(ProcedureOrchestrationError::Task(
-                    ProcedureOrchestrationTask::ProcedureDeleteBlocked
+                Err(ProcedureOrchestrationError::Procedure(
+                    ProcedureError::ProcedureDeleteBlocked
                 ))
             ),
             "{status:?} must not be deletable"
@@ -1128,8 +1128,8 @@ async fn test_588_delete_refused_by_a_reference_is_delete_blocked() {
 
     assert!(matches!(
         result,
-        Err(ProcedureOrchestrationError::Task(
-            ProcedureOrchestrationTask::ProcedureDeleteBlocked
+        Err(ProcedureOrchestrationError::Procedure(
+            ProcedureError::ProcedureDeleteBlocked
         ))
     ));
 }

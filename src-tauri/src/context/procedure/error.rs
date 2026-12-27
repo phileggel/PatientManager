@@ -44,6 +44,10 @@ pub enum ProcedureError {
     #[error("Procedure is linked to a payment: only its type can be changed")]
     ProcedureEditTypeOnly,
 
+    /// PRO-030A, PRO-030B — a procedure linked to a payment is not deleted.
+    #[error("Procedure is linked to a payment and cannot be deleted")]
+    ProcedureDeleteBlocked,
+
     /// REF-200 — a refund procedure is not edited.
     #[error("A refund procedure cannot be edited")]
     RefundProcedureNotEditable,

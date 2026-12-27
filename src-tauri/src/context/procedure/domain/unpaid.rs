@@ -1,11 +1,10 @@
-//! PRO-330 to PRO-333 — the unpaid procedures of a period, each read with what is
-//! awaited on it and from whom.
+//! PRO-330 to PRO-333 — the unpaid procedures of a period, and whom each is awaited from.
 
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use super::procedure::Procedure;
+use super::ListedProcedure;
 use crate::context::procedure::ProcedureError;
 
 /// PRO-332 — whom an unpaid procedure's awaited amount is awaited from.
@@ -14,14 +13,6 @@ use crate::context::procedure::ProcedureError;
 pub enum AwaitedFrom {
     Fund { fund_id: String },
     Patient,
-}
-
-/// PRO-330 to PRO-332 — an unpaid procedure, read with what is awaited and from whom.
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-pub struct UnpaidProcedure {
-    pub procedure: Procedure,
-    pub awaited_amount: i64,
-    pub awaited_from: AwaitedFrom,
 }
 
 /// The first day of a `YYYY-MM` month, its four and two characters digits only.
@@ -52,32 +43,27 @@ impl UnpaidPeriod {
     }
 }
 
-/// PRO-330 — the unpaid procedures of an already valid period, oldest first, from
-/// `procedures` in the order they were recorded.
-pub fn unpaid_in(procedures: Vec<Procedure>, period: UnpaidPeriod) -> Vec<UnpaidProcedure> {
+/// PRO-330 — the unpaid ones of `procedures` in an already valid period, in their order.
+pub(crate) fn unpaid_in(
+    procedures: Vec<ListedProcedure>,
+    period: UnpaidPeriod,
+) -> Vec<ListedProcedure> {
     let UnpaidPeriod { from, to } = period;
     let in_period = |date: NaiveDate| {
         (date.year(), date.month()) >= (from.year(), from.month())
             && (date.year(), date.month()) <= (to.year(), to.month())
     };
-    let mut unpaid: Vec<UnpaidProcedure> = procedures
+    procedures
         .into_iter()
-        .filter(|p| in_period(p.procedure_date) && p.is_unpaid())
-        .map(|procedure| UnpaidProcedure {
-            awaited_amount: procedure.awaited_amount(),
-            awaited_from: procedure.awaited_from(),
-            procedure,
-        })
-        .collect();
-    // A stable sort: those of one date keep the order they were recorded in (PRO-170).
-    unpaid.sort_by_key(|unpaid| unpaid.procedure.procedure_date);
-    unpaid
+        .filter(|line| in_period(line.procedure.procedure_date) && line.procedure.is_unpaid())
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::context::procedure::{PaymentMethod, ProcedureStatus};
+    use crate::context::procedure::domain::listed;
+    use crate::context::procedure::{PaymentMethod, Procedure, ProcedureStatus};
 
     fn procedure(
         id: &str,
@@ -226,7 +212,7 @@ mod tests {
         ];
 
         let period = UnpaidPeriod::read("2026-03", "2026-05").expect("a period");
-        let unpaid = unpaid_in(procedures, period);
+        let unpaid = unpaid_in(listed(procedures), period);
 
         let ids: Vec<&str> = unpaid.iter().map(|u| u.procedure.id.as_str()).collect();
         assert_eq!(ids, vec!["early", "reconciled", "late"]);
@@ -244,10 +230,39 @@ mod tests {
         ];
 
         let period = UnpaidPeriod::read("2026-03", "2026-03").expect("a period");
-        let listed = unpaid_in(recorded, period);
+        let lines = unpaid_in(listed(recorded), period);
 
-        let ids: Vec<&str> = listed.iter().map(|u| u.procedure.id.as_str()).collect();
+        let ids: Vec<&str> = lines.iter().map(|u| u.procedure.id.as_str()).collect();
         assert_eq!(ids, vec!["m", "z", "a", "k"]);
+    }
+
+    #[test]
+    fn pro_310_a_payment_after_the_period_makes_its_unpaid_procedure_overdue() {
+        let late = procedure(
+            "late",
+            "2026-03-01",
+            None,
+            50_000,
+            None,
+            ProcedureStatus::Created,
+        );
+        let mark = procedure(
+            "mark",
+            "2026-06-01",
+            Some("f"),
+            50_000,
+            None,
+            ProcedureStatus::Reconciled,
+        );
+        let period = UnpaidPeriod::read("2026-03", "2026-03").expect("a period");
+
+        let lines = unpaid_in(listed(vec![late, mark]), period);
+
+        let marks: Vec<(&str, bool)> = lines
+            .iter()
+            .map(|line| (line.procedure.id.as_str(), line.is_overdue))
+            .collect();
+        assert_eq!(marks, [("late", true)]);
     }
 
     #[test]

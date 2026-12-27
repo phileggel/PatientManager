@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LinkedRefund, Procedure, RefundSourceCandidate } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { makePatient } from "@/tests/patient.factory";
-import { makeProcedure } from "@/tests/procedure.factory";
+import { makeActions, makeProcedure } from "@/tests/procedure.factory";
 import { toastService } from "@/ui/components/snackbar";
 import { ProcedureFormModal } from "../../ui/procedure_form_modal/ProcedureFormModal";
 import * as gateway from "../gateway";
@@ -63,6 +63,7 @@ function renderWindow(mode: "view" | "overpaid" | "refund", procedure: Procedure
     <ProcedureFormModal
       mode={mode}
       procedure={procedure}
+      actions={makeActions({ can_edit: false, can_link: true })}
       isOpen
       onClose={onClose}
       onSuccess={onSuccess}

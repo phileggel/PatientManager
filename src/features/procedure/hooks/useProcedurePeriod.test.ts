@@ -1,6 +1,7 @@
 /// <reference types="vitest/globals" />
 
 import { renderHook } from "@testing-library/react";
+import { makeActions } from "@/tests/procedure.factory";
 import type { ProcedureRow } from "../model";
 import { useProcedurePeriod } from "./useProcedurePeriod";
 
@@ -26,7 +27,9 @@ describe("useProcedurePeriod", () => {
         fundReconciliationDate: null,
 
         confirmedPaymentDate: null,
-        awaitedAmount: null,
+        awaitedAmount: 0,
+        awaitedFrom: { kind: "Patient" },
+        actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
@@ -51,7 +54,9 @@ describe("useProcedurePeriod", () => {
         fundReconciliationDate: null,
 
         confirmedPaymentDate: null,
-        awaitedAmount: null,
+        awaitedAmount: 0,
+        awaitedFrom: { kind: "Patient" },
+        actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
@@ -76,7 +81,9 @@ describe("useProcedurePeriod", () => {
         fundReconciliationDate: null,
 
         confirmedPaymentDate: null,
-        awaitedAmount: null,
+        awaitedAmount: 0,
+        awaitedFrom: { kind: "Patient" },
+        actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
@@ -112,7 +119,9 @@ describe("useProcedurePeriod", () => {
         fundReconciliationDate: null,
 
         confirmedPaymentDate: null,
-        awaitedAmount: null,
+        awaitedAmount: 0,
+        awaitedFrom: { kind: "Patient" },
+        actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
@@ -137,7 +146,9 @@ describe("useProcedurePeriod", () => {
         fundReconciliationDate: null,
 
         confirmedPaymentDate: null,
-        awaitedAmount: null,
+        awaitedAmount: 0,
+        awaitedFrom: { kind: "Patient" },
+        actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
@@ -162,7 +173,9 @@ describe("useProcedurePeriod", () => {
         fundReconciliationDate: null,
 
         confirmedPaymentDate: null,
-        awaitedAmount: null,
+        awaitedAmount: 0,
+        awaitedFrom: { kind: "Patient" },
+        actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
@@ -201,7 +214,9 @@ describe("useProcedurePeriod", () => {
         fundReconciliationDate: null,
 
         confirmedPaymentDate: null,
-        awaitedAmount: null,
+        awaitedAmount: 0,
+        awaitedFrom: { kind: "Patient" },
+        actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
@@ -226,7 +241,9 @@ describe("useProcedurePeriod", () => {
         fundReconciliationDate: null,
 
         confirmedPaymentDate: null,
-        awaitedAmount: null,
+        awaitedAmount: 0,
+        awaitedFrom: { kind: "Patient" },
+        actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,

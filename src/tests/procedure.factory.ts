@@ -1,4 +1,4 @@
-import type { Procedure, ProcedureType } from "@/bindings";
+import type { ListedProcedure, Procedure, ProcedureActions, ProcedureType } from "@/bindings";
 import type { ProcedureRow } from "@/features/procedure/model/procedure-row.types";
 
 export function makeProcedureType(overrides?: Partial<ProcedureType>): ProcedureType {
@@ -29,6 +29,32 @@ export function makeProcedure(overrides?: Partial<Procedure>): Procedure {
   };
 }
 
+/** What the backend lets one do with a `CREATED` procedure. */
+export function makeActions(overrides?: Partial<ProcedureActions>): ProcedureActions {
+  return {
+    can_edit: true,
+    can_delete: true,
+    can_refund: false,
+    can_link: false,
+    can_write_off: true,
+    ...overrides,
+  };
+}
+
+export function makeListedProcedure(
+  procedure: Procedure = makeProcedure(),
+  overrides?: Partial<Omit<ListedProcedure, "procedure">>,
+): ListedProcedure {
+  return {
+    procedure,
+    is_overdue: false,
+    awaited_amount: 50000,
+    awaited_from: { kind: "Fund", fund_id: "fund-1" },
+    actions: makeActions(),
+    ...overrides,
+  };
+}
+
 export function makeProcedureRow(overrides?: Partial<ProcedureRow>): ProcedureRow {
   return {
     rowId: "procedure-1",
@@ -49,6 +75,8 @@ export function makeProcedureRow(overrides?: Partial<ProcedureRow>): ProcedureRo
     confirmedPaymentDate: null,
     paidAmount: null,
     awaitedAmount: 50,
+    awaitedFrom: { kind: "Fund", fund_id: "fund-1" },
+    actions: makeActions(),
     status: "CREATED",
     isOverdue: false,
     writtenOffOn: null,

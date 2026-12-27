@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Patient, Procedure, RawProcedure } from "@/bindings";
+import { makeListedProcedure } from "@/tests/procedure.factory";
 
 // ---------------------------------------------------------------------------
 // Mocks — declared before importing the module under test
@@ -96,12 +97,12 @@ describe("readAllProcedures", () => {
   it("returns success result with data on ok", async () => {
     vi.mocked(commands.readAllProcedures).mockResolvedValue({
       status: "ok",
-      data: [{ procedure: SAMPLE_PROCEDURE, is_overdue: true }],
+      data: [makeListedProcedure(SAMPLE_PROCEDURE, { is_overdue: true })],
     });
     const result = await readAllProcedures();
     expect(result).toEqual({
       success: true,
-      data: [{ procedure: SAMPLE_PROCEDURE, is_overdue: true }],
+      data: [makeListedProcedure(SAMPLE_PROCEDURE, { is_overdue: true })],
     });
   });
 
@@ -233,14 +234,15 @@ describe("#597 — write-off", () => {
   });
 
   it("PRO-344: getWrittenOffProcedures returns the list, or its error", async () => {
+    const line = makeListedProcedure(writtenOff);
     vi.mocked(commands.getWrittenOffProcedures).mockResolvedValueOnce({
       status: "ok",
-      data: [writtenOff],
+      data: [line],
     });
     const error = { code: "DatabaseError" as const };
     vi.mocked(commands.getWrittenOffProcedures).mockResolvedValueOnce({ status: "error", error });
 
-    expect(await getWrittenOffProcedures()).toEqual({ success: true, data: [writtenOff] });
+    expect(await getWrittenOffProcedures()).toEqual({ success: true, data: [line] });
     expect(await getWrittenOffProcedures()).toEqual({ success: false, error });
   });
 });

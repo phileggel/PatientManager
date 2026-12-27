@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BankAccount, Fund, Procedure, ProcedureType } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { makePatient } from "@/tests/patient.factory";
+import { makeActions, makeListedProcedure } from "@/tests/procedure.factory";
 import { toastService } from "@/ui/components/snackbar";
 import { ProcedureFormModal } from "./ProcedureFormModal";
 
@@ -86,7 +87,7 @@ beforeEach(() => {
   });
   vi.mocked(procedureGateway.readAllProcedures).mockResolvedValue({
     success: true,
-    data: [{ procedure: MOCK_PROCEDURE, is_overdue: false }],
+    data: [makeListedProcedure(MOCK_PROCEDURE)],
   });
 });
 
@@ -464,11 +465,17 @@ describe("ProcedureFormModal — view mode saves a changed procedure type (DEBT-
     useCacheStore.setState({ procedureTypes: [PROCEDURE_TYPE, OTHER_TYPE] });
   });
 
-  function renderView(procedure: Procedure, onClose = vi.fn(), onSuccess = vi.fn()) {
+  function renderView(
+    procedure: Procedure,
+    onClose = vi.fn(),
+    onSuccess = vi.fn(),
+    actions = makeActions({ can_edit: false }),
+  ) {
     render(
       <ProcedureFormModal
         mode="view"
         procedure={procedure}
+        actions={actions}
         isOpen
         onClose={onClose}
         onSuccess={onSuccess}
@@ -559,8 +566,9 @@ describe("ProcedureFormModal — view mode saves a changed procedure type (DEBT-
     expect(screen.getAllByRole("textbox")).toHaveLength(4);
   });
 
-  it("DEBT-062: a fund-paid procedure offers both Refund and Update", () => {
-    renderView(FUND_PAID);
+  it("DEBT-062: a procedure that may be refunded offers both Refund and Update", () => {
+    const actions = makeActions({ can_edit: false, can_refund: true });
+    renderView(FUND_PAID, vi.fn(), vi.fn(), actions);
 
     expect(screen.getByRole("button", { name: "Refund" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update" })).toBeInTheDocument();
@@ -574,6 +582,7 @@ describe("ProcedureFormModal — an imported procedure is refunded from its edit
       <ProcedureFormModal
         mode="edit"
         procedure={{ ...MOCK_PROCEDURE, payment_status: "IMPORT_FUND_PAID", paid_amount: 3000 }}
+        actions={makeActions({ can_refund: true })}
         isOpen
         onClose={vi.fn()}
       />,
@@ -591,6 +600,7 @@ describe("ProcedureFormModal — refund button without a bank account (REF-070)"
       <ProcedureFormModal
         mode="view"
         procedure={{ ...MOCK_PROCEDURE, payment_status: "FUND_PAID" }}
+        actions={makeActions({ can_edit: false, can_refund: true })}
         isOpen
         onClose={vi.fn()}
       />,

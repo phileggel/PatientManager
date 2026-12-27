@@ -17,7 +17,7 @@
 
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import type { Procedure } from "@/bindings";
+import type { Procedure, ProcedureActions } from "@/bindings";
 import { logger } from "@/infra/logger";
 import {
   AmountField,
@@ -40,6 +40,8 @@ import { useProcedureFormModal } from "./useProcedureFormModal";
 interface ProcedureFormModalProps {
   mode: ProcedureFormMode;
   procedure?: Procedure | null;
+  /** What may be done with the procedure, as the backend listed it. */
+  actions?: ProcedureActions;
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
@@ -48,6 +50,7 @@ interface ProcedureFormModalProps {
 export function ProcedureFormModal({
   mode,
   procedure,
+  actions,
   isOpen,
   onClose,
   onSuccess,
@@ -58,6 +61,7 @@ export function ProcedureFormModal({
   const refund = useProcedureRefund({
     mode,
     procedure,
+    actions,
     isOpen,
     onDone: () => {
       onSuccess?.();

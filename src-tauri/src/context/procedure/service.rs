@@ -4,7 +4,7 @@ use chrono::NaiveDate;
 
 use super::domain::{
     listed, unpaid_in, ListedProcedure, Procedure, ProcedureRepository, ProcedureStatistics,
-    ProcedureType, ProcedureTypeRepository, UnpaidPeriod, UnpaidProcedure, YearlyMetrics,
+    ProcedureType, ProcedureTypeRepository, UnpaidPeriod, YearlyMetrics,
 };
 use super::dto::RawProcedureType;
 use super::error::ProcedureError;
@@ -178,10 +178,10 @@ impl ProcedureService {
         &self,
         from_month: &str,
         to_month: &str,
-    ) -> Result<Vec<UnpaidProcedure>, ProcedureError> {
+    ) -> Result<Vec<ListedProcedure>, ProcedureError> {
         // PRO-333 — the period is checked before anything is read.
         let period = UnpaidPeriod::read(from_month, to_month)?;
-        Ok(unpaid_in(self.read_all_procedures().await?, period))
+        Ok(unpaid_in(self.list_procedures().await?, period))
     }
 
     /// #426 — the dashboard's figures of every year.
@@ -213,11 +213,15 @@ impl ProcedureService {
     }
 
     /// PRO-344 — the written-off procedures, whatever their date.
-    pub async fn read_written_off_procedures(&self) -> Result<Vec<Procedure>, ProcedureError> {
-        self.repository.find_written_off().await.map_err(|e| {
+    pub async fn read_written_off_procedures(
+        &self,
+    ) -> Result<Vec<ListedProcedure>, ProcedureError> {
+        let written_off = self.repository.find_written_off().await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "read_written_off_procedures: repository failed");
             ProcedureError::DatabaseError
-        })
+        })?;
+        // A part of the procedures is enough: a written-off one is never overdue (PRO-310).
+        Ok(listed(written_off))
     }
 
     async fn read_existing_procedure(&self, id: &str) -> Result<Procedure, ProcedureError> {

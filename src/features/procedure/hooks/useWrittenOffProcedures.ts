@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Procedure } from "@/bindings";
+import type { ListedProcedure } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { getWrittenOffProcedures } from "../api/gateway";
@@ -14,7 +14,7 @@ const TAG = "[useWrittenOffProcedures]";
  */
 export function useWrittenOffProcedures(enabled: boolean, reloadKey: number) {
   const { t } = useTranslation("procedure");
-  const [writtenOff, setWrittenOff] = useState<Procedure[]>([]);
+  const [writtenOff, setWrittenOff] = useState<ListedProcedure[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {

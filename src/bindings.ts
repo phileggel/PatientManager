@@ -36,7 +36,7 @@ export const commands = {
 	/** PRO-060, PRO-342 — the statistics of the procedures the screen shows. */
 	getProcedureStatistics: (ids: string[], options?: InvokeOptions) => typedError<ProcedureStatistics, ProcedureOrchestrationError>(__TAURI_INVOKE("get_procedure_statistics", { ids }, options)),
 	/** PRO-330 to PRO-333 — the unpaid procedures from one `YYYY-MM` month to another. */
-	getUnpaidProcedures: (fromMonth: string, toMonth: string, options?: InvokeOptions) => typedError<UnpaidProcedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("get_unpaid_procedures", { fromMonth, toMonth }, options)),
+	getUnpaidProcedures: (fromMonth: string, toMonth: string, options?: InvokeOptions) => typedError<ListedProcedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("get_unpaid_procedures", { fromMonth, toMonth }, options)),
 	/** Tauri command: Update an existing procedure */
 	updateProcedure: (raw: RawProcedure, options?: InvokeOptions) => typedError<ProcedureEdit, ProcedureOrchestrationError>(__TAURI_INVOKE("update_procedure", { raw }, options)),
 	/** Tauri command: Delete a procedure */
@@ -51,7 +51,7 @@ export const commands = {
 	/** PRO-341, PRO-341A — undoes a procedure's write-off. */
 	undoProcedureWriteOff: (id: string, options?: InvokeOptions) => typedError<Procedure, ProcedureError>(__TAURI_INVOKE("undo_procedure_write_off", { id }, options)),
 	/** PRO-344 — the written-off procedures, whatever their date, by procedure date. */
-	getWrittenOffProcedures: (options?: InvokeOptions) => typedError<Procedure[], ProcedureError>(__TAURI_INVOKE("get_written_off_procedures", undefined, options)),
+	getWrittenOffProcedures: (options?: InvokeOptions) => typedError<ListedProcedure[], ProcedureError>(__TAURI_INVOKE("get_written_off_procedures", undefined, options)),
 	/** #426 — the dashboard's figures of every year with a procedure or a payment. */
 	readYearlyMetrics: (options?: InvokeOptions) => typedError<YearlyMetrics, ProcedureError>(__TAURI_INVOKE("read_yearly_metrics", undefined, options)),
 	/** Tauri command: Add a new procedure type */
@@ -1685,10 +1685,16 @@ export type LinkedRefund = {
 	payment_date: string,
 };
 
-/**  PRO-310 — a procedure of the list, with whether it is overdue. Derived, never stored. */
+/**  A procedure of a list, with what the list says of it. Derived, never stored. */
 export type ListedProcedure = {
 	procedure: Procedure,
+	/**  PRO-310 */
 	is_overdue: boolean,
+	/**  PRO-331 */
+	awaited_amount: number,
+	/**  PRO-332 */
+	awaited_from: AwaitedFrom,
+	actions: ProcedureActions,
 };
 
 /**  One month's figures. */
@@ -2103,6 +2109,20 @@ export type Procedure = {
 	id: string,
 };
 
+/**  What the list and the window offer to do with a procedure. */
+export type ProcedureActions = {
+	/**  PRO-190 — change more than its type. */
+	can_edit: boolean,
+	/**  PRO-030A */
+	can_delete: boolean,
+	/**  REF-010 — a source with nothing received is offered too, and refused when asked. */
+	can_refund: boolean,
+	/**  REF-250 */
+	can_link: boolean,
+	/**  PRO-340 */
+	can_write_off: boolean,
+};
+
 /**  What an edit from the form did (PRO-255). */
 export type ProcedureEdit = 
 /**  The procedure was written. */
@@ -2144,6 +2164,8 @@ export type ProcedureError =
 { code: "ProcedureNotFound"; procedure_id: string } | 
 /**  PRO-190 — an edit of a procedure linked to a payment changes its type only. */
 { code: "ProcedureEditTypeOnly" } | 
+/**  PRO-030A, PRO-030B — a procedure linked to a payment is not deleted. */
+{ code: "ProcedureDeleteBlocked" } | 
 /**  REF-200 — a refund procedure is not edited. */
 { code: "RefundProcedureNotEditable" } | 
 /**  PRO-340A: a write-off of a procedure already written off. */
@@ -2238,11 +2260,6 @@ export type ProcedureOrchestrationTask =
 { code: "PatientNotFound"; patient_id: string } | 
 /**  FK validation: the referenced fund does not exist. */
 { code: "FundNotFound"; fund_id: string } | 
-/**
- *  Delete guard: the procedure is linked to a fund payment group or bank
- *  transaction (a blocking status) and cannot be deleted directly.
- */
-{ code: "ProcedureDeleteBlocked" } | 
 /**  R24 — a procedure type procedures still use is not deleted. */
 { code: "ProcedureTypeInUse"; procedure_count: number } | 
 /**  PRO-291 — a fund procedures or fund payment groups still use is not deleted. */
@@ -2688,13 +2705,6 @@ export type StatementCopyError =
 { code: "CopyFailed" } | 
 /**  The patients or the funds could not be read. */
 { code: "DatabaseError" };
-
-/**  PRO-330 to PRO-332 — an unpaid procedure, read with what is awaited and from whom. */
-export type UnpaidProcedure = {
-	procedure: Procedure,
-	awaited_amount: number,
-	awaited_from: AwaitedFrom,
-};
 
 /**
  *  A group of the PDF that could not be read (FPA-073): the fund and the patient of a line

@@ -63,6 +63,7 @@ export function formatBankManualMatchError(err: BankManualMatchError): {
     // PRO-333 — a procedure read this feature never asks for.
     // PRO-190, REF-200, PRO-340A, PRO-341A — an edit or a write-off this feature never asks for.
     case "ProcedureAlreadyWrittenOff":
+    case "ProcedureDeleteBlocked":
     case "ProcedureEditTypeOnly":
     case "RefundProcedureNotEditable":
     case "ProcedureAwaitsNothing":
