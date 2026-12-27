@@ -263,10 +263,11 @@ impl ProcedureOrchestrationService {
     }
 
     /// Edit a procedure from the form, refusals in PRO-256's order: an unknown
-    /// procedure (PRO-252), then a changed patient, type or fund that does not
+    /// procedure (PRO-252), then a refund, or more than the type of a paid one
+    /// (REF-200, PRO-190), then a changed patient, type or fund that does not
     /// exist (PRO-251; a kept one stays valid); then a procedure identical to
     /// the stored one is answered `Unchanged`, nothing written (PRO-255); any
-    /// other is updated as `update_procedure` does.
+    /// other is updated as `update_procedure` does. The stored status decides.
     pub async fn edit_procedure(
         &self,
         procedure: Procedure,
@@ -281,6 +282,7 @@ impl ProcedureOrchestrationService {
             }
             .into());
         };
+        let procedure = stored.edited_as(procedure)?;
         if procedure.patient_id != stored.patient_id {
             self.ensure_patient_exists(&procedure.patient_id).await?;
         }
@@ -292,8 +294,6 @@ impl ProcedureOrchestrationService {
             self.ensure_fund_exists(procedure.fund_id.as_deref())
                 .await?;
         }
-        // PRO-342B, PRO-343 — the edit keeps the stored write-off while it holds.
-        let procedure = procedure.carry_write_off_of(&stored);
         if stored == procedure {
             return Ok(ProcedureEdit::Unchanged);
         }
@@ -301,11 +301,11 @@ impl ProcedureOrchestrationService {
         Ok(ProcedureEdit::Updated { procedure })
     }
 
-    /// Update a procedure (delegates to context service).
+    /// Update a procedure whose edit is accepted (delegates to context service).
     ///
     /// REF-170: an `Overpaid` procedure and its refund procedure, which takes its
     /// type, are written in one transaction.
-    pub async fn update_procedure(
+    async fn update_procedure(
         &self,
         procedure: Procedure,
     ) -> Result<Procedure, ProcedureOrchestrationError> {

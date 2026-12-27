@@ -159,17 +159,6 @@ pub async fn update_procedure(
     // Convert raw data to validated domain object
     let procedure = raw.into_procedure()?;
 
-    // R18/R26: frontend restricts edits on blocking-status procedures to procedure_type_id only.
-    // Log a warning if this invariant is violated (e.g. by a bug or direct API call).
-    if procedure.payment_status.is_blocking() {
-        tracing::warn!(
-            target: BACKEND,
-            procedure_id = %procedure.id,
-            payment_status = ?procedure.payment_status,
-            "update_procedure called on blocking-status procedure - only procedure_type_id should change (R18/R26)"
-        );
-    }
-
     service
         .edit_procedure(procedure)
         .await

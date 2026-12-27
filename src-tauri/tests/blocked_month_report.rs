@@ -543,6 +543,27 @@ async fn exi_164_everything_that_holds_a_procedure_comes_in_the_order_to_undo() 
     Ok(())
 }
 
+/// EXI-164 — A status that blocks while nothing holds the procedure, which only an earlier
+/// version could leave (PRO-250), gives nothing to undo.
+#[tokio::test]
+async fn exi_164_a_procedure_blocked_by_its_status_alone_has_nothing_to_undo() -> anyhow::Result<()>
+{
+    let ctx = build_ctx().await?;
+    let hugo = patient(&ctx, Some("Hugo EXEMPLE")).await?;
+    let id = visit(&ctx, &hugo, day(2, 10), VISIT).await?;
+    sqlx::query(r#"UPDATE "procedure" SET payment_status = 'DIRECTLY_PAYED' WHERE id = ?"#)
+        .bind(&id)
+        .execute(&ctx.pool)
+        .await?;
+
+    let blocked = blocked_february(&ctx).await?;
+
+    assert_eq!(blocked.procedures.len(), 1);
+    assert_eq!(blocked.procedures[0].procedure_id, id);
+    assert!(blocked.procedures[0].holds.is_empty());
+    Ok(())
+}
+
 /// EXI-163 — Sorted by date, then by patient, one with no name last, then by amount;
 /// EXI-164 — a write-off has its date, a direct payment its type.
 #[tokio::test]

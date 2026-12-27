@@ -130,8 +130,10 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
 
     // --- shared infra catch-all (BC enums + Task all share this code) ---
     // PRO-333 — a procedure read this feature never asks for.
-    // PRO-340A, PRO-341A — a write-off this feature never asks for.
+    // PRO-190, REF-200, PRO-340A, PRO-341A — an edit or a write-off this feature never asks for.
     case "ProcedureAlreadyWrittenOff":
+    case "ProcedureEditTypeOnly":
+    case "RefundProcedureNotEditable":
     case "ProcedureAwaitsNothing":
     case "ProcedureNotWrittenOff":
     case "UnpaidPeriodInvalid":

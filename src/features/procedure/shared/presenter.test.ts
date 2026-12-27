@@ -27,6 +27,15 @@ describe("formatProcedureOrchestrationError - F27 Layer 3 (pure code → key map
     });
   });
 
+  it("PRO-190, REF-200: maps each refusal of an edit to its key", () => {
+    expect(formatProcedureOrchestrationError({ code: "ProcedureEditTypeOnly" })).toEqual({
+      key: "procedure:errors.edit_type_only",
+    });
+    expect(formatProcedureOrchestrationError({ code: "RefundProcedureNotEditable" })).toEqual({
+      key: "procedure:errors.refund_not_editable",
+    });
+  });
+
   it("PRO-125: maps ProcedureInvalid to the required-fields message", () => {
     const err: ProcedureOrchestrationError = {
       code: "ProcedureInvalid",

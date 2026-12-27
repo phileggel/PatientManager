@@ -3,6 +3,8 @@
     "patient_not_found": "Patient introuvable : {{id}}",
     "fund_not_found": "Caisse introuvable : {{id}}",
     "delete_blocked": "Cet acte est lié à un paiement et ne peut pas être supprimé",
+    "edit_type_only": "Cet acte est lié à un paiement : seul son type peut être modifié",
+    "refund_not_editable": "Un remboursement ne peut pas être modifié",
     "procedure_not_found": "Acte introuvable : {{id}}",
     "procedure_type_name_empty": "Le nom du type d'acte ne peut pas être vide",
     "default_amount_negative": "Le montant par défaut ne peut pas être négatif",
