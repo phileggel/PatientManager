@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.39.1] - 2026-12-27
+
+### Fixed
+
+- an edit of a paid procedure is refused, its type aside
+- a crash is logged by its place in the code, never by its message
+- the update banner says when an installation failed
+- a bank entry is found by its amount, typed with or without spaces
+- the patient whose exact name is typed comes first in the search
+- a patient with no name can be deleted from the list
+- a bank statement whose import cannot start shows the error
+- an IBAN holding letters or non-breaking spaces is recognised
+- the Excel import offers the type Import once, not twice
+- a line break in a patient's name no longer blocks the report
+- an Excel sheet with an empty first column is imported
+- a new procedure is filled in from the patient's real latest one
+- an item ticked then left out by the search stays in view
+- a statement line its procedures do not settle is never recorded
+- a misread total no longer mixes two payments of a fund statement
+- a linked procedure of another amount or fund is settled, not lost
+- a transfer already recorded is not matched to another payment
+- a ticked item stays visible when a bank entry's date changes
+- the dashboard no longer counts a payment before it is received
+- the corrected date of a fund payment reaches its procedures
+- an edited fund payment keeps the amount the fund paid
+- a fund payment can be edited several times in a row
+- a statement the app cannot read says so instead of loading for ever
+- the Excel import says what it could not read
+- a workbook chosen while another is open is read
+- a procedure dated in a later year can be found
+- a new procedure never keeps another patient's values
+- a search field left without a choice shows what will be saved
+- a click on the calendar in a window sets the date
+
 ## [0.39.0] - 2026-12-26
 
 ### Added
