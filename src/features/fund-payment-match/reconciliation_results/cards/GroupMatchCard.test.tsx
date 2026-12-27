@@ -49,11 +49,14 @@ function renderCard(
     matches = dbMatches,
     accepted = new Set(staged.keys()),
     unread = [],
+    isAccepted = true,
   }: {
     line?: NormalizedPdfLine;
     matches?: DbMatch[];
     accepted?: Set<string>;
     unread?: string[];
+    /** The backend's answer on the distribution. */
+    isAccepted?: boolean;
   } = {},
 ) {
   const onAcceptCorrection = vi.fn();
@@ -70,6 +73,7 @@ function renderCard(
       onUnacceptCorrection={onUnacceptCorrection}
       unreadAmounts={new Set(unread)}
       onAmountUnread={vi.fn()}
+      isAccepted={isAccepted}
     />,
   );
   return { onAcceptCorrection, onStageCorrection, onUnacceptCorrection };
@@ -281,28 +285,15 @@ describe("GroupMatchCard — an amount typed after a choice (PDM-035)", () => {
   });
 });
 
-// Ticket #422 (PDM-037): "Validate distribution" waits for the total and every choice.
+// Ticket #422 (PDM-037): "Validate distribution" waits for the backend's answer.
 describe("GroupMatchCard — validate distribution (PDM-037)", () => {
   const withDate: DbMatch[] = [
     { ...dbMatches[0], anomalies: ["AmountMismatch", "DateMismatch"] } as DbMatch,
     dbMatches[1] as DbMatch,
   ];
 
-  it("is disabled while a procedure paid less has no choice", () => {
-    const { staged } = typedBelow();
-    renderCard(staged, { accepted: new Set(["AmountMismatch-proc-a"]) });
-
-    expect(validateButton()).toBeDisabled();
-  });
-
-  it("is disabled while the total does not equal the PDF amount", () => {
-    renderCard(
-      new Map<string, AutoCorrection>([
-        ["AmountMismatch-proc-a", amountCorrection("proc-a", 30000)],
-        ["DisputeAmount-proc-b", dispute("proc-b", 20000)],
-      ]),
-      { matches: withDate },
-    );
+  it("is disabled while the backend does not accept the distribution", () => {
+    renderCard(new Map(), { isAccepted: false });
 
     expect(validateButton()).toBeDisabled();
   });
@@ -325,25 +316,26 @@ describe("GroupMatchCard — validate distribution (PDM-037)", () => {
 });
 
 // Ticket #422 (PDM-036): a disputed procedure counts with its paid amount.
-describe("GroupMatchCard — a disputed group resolves once its amounts add up (PDM-036)", () => {
+describe("GroupMatchCard — a disputed group resolves once it is accepted (PDM-036)", () => {
   it("an amount that cannot be read counts for nothing in the total", () => {
     renderCard(new Map(), { unread: ["proc-a"] });
 
     expect(screen.getByText(/^Current total/).parentElement).toHaveTextContent(/€40\.00.*€20\.00/);
   });
 
-  it("stays unresolved while the paid amounts do not add up to the PDF amount", () => {
+  it("stays unresolved while the backend does not accept it", () => {
     renderCard(
       new Map<string, AutoCorrection>([
         ["DisputeAmount-proc-a", dispute("proc-a", 25000)],
         ["DisputeAmount-proc-b", dispute("proc-b", 25000)],
       ]),
+      { isAccepted: false },
     );
 
     expect(screen.queryByText("Resolved")).not.toBeInTheDocument();
   });
 
-  it("is resolved once the paid amounts add up to the PDF amount", () => {
+  it("is resolved once the backend accepts it", () => {
     renderCard(
       new Map<string, AutoCorrection>([
         ["DisputeAmount-proc-a", dispute("proc-a", 30000)],

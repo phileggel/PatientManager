@@ -40,6 +40,10 @@ use patient_manager_app::{
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 
+#[path = "common/statement.rs"]
+mod statement;
+use statement::whole_payment;
+
 // ---------------------------------------------------------------------------
 // Infrastructure helpers
 // ---------------------------------------------------------------------------
@@ -214,20 +218,18 @@ async fn test_full_reconciliation_scenario_with_amount_correction() {
                 fund_label: "CPAM n° 931".to_string(),
                 payment_date,
                 total_amount: 135_400, // 38 400 + 52 000 + 45 000
-                procedure_ids: vec![p1.id.clone(), p2.id.clone(), p3.id.clone()],
                 matched_amount: 135_400,
                 is_fully_covered: true,
-                line_indexes: vec![0],
+                lines: vec![whole_payment(135_400, vec![p1.id.clone(), p2.id.clone(), p3.id.clone()])],
                 recorded_for_others: vec![],
             },
             patient_manager_app::use_cases::fund_payment_reconciliation::FundPaymentGroupCandidate {
                 fund_label: "MGEN".to_string(),
                 payment_date,
                 total_amount: 58_500, // 30 000 + 28 500 (after correction)
-                procedure_ids: vec![p4.id.clone(), p5.id.clone()],
                 matched_amount: 55_000,
                 is_fully_covered: false,
-                line_indexes: vec![0],
+                lines: vec![whole_payment(58_500, vec![p4.id.clone(), p5.id.clone()])],
                 recorded_for_others: vec![],
             },
         ],
@@ -291,10 +293,9 @@ async fn test_full_reconciliation_scenario_with_amount_correction() {
                     fund_label: "CPAM n° 931".to_string(),
                     payment_date,
                     total_amount: 135_400,
-                    procedure_ids: vec![p1.id.clone()],
                     matched_amount: 135_400,
                     is_fully_covered: true,
-                    line_indexes: vec![0],
+                    lines: vec![whole_payment(135_400, vec![p1.id.clone()])],
                     recorded_for_others: vec![],
                 },
             ],
@@ -624,10 +625,9 @@ async fn create_multiple_with_auto_corrections_auto_creates_unknown_fund() {
                     fund_label: "CPAM n° 75".to_string(),
                     payment_date: chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
                     total_amount: 100_000,
-                    procedure_ids: vec![proc.id.clone()],
                     matched_amount: 100_000,
                     is_fully_covered: true,
-                    line_indexes: vec![0],
+                    lines: vec![whole_payment(100_000, vec![proc.id.clone()])],
                     recorded_for_others: vec![],
                 },
             ],
@@ -724,10 +724,9 @@ async fn create_multiple_with_auto_corrections_refuses_a_payment_already_importe
                     fund_label: "DUP".to_string(),
                     payment_date,
                     total_amount: 100_000,
-                    procedure_ids: vec![proc_first.id],
                     matched_amount: 100_000,
                     is_fully_covered: true,
-                    line_indexes: vec![0],
+                    lines: vec![whole_payment(100_000, vec![proc_first.id])],
                     recorded_for_others: vec![],
                 },
             ],
@@ -745,10 +744,9 @@ async fn create_multiple_with_auto_corrections_refuses_a_payment_already_importe
                     fund_label: "DUP".to_string(),
                     payment_date,
                     total_amount: 100_000,
-                    procedure_ids: vec![proc_second.id],
                     matched_amount: 100_000,
                     is_fully_covered: true,
-                    line_indexes: vec![0],
+                    lines: vec![whole_payment(100_000, vec![proc_second.id])],
                     recorded_for_others: vec![],
                 },
             ],
@@ -877,10 +875,9 @@ async fn test_fpa_075_a_validation_that_cannot_complete_writes_nothing() {
             fund_label: label.to_string(),
             payment_date,
             total_amount,
-            procedure_ids: vec![],
             matched_amount: 0,
             is_fully_covered: false,
-            line_indexes: vec![0],
+            lines: vec![whole_payment(total_amount, vec![])],
             recorded_for_others: vec![],
         }
     };
@@ -942,10 +939,9 @@ async fn a_validation_naming_a_deleted_procedure_says_which_and_writes_nothing()
             fund_label: "CPAM n° 941".to_string(),
             payment_date,
             total_amount: 38_400,
-            procedure_ids,
             matched_amount: 38_400,
             is_fully_covered: true,
-            line_indexes: vec![0],
+            lines: vec![whole_payment(38_400, procedure_ids)],
             recorded_for_others: vec![],
         }
     };
@@ -1169,10 +1165,9 @@ async fn test_fpa_076_a_validation_whose_last_write_fails_keeps_nothing() {
                 fund_label: "CPAM n° 941".to_string(),
                 payment_date,
                 total_amount: 98_400,
-                procedure_ids: vec![existing.id.clone()],
                 matched_amount: 98_400,
                 is_fully_covered: true,
-                line_indexes: vec![0],
+                lines: vec![whole_payment(98_400, vec![existing.id.clone()])],
                 recorded_for_others: vec![],
             },
         ],
@@ -1251,10 +1246,9 @@ async fn test_fpa_250_a_created_procedure_is_committed_with_its_patient_fund_and
                     fund_label: "CPAM n° 941".to_string(),
                     payment_date,
                     total_amount: 38_400,
-                    procedure_ids: vec![],
                     matched_amount: 0,
                     is_fully_covered: false,
-                    line_indexes: vec![0],
+                    lines: vec![whole_payment(38_400, vec![])],
                     recorded_for_others: vec![],
                 },
             ],

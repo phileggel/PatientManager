@@ -78,6 +78,15 @@ pub enum FundPaymentReconciliationTask {
     #[error("Linked procedure {procedure_id} differs from its line")]
     LinkedProcedureDiffers { procedure_id: String },
 
+    /// A line has no procedure, or procedures that do not add up to its amount (FPA-301).
+    #[error("Line {line_index} and its procedures have different amounts")]
+    LineAmountsDiffer { line_index: u32 },
+
+    /// A matched procedure has another fund or date than its line, and the difference is
+    /// not corrected (FPA-302).
+    #[error("Matched procedure {procedure_id} differs from its line")]
+    MatchedProcedureDiffers { procedure_id: String },
+
     /// One procedure is linked to several negative lines (FPA-243): the money it
     /// received is taken back once.
     #[error("Procedure {procedure_id} is linked to several negative lines")]
@@ -258,6 +267,23 @@ mod tests {
         assert_eq!(
             to_value(&differs).unwrap(),
             json!({ "code": "LinkedProcedureDiffers", "procedure_id": "proc-1" }),
+        );
+
+        let amounts: FundPaymentReconciliationError =
+            FundPaymentReconciliationTask::LineAmountsDiffer { line_index: 3 }.into();
+        assert_eq!(
+            to_value(&amounts).unwrap(),
+            json!({ "code": "LineAmountsDiffer", "line_index": 3 }),
+        );
+
+        let matched: FundPaymentReconciliationError =
+            FundPaymentReconciliationTask::MatchedProcedureDiffers {
+                procedure_id: "proc-1".to_string(),
+            }
+            .into();
+        assert_eq!(
+            to_value(&matched).unwrap(),
+            json!({ "code": "MatchedProcedureDiffers", "procedure_id": "proc-1" }),
         );
 
         // Task unit variants must still emit their code (never null).

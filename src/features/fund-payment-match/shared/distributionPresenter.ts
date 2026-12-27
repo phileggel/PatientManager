@@ -1,19 +1,10 @@
 /**
- * When the distribution of a line over several procedures adds up, can be validated and is
- * resolved (PDM-034 to PDM-038): one answer for the card and for the window's count.
+ * The distribution of a line over several procedures (PDM-034 to PDM-038): what is asked of
+ * the backend, which judges it (FPA-304), and when the card is resolved.
  */
 
-import type { AutoCorrection, DbMatch, NormalizedPdfLine } from "@/bindings";
+import type { AutoCorrection, DbMatch, DistributionShare } from "@/bindings";
 import { buildCorrectionKey, buildDisputeKey } from "./correctionPresenter";
-
-interface Distribution {
-  pdfLine: NormalizedPdfLine;
-  dbMatches: DbMatch[];
-  acceptedKeys: ReadonlySet<string>;
-  autoCorrections: ReadonlyMap<string, AutoCorrection>;
-  /** The procedures whose amount is empty or cannot be read (NUM-014). */
-  unreadAmounts: ReadonlySet<string>;
-}
 
 /** The last amount read for a procedure: the paid one when it is disputed (PDM-036). */
 export function lastReadAmount(
@@ -26,33 +17,39 @@ export function lastReadAmount(
   return correction?.AmountMismatch?.pdf_amount ?? match.amount ?? 0;
 }
 
-const isAmountSettled = (match: DbMatch, acceptedKeys: ReadonlySet<string>) =>
-  acceptedKeys.has(buildCorrectionKey("AmountMismatch", match.procedure_id)) ||
-  acceptedKeys.has(buildDisputeKey(match.procedure_id));
-
-/** PDM-037 — every amount is read, they add up, and every procedure paid less has its choice. */
-export function canValidateDistribution(distribution: Distribution): boolean {
-  const { pdfLine, dbMatches, acceptedKeys, autoCorrections, unreadAmounts } = distribution;
-  if (dbMatches.some((match) => unreadAmounts.has(match.procedure_id))) return false;
-  const amounts = dbMatches.map((match) => lastReadAmount(match, autoCorrections));
-  return (
-    amounts.reduce((sum, amount) => sum + amount, 0) === pdfLine.amount &&
-    dbMatches.every(
-      (match, index) =>
-        (amounts[index] ?? 0) >= (match.amount ?? 0) || isAmountSettled(match, acceptedKeys),
-    )
-  );
+function choiceOf(
+  { procedure_id }: DbMatch,
+  acceptedKeys: ReadonlySet<string>,
+): DistributionShare["choice"] {
+  if (acceptedKeys.has(buildDisputeKey(procedure_id))) return "Disputed";
+  return acceptedKeys.has(buildCorrectionKey("AmountMismatch", procedure_id)) ? "Corrected" : null;
 }
 
-/** PDM-038 — it can be validated, and every difference is corrected or, an amount, disputed. */
-export function isDistributionResolved(distribution: Distribution): boolean {
-  const { dbMatches, acceptedKeys } = distribution;
+/** The distribution as the card shows it: each procedure's amount, and the user's choice. */
+export function toDistributionShares(
+  dbMatches: DbMatch[],
+  acceptedKeys: ReadonlySet<string>,
+  autoCorrections: ReadonlyMap<string, AutoCorrection>,
+): DistributionShare[] {
+  return dbMatches.map((match) => ({
+    procedure_id: match.procedure_id,
+    amount: lastReadAmount(match, autoCorrections),
+    choice: choiceOf(match, acceptedKeys),
+  }));
+}
+
+/** PDM-038 — the backend accepts it, and every difference is corrected or, an amount, disputed. */
+export function isDistributionResolved(
+  isAccepted: boolean,
+  dbMatches: DbMatch[],
+  acceptedKeys: ReadonlySet<string>,
+): boolean {
   return (
-    canValidateDistribution(distribution) &&
+    isAccepted &&
     dbMatches.every((match) =>
       match.anomalies.every((anomaly) =>
         anomaly === "AmountMismatch"
-          ? isAmountSettled(match, acceptedKeys)
+          ? choiceOf(match, acceptedKeys) !== null
           : acceptedKeys.has(buildCorrectionKey(anomaly, match.procedure_id)),
       ),
     )

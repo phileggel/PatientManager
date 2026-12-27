@@ -33,7 +33,7 @@ fn create_procedure(
 fn create_fund_cache() -> FundCache {
     let fund = Fund::new("CPAM n° 931".to_string(), "CPAM 931".to_string())
         .expect("Fund creation failed in test");
-    FundCache::for_test(vec![fund])
+    FundCache::of(vec![fund])
 }
 
 fn make_normalized_line(
@@ -334,7 +334,7 @@ fn create_fund_cache_with_id(fund_id: &str) -> FundCache {
         "CPAM 931".to_string(),
         "CPAM n° 931".to_string(),
     );
-    FundCache::for_test(vec![fund])
+    FundCache::of(vec![fund])
 }
 
 fn create_procedure_with_id(fund_id: Option<&str>, procedure_date: &str, amount: i64) -> Procedure {

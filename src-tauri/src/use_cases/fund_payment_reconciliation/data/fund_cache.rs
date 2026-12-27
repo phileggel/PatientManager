@@ -30,6 +30,11 @@ impl FundCache {
         Ok(Self { funds })
     }
 
+    /// The funds given, recorded or planned.
+    pub(crate) fn of(funds: Vec<Fund>) -> Self {
+        Self { funds }
+    }
+
     /// The recorded funds a statement's label names (FPA-055): none when it is
     /// unknown, several when one is recorded twice.
     pub(crate) fn fund_ids_of(&self, label: &str) -> Vec<String> {
@@ -46,34 +51,26 @@ impl FundCache {
         pdf_line: &NormalizedPdfLine,
         procedure: &Procedure,
     ) -> Option<AnomalyType> {
-        if let Some(db_fund_id) = &procedure.fund_id {
-            if let Some(fund) = self.funds.iter().find(|fund| fund.id == *db_fund_id) {
-                // FPA-110 — whole words: the fund 93 is not in "CPAM n° 931".
-                let label = &pdf_line.fund_name;
-                let fund_matches =
-                    is_same_identifier(&fund_identifier_of(label), &fund.fund_identifier)
-                        || holds_words(label, &fund.name)
-                        || holds_words(label, &fund.fund_identifier);
-                if !fund_matches {
-                    return Some(AnomalyType::FundMismatch);
-                }
-            }
-        }
-        None
+        self.is_other_fund(&pdf_line.fund_name, procedure)
+            .then_some(AnomalyType::FundMismatch)
+    }
+
+    /// FPA-110 — whether a procedure has another fund than the one a label names. Whole
+    /// words: the fund 93 is not in "CPAM n° 931". One with no fund has no other.
+    pub(crate) fn is_other_fund(&self, label: &str, procedure: &Procedure) -> bool {
+        let fund = (procedure.fund_id.as_ref())
+            .and_then(|fund_id| self.funds.iter().find(|fund| fund.id == *fund_id));
+        fund.is_some_and(|fund| {
+            !(is_same_identifier(&fund_identifier_of(label), &fund.fund_identifier)
+                || holds_words(label, &fund.name)
+                || holds_words(label, &fund.fund_identifier))
+        })
     }
 }
 
 /// Whether a text holds these words, whole and in this order, case and accents ignored.
 fn holds_words(text: &str, words: &str) -> bool {
     format!(" {} ", fold_words(text)).contains(&format!(" {} ", fold_words(words)))
-}
-
-#[cfg(test)]
-impl FundCache {
-    /// Helper for creating test fixtures with predefined funds
-    pub fn for_test(funds: Vec<Fund>) -> Self {
-        Self { funds }
-    }
 }
 
 #[cfg(test)]
@@ -162,7 +159,7 @@ mod tests {
         ] {
             let fund = Fund::new(identifier.to_string(), "Autre".to_string()).expect("a fund");
             let proc = create_procedure(Some(&fund.id));
-            let cache = FundCache::for_test(vec![fund]);
+            let cache = FundCache::of(vec![fund]);
 
             let anomaly = cache.check_fund_anomaly(&create_pdf_line(label), &proc);
             assert_eq!(anomaly, expected, "{label}, {identifier}");
@@ -174,7 +171,7 @@ mod tests {
         for (identifier, name) in [("mutuelle GENERALE", "Autre"), ("12", "MUTUELLE GENERALE")] {
             let fund = Fund::new(identifier.to_string(), name.to_string()).expect("a fund");
             let proc = create_procedure(Some(&fund.id));
-            let cache = FundCache::for_test(vec![fund]);
+            let cache = FundCache::of(vec![fund]);
 
             let anomaly = cache.check_fund_anomaly(&create_pdf_line("Mutuelle générale"), &proc);
             assert_eq!(anomaly, None, "{identifier}, {name}");
@@ -187,7 +184,7 @@ mod tests {
             .expect("Fund creation failed");
 
         let fund_id = fund.id.clone();
-        let cache = FundCache::for_test(vec![fund]);
+        let cache = FundCache::of(vec![fund]);
         let pdf_line = create_pdf_line("MGEN"); // Different fund
         let proc = create_procedure(Some(&fund_id));
 
@@ -200,7 +197,7 @@ mod tests {
         let fund = Fund::new("fund-931".to_string(), "CPAM 931".to_string())
             .expect("Fund creation failed");
 
-        let cache = FundCache::for_test(vec![fund]);
+        let cache = FundCache::of(vec![fund]);
         let pdf_line = create_pdf_line("CPAM 931");
         let proc = create_procedure(None); // No fund in procedure
 
@@ -214,7 +211,7 @@ mod tests {
             Fund::new("CPAM n° 931".to_string(), "CPAM".to_string()).expect("Fund creation failed");
 
         let fund_id = fund.id.clone();
-        let cache = FundCache::for_test(vec![fund]);
+        let cache = FundCache::of(vec![fund]);
         let pdf_line = create_pdf_line("CPAM n° 931"); // Matches fund_identifier
         let proc = create_procedure(Some(&fund_id));
 

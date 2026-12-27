@@ -10,6 +10,7 @@ vi.mock("../gateway", () => ({
   reconcileAndCreateCandidates: vi.fn(),
   createFundPaymentWithAutoCorrections: vi.fn(),
   getUnreconciledProceduresInRange: vi.fn(),
+  checkDistribution: vi.fn(),
 }));
 
 import * as gateway from "../gateway";
@@ -66,10 +67,9 @@ const RECONCILE_WITH_ANOMALY = {
       fund_label: "CPAM",
       payment_date: "2026-03-10",
       total_amount: 50000,
-      procedure_ids: [],
       matched_amount: 0,
       is_fully_covered: false,
-      line_indexes: [0],
+      lines: [],
       recorded_for_others: [],
     },
   ],
@@ -117,10 +117,9 @@ const RECONCILE_NO_ANOMALIES = {
       fund_label: "CPAM",
       payment_date: "2026-03-10",
       total_amount: 50000,
-      procedure_ids: [],
       matched_amount: 0,
       is_fully_covered: false,
-      line_indexes: [0],
+      lines: [],
       recorded_for_others: [],
     },
   ],
@@ -280,6 +279,36 @@ describe("useReconciliationModal — a statement imported in part", () => {
     expect(result.current.readingWarnings?.mismatched.map((g) => g.paymentDate)).toEqual([
       "2026-01-20",
     ]);
+  });
+});
+
+describe("useReconciliationModal — an amount held until its choice (PDM-034)", () => {
+  it("is not sent as a correction while no choice is made", async () => {
+    mockExtract.mockResolvedValue({ success: true, data: "text" });
+    mockParse.mockResolvedValue(PDF_WITH_LINE);
+    mockReconcile.mockResolvedValue({
+      success: true,
+      data: { ...RECONCILE_NO_ANOMALIES, already_imported: false },
+    });
+    vi.mocked(gateway.createFundPaymentWithAutoCorrections).mockResolvedValue({
+      success: false,
+      error: { code: "LineAmountsDiffer", line_index: 0 },
+    });
+    const { result } = renderHook(() => useReconciliationModal("/test.pdf", vi.fn()));
+    await waitFor(() => expect(result.current.canValidate).toBe(true));
+    const amount = (procedure_id: string) => ({ AmountMismatch: { procedure_id, pdf_amount: 1 } });
+
+    act(() => {
+      result.current.handleStageCorrection("AmountMismatch-held", amount("held"));
+      result.current.handleAcceptCorrection("AmountMismatch-chosen", amount("chosen"));
+    });
+    await act(async () => {
+      await result.current.handleValidate();
+    });
+
+    expect(gateway.createFundPaymentWithAutoCorrections).toHaveBeenLastCalledWith(
+      expect.objectContaining({ auto_corrections: [amount("chosen")] }),
+    );
   });
 });
 

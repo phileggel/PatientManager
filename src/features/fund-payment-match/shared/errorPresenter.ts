@@ -119,6 +119,10 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     // PDM-104 — changed since the statement was read (FPA-240B).
     case "LinkedProcedureDiffers":
       return { key: "fund-payment-match:errors.linked_procedure_differs" };
+    // PDM-105 — the screen settles both; the backend refuses what it let through.
+    case "LineAmountsDiffer":
+    case "MatchedProcedureDiffers":
+      return { key: "fund-payment-match:errors.line_not_settled" };
     // FPA-243 — the card offers neither of these links.
     case "RefundSourceLinkedTwice":
     case "LinkedLineNotNegative":

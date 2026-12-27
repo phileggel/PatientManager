@@ -48,7 +48,7 @@ impl ValidationPlan {
             recorded_funds,
             statement_labels: candidates.iter().map(|c| c.fund_label.clone()).collect(),
             matched_procedures: (candidates.iter())
-                .flat_map(|candidate| candidate.procedure_ids.iter().cloned())
+                .flat_map(|candidate| candidate.procedure_ids().cloned())
                 .collect(),
             ..Self::default()
         }

@@ -565,6 +565,14 @@ async fn fpa_243_a_link_refused_writes_nothing() -> anyhow::Result<()> {
     let statement = read_statement(&ctx, vec![taken_back(1), taken_back(2)]).await?;
     let procedures = count(&ctx, "\"procedure\"").await?;
 
+    let create = |line: NormalizedPdfLine| AutoCorrection::CreateProcedure {
+        line_index: line.line_index,
+        ssn: line.ssn,
+        patient_name: line.patient_name,
+        procedure_date: line.procedure_start_date,
+        billed_amount: line.amount,
+        pdf_fund_label: line.fund_name,
+    };
     let refusals = [
         (
             "one source, two lines",
@@ -588,7 +596,11 @@ async fn fpa_243_a_link_refused_writes_nothing() -> anyhow::Result<()> {
         ),
         (
             "a line of no payment",
-            vec![link(of_no_payment, &source)],
+            vec![
+                create(taken_back(1)),
+                create(taken_back(2)),
+                link(of_no_payment, &source),
+            ],
             json!({ "code": "PaymentAlreadyImported" }),
         ),
     ];

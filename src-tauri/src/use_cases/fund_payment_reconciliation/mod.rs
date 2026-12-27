@@ -33,6 +33,8 @@ pub mod error;
 mod fund_label;
 /// Finding or creating the fund a label names (FPA-055 to FPA-057, FPA-260).
 mod fund_resolution;
+/// Whether the procedures of a line settle it (FPA-301 to FPA-304).
+mod line_check;
 /// Linking a procedure to a line, or a negative line to its source (FPA-240 to FPA-246).
 mod link_corrections;
 /// The procedure a negative line finds already there (FPA-041).

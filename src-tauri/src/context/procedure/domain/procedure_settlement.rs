@@ -4,6 +4,17 @@ use super::procedure::Procedure;
 use super::procedure_status::{PaymentMethod, ProcedureStatus};
 
 impl Procedure {
+    /// What was paid for it so far: nothing until a payment gives an amount.
+    pub fn amount_paid(&self) -> i64 {
+        self.paid_amount.unwrap_or(0)
+    }
+
+    /// FPA-304 — Whether an amount pays all that was billed: a lower one is to be corrected
+    /// or disputed.
+    pub fn is_paid_in_full_by(&self, amount: i64) -> bool {
+        amount >= self.billed_amount
+    }
+
     /// FPM-320, FPA-300 — Taken by a payment its fund announced: `Reconciled` on the
     /// payment's date for its billed amount; a disputed one keeps its status and its paid
     /// amount. A payment date an import gave is cleared: the money is not received yet.

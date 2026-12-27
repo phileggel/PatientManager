@@ -179,6 +179,20 @@ pub fn check_split_into_procedures(
     Ok(())
 }
 
+/// Checks the distribution of a line over several procedures before the card validates it
+/// (FPA-304): whether it is accepted, on the procedures as they are recorded now.
+#[tauri::command]
+pub async fn check_distribution(
+    line_amount: i64,
+    shares: Vec<DistributionShare>,
+    orchestrator: State<'_, Arc<super::FundPaymentReconciliationOrchestrator>>,
+) -> Result<bool, FundPaymentReconciliationError> {
+    tracing::info!(target: BACKEND, share_count = shares.len(), "Checking a distribution of a PDF line");
+    orchestrator
+        .is_distribution_accepted(line_amount, shares)
+        .await
+}
+
 /// Handler for complete reconciliation workflow: reconcile PDF and group into candidates
 #[tauri::command]
 pub async fn reconcile_and_create_candidates(

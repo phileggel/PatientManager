@@ -222,6 +222,7 @@
     "split_invalid": "Cette répartition ne correspond pas à la ligne, ou l'un de ses actes n'est pas valide.",
     "procedure_linked_twice": "Un acte est lié à plusieurs lignes du relevé : rien n'a été enregistré. Modifiez l'un de ces liens, puis validez à nouveau.",
     "linked_procedure_differs": "Un acte lié à une ligne de ce relevé a été modifié entre-temps : rien n'a été enregistré. Fermez cette fenêtre et relancez le rapprochement du relevé.",
+    "line_not_settled": "Un acte de ce relevé ne correspond pas à sa ligne : rien n'a été enregistré. Fermez cette fenêtre et relancez le rapprochement du relevé.",
     "refund_source_not_eligible": "L'acte choisi pour une somme reprise ne peut plus être lié : il a été remboursé ou n'est plus réglé. Modifiez ce choix, puis validez à nouveau."
   },
   "split": {

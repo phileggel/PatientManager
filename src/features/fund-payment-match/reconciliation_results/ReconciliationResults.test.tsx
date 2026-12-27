@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AutoCorrection,
   DbMatch,
@@ -9,8 +9,15 @@ import type {
   ReconciliationMatch,
   ReconciliationResult,
 } from "@/bindings";
+import * as gateway from "../gateway";
 import { NO_SOURCES, takenBackIssue } from "../shared/__fixtures__/refundSources";
 import { ReconciliationResultsView } from "./ReconciliationResults";
+
+vi.mock("../gateway", () => ({ checkDistribution: vi.fn(), checkSplitIntoProcedures: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(gateway.checkDistribution).mockResolvedValue({ success: true, data: true });
+});
 
 // Mock logger
 vi.mock("@/infra/logger", () => ({
@@ -371,6 +378,7 @@ describe("GroupMatchIssue — Validate distribution", () => {
       />,
     );
 
+    await waitFor(() => expect(screen.getByText(/Validate this distribution/)).toBeEnabled());
     await user.click(screen.getByText(/Validate this distribution/));
 
     expect(onAcceptCorrection).toHaveBeenCalledTimes(2);
@@ -438,8 +446,9 @@ describe("an amount of a distribution that cannot be read (#1048)", () => {
     const user = userEvent.setup();
     const onUnresolved = vi.fn();
     render(<Statement matches={[group(1, ["a", "b"])]} onUnresolved={onUnresolved} />);
+    await waitFor(() => expect(validate()).toBeEnabled());
     await user.click(validate() as HTMLButtonElement);
-    expect(onUnresolved).toHaveBeenLastCalledWith(0);
+    await waitFor(() => expect(onUnresolved).toHaveBeenLastCalledWith(0));
 
     // Pasted: typed letter by letter, 12 would be read on the way.
     await user.clear(amountOf("a"));
@@ -456,7 +465,7 @@ describe("an amount of a distribution that cannot be read (#1048)", () => {
     await user.clear(amountOf("a"));
     await user.type(amountOf("a"), "40");
     expect(screen.queryByText("Enter a valid amount.")).not.toBeInTheDocument();
-    expect(onUnresolved).toHaveBeenLastCalledWith(0);
+    await waitFor(() => expect(onUnresolved).toHaveBeenLastCalledWith(0));
   });
 
   it("NUM-014: the other amounts adding up do not make the distribution valid", async () => {

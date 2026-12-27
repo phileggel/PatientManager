@@ -23,6 +23,7 @@ vi.mock("../gateway", () => ({
   reconcileAndCreateCandidates: vi.fn(),
   createFundPaymentWithAutoCorrections: vi.fn(),
   getUnreconciledProceduresInRange: vi.fn(),
+  checkDistribution: vi.fn(),
   checkSplitIntoProcedures: vi.fn(),
 }));
 
@@ -99,10 +100,9 @@ async function open(
           fund_label: "CPAM n° 931",
           payment_date: "2026-10-05",
           total_amount: 80000,
-          procedure_ids: [],
           matched_amount: 80000,
           is_fully_covered: true,
-          line_indexes: [0],
+          lines: [],
           recorded_for_others: [],
         },
       ],
@@ -323,10 +323,23 @@ describe("a nearby procedure that differs from its line (FPA-240A)", () => {
 });
 
 describe("a distribution (PDM-033 to PDM-038)", () => {
+  // Billed 40 each: the backend accepts it once each amount below has its choice (FPA-304).
+  beforeEach(() => {
+    vi.mocked(gateway.checkDistribution).mockImplementation(async (_, shares) => ({
+      success: true,
+      data: shares.every(({ amount, choice }) => amount >= 40000 || choice !== null),
+    }));
+  });
+  const validateDistribution = async (user: Awaited<ReturnType<typeof open>>) => {
+    const button = () => screen.getByRole("button", { name: "Validate this distribution" });
+    await waitFor(() => expect(button()).toBeEnabled());
+    await user.click(button());
+  };
+
   it("FPA-S25: a procedure paid less with no choice made keeps the line to handle", async () => {
     const user = await open([distribution]);
-    await user.click(screen.getByRole("button", { name: "Validate this distribution" }));
-    expect(validate()).toBeEnabled();
+    await validateDistribution(user);
+    await waitFor(() => expect(validate()).toBeEnabled());
 
     await type(user, "first", "30");
     await type(user, "second", "50");
@@ -338,7 +351,23 @@ describe("a distribution (PDM-033 to PDM-038)", () => {
     await user.click(
       document.getElementById("fund-payment-match-group-dispute-first") as HTMLElement,
     );
-    expect(validate()).toBeEnabled();
+    await waitFor(() => expect(validate()).toBeEnabled());
+  });
+
+  it("PDM-105: a line the backend finds unsettled is said above the buttons", async () => {
+    vi.mocked(gateway.createFundPaymentWithAutoCorrections).mockResolvedValue({
+      success: false,
+      error: { code: "LineAmountsDiffer", line_index: 0 },
+    });
+    const user = await open([distribution]);
+    await validateDistribution(user);
+    await waitFor(() => expect(validate()).toBeEnabled());
+
+    await user.click(validate());
+
+    expect(await screen.findByText(/does not match its line/)).toHaveTextContent(
+      "nothing was saved. Close this window and reconcile the statement again.",
+    );
   });
 
   it("PDM-033: Modify gives the billed amounts back", async () => {
@@ -348,9 +377,9 @@ describe("a distribution (PDM-033 to PDM-038)", () => {
     await user.click(
       document.getElementById("fund-payment-match-group-correct-second") as HTMLElement,
     );
-    await user.click(screen.getByRole("button", { name: "Validate this distribution" }));
+    await validateDistribution(user);
 
-    await user.click(screen.getByRole("button", { name: /Modify/ }));
+    await user.click(await screen.findByRole("button", { name: /Modify/ }));
 
     expect([amountField("first").value, amountField("second").value]).toEqual(["40,00", "40,00"]);
     expect(validate()).toBeDisabled();

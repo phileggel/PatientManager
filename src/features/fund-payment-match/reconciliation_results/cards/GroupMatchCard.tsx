@@ -25,11 +25,7 @@ import {
   buildDisputeCorrection,
   buildDisputeKey,
 } from "../../shared/correctionPresenter";
-import {
-  canValidateDistribution,
-  isDistributionResolved,
-  lastReadAmount,
-} from "../../shared/distributionPresenter";
+import { isDistributionResolved, lastReadAmount } from "../../shared/distributionPresenter";
 import { IssueChip, PdfSummary, ResolvedBadge } from "./CardParts";
 
 interface GroupMatchCardProps {
@@ -43,6 +39,8 @@ interface GroupMatchCardProps {
   /** The procedures whose amount is empty or cannot be read (NUM-014). */
   unreadAmounts: Set<string>;
   onAmountUnread: (procedureId: string, unread: boolean) => void;
+  /** Whether the backend accepts the distribution shown (PDM-037). */
+  isAccepted: boolean;
 }
 
 export function GroupMatchCard({
@@ -55,6 +53,7 @@ export function GroupMatchCard({
   onUnacceptCorrection,
   unreadAmounts,
   onAmountUnread,
+  isAccepted,
 }: GroupMatchCardProps) {
   const { t } = useTranslation("fund-payment-match");
   const { t: tc } = useTranslation("common");
@@ -110,9 +109,7 @@ export function GroupMatchCard({
   const currentTotal = dbMatches.reduce((sum, m) => sum + getAmount(m), 0);
   const amountOk = pdfLine.amount === currentTotal;
   const diff = pdfLine.amount - currentTotal;
-  const distribution = { pdfLine, dbMatches, acceptedKeys, autoCorrections, unreadAmounts };
-  const isResolved = isDistributionResolved(distribution);
-  const canValidate = canValidateDistribution(distribution);
+  const isResolved = isDistributionResolved(isAccepted, dbMatches, acceptedKeys);
 
   return (
     <div className="m3-card-elevated space-y-4">
@@ -234,7 +231,7 @@ export function GroupMatchCard({
           id="fund-payment-match-group-validate"
           variant="primary"
           fullWidth
-          disabled={!canValidate}
+          disabled={!isAccepted}
           onClick={() => {
             for (const m of dbMatches) {
               // PDM-032: a disputed procedure keeps its billed amount.
