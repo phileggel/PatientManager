@@ -1,12 +1,14 @@
 //! The monthly sheets of a workbook: the one read for each month, or why none is
 //! (EXI-010, EXI-015, EXI-016).
 
+use std::borrow::Cow;
 use std::fs::File;
 
 use calamine::{Data, Range, Reader, Xlsx};
 
 use crate::use_cases::excel_import::excel_codec::{RowSsn, UnreadSheet, UnreadSheetReason};
 use crate::use_cases::excel_import::monthly_row::{row_ssn, ColIdx};
+use crate::use_cases::excel_import::sheet_rows::{first_row, numbered_rows};
 
 /// What the workbook holds for one month.
 pub(super) enum MonthSheet {
@@ -32,22 +34,13 @@ pub(super) struct SheetRows {
 
 impl SheetRows {
     /// The rows under the header, each with its number in the sheet.
-    pub(super) fn rows(&self) -> impl Iterator<Item = (u32, &[Data])> {
+    pub(super) fn rows(&self) -> impl Iterator<Item = (u32, Cow<'_, [Data]>)> {
         numbered_rows(&self.range).skip(self.header + 1)
     }
 
     pub(super) fn header_number(&self) -> u32 {
         first_row(&self.range) + self.header as u32
     }
-}
-
-/// The number of the first row of a range, which starts at the first filled one.
-fn first_row(range: &Range<Data>) -> u32 {
-    range.start().map_or(0, |(row, _)| row) + 1
-}
-
-fn numbered_rows(range: &Range<Data>) -> impl Iterator<Item = (u32, &[Data])> {
-    (first_row(range)..).zip(range.rows())
 }
 
 /// The sheet of `month`, among those the workbook lists under one of its `names`.
@@ -85,10 +78,9 @@ fn only_sheet(range: Range<Data>, month: &str, name: &str) -> MonthSheet {
     if range.rows().flatten().all(|cell| *cell == Data::Empty) {
         return MonthSheet::Empty;
     }
-    let header = range
-        .rows()
+    let header = numbered_rows(&range)
         .enumerate()
-        .find_map(|(place, row)| Some((place, ColIdx::from_header_row(row)?)));
+        .find_map(|(place, (_, row))| Some((place, ColIdx::from_header_row(&row)?)));
     match header {
         Some((header, columns)) => MonthSheet::Read(SheetRows {
             range,
@@ -117,6 +109,6 @@ fn not_read(month: &str, reason: UnreadSheetReason, row_ssns: Vec<RowSsn>) -> Mo
 
 fn all_row_ssns(range: &Range<Data>, month: &str) -> Vec<RowSsn> {
     numbered_rows(range)
-        .filter_map(|(number, row)| row_ssn(row, month, number))
+        .filter_map(|(number, row)| row_ssn(&row, month, number))
         .collect()
 }

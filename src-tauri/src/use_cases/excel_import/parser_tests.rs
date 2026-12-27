@@ -14,6 +14,13 @@ fn issues() -> ParsingIssues {
     }
 }
 
+/// The rows of a sheet that starts at A1.
+fn numbered(
+    rows: &[Vec<calamine::Data>],
+) -> impl Iterator<Item = (u32, Cow<'_, [calamine::Data]>)> {
+    (1..).zip(rows.iter().map(|row| Cow::Borrowed(row.as_slice())))
+}
+
 fn patient_row(name: &str, ssn: &str) -> Vec<calamine::Data> {
     vec![s(name), s(""), s(ssn), s("")]
 }
@@ -22,8 +29,7 @@ fn patient_row(name: &str, ssn: &str) -> Vec<calamine::Data> {
 fn exi_030_a_patient_sheet_ssn_that_is_not_13_digits_goes_into_the_name() {
     let rows = [patient_row("Patient A", "12345")];
 
-    let patients =
-        ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut issues());
+    let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut issues());
 
     assert_eq!(patients.len(), 1);
     assert_eq!(patients[0].ssn, "");
@@ -34,8 +40,7 @@ fn exi_030_a_patient_sheet_ssn_that_is_not_13_digits_goes_into_the_name() {
 fn exi_030_a_valid_patient_sheet_ssn_is_kept() {
     let rows = [patient_row("Patient A", "1234567890123")];
 
-    let patients =
-        ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut issues());
+    let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut issues());
 
     assert_eq!(patients[0].ssn, "1234567890123");
     assert_eq!(patients[0].name, "Patient A");
@@ -48,8 +53,7 @@ fn exi_030_a_patient_sheet_ssn_typed_with_spaces_is_valid() {
         patient_row("Patient B", "2\u{a0}23\u{202f}45 67\t890 123"),
     ];
 
-    let patients =
-        ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut issues());
+    let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut issues());
 
     let kept: Vec<(&str, &str)> = patients
         .iter()
@@ -68,8 +72,7 @@ fn exi_030_a_patient_sheet_ssn_typed_with_spaces_is_valid() {
 fn exi_030_a_code_not_13_digits_once_its_spaces_removed_stays_a_code() {
     let rows = [patient_row("Patient A", "12 345")];
 
-    let patients =
-        ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut issues());
+    let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut issues());
 
     assert_eq!(
         (patients[0].name.as_str(), patients[0].ssn.as_str()),
@@ -84,8 +87,7 @@ fn exi_080_an_ssn_with_and_without_spaces_is_one_patient() {
         patient_row("Patient A bis", "1234567890123"),
     ];
 
-    let patients =
-        ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut issues());
+    let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut issues());
 
     let names: Vec<&str> = patients.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(names, vec!["Patient A"]);
@@ -100,8 +102,7 @@ fn exi_080_two_patient_sheet_rows_with_the_same_key_are_one_patient() {
         patient_row("patient b", ""),
     ];
 
-    let patients =
-        ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut issues());
+    let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut issues());
 
     let names: Vec<&str> = patients.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(names, vec!["Patient A", "Patient B"]);
@@ -111,8 +112,7 @@ fn exi_080_two_patient_sheet_rows_with_the_same_key_are_one_patient() {
 fn exi_030_a_patient_sheet_ssn_that_is_an_excel_error_reads_as_missing() {
     let rows = [patient_row("Patient A", "#N/A")];
 
-    let patients =
-        ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut issues());
+    let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut issues());
 
     assert_eq!(patients.len(), 1);
     assert_eq!(
@@ -126,7 +126,7 @@ fn exi_040_a_blank_secu_cell_is_a_reported_skip() {
     let rows = [vec![s("  "), s("Fund 75")], vec![s("93"), s(" ")]];
     let mut issues = issues();
 
-    let funds = ExcelParserService::funds_from_rows(rows.iter().map(Vec::as_slice), &mut issues);
+    let funds = ExcelParserService::funds_from_rows(numbered(&rows), &mut issues);
 
     assert!(funds.is_empty());
     let reasons: Vec<_> = issues
@@ -151,7 +151,7 @@ fn exi_090_two_secu_rows_with_the_same_identifier_are_one_fund() {
         vec![s("93"), s("Fund 93")],
     ];
 
-    let funds = ExcelParserService::funds_from_rows(rows.iter().map(Vec::as_slice), &mut issues());
+    let funds = ExcelParserService::funds_from_rows(numbered(&rows), &mut issues());
 
     let names: Vec<&str> = funds.iter().map(|f| f.fund_name.as_str()).collect();
     assert_eq!(names, vec!["Fund 75", "Fund 93"]);
@@ -340,8 +340,7 @@ fn exi_020b_a_patiente_row_with_an_excel_error_name_is_reported_n_a_is_not() {
     ];
     let mut report = issues();
 
-    let patients =
-        ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut report);
+    let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut report);
 
     assert!(patients.is_empty());
     assert_eq!(
@@ -356,8 +355,7 @@ fn exi_020b_a_short_patiente_row_is_reported_for_its_column_count() {
     let rows = [vec![s("Patient A"), s(""), s("1234567890123")]];
     let mut report = issues();
 
-    let patients =
-        ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut report);
+    let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut report);
 
     assert!(patients.is_empty());
     assert_eq!(
@@ -374,8 +372,7 @@ fn exi_020b_an_empty_or_whitespace_only_patiente_name_is_reported_as_missing() {
     ];
     let mut report = issues();
 
-    let patients =
-        ExcelParserService::patients_from_rows(rows.iter().map(Vec::as_slice), &mut report);
+    let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut report);
 
     assert!(patients.is_empty());
     assert_eq!(
@@ -410,4 +407,116 @@ fn a_workbook_is_read_off_the_runtime_threads() {
         assert!(!answered_at_once, "the parse ran on the runtime's thread");
         assert_eq!(parse.await.err(), Some(ExcelImportError::InvalidFormat));
     });
+}
+
+/// A filled cell: its row and its column from 0, its text.
+#[cfg(feature = "dev-fixtures")]
+type Cell = (u32, u16, &'static str);
+
+/// A workbook of these cells, read back from its file.
+#[cfg(feature = "dev-fixtures")]
+async fn parsed_cells(sheets: &[(&str, &[Cell])]) -> ParsedExcelData {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("cells.xlsx");
+    let mut workbook = rust_xlsxwriter::Workbook::new();
+    for (name, cells) in sheets {
+        let sheet = workbook.add_worksheet().set_name(*name).expect("name");
+        for (row, column, text) in *cells {
+            sheet.write_string(*row, *column, *text).expect("cell");
+        }
+    }
+    workbook.save(&path).expect("save");
+    ExcelParserService::parse_excel(&path)
+        .await
+        .expect("parses")
+}
+
+/// #1180 — the sheet has no code and no `CODE` title: its first filled column is B.
+#[cfg(feature = "dev-fixtures")]
+#[tokio::test]
+async fn exi_010_a_month_with_an_empty_column_a_gives_its_procedures_to_the_names_of_column_b() {
+    let parsed = parsed_cells(&[(
+        "Jan",
+        &[
+            (0, 1, "NOM"),
+            (0, 3, "CAISSE"),
+            (0, 5, "TARIF"),
+            (0, 6, "DATE"),
+            (1, 1, "Patient A"),
+            (1, 5, "50"),
+            (1, 6, "15/01/2026"),
+        ],
+    )])
+    .await;
+
+    assert!(parsed.parsing_issues.skipped_rows.is_empty());
+    let patient = &parsed.patients[0];
+    assert_eq!(
+        (patient.name.as_str(), patient.ssn.as_str()),
+        ("Patient A", "")
+    );
+    assert_eq!(parsed.procedures.len(), 1);
+    assert_eq!(parsed.procedures[0].patient_temp_id, patient.temp_id);
+    assert_eq!(parsed.procedures[0].amount, 50_000);
+}
+
+/// #1180 — two blank lines at the top of each sheet.
+#[cfg(feature = "dev-fixtures")]
+#[tokio::test]
+async fn exi_220_a_skipped_patient_or_fund_line_has_its_number_in_the_workbook() {
+    let parsed = parsed_cells(&[
+        (
+            codec::PATIENTE_SHEET,
+            &[(2, 0, "Patient A"), (2, 3, "75"), (3, 0, " "), (3, 3, "75")],
+        ),
+        (
+            codec::SECU_SHEET,
+            &[(2, 0, "75"), (2, 1, "Fund 75"), (3, 0, "93")],
+        ),
+    ])
+    .await;
+
+    let skipped: Vec<(&str, u32)> = (parsed.parsing_issues.skipped_rows.iter())
+        .map(|row| (row.sheet.as_str(), row.row_number))
+        .collect();
+    assert_eq!(
+        skipped,
+        [(codec::PATIENTE_SHEET, 4), (codec::SECU_SHEET, 4)]
+    );
+}
+
+/// #1180 — a patients sheet filled from column B has no name in column A.
+#[cfg(feature = "dev-fixtures")]
+#[tokio::test]
+async fn exi_010_a_patients_sheet_is_read_from_column_a_though_empty() {
+    let parsed =
+        parsed_cells(&[(codec::PATIENTE_SHEET, &[(0, 1, "Patient A"), (0, 3, "75")])]).await;
+
+    assert!(parsed.patients.is_empty());
+    assert_eq!(
+        reasons(&parsed.parsing_issues.skipped_rows),
+        [SkipReason::MissingPatientName]
+    );
+}
+
+/// #1180 — past column D, the titles alone place the columns.
+#[cfg(feature = "dev-fixtures")]
+#[tokio::test]
+async fn exi_010_a_month_that_starts_far_to_the_right_is_still_read_by_its_titles() {
+    let parsed = parsed_cells(&[(
+        "Jan",
+        &[
+            (0, 9, "CAISSE"),
+            (0, 11, "TARIF"),
+            (0, 12, "DATE"),
+            (1, 11, "50"),
+            (1, 12, "15/01/2026"),
+        ],
+    )])
+    .await;
+
+    assert_eq!(
+        reasons(&parsed.parsing_issues.skipped_rows),
+        [SkipReason::MissingPatientName]
+    );
 }
