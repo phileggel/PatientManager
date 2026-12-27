@@ -12,6 +12,7 @@ use crate::use_cases::fund_payment_reconciliation::parsing::dates::{
     convert_french_date_to_naive_date, parse_date_range,
 };
 use crate::use_cases::fund_payment_reconciliation::parsing::line_names::read_group_names;
+use crate::use_cases::fund_payment_reconciliation::parsing::stated_total::StatedTotal;
 
 /// Parse a French date string (DD/MM/YYYY) into NaiveDate.
 /// Returns None on failure so callers can treat the line as unparsed.
@@ -40,7 +41,7 @@ fn total_line_regex() -> Option<&'static Regex> {
 
 /// Parse a French-formatted amount string into i64 thousandths of a euro
 fn parse_amount(raw: &str) -> Option<i64> {
-    let cleaned: String = raw.chars().filter(|c| *c != ' ').collect();
+    let cleaned: String = raw.chars().filter(|c| !c.is_whitespace()).collect();
     let normalized = cleaned.replace(',', ".");
     let euros: f64 = normalized.parse().ok()?;
     Some((euros * 1000.0).round() as i64)
@@ -101,22 +102,19 @@ fn normalize_data_line(raw: RawDataLine) -> Option<NormalizedPdfLine> {
 
 /// The amount is signed: the total is negative when the fund takes money back
 /// (FPA-070), exactly as a data line's amount can be.
-const TOTAL_LINE_PATTERN: &str = r"^Total réglé le (\d{2}/\d{2}/\d{4})\s+par\s+(.+?)\s*(?:\(n°\s*\d+\s*\))?\s+(-?[\d\s]+,\d{2})\s*€?\s*$";
+const TOTAL_LINE_PATTERN: &str = r"^Total réglé le (\d{2}/\d{2}/\d{4})\s+par\s+(.+?)\s*(?:\(n°\s*(\d+)\s*\))?\s+(-?[\d\s]+,\d{2})\s*€?\s*$";
 
 struct ParsedTotal {
     payment_date: NaiveDate,
-    fund_full_name: String,
-    amount: i64,
+    stated: StatedTotal,
 }
 
 fn parse_total_line(line: &str) -> Option<ParsedTotal> {
     let caps = total_line_regex()?.captures(line.trim())?;
-    let amount = parse_amount(caps.get(3)?.as_str())?;
-    let payment_date = parse_french_date(caps.get(1)?.as_str())?;
+    let number = caps.get(3).map(|number| number.as_str());
     Some(ParsedTotal {
-        payment_date,
-        fund_full_name: caps.get(2)?.as_str().trim().to_string(),
-        amount,
+        payment_date: parse_french_date(caps.get(1)?.as_str())?,
+        stated: StatedTotal::new(caps.get(2)?.as_str(), number, caps.get(4)?.as_str())?,
     })
 }
 
@@ -129,7 +127,7 @@ pub(crate) struct LineParts {
     pub(crate) amount: Range<usize>,
 }
 
-/// The parts of a trimmed line, `None` when it is neither a payment line nor a total line.
+/// The parts of a trimmed line, the amount with every number written before it; `None` when it is neither a payment line nor a total line.
 pub(crate) fn line_parts(line: &str) -> Option<LineParts> {
     let is_payment = parse_raw_data_line(line, 0).is_some();
     // The group after the names, then the amount's.
@@ -137,7 +135,7 @@ pub(crate) fn line_parts(line: &str) -> Option<LineParts> {
         (data_line_regex()?, 5, 7)
     } else {
         parse_total_line(line)?;
-        (total_line_regex()?, 3, 3)
+        (total_line_regex()?, 4, 4)
     };
     let caps = regex.captures(line)?;
     Some(LineParts {
@@ -149,23 +147,21 @@ pub(crate) fn line_parts(line: &str) -> Option<LineParts> {
 
 /// The group a total line closes, its names read; `None` when no line of it is left.
 fn read_group(total: ParsedTotal, mut lines: Vec<NormalizedPdfLine>) -> Option<PdfProcedureGroup> {
-    if lines.is_empty() {
-        return None;
-    }
-    let read_fund = read_group_names(&mut lines, &total.fund_full_name);
+    let (fund_full_name, total_amount) = total.stated.read(&lines.first()?.fund_name)?;
+    let read_fund = read_group_names(&mut lines, &fund_full_name);
     let is_read = read_fund.is_some();
     let lines_total: i64 = lines.iter().map(|l| l.amount).sum();
     // FPA-073 — an unread group is set aside, its total not compared; one whose total is
     // not positive is left out, read or not, and compared (FPA-077, FPA-020A).
-    let is_compared = is_read || !FundPaymentGroup::accepts_total(total.amount);
+    let is_compared = is_read || !FundPaymentGroup::accepts_total(total_amount);
 
     Some(PdfProcedureGroup {
-        fund_label: read_fund.unwrap_or_else(|| total.fund_full_name.clone()),
-        fund_full_name: total.fund_full_name,
+        fund_label: read_fund.unwrap_or_else(|| fund_full_name.clone()),
+        fund_full_name,
         payment_date: total.payment_date,
-        total_amount: total.amount,
+        total_amount,
         is_read,
-        is_total_valid: !is_compared || lines_total == total.amount,
+        is_total_valid: !is_compared || lines_total == total_amount,
         lines_total,
         lines,
     })
@@ -215,6 +211,8 @@ fn read_statement(text: &str) -> (PdfParseResult, Vec<usize>) {
     }
 
     let mut groups = Vec::new();
+    // FPA-035 — the lines that belong to no group.
+    let mut unclosed = Vec::new();
     let mut raw_data_lines = raw_data_lines.into_iter().peekable();
 
     for (total_idx, total) in total_lines {
@@ -223,15 +221,17 @@ fn read_statement(text: &str) -> (PdfParseResult, Vec<usize>) {
             raw_data_lines.next_if(|(line_idx, _)| *line_idx < total_idx)
         {
             match normalize_data_line(raw) {
-                Some(line) => lines.push(line),
+                Some(line) if line.payment_date == total.payment_date => lines.push(line),
+                Some(line) => {
+                    unparsed.push(line_idx);
+                    unclosed.push(line);
+                }
                 None => unparsed.push(line_idx),
             }
         }
         groups.extend(read_group(total, lines));
     }
 
-    // FPA-035 — what is left after the last total belongs to no group.
-    let mut unclosed = Vec::new();
     for (line_idx, raw) in raw_data_lines {
         unparsed.push(line_idx);
         unclosed.extend(normalize_data_line(raw));

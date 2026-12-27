@@ -4,3 +4,5 @@ pub mod dates;
 mod line_names;
 pub mod normalizer;
 pub mod pdf_parser;
+/// The amount a total line states, told from the number that ends its fund's name.
+mod stated_total;
