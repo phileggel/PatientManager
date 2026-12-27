@@ -136,6 +136,31 @@ describe("PatientList", () => {
     expect(screen.getByText("Delete Patient")).toBeInTheDocument();
   });
 
+  it("deletes a patient with no name, whose missing name each text allows for", async () => {
+    const user = userEvent.setup();
+    const deletePatient = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(usePatientList).mockReturnValue({
+      patientRows: mockPatientRows,
+      patients: mockPatients,
+      loading: false,
+      deletePatient,
+    });
+    render(<PatientList searchTerm="" />);
+
+    await user.click(screen.getByRole("button", { name: "Delete the patient with no name" }));
+    const question = screen.getByRole("dialog");
+    expect(question).toHaveTextContent(
+      "Are you sure you want to delete this patient with no name?",
+    );
+    await user.click(within(question).getByRole("button", { name: "Delete" }));
+
+    expect(deletePatient).toHaveBeenCalledWith("p3");
+    expect(toastService.show).toHaveBeenCalledWith(
+      "success",
+      "Patient with no name deleted successfully",
+    );
+  });
+
   it("says why a deletion is refused, as a sentence", async () => {
     const user = userEvent.setup();
     vi.mocked(usePatientList).mockReturnValue({
