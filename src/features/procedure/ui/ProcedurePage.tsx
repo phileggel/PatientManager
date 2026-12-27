@@ -5,47 +5,20 @@ import { PageContent } from "@/features/shell";
 import { logger } from "@/infra/logger";
 import { ConfirmationDialog, ErrorNotice, FAB } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
-import { toEuros, toThousandths } from "@/ui/format/amount";
+import { toThousandths } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
 import * as gateway from "../api/gateway";
 import { useProcedureData } from "../hooks/useProcedureData";
-import { useProcedurePeriod } from "../hooks/useProcedurePeriod";
 import { useProcedureWriteOff } from "../hooks/useProcedureWriteOff";
-import { type MonthOfYear, useUnpaidProcedures } from "../hooks/useUnpaidProcedures";
-import { useWrittenOffProcedures } from "../hooks/useWrittenOffProcedures";
+import { useShownProcedures } from "../hooks/useShownProcedures";
 import { awaitedOf, isBlockingStatus, isOverpaidStatus, isOverpaymentRefundStatus } from "../model";
-import { toListedRow, toProcedureRow } from "../model/procedure-row.presenter";
+import { toListedRow } from "../model/procedure-row.presenter";
 import type { ProcedureRow } from "../model/procedure-row.types";
 import { ProcedurePageHeader } from "./ProcedurePageHeader";
 import { ProcedureFormModal } from "./procedure_form_modal/ProcedureFormModal";
 import { ProcedureList } from "./procedure_list/ProcedureList";
 
 const TAG = "[ProcedurePage]";
-
-type UnpaidPeriod = { from: MonthOfYear; to: MonthOfYear };
-
-const monthIndex = ({ month, year }: MonthOfYear) => year * 12 + month;
-
-const isMonth = (value: unknown): value is MonthOfYear =>
-  typeof value === "object" &&
-  value !== null &&
-  Number.isInteger((value as MonthOfYear).month) &&
-  Number.isInteger((value as MonthOfYear).year);
-
-/** #494 — the session's unpaid period, or January to this month when none is valid. */
-function readUnpaidPeriod(): UnpaidPeriod {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem("procedureUnpaidPeriod") ?? "null");
-    if (isMonth(saved?.from) && isMonth(saved?.to)) return saved;
-  } catch {
-    // A value from another version: the default period below.
-  }
-  const now = new Date();
-  return {
-    from: { month: 1, year: now.getFullYear() },
-    to: { month: now.getMonth() + 1, year: now.getFullYear() },
-  };
-}
 
 export default function ProcedurePage() {
   const { t } = useTranslation("procedure");
@@ -57,45 +30,8 @@ export default function ProcedurePage() {
   const { patients, funds, procedureTypes, initialRows, isLoading, error, deleteRow } =
     useProcedureData();
 
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const saved = sessionStorage.getItem("procedureSelectedMonth");
-    return saved ? parseInt(saved, 10) : new Date().getMonth() + 1;
-  });
-  const [selectedYear, setSelectedYear] = useState(() => {
-    const saved = sessionStorage.getItem("procedureSelectedYear");
-    return saved ? parseInt(saved, 10) : new Date().getFullYear();
-  });
   const [rows, setRows] = useState<ProcedureRow[]>([]);
-  // #494 — the unpaid list and its period, kept for the session like the month (PRO-010).
-  const [unpaidOnly, setUnpaidOnly] = useState(
-    () => sessionStorage.getItem("procedureUnpaidOnly") === "true",
-  );
-  const [unpaidPeriod, setUnpaidPeriod] = useState<UnpaidPeriod>(readUnpaidPeriod);
-  // #597 — the written-off list, kept for the session too; one list at a time.
-  const [writtenOffOnly, setWrittenOffOnly] = useState(
-    () => sessionStorage.getItem("procedureWrittenOffOnly") === "true",
-  );
-  const changeUnpaidOnly = useCallback((on: boolean) => {
-    setUnpaidOnly(on);
-    if (on) setWrittenOffOnly(false);
-  }, []);
-  const changeWrittenOffOnly = useCallback((on: boolean) => {
-    setWrittenOffOnly(on);
-    if (on) setUnpaidOnly(false);
-  }, []);
-  // A first month after the last moves the other one with it: the period stays valid (PRO-333).
-  const changeUnpaidPeriod = useCallback((next: UnpaidPeriod) => {
-    setUnpaidPeriod((prev) => {
-      if (monthIndex(next.from) <= monthIndex(next.to)) return next;
-      return next.from !== prev.from
-        ? { from: next.from, to: next.from }
-        : { from: next.to, to: next.to };
-    });
-  }, []);
   const [rowsVersion, setRowsVersion] = useState(0);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("");
-
   // Modal state
   const [modalMode, setModalMode] = useState<"create" | "edit" | "view" | "overpaid" | "refund">(
     "create",
@@ -105,18 +41,6 @@ export default function ProcedurePage() {
 
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
-  // Persist selected month/year to session storage (PRO-010)
-  useEffect(() => {
-    sessionStorage.setItem("procedureSelectedMonth", selectedMonth.toString());
-    sessionStorage.setItem("procedureSelectedYear", selectedYear.toString());
-  }, [selectedMonth, selectedYear]);
-
-  useEffect(() => {
-    sessionStorage.setItem("procedureUnpaidOnly", String(unpaidOnly));
-    sessionStorage.setItem("procedureUnpaidPeriod", JSON.stringify(unpaidPeriod));
-    sessionStorage.setItem("procedureWrittenOffOnly", String(writtenOffOnly));
-  }, [unpaidOnly, unpaidPeriod, writtenOffOnly]);
-
   // Initialize rows from backend data
   useEffect(() => {
     if (!isLoading) {
@@ -124,71 +48,11 @@ export default function ProcedurePage() {
     }
   }, [isLoading, initialRows]);
 
-  // Filter rows by selected period
-  const { yearRange, filteredRows: periodFilteredRows } = useProcedurePeriod(
-    rows,
-    selectedMonth,
-    selectedYear,
+  const referenceData = useMemo(
+    () => ({ patients, funds, procedureTypes }),
+    [patients, funds, procedureTypes],
   );
-
-  // #494 — the unpaid procedures of the period, read again whenever a procedure changes.
-  const { unpaid, loading: unpaidLoading } = useUnpaidProcedures(
-    unpaidOnly,
-    unpaidPeriod,
-    rowsVersion,
-  );
-  const unpaidRows = useMemo(() => {
-    const overdue = new Set(rows.filter((row) => row.isOverdue).map((row) => row.id));
-    return unpaid.map(
-      (item): ProcedureRow => ({
-        ...toProcedureRow(item.procedure, { patients, funds, procedureTypes }),
-        awaitedAmount: toEuros(item.awaited_amount),
-        awaitedFrom: item.awaited_from,
-        isOverdue: overdue.has(item.procedure.id),
-      }),
-    );
-  }, [unpaid, rows, patients, funds, procedureTypes]);
-
-  // #597 — the written-off procedures, whatever their month (PRO-344).
-  const { writtenOff, loading: writtenOffLoading } = useWrittenOffProcedures(
-    writtenOffOnly,
-    rowsVersion,
-  );
-  const writtenOffRows = useMemo(
-    () =>
-      writtenOff.map((procedure) => toProcedureRow(procedure, { patients, funds, procedureTypes })),
-    [writtenOff, patients, funds, procedureTypes],
-  );
-
-  // Apply search + status filters on top of period filter (PRO-100)
-  const filteredRows = useMemo(() => {
-    let result = writtenOffOnly ? writtenOffRows : unpaidOnly ? unpaidRows : periodFilteredRows;
-
-    const term = searchTerm.trim().toLowerCase();
-    if (term) {
-      result = result.filter(
-        (row) =>
-          (row.patientName?.toLowerCase().includes(term) ?? false) ||
-          (row.procedureName?.toLowerCase().includes(term) ?? false) ||
-          (row.fundName?.toLowerCase().includes(term) ?? false) ||
-          (row.ssn?.toLowerCase().includes(term) ?? false),
-      );
-    }
-
-    if (selectedStatus) {
-      result = result.filter((row) => (row.status?.toUpperCase() ?? "NONE") === selectedStatus);
-    }
-
-    return result;
-  }, [
-    writtenOffOnly,
-    writtenOffRows,
-    unpaidOnly,
-    unpaidRows,
-    periodFilteredRows,
-    searchTerm,
-    selectedStatus,
-  ]);
+  const shown = useShownProcedures(rows, rowsVersion, referenceData);
 
   const openCreateModal = useCallback(() => {
     setModalMode("create");
@@ -231,9 +95,9 @@ export default function ProcedurePage() {
       toastService.show("error", t("state.reload_failed"));
       return;
     }
-    setRows(result.data.map((line) => toListedRow(line, { patients, funds, procedureTypes })));
+    setRows(result.data.map((line) => toListedRow(line, referenceData)));
     setRowsVersion((version) => version + 1);
-  }, [patients, funds, procedureTypes, t]);
+  }, [referenceData, t]);
 
   const handleConfirmDelete = useCallback(async () => {
     if (!pendingDeleteId) return;
@@ -318,33 +182,16 @@ export default function ProcedurePage() {
   return (
     <>
       {/* Header with period selector, search and stats (PRO-010, PRO-060, PRO-100) */}
-      <ProcedurePageHeader
-        selectedMonth={selectedMonth}
-        selectedYear={selectedYear}
-        yearRange={yearRange}
-        onMonthChange={setSelectedMonth}
-        onYearChange={setSelectedYear}
-        selectedStatus={selectedStatus}
-        onStatusChange={setSelectedStatus}
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        rows={filteredRows}
-        unpaidOnly={unpaidOnly}
-        onUnpaidOnlyChange={changeUnpaidOnly}
-        unpaidPeriod={unpaidPeriod}
-        onUnpaidPeriodChange={changeUnpaidPeriod}
-        writtenOffOnly={writtenOffOnly}
-        onWrittenOffOnlyChange={changeWrittenOffOnly}
-      />
+      <ProcedurePageHeader {...shown.filters} rows={shown.shownRows} />
 
       {/* Full-width procedure list (PRO-110) */}
       <PageContent>
         <ProcedureList
-          rows={filteredRows}
-          isFiltered={searchTerm.trim().length > 0 || selectedStatus !== ""}
-          unpaid={unpaidOnly}
-          writtenOff={writtenOffOnly}
-          isLoading={(unpaidOnly && unpaidLoading) || (writtenOffOnly && writtenOffLoading)}
+          rows={shown.shownRows}
+          isFiltered={shown.isFiltered}
+          unpaid={shown.unpaidOnly}
+          writtenOff={shown.writtenOffOnly}
+          isLoading={shown.isLoading}
           onEdit={handleEdit}
           onDelete={handleDelete}
           onWriteOff={writeOff.ask}
