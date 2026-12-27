@@ -1,0 +1,10 @@
+# The advisories the owner accepted, read by `cargo audit` when it runs in src-tauri/ (CI's
+# audit does). Each one names its reason and the issue that removes it.
+
+[advisories]
+ignore = [
+    # zbus 5, Linux only: a program already on the user's session can cut the application off
+    # from D-Bus, and a second launch then no longer brings its window back. Fixed in zbus 6.9,
+    # which the Tauri plugins that bring zbus do not take yet. Remove with #1234.
+    "RUSTSEC-2026-0724",
+]
