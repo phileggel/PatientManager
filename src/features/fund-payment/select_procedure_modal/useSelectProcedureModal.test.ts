@@ -43,7 +43,7 @@ describe("useSelectedProcedures", () => {
     expect(result.current.stats.count).toBe(0);
   });
 
-  it("stats.total sums billed_amount across selected procedures", () => {
+  it("FPM-520: stats.total sums billed_amount across selected procedures", () => {
     const { result } = renderHook(() => useSelectedProcedures());
     const proc1 = makeProcedure({ id: "p1", billed_amount: 10000 });
     const proc2 = makeProcedure({ id: "p2", billed_amount: 25000 });
@@ -291,7 +291,7 @@ describe("useProcedureSelectionModal — gateway fetch", () => {
     expect(result.current.loading).toBe(false);
   });
 
-  it("filteredProcedures shows only procedures matching selectedMonth", async () => {
+  it("FPM-500: filteredProcedures shows only procedures matching selectedMonth", async () => {
     const proc1 = makeProcedure({ id: "p1", procedure_date: "2026-01-15" });
     const proc2 = makeProcedure({ id: "p2", procedure_date: "2026-02-20" });
     mockFetch.mockResolvedValue({ success: true, data: [proc1, proc2] });
