@@ -3,7 +3,7 @@ import type { FundGroupCandidate } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { getAllUnsettledFundGroups, getUnsettledFundGroups } from "../gateway";
-import { useKeptTicked } from "./useKeptTicked";
+import { keptOutBy, useKeptTicked } from "./useKeptTicked";
 
 interface UseSelectFundGroupsPanelProps {
   transferDate: string;
@@ -74,23 +74,6 @@ export function useSelectFundGroupsPanel({
   const getFundName = (fundId: string): string =>
     funds.find((f) => f.id === fundId)?.name ?? fundId;
 
-  // Current items have their own section.
-  const { kept, remember } = useKeptTicked(
-    [...(currentGroups ?? []), ...candidates],
-    selectedGroupIds,
-    group_id,
-  );
-
-  // The selection's total is the backend's (BSM-072, `useSelectionTotal`).
-  const toggleGroup = (group: FundGroupCandidate) => {
-    remember(group);
-    onSelectionChange(
-      selectedGroupIds.includes(group.group_id)
-        ? selectedGroupIds.filter((id) => id !== group.group_id)
-        : [...selectedGroupIds, group.group_id],
-    );
-  };
-
   const handleExpand = () => {
     setFundFilter("");
     setExpandedDate(transferDate);
@@ -114,6 +97,23 @@ export function useSelectFundGroupsPanel({
       })
     : withoutCurrent;
 
+  // Current items have their own section.
+  const { kept, remember } = useKeptTicked(
+    [...(currentGroups ?? []), ...filteredCandidates],
+    selectedGroupIds,
+    group_id,
+  );
+
+  // The selection's total is the backend's (BSM-072, `useSelectionTotal`).
+  const toggleGroup = (group: FundGroupCandidate) => {
+    remember(group);
+    onSelectionChange(
+      selectedGroupIds.includes(group.group_id)
+        ? selectedGroupIds.filter((id) => id !== group.group_id)
+        : [...selectedGroupIds, group.group_id],
+    );
+  };
+
   return {
     loading,
     loadFailed,
@@ -122,6 +122,7 @@ export function useSelectFundGroupsPanel({
     setFundFilter,
     filteredCandidates,
     kept,
+    keptOutBy: keptOutBy({ isExpanded, typed: fundFilter, needsDate, loading, loadFailed }),
     getFundName,
     toggleGroup,
     handleExpand,

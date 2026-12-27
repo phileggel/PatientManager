@@ -150,6 +150,10 @@
       "expand": "Élargir la recherche",
       "current": "Paiements annoncés actuellement liés",
       "filter_placeholder": "Filtrer par caisse (nom ou identifiant)…",
+      "kept_out_of_search_one": "{{count}} paiement annoncé coché ne correspond pas à la recherche",
+      "kept_out_of_search_other": "{{count}} paiements annoncés cochés ne correspondent pas à la recherche",
+      "kept_out_of_days_one": "{{count}} paiement annoncé coché n'est pas dans les 7 jours avant la date du virement",
+      "kept_out_of_days_other": "{{count}} paiements annoncés cochés ne sont pas dans les 7 jours avant la date du virement",
       "no_date": "Saisissez la date pour voir les paiements annoncés des 7 jours, ou élargissez la recherche."
     },
     "select_procedures": {
@@ -161,6 +165,10 @@
       "expand": "Élargir la recherche",
       "current": "Actes actuellement liés",
       "filter_placeholder": "Rechercher par patient, NIR ou date…",
+      "kept_out_of_search_one": "{{count}} acte coché ne correspond pas à la recherche",
+      "kept_out_of_search_other": "{{count}} actes cochés ne correspondent pas à la recherche",
+      "kept_out_of_days_one": "{{count}} acte coché n'est pas dans les 7 jours avant la date du paiement",
+      "kept_out_of_days_other": "{{count}} actes cochés ne sont pas dans les 7 jours avant la date du paiement",
       "no_date": "Saisissez la date pour voir les actes des 7 jours, ou élargissez la recherche."
     },
     "list": {

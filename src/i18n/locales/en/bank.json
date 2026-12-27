@@ -150,6 +150,10 @@
       "expand": "Expand search",
       "current": "Currently linked announced payments",
       "filter_placeholder": "Filter by fund (name or identifier)…",
+      "kept_out_of_search_one": "{{count}} ticked announced payment does not match the search",
+      "kept_out_of_search_other": "{{count}} ticked announced payments do not match the search",
+      "kept_out_of_days_one": "{{count}} ticked announced payment is not within the 7 days before the transfer date",
+      "kept_out_of_days_other": "{{count}} ticked announced payments are not within the 7 days before the transfer date",
       "no_date": "Enter the date to see the announced payments of the 7 days, or broaden the search."
     },
     "select_procedures": {
@@ -161,6 +165,10 @@
       "expand": "Expand search",
       "current": "Currently linked procedures",
       "filter_placeholder": "Search by patient, SSN or date…",
+      "kept_out_of_search_one": "{{count}} ticked procedure does not match the search",
+      "kept_out_of_search_other": "{{count}} ticked procedures do not match the search",
+      "kept_out_of_days_one": "{{count}} ticked procedure is not within the 7 days before the payment date",
+      "kept_out_of_days_other": "{{count}} ticked procedures are not within the 7 days before the payment date",
       "no_date": "Enter the date to see the procedures of the 7 days, or broaden the search."
     },
     "list": {
