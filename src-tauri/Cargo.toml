@@ -59,8 +59,8 @@ tauri-plugin-process = { version = "2", optional = true }
 tauri-plugin-single-instance = { version = "2", optional = true }
 tauri-plugin-opener = { version = "2", optional = true }
 sha2 = "0.11"
-printpdf = "0.13"
-rust_xlsxwriter = { version = "0.106", optional = true }
+printpdf = "0.14"
+rust_xlsxwriter = { version = "0.107", optional = true }
 
 # The version Tauri uses, for the `present` of a window (`bring_window_back`).
 [target.'cfg(target_os = "linux")'.dependencies]
