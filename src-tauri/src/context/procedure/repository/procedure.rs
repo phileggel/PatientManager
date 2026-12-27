@@ -2,7 +2,7 @@ use anyhow::{anyhow, Context};
 use chrono::NaiveDate;
 use sqlx::SqlitePool;
 
-use super::open_procedures;
+use super::{awaiting_payment, patient_procedures};
 use crate::context::procedure::domain::{
     OpenProcedureCandidate, PaymentMethod, Procedure, ProcedureRepository, ProcedureStatus,
     UnreconciledProcedure,
@@ -23,24 +23,6 @@ pub struct ProcedureRow {
     pub paid_amount: Option<i64>,
     pub payment_status: Option<String>,
     pub written_off_on: Option<NaiveDate>,
-}
-
-/// Internal row type for procedure queries with SSN (used for reconciliation batching)
-#[derive(sqlx::FromRow)]
-pub(crate) struct ProcedureWithSSNRow {
-    pub id: String,
-    pub patient_id: String,
-    pub fund_id: Option<String>,
-    pub procedure_type_id: String,
-    pub procedure_date: NaiveDate,
-    pub billed_amount: i64,
-    pub payment_method: Option<String>,
-    pub fund_reconciliation_date: Option<NaiveDate>,
-    pub confirmed_payment_date: Option<NaiveDate>,
-    pub paid_amount: Option<i64>,
-    pub payment_status: Option<String>,
-    pub written_off_on: Option<NaiveDate>,
-    pub ssn: String,
 }
 
 // Conversion function from row type to domain object
@@ -76,7 +58,7 @@ impl From<ProcedureRow> for Procedure {
 }
 
 pub struct SqliteProcedureRepository {
-    pool: SqlitePool,
+    pub(super) pool: SqlitePool,
 }
 
 impl SqliteProcedureRepository {
@@ -244,41 +226,6 @@ impl SqliteProcedureRepository {
         .context("Failed to count the procedures of a fund")?;
         usize::try_from(count).context("A procedure count out of range")
     }
-
-    /// PRO-296 — how many procedures name `patient_id`, on a connection the caller
-    /// owns (ADR-003).
-    pub async fn count_with_patient_in(
-        conn: &mut sqlx::SqliteConnection,
-        patient_id: &str,
-    ) -> anyhow::Result<usize> {
-        let count = sqlx::query_scalar!(
-            r#"SELECT COUNT(*) AS "count!: i64" FROM "procedure" WHERE patient_id = ?"#,
-            patient_id,
-        )
-        .fetch_one(conn)
-        .await
-        .context("Failed to count the procedures of a patient")?;
-        usize::try_from(count).context("A procedure count out of range")
-    }
-
-    /// PDU-021 — attach every procedure of one patient to another, on a connection the caller owns (a unit of work, ADR-003).
-    /// Returns how many moved.
-    pub async fn reassign_patient_in(
-        conn: &mut sqlx::SqliteConnection,
-        from_patient_id: &str,
-        to_patient_id: &str,
-    ) -> anyhow::Result<u64> {
-        let result = sqlx::query!(
-            r#"UPDATE "procedure" SET patient_id = $2 WHERE patient_id = $1"#,
-            from_patient_id,
-            to_patient_id,
-        )
-        .execute(conn)
-        .await
-        .with_context(|| "Failed to move procedures to another patient")?;
-
-        Ok(result.rows_affected())
-    }
 }
 
 #[async_trait::async_trait]
@@ -403,22 +350,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         &self,
         patient_id: &str,
     ) -> anyhow::Result<Vec<Procedure>> {
-        tracing::trace!(target: BACKEND, patient_id = %patient_id, "Fetching procedures by patient_id");
-
-        let rows = sqlx::query_as!(
-            ProcedureRow,
-            r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
-            FROM procedure
-            WHERE patient_id = $1
-            "#,
-            patient_id,
-        )
-        .fetch_all(&self.pool)
-        .await
-        .context("Failed to fetch procedures by patient_id")?;
-
-        Ok(rows.into_iter().map(Procedure::from).collect())
+        patient_procedures::of_patient(&self.pool, patient_id).await
     }
 
     async fn update_procedure(&self, procedure: Procedure) -> anyhow::Result<Procedure> {
@@ -447,80 +379,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         start_date: NaiveDate,
         end_date: NaiveDate,
     ) -> anyhow::Result<Vec<(String, Procedure)>> {
-        if ssns.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        tracing::debug!(
-            target: BACKEND, ssn_count = ssns.len(),
-            start = %start_date,
-            end = %end_date,
-            "Batch querying procedures by multiple SSNs (with SSN return for grouping)"
-        );
-
-        // sqlx::query_as! macros require static SQL; dynamic IN clauses with variable-length
-        // lists cannot be expressed as compile-time macros. QueryBuilder with push_bind is the
-        // recommended sqlx approach for this pattern.
-        let mut builder = sqlx::QueryBuilder::new(
-            "SELECT hp.id, hp.patient_id, hp.fund_id, hp.procedure_type_id,
-                    hp.procedure_date, hp.billed_amount, hp.payment_method,
-                    hp.fund_reconciliation_date, hp.confirmed_payment_date, hp.paid_amount,
-                    hp.payment_status, hp.written_off_on, p.ssn
-             FROM procedure hp
-             JOIN patient p ON hp.patient_id = p.id
-             WHERE p.ssn IN (",
-        );
-        let mut separated = builder.separated(", ");
-        for ssn in ssns {
-            separated.push_bind(ssn);
-        }
-        // Confining the matcher to `Created` procedures — `Reconciled` /
-        // `PartiallyReconciled` rows belong to an existing fund-payment
-        // group and re-matching them would surface ghost anomalies on a
-        // PDF re-import. The DB code is sourced from `as_db_str` to avoid
-        // diverging from the domain serializer.
-        separated
-            .push_unseparated(")")
-            .push_unseparated(" AND hp.procedure_date >= ")
-            .push_bind_unseparated(start_date)
-            .push_unseparated(" AND hp.procedure_date <= ")
-            .push_bind_unseparated(end_date)
-            .push_unseparated(" AND hp.payment_status = ")
-            .push_bind_unseparated(ProcedureStatus::Created.as_db_str())
-            .push_unseparated(" ORDER BY p.ssn, hp.procedure_date ASC");
-
-        let rows = builder
-            .build_query_as::<ProcedureWithSSNRow>()
-            .fetch_all(&self.pool)
-            .await?;
-
-        tracing::info!(
-            target: BACKEND, ssn_count = ssns.len(),
-            procedure_count = rows.len(),
-            "Batch procedure query with SSN completed"
-        );
-
-        Ok(rows
-            .into_iter()
-            .map(|row| {
-                let ssn = row.ssn.clone();
-                let proc_row = ProcedureRow {
-                    id: row.id,
-                    patient_id: row.patient_id,
-                    fund_id: row.fund_id,
-                    procedure_type_id: row.procedure_type_id,
-                    procedure_date: row.procedure_date,
-                    billed_amount: row.billed_amount,
-                    payment_method: row.payment_method,
-                    fund_reconciliation_date: row.fund_reconciliation_date,
-                    confirmed_payment_date: row.confirmed_payment_date,
-                    paid_amount: row.paid_amount,
-                    payment_status: row.payment_status,
-                    written_off_on: row.written_off_on,
-                };
-                (ssn, Procedure::from(proc_row))
-            })
-            .collect())
+        awaiting_payment::created_of_ssns(&self.pool, ssns, start_date, end_date).await
     }
 
     async fn update_batch(&self, procedures: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>> {
@@ -542,26 +401,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
     }
 
     async fn find_created_by_fund(&self, fund_id: &str) -> anyhow::Result<Vec<Procedure>> {
-        tracing::debug!(target: BACKEND, fund_id = %fund_id, "Finding created procedures by fund");
-
-        let rows = sqlx::query_as!(
-            ProcedureRow,
-            r#"
-            SELECT hp.id, hp.patient_id, hp.fund_id, hp.procedure_type_id, hp.procedure_date AS "procedure_date: NaiveDate",
-                   hp.billed_amount, hp.payment_method, hp.fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", hp.confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
-                   hp.paid_amount, hp.payment_status, hp.written_off_on AS "written_off_on?: NaiveDate"
-            FROM procedure hp
-            WHERE hp.fund_id = $1
-              AND hp.payment_status = 'CREATED'
-            ORDER BY hp.procedure_date DESC
-            "#,
-            fund_id
-        )
-        .fetch_all(&self.pool)
-        .await
-        .context("Failed to find created procedures by fund")?;
-
-        Ok(rows.into_iter().map(Procedure::from).collect())
+        awaiting_payment::created_by_fund(&self.pool, fund_id).await
     }
 
     async fn update_write_off(&self, procedure: &Procedure) -> anyhow::Result<bool> {
@@ -610,7 +450,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
     ) -> anyhow::Result<Vec<UnreconciledProcedure>> {
         tracing::debug!(target: BACKEND, start_date = %start_date, end_date = %end_date, "Finding unreconciled procedures by date range");
 
-        open_procedures::unreconciled_in(&self.pool, start_date, end_date).await
+        awaiting_payment::unreconciled_in(&self.pool, start_date, end_date).await
     }
 
     async fn find_blocking_in_months(&self, months: &[String]) -> anyhow::Result<Vec<Procedure>> {
@@ -649,31 +489,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         date_min: NaiveDate,
         date_max: NaiveDate,
     ) -> anyhow::Result<Vec<Procedure>> {
-        tracing::debug!(
-            target: BACKEND, date_min = %date_min,
-            date_max = %date_max,
-            "Finding Created procedures in date range for direct payment"
-        );
-
-        let rows = sqlx::query_as!(
-            ProcedureRow,
-            r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate",
-                   billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
-                   paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
-            FROM "procedure"
-            WHERE payment_status = 'CREATED'
-              AND procedure_date BETWEEN $1 AND $2
-            ORDER BY procedure_date DESC
-            "#,
-            date_min,
-            date_max,
-        )
-        .fetch_all(&self.pool)
-        .await
-        .context("Failed to find Created procedures in date range")?;
-
-        Ok(rows.into_iter().map(Procedure::from).collect())
+        awaiting_payment::created_in_date_range(&self.pool, date_min, date_max).await
     }
 
     async fn find_created_by_fund_before_date(
@@ -681,32 +497,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         fund_id: &str,
         date: NaiveDate,
     ) -> anyhow::Result<Vec<Procedure>> {
-        tracing::debug!(
-            target: BACKEND, fund_id = %fund_id,
-            date = %date,
-            "Finding Created procedures by fund before date (R19)"
-        );
-
-        let rows = sqlx::query_as!(
-            ProcedureRow,
-            r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate",
-                   billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
-                   paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
-            FROM "procedure"
-            WHERE fund_id = $1
-              AND payment_status = 'CREATED'
-              AND procedure_date <= $2
-            ORDER BY procedure_date DESC
-            "#,
-            fund_id,
-            date,
-        )
-        .fetch_all(&self.pool)
-        .await
-        .context("Failed to find Created procedures by fund before date")?;
-
-        Ok(rows.into_iter().map(Procedure::from).collect())
+        awaiting_payment::created_by_fund_before_date(&self.pool, fund_id, date).await
     }
 
     async fn find_open_by_fund_with_patient(
@@ -715,7 +506,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
     ) -> anyhow::Result<Vec<OpenProcedureCandidate>> {
         tracing::debug!(target: BACKEND, fund_id = %fund_id, "Finding open procedures by fund (BAS-112)");
 
-        open_procedures::candidates_of_fund(&self.pool, fund_id).await
+        awaiting_payment::candidates_of_fund(&self.pool, fund_id).await
     }
 }
 
