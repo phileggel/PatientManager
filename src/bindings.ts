@@ -2110,6 +2110,10 @@ export type ProcedureError =
  *  `ProcedureOrchestrationService` reading the target before deletion).
  */
 { code: "ProcedureNotFound"; procedure_id: string } | 
+/**  PRO-190 — an edit of a procedure linked to a payment changes its type only. */
+{ code: "ProcedureEditTypeOnly" } | 
+/**  REF-200 — a refund procedure is not edited. */
+{ code: "RefundProcedureNotEditable" } | 
 /**  PRO-340A: a write-off of a procedure already written off. */
 { code: "ProcedureAlreadyWrittenOff"; procedure_id: string } | 
 /**

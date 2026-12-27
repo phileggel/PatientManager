@@ -1,6 +1,7 @@
 pub mod linked_refund;
 pub mod listed_procedures;
 pub mod procedure;
+mod procedure_edit;
 pub mod procedure_refund;
 mod procedure_settlement;
 pub mod procedure_statistics;

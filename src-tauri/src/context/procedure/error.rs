@@ -40,6 +40,14 @@ pub enum ProcedureError {
     #[error("Procedure not found: {procedure_id}")]
     ProcedureNotFound { procedure_id: String },
 
+    /// PRO-190 — an edit of a procedure linked to a payment changes its type only.
+    #[error("Procedure is linked to a payment: only its type can be changed")]
+    ProcedureEditTypeOnly,
+
+    /// REF-200 — a refund procedure is not edited.
+    #[error("A refund procedure cannot be edited")]
+    RefundProcedureNotEditable,
+
     /// PRO-340A: a write-off of a procedure already written off.
     #[error("Procedure is already written off: {procedure_id}")]
     ProcedureAlreadyWrittenOff { procedure_id: String },
@@ -138,6 +146,19 @@ mod tests {
             .unwrap(),
             json!({ "code": "ProcedureNotFound", "procedure_id": "proc-7" }),
         );
+        for (refusal, code) in [
+            (
+                ProcedureError::ProcedureEditTypeOnly,
+                "ProcedureEditTypeOnly",
+            ),
+            (
+                ProcedureError::RefundProcedureNotEditable,
+                "RefundProcedureNotEditable",
+            ),
+        ] {
+            let sent = to_value(refusal).expect("a serialisable error");
+            assert_eq!(sent, json!({ "code": code }));
+        }
         assert_eq!(
             to_value(ProcedureError::ProcedureTypeNameEmpty).unwrap(),
             json!({ "code": "ProcedureTypeNameEmpty" }),

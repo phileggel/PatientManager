@@ -18,9 +18,10 @@ use patient_manager_app::{
         },
         patient::{PatientService, SqlitePatientRepository},
         procedure::{
-            PaymentMethod, Procedure, ProcedureRefund, ProcedureRefundRepository, ProcedureService,
-            ProcedureStatus, ProcedureTypeService, SqliteProcedureRefundRepository,
-            SqliteProcedureRepository, SqliteProcedureTypeRepository,
+            PaymentMethod, Procedure, ProcedureError, ProcedureRefund, ProcedureRefundRepository,
+            ProcedureService, ProcedureStatus, ProcedureTypeService,
+            SqliteProcedureRefundRepository, SqliteProcedureRepository,
+            SqliteProcedureTypeRepository,
         },
     },
     shared::event_bus::{BankEntryUpdated, EventBus, FundPaymentGroupUpdated, ProcedureUpdated},
@@ -34,7 +35,9 @@ use patient_manager_app::{
         error::{OverpaymentInvalidReason, OverpaymentTask},
         CreateOverpaymentRequest, OverpaymentError, OverpaymentOrchestrator,
     },
-    use_cases::procedure_orchestration::{CreateProcedureRequest, ProcedureOrchestrationService},
+    use_cases::procedure_orchestration::{
+        CreateProcedureRequest, ProcedureOrchestrationError, ProcedureOrchestrationService,
+    },
 };
 use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 
@@ -352,7 +355,7 @@ async fn ref_210_cancellation_removes_each_step() -> anyhow::Result<()> {
 }
 
 /// REF-170: changing an Overpaid source's type changes its refund procedure's
-/// type too.
+/// type too, whatever status the edit gives: the recorded one decides.
 #[tokio::test]
 async fn ref_170_a_new_source_type_reaches_the_refund_procedure() -> anyhow::Result<()> {
     let ctx = build_ctx().await;
@@ -382,12 +385,10 @@ async fn ref_170_a_new_source_type_reaches_the_refund_procedure() -> anyhow::Res
         source.fund_reconciliation_date,
         source.confirmed_payment_date,
         source.paid_amount,
-        source.payment_status,
+        ProcedureStatus::DirectlyPaid,
     );
 
-    ctx.procedure_orchestration
-        .update_procedure(retyped)
-        .await?;
+    ctx.procedure_orchestration.edit_procedure(retyped).await?;
 
     let refund = ctx
         .procedure_service
@@ -401,6 +402,75 @@ async fn ref_170_a_new_source_type_reaches_the_refund_procedure() -> anyhow::Res
         .await?
         .expect("the source procedure");
     assert_eq!(source.procedure_type_id, new_type.id);
+    Ok(())
+}
+
+/// PRO-190, REF-200 — the date of the source, linked to its payment, and any edit of its
+/// refund are refused, and nothing is written.
+#[tokio::test]
+async fn pro_190_ref_200_a_refused_edit_writes_nothing() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    create(&ctx).await;
+    let record = ctx
+        .refund_repo
+        .find_by_source_procedure_id(&ctx.source_id)
+        .await?
+        .expect("a refund record");
+    let source = source_of(&ctx).await?;
+    let mut redated = source.clone();
+    redated.procedure_date -= chrono::Duration::days(1);
+    let refund = ctx
+        .procedure_service
+        .read_procedure(&record.refund_procedure_id)
+        .await?
+        .expect("the refund procedure");
+    let before = stored(&ctx).await?;
+
+    let source_edit = ctx.procedure_orchestration.edit_procedure(redated).await;
+    let refund_edit = ctx.procedure_orchestration.edit_procedure(refund).await;
+
+    assert!(
+        matches!(
+            source_edit,
+            Err(ProcedureOrchestrationError::Procedure(
+                ProcedureError::ProcedureEditTypeOnly
+            ))
+        ),
+        "{source_edit:?}"
+    );
+    assert!(
+        matches!(
+            refund_edit,
+            Err(ProcedureOrchestrationError::Procedure(
+                ProcedureError::RefundProcedureNotEditable
+            ))
+        ),
+        "{refund_edit:?}"
+    );
+    assert_eq!(source_of(&ctx).await?, source);
+    assert_eq!(stored(&ctx).await?, before);
+    Ok(())
+}
+
+/// PRO-255 — an edit that changes nothing publishes nothing, one that is saved does.
+#[tokio::test]
+async fn pro_255_only_a_saved_edit_is_announced() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    create(&ctx).await;
+    let new_type = ctx
+        .procedure_type_service
+        .add_procedure_type("Bilan".to_string(), BILLED, None)
+        .await?;
+    let source = source_of(&ctx).await?;
+    let mut retyped = source.clone();
+    retyped.procedure_type_id = new_type.id;
+    let mut announced = ctx.bus.subscribe::<ProcedureUpdated>()?;
+
+    ctx.procedure_orchestration.edit_procedure(source).await?;
+    assert!(announced.try_recv().is_err(), "nothing changed");
+
+    ctx.procedure_orchestration.edit_procedure(retyped).await?;
+    assert!(announced.try_recv().is_ok(), "a saved edit");
     Ok(())
 }
 
@@ -938,7 +1008,7 @@ async fn ref_170_a_type_that_does_not_reach_the_refund_changes_nothing() -> anyh
     .execute(&ctx.pool)
     .await?;
 
-    let result = ctx.procedure_orchestration.update_procedure(source).await;
+    let result = ctx.procedure_orchestration.edit_procedure(source).await;
 
     assert!(result.is_err(), "{result:?}");
     assert_eq!(stored(&ctx).await?, before);
@@ -1302,23 +1372,14 @@ async fn ref_s10_s11_261_a_refund_and_its_cancellation_keep_the_write_off() -> a
     assert_eq!(refund.billed_amount, -30_000);
     assert_eq!(refund.written_off_on(), None);
 
-    // REF-261: an edit that leaves it `Overpaid` keeps the write-off too.
-    let redated = Procedure::restore(
-        refunded.id.clone(),
-        refunded.patient_id.clone(),
-        refunded.fund_id.clone(),
-        refunded.procedure_type_id.clone(),
-        refunded.procedure_date - chrono::Duration::days(1),
-        refunded.billed_amount,
-        refunded.payment_method,
-        refunded.fund_reconciliation_date,
-        refunded.confirmed_payment_date,
-        refunded.paid_amount,
-        refunded.payment_status,
-    );
-    ctx.procedure_orchestration
-        .update_procedure(redated)
+    // REF-261: an edit of its type, the only one it accepts (PRO-190), keeps the write-off too.
+    let new_type = ctx
+        .procedure_type_service
+        .add_procedure_type("Bilan".to_string(), BILLED, None)
         .await?;
+    let mut retyped = refunded.clone();
+    retyped.procedure_type_id = new_type.id;
+    ctx.procedure_orchestration.edit_procedure(retyped).await?;
     assert_eq!(
         source_of(&ctx).await?.written_off_on(),
         Some(written_off_on)

@@ -965,6 +965,29 @@ async fn pro_251_edit_naming_an_unknown_patient_is_refused_and_writes_nothing() 
     ));
 }
 
+#[tokio::test]
+async fn pro_256_an_edit_of_a_paid_procedure_is_refused_before_its_references_are_checked() {
+    let stored = make_procedure_with_status(ProcedureStatus::FundPaid);
+    let mut sent = stored.clone();
+    sent.patient_id = "unknown-patient".to_string();
+    // PRO-190: the recorded status decides, not the one the edit gives.
+    sent.payment_status = ProcedureStatus::Created;
+
+    let refused = make_edit_orchestrator(stored, None, 0)
+        .edit_procedure(sent)
+        .await;
+
+    assert!(
+        matches!(
+            refused,
+            Err(ProcedureOrchestrationError::Procedure(
+                ProcedureError::ProcedureEditTypeOnly
+            ))
+        ),
+        "{refused:?}"
+    );
+}
+
 // --- update_procedure ---
 
 #[tokio::test]

@@ -273,7 +273,7 @@ impl Procedure {
     /// PRO-342B, PRO-343, REF-261 — an edit of `stored` keeps its write-off while
     /// it still holds (`keeps_write_off`), and drops it otherwise; it never takes
     /// one of its own.
-    pub fn carry_write_off_of(mut self, stored: &Procedure) -> Self {
+    pub(in crate::context::procedure) fn carry_write_off_of(mut self, stored: &Procedure) -> Self {
         self.written_off_on = stored.written_off_on.filter(|_| self.keeps_write_off());
         self
     }
