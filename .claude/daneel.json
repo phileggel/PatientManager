@@ -5,7 +5,7 @@
     "records": ["CHANGELOG.md", "docs/adr/"],
     "path_roots": ["src/", "src-tauri/", "docs/", "scripts/", "e2e/", ".github/", ".claude/", ".githooks/"]
   },
-  "plan-batch": { "owner": "phileggel", "number": 4, "workflow": "docs/workflow.md" },
+  "plan-batch": { "owner": "phileggel", "number": 4, "workflow": "docs/workflow.md", "target": 30 },
   "backlog": { "target": 100 },
   "review": {
     "owners": "docs/README.md",
