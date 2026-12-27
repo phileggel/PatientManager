@@ -3,7 +3,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 import type { Patient } from "@/bindings";
-import { makeProcedure } from "@/tests/procedure.factory";
+import { makeListedProcedure, makeProcedure } from "@/tests/procedure.factory";
 import * as gateway from "../api/gateway";
 import { useProcedureData } from "./useProcedureData";
 
@@ -37,10 +37,10 @@ describe("useProcedureData", () => {
     vi.mocked(gateway.readAllProcedures).mockResolvedValue({
       success: true,
       data: [
-        {
-          procedure: makeProcedure({ id: "proc1", patient_id: "p1", billed_amount: 50000 }),
-          is_overdue: true,
-        },
+        makeListedProcedure(
+          makeProcedure({ id: "proc1", patient_id: "p1", billed_amount: 50000 }),
+          { is_overdue: true },
+        ),
       ],
     });
 

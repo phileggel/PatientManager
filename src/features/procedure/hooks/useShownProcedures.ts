@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { toEuros } from "@/ui/format/amount";
 import { toProcedureRow } from "../model/procedure-row.presenter";
 import type { ProcedureRow, ProcedureRowReferenceData } from "../model/procedure-row.types";
 import { useProcedurePeriod } from "./useProcedurePeriod";
@@ -103,17 +102,10 @@ export function useShownProcedures(
     unpaidPeriod,
     rowsVersion,
   );
-  const unpaidRows = useMemo(() => {
-    const overdue = new Set(rows.filter((row) => row.isOverdue).map((row) => row.id));
-    return unpaid.map(
-      (item): ProcedureRow => ({
-        ...toProcedureRow(item.procedure, referenceData),
-        awaitedAmount: toEuros(item.awaited_amount),
-        awaitedFrom: item.awaited_from,
-        isOverdue: overdue.has(item.procedure.id),
-      }),
-    );
-  }, [unpaid, rows, referenceData]);
+  const unpaidRows = useMemo(
+    () => unpaid.map((line) => toProcedureRow(line, referenceData)),
+    [unpaid, referenceData],
+  );
 
   // #597 — the written-off procedures, whatever their month (PRO-344).
   const { writtenOff, loading: writtenOffLoading } = useWrittenOffProcedures(
@@ -121,7 +113,7 @@ export function useShownProcedures(
     rowsVersion,
   );
   const writtenOffRows = useMemo(
-    () => writtenOff.map((procedure) => toProcedureRow(procedure, referenceData)),
+    () => writtenOff.map((line) => toProcedureRow(line, referenceData)),
     [writtenOff, referenceData],
   );
 

@@ -7,7 +7,7 @@ use crate::context::patient::{LatestProcedure, Patient, PatientRepository, Patie
 use crate::context::procedure::{
     ListedProcedure, PaymentMethod, Procedure, ProcedureError, ProcedureRefundRepository,
     ProcedureService as ContextProcedureService, ProcedureStatistics, ProcedureStatus,
-    ProcedureTypeRepository, UnpaidProcedure,
+    ProcedureTypeRepository,
 };
 use crate::shared::logger::BACKEND;
 
@@ -77,7 +77,7 @@ impl ProcedureOrchestrationService {
         &self,
         from_month: &str,
         to_month: &str,
-    ) -> Result<Vec<UnpaidProcedure>, ProcedureOrchestrationError> {
+    ) -> Result<Vec<ListedProcedure>, ProcedureOrchestrationError> {
         Ok(self
             .context_procedure_service
             .read_unpaid_procedures(from_month, to_month)
@@ -362,15 +362,14 @@ impl ProcedureOrchestrationService {
                 procedure_id: id.to_string(),
             })?;
 
-        if procedure.payment_status.is_blocking() {
+        procedure.ensure_deletable().inspect_err(|_| {
             tracing::warn!(
                 target: BACKEND,
                 procedure_id = %id,
                 status = ?procedure.payment_status,
                 "Delete blocked: procedure is linked to a payment"
             );
-            return Err(ProcedureOrchestrationTask::ProcedureDeleteBlocked.into());
-        }
+        })?;
 
         // Recalculate patient tracking without it (cross-context side effect, R20)
         let remaining: Vec<Procedure> = self
@@ -408,7 +407,7 @@ impl ProcedureOrchestrationService {
                             return Err(ProcedureError::ProcedureNotFound { procedure_id }.into());
                         }
                         tracing::warn!(target: BACKEND, procedure_id = %procedure_id, "Delete blocked: a payment record refers to the procedure");
-                        return Err(ProcedureOrchestrationTask::ProcedureDeleteBlocked.into());
+                        return Err(ProcedureError::ProcedureDeleteBlocked.into());
                     }
                     if let Some(patient) = to_track {
                         uow.update_patient(&patient).await?;

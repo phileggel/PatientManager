@@ -5,7 +5,7 @@ import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import * as gateway from "../api/gateway";
 import type { ProcedureRow } from "../model";
-import { toListedRow } from "../model/procedure-row.presenter";
+import { toProcedureRow } from "../model/procedure-row.presenter";
 import { formatProcedureOrchestrationError } from "../shared/presenter";
 
 const TAG = "[useProcedureData]";
@@ -44,7 +44,7 @@ export function useProcedureData() {
 
       const { patients: p, funds: f, procedureTypes: pt } = useCacheStore.getState();
       const referenceData = { patients: p, funds: f, procedureTypes: pt };
-      setInitialRows(result.data.map((line) => toListedRow(line, referenceData)));
+      setInitialRows(result.data.map((line) => toProcedureRow(line, referenceData)));
       setIsLoading(false);
     };
 

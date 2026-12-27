@@ -154,9 +154,6 @@ impl ProcedureStatus {
     }
 
     /// PRO-330 — a status on which an amount may still be awaited.
-    ///
-    /// NOTE: must stay in sync with `UNPAID_STATUSES` in the frontend
-    /// (`src/features/procedure/model/procedure-row.types.ts`).
     pub fn is_unpaid(self) -> bool {
         matches!(
             self,
@@ -193,6 +190,12 @@ impl ProcedureStatus {
         )
     }
 
+    /// REF-250 — a fund payment of the application holds it, which an import paid by a
+    /// fund is not.
+    pub(crate) fn is_in_fund_payment(self) -> bool {
+        self.is_fund_reconciled() && self != ProcedureStatus::ImportFundPaid
+    }
+
     /// PRO-060 — paid in full: with no paid amount recorded, the billed one was received.
     pub(crate) fn is_paid_in_full(self) -> bool {
         matches!(
@@ -216,9 +219,6 @@ impl ProcedureStatus {
 
     /// True for statuses that block deletion and restrict editing
     /// (R5, R26, REF-220, REF-230).
-    ///
-    /// NOTE: must stay in sync with `isBlockingStatus` in the frontend
-    /// (`src/features/procedure/model/procedure-row.types.ts`).
     pub fn is_blocking(self) -> bool {
         matches!(
             self,

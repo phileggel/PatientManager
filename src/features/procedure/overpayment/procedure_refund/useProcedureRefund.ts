@@ -6,10 +6,9 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { LinkedRefund, Procedure } from "@/bindings";
+import type { LinkedRefund, Procedure, ProcedureActions } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
-import { isLinkOffered, isRefundOffered } from "../../model";
 import * as gateway from "../gateway";
 import { formatOverpaymentError } from "../shared/presenter";
 
@@ -20,12 +19,20 @@ type OpenWindow = "refund" | "link" | { cancelOf: string } | null;
 interface UseProcedureRefundOptions {
   mode: "create" | "edit" | "view" | "overpaid" | "refund";
   procedure: Procedure | null | undefined;
+  /** What may be done with it (REF-010, REF-250), the backend's word. */
+  actions: ProcedureActions | undefined;
   isOpen: boolean;
   /** A refund was recorded, linked or cancelled: the procedure is no longer as shown. */
   onDone: () => void;
 }
 
-export function useProcedureRefund({ mode, procedure, isOpen, onDone }: UseProcedureRefundOptions) {
+export function useProcedureRefund({
+  mode,
+  procedure,
+  actions,
+  isOpen,
+  onDone,
+}: UseProcedureRefundOptions) {
   const { t } = useTranslation("overpayment");
   const { t: tc } = useTranslation("common");
   const [openWindow, setOpenWindow] = useState<OpenWindow>(null);
@@ -104,8 +111,8 @@ export function useProcedureRefund({ mode, procedure, isOpen, onDone }: UseProce
   };
 
   return {
-    canRefund: isShown && procedure != null && isRefundOffered(procedure),
-    canLink: mode === "view" && procedure != null && isLinkOffered(procedure),
+    canRefund: isShown && actions?.can_refund === true,
+    canLink: mode === "view" && actions?.can_link === true,
     canCancel,
     linkedRefund,
     isReading: linkedRefund === undefined && !readFailed,

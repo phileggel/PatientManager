@@ -1,6 +1,5 @@
 use crate::context::procedure::{
-    ListedProcedure, PaymentMethod, Procedure, ProcedureError, ProcedureStatistics,
-    ProcedureStatus, UnpaidProcedure,
+    ListedProcedure, PaymentMethod, Procedure, ProcedureError, ProcedureStatistics, ProcedureStatus,
 };
 use crate::shared::logger::BACKEND;
 use crate::use_cases::procedure_orchestration::{
@@ -139,7 +138,7 @@ pub async fn get_unpaid_procedures(
     from_month: String,
     to_month: String,
     service: State<'_, Arc<ProcedureOrchestrationService>>,
-) -> Result<Vec<UnpaidProcedure>, ProcedureOrchestrationError> {
+) -> Result<Vec<ListedProcedure>, ProcedureOrchestrationError> {
     service
         .get_unpaid_procedures(&from_month, &to_month)
         .await

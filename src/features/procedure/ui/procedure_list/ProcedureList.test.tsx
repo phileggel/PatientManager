@@ -2,7 +2,7 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
-import { makeProcedureRow } from "@/tests/procedure.factory";
+import { makeActions, makeProcedureRow } from "@/tests/procedure.factory";
 import { ProcedureList } from "./ProcedureList";
 
 const firstColumn = (container: HTMLElement) =>
@@ -87,13 +87,13 @@ describe("ProcedureList", () => {
     expect(onDelete).toHaveBeenCalledWith("proc-1");
   });
 
-  test("delete button is disabled for blocking status (RECONCILED)", () => {
+  test("PRO-030A: a procedure the backend does not let delete has its button disabled", () => {
     const onDelete = vi.fn();
     const row = makeProcedureRow({
       rowId: "r1",
       id: "proc-1",
       patientName: "Alice",
-      status: "RECONCILED",
+      actions: makeActions({ can_delete: false }),
     });
     render(
       <ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={onDelete} onWriteOff={vi.fn()} />,
@@ -344,33 +344,15 @@ describe("ProcedureList", () => {
       expect(screen.queryByText("Written off")).not.toBeInTheDocument();
     });
 
-    test("PRO-340Aa: a row that awaits nothing cannot be written off", () => {
+    test("PRO-340Aa: a row the backend does not let write off cannot be", () => {
       const onWriteOff = vi.fn();
-      const paid = makeProcedureRow({
-        id: "proc-1",
-        status: "FUND_PAID",
-        billedAmount: 45,
-        paidAmount: 45,
-      });
-      const fullyPaidButCreated = makeProcedureRow({
-        rowId: "r2",
-        id: "proc-2",
-        status: "CREATED",
-        billedAmount: 45,
-        paidAmount: 45,
-      });
+      const row = makeProcedureRow({ actions: makeActions({ can_write_off: false }) });
       render(
-        <ProcedureList
-          rows={[paid, fullyPaidButCreated]}
-          onEdit={vi.fn()}
-          onDelete={vi.fn()}
-          onWriteOff={onWriteOff}
-        />,
+        <ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={onWriteOff} />,
       );
-      for (const button of screen.getAllByRole("button", { name: "Write off" })) {
-        expect(button).toBeDisabled();
-        fireEvent.click(button);
-      }
+      const button = screen.getByRole("button", { name: "Write off" });
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
       expect(onWriteOff).not.toHaveBeenCalled();
     });
 

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use tauri::State;
 
-use super::domain::{Procedure, ProcedureType, YearlyMetrics};
+use super::domain::{ListedProcedure, Procedure, ProcedureType, YearlyMetrics};
 use super::error::ProcedureError;
 use super::service::{ProcedureService, ProcedureTypeService};
 
@@ -37,7 +37,7 @@ pub async fn undo_procedure_write_off(
 #[tauri::command]
 pub async fn get_written_off_procedures(
     service: State<'_, Arc<ProcedureService>>,
-) -> Result<Vec<Procedure>, ProcedureError> {
+) -> Result<Vec<ListedProcedure>, ProcedureError> {
     service.read_written_off_procedures().await.inspect(|procedures| {
         tracing::info!(target: BACKEND, count = procedures.len(), "Written-off procedures read");
     })

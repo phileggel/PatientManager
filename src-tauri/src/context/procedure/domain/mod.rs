@@ -12,7 +12,7 @@ pub mod yearly_metrics;
 
 pub use linked_refund::{NegativeLine, PaidProcedure, RefundSources};
 pub(crate) use listed_procedures::listed;
-pub use listed_procedures::ListedProcedure;
+pub use listed_procedures::{ListedProcedure, ProcedureActions};
 pub use procedure::{
     OpenProcedureCandidate, Procedure, ProcedureRepository, UnreconciledProcedure,
 };
@@ -20,7 +20,8 @@ pub use procedure_refund::{ProcedureRefund, ProcedureRefundRepository};
 pub use procedure_statistics::ProcedureStatistics;
 pub use procedure_status::{PaymentMethod, ProcedureStatus};
 pub use procedure_type::{ProcedureType, ProcedureTypeRepository};
-pub use unpaid::{unpaid_in, AwaitedFrom, UnpaidPeriod, UnpaidProcedure};
+pub(crate) use unpaid::unpaid_in;
+pub use unpaid::{AwaitedFrom, UnpaidPeriod};
 pub use yearly_metrics::{MonthMetrics, MonthlyTable, YearMetrics, YearlyMetrics};
 
 #[cfg(test)]

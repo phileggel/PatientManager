@@ -17,9 +17,9 @@ use patient_manager_app::{
         },
         patient::{PatientService, SqlitePatientRepository},
         procedure::{
-            AwaitedFrom, ProcedureError, ProcedureService, ProcedureStatus,
+            AwaitedFrom, ListedProcedure, ProcedureError, ProcedureService, ProcedureStatus,
             SqliteProcedureRefundRepository, SqliteProcedureRepository,
-            SqliteProcedureTypeRepository, UnpaidProcedure,
+            SqliteProcedureTypeRepository,
         },
     },
     shared::{
@@ -302,7 +302,7 @@ async fn pro_344_the_written_off_procedures_are_listed_whatever_their_month() {
         .await
         .expect("read")
         .into_iter()
-        .map(|p| p.id)
+        .map(|line| line.procedure.id)
         .collect();
 
     assert_eq!(listed, vec!["june".to_string(), "september".to_string()]);
@@ -363,7 +363,7 @@ async fn awaited_in_the_whole_list(ctx: &Ctx) -> i64 {
         .awaited_total
 }
 
-async fn unpaid_in_january(ctx: &Ctx) -> Vec<UnpaidProcedure> {
+async fn unpaid_in_january(ctx: &Ctx) -> Vec<ListedProcedure> {
     ctx.procedures
         .read_unpaid_procedures("2026-01", "2026-01")
         .await

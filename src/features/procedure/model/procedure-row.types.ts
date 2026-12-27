@@ -1,11 +1,4 @@
-import type {
-  AwaitedFrom,
-  Fund,
-  Patient,
-  Procedure,
-  ProcedureStatus,
-  ProcedureType,
-} from "@/bindings";
+import type { AwaitedFrom, Fund, Patient, ProcedureActions, ProcedureType } from "@/bindings";
 
 export interface ProcedureRow {
   // Ui metadata
@@ -36,7 +29,8 @@ export interface ProcedureRow {
   // Stage 2 — bank-side confirmed payment date.
   confirmedPaymentDate: string | null;
   paidAmount: number | null;
-  awaitedAmount: number | null;
+  // PRO-331 — what is still awaited, in euros.
+  awaitedAmount: number;
   status: string | null;
 
   // PRO-310 — as the backend judged it. Emphasis only.
@@ -45,75 +39,14 @@ export interface ProcedureRow {
   // PRO-340 — the day its awaited amount was written off, null when it was not.
   writtenOffOn: string | null;
 
-  // #494 — PRO-332: whom the awaited amount is awaited from, on the unpaid list only.
-  awaitedFrom?: AwaitedFrom;
+  // PRO-332 — whom the awaited amount is awaited from, shown on the unpaid list.
+  awaitedFrom: AwaitedFrom;
+
+  // What may be done with it, as the backend judged it.
+  actions: ProcedureActions;
 
   // Procedure database ID
   id?: string;
-}
-
-// PRO-330 — statuses on which an amount may still be awaited.
-// NOTE: must stay in sync with `ProcedureStatus::is_unpaid` in the backend.
-const UNPAID_STATUSES = new Set([
-  "NONE",
-  "CREATED",
-  "PARTIALLY_RECONCILED",
-  "PARTIALLY_FUND_PAID",
-  "IMPORT_FUND_PAID",
-  "IMPORT_DIRECTLY_PAID",
-]);
-
-/** PRO-331 — what is still awaited on the row, in euros: billed minus paid, never negative. */
-export function awaitedOf(row: ProcedureRow): number {
-  return Math.max(0, row.billedAmount - (row.paidAmount ?? 0));
-}
-
-/** PRO-340 — the row can be written off: an unpaid status, an amount awaited, not written off. */
-export function canWriteOff(row: ProcedureRow): boolean {
-  return (
-    row.writtenOffOn == null && UNPAID_STATUSES.has(row.status ?? "NONE") && awaitedOf(row) > 0
-  );
-}
-
-const BLOCKING_STATUSES = new Set([
-  "RECONCILED",
-  "PARTIALLY_RECONCILED",
-  "FUND_PAID",
-  "PARTIALLY_FUND_PAID",
-  "DIRECTLY_PAID",
-  "OVERPAID",
-  "OVERPAYMENT_REFUND",
-]);
-
-/**
- * Returns true if the procedure status prevents deletion and editing.
- * These procedures are linked to a payment group or bank transaction.
- */
-export function isBlockingStatus(status: string | null): boolean {
-  return status != null && BLOCKING_STATUSES.has(status);
-}
-
-const PAID_BY_FUND_STATUSES = new Set<ProcedureStatus>([
-  "FUND_PAID",
-  "PARTIALLY_FUND_PAID",
-  "IMPORT_FUND_PAID",
-]);
-
-/** True if a fund paid the procedure: its refund is offered (REF-010), the backend judges it. */
-export function isRefundOffered(procedure: Procedure): boolean {
-  return procedure.billed_amount >= 0 && PAID_BY_FUND_STATUSES.has(procedure.payment_status);
-}
-
-const IN_A_FUND_PAYMENT_STATUSES = new Set<ProcedureStatus>([
-  "RECONCILED",
-  "PARTIALLY_RECONCILED",
-  "FUND_PAID",
-  "PARTIALLY_FUND_PAID",
-]);
-
-/** True for a negative line of a fund payment: its link is offered (REF-250), the backend judges it. */
-export function isLinkOffered(procedure: Procedure): boolean {
-  return procedure.billed_amount < 0 && IN_A_FUND_PAYMENT_STATUSES.has(procedure.payment_status);
 }
 
 /** Returns true if the procedure is a source that has been overpaid (REF-160). */

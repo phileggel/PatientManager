@@ -22,7 +22,6 @@ import {
   type ProcedureOrchestrationError,
   type ProcedureStatistics,
   type RawProcedure,
-  type UnpaidProcedure,
 } from "@/bindings";
 import type { ServiceResult } from "@/types/api";
 
@@ -56,7 +55,7 @@ export async function getProcedureStatistics(
 export async function getUnpaidProcedures(
   fromMonth: string,
   toMonth: string,
-): Promise<ServiceResult<UnpaidProcedure[], ProcedureOrchestrationError>> {
+): Promise<ServiceResult<ListedProcedure[], ProcedureOrchestrationError>> {
   const result = await commands.getUnpaidProcedures(fromMonth, toMonth);
   if (result.status === "ok") return { success: true, data: result.data };
   return { success: false, error: result.error };
@@ -82,7 +81,7 @@ export async function undoProcedureWriteOff(
 
 /** PRO-344 — the written-off procedures, whatever their date. */
 export async function getWrittenOffProcedures(): Promise<
-  ServiceResult<Procedure[], ProcedureError>
+  ServiceResult<ListedProcedure[], ProcedureError>
 > {
   const result = await commands.getWrittenOffProcedures();
   if (result.status === "ok") return { success: true, data: result.data };

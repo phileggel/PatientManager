@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { makeProcedure } from "@/tests/procedure.factory";
+import { makeListedProcedure, makeProcedure } from "@/tests/procedure.factory";
 import { useWrittenOffProcedures } from "./useWrittenOffProcedures";
 
 const getWrittenOffProcedures = vi.fn();
@@ -14,7 +14,7 @@ describe("useWrittenOffProcedures (#597)", () => {
   });
 
   it("PRO-344a: reads the written-off procedures while the switch is on, again on a change", async () => {
-    const june = makeProcedure({ id: "june", written_off_on: "2026-12-12" });
+    const june = makeListedProcedure(makeProcedure({ id: "june", written_off_on: "2026-12-12" }));
     getWrittenOffProcedures.mockResolvedValue({ success: true, data: [june] });
 
     const { result, rerender } = renderHook(

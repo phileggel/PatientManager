@@ -22,11 +22,6 @@ pub enum ProcedureOrchestrationTask {
     #[error("Fund not found: {fund_id}")]
     FundNotFound { fund_id: String },
 
-    /// Delete guard: the procedure is linked to a fund payment group or bank
-    /// transaction (a blocking status) and cannot be deleted directly.
-    #[error("Procedure is linked to a payment and cannot be deleted")]
-    ProcedureDeleteBlocked,
-
     /// R24 — a procedure type procedures still use is not deleted.
     #[error("The procedure type is used by {procedure_count} procedure(s)")]
     ProcedureTypeInUse { procedure_count: usize },
@@ -109,9 +104,8 @@ mod tests {
             json!({ "code": "FundNotFound", "fund_id": "fund-1" }),
         );
 
-        // Task unit variants must still emit their code (never null).
-        let blocked: ProcedureOrchestrationError =
-            ProcedureOrchestrationTask::ProcedureDeleteBlocked.into();
+        // Unit variants must still emit their code (never null).
+        let blocked: ProcedureOrchestrationError = ProcedureError::ProcedureDeleteBlocked.into();
         assert_eq!(
             to_value(&blocked).unwrap(),
             json!({ "code": "ProcedureDeleteBlocked" }),
