@@ -589,6 +589,9 @@ async fn execute_import_skips_procedure_for_unresolved_patient() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.procedures = vec![ExcelProcedure {
@@ -667,6 +670,9 @@ async fn execute_import_skips_procedure_for_unmapped_type() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     parse_result.patients = vec![ExcelPatient {
@@ -722,6 +728,9 @@ async fn exi_270_row_excluded_when_sheet_not_selected() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     // Row is from "Fév" but only "Jan" is selected — must be skipped.
@@ -766,6 +775,9 @@ async fn exi_270_row_included_when_sheet_selected_continues_to_gates() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut parse_result = empty_parse_result();
     // Row is from "Jan" and "Jan" is selected — must pass the sheet filter.
@@ -819,6 +831,9 @@ async fn exi_280_malformed_procedure_date_skips_row_with_raw_text_in_reason() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_read_all_patients().returning(|| {
@@ -891,6 +906,9 @@ async fn exi_280_malformed_confirmed_payment_date_skips_row_with_raw_text_in_rea
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_read_all_patients().returning(|| {
@@ -963,6 +981,9 @@ async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_read_all_patients().returning(|| {
@@ -1041,6 +1062,9 @@ async fn exi_281_procedure_date_in_wrong_month_skips_row_with_parsed_date_in_rea
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_read_all_patients().returning(|| {
@@ -1113,6 +1137,9 @@ async fn exi_281_procedure_date_in_correct_month_is_accepted() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_read_all_patients().returning(|| {
@@ -1191,6 +1218,9 @@ async fn test_621_exi_180_the_writes_follow_the_execution_order() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
     let mut patient_repo = MockPatientRepository::new();
     patient_repo
         .expect_read_all_patients()
@@ -1256,6 +1286,9 @@ async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_read_all_patients().returning(|| {
@@ -1335,6 +1368,9 @@ async fn exi_281_unknown_sheet_name_soft_skips_row_without_panic() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_read_all_patients().returning(|| {
@@ -1424,6 +1460,9 @@ async fn exi_290_skipped_rows_count_covers_all_gate_failures() {
     proc_repo
         .expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));
+    proc_repo
+        .expect_read_all_procedures()
+        .returning(|| Ok(vec![]));
 
     let mut patient_repo = MockPatientRepository::new();
     patient_repo.expect_read_all_patients().returning(|| {

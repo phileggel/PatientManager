@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n        SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS \"procedure_date: NaiveDate\", billed_amount, payment_method, fund_reconciliation_date AS \"fund_reconciliation_date?: NaiveDate\", confirmed_payment_date AS \"confirmed_payment_date?: NaiveDate\", paid_amount, payment_status, written_off_on AS \"written_off_on?: NaiveDate\"\n        FROM procedure\n        WHERE patient_id = $1\n        ",
+  "query": "\n        SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS \"procedure_date: NaiveDate\", billed_amount, payment_method, fund_reconciliation_date AS \"fund_reconciliation_date?: NaiveDate\", confirmed_payment_date AS \"confirmed_payment_date?: NaiveDate\", paid_amount, payment_status, written_off_on AS \"written_off_on?: NaiveDate\"\n        FROM procedure\n        WHERE patient_id = $1\n        ORDER BY rowid\n        ",
   "describe": {
     "columns": [
       {
@@ -154,5 +154,5 @@
       true
     ]
   },
-  "hash": "aae7d0b030179eda3f1db7c24c094d269bf7086894ec0b2b6372b7a693ec7169"
+  "hash": "5f99d6683137fb133a64dbb6523bcd5adb7646c6cf66819c800d13cecefd4f7c"
 }

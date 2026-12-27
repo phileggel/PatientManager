@@ -40,6 +40,8 @@ mod link_corrections;
 /// The procedure a negative line finds already there (FPA-041).
 mod negative_lines;
 pub mod orchestrator;
+/// The latest procedure of the patients a validation creates procedures for (PRO-262).
+mod patient_tracking;
 /// What a negative line may take back (FPA-161, FPA-244).
 mod refund_sources;
 pub mod service;

@@ -49,7 +49,7 @@ async fn a_newer_procedure_moves_the_patients_tracking_fields() {
     let patients = patients_holding(patient);
 
     let procedures = prepare_batch(vec![candidate(Some("fund-id-1"), "type-id-1")]);
-    let updates = patient_tracking_updates(&patients, &procedures, &[])
+    let updates = patient_tracking_updates(&patients, &[], &[], &procedures, &[])
         .await
         .expect("the tracking is computed");
 
@@ -69,33 +69,74 @@ async fn a_newer_procedure_moves_the_patients_tracking_fields() {
     assert_eq!(updated_patient.latest_procedure_amount, Some(100000));
 }
 
-#[tokio::test]
-async fn test_patient_tracking_does_not_update_if_older_procedure() {
-    // Patient already has a more recent procedure
-    let existing_date = NaiveDate::from_ymd_opt(2024, 12, 1).unwrap();
-    let patient = Patient::restore(
+/// `patient-id-1`, whose latest procedure is of 1 December 2024: `old-type-id`, 200,00 €.
+fn patient_of_december() -> Patient {
+    Patient::restore(
         "patient-id-1".to_string(),
         false,
         Some("Marie Dupont".to_string()),
         None,
         Some("old-type-id".to_string()),
         Some("old-fund-id".to_string()),
-        Some(existing_date),
-        Some(200000),
-    );
+        NaiveDate::from_ymd_opt(2024, 12, 1),
+        Some(200_000),
+    )
+}
 
-    let patients = patients_holding(patient);
+/// The recorded procedure that `patient_of_december` keeps.
+fn recorded_in_december() -> Vec<Procedure> {
+    prepare_batch(vec![ProcedureCandidate {
+        procedure_date: NaiveDate::from_ymd_opt(2024, 12, 1).unwrap(),
+        billed_amount: 200_000,
+        ..candidate(Some("old-fund-id"), "old-type-id")
+    }])
+}
 
-    let procedures = prepare_batch(vec![candidate(Some("fund-id-1"), "type-id-1")]);
-    let updates = patient_tracking_updates(&patients, &procedures, &[])
+#[tokio::test]
+async fn exi_190_an_older_row_leaves_the_patient_as_they_are() {
+    let patients = patients_holding(patient_of_december());
+
+    let created = prepare_batch(vec![candidate(Some("fund-id-1"), "type-id-1")]);
+    let updates = patient_tracking_updates(&patients, &recorded_in_december(), &[], &created, &[])
         .await
         .expect("the tracking is computed");
 
-    // Patient should NOT have been updated (existing date is newer)
-    assert!(
-        updates.is_empty(),
-        "Patient should NOT be updated when batch procedure is older"
+    assert!(updates.is_empty());
+}
+
+#[tokio::test]
+async fn exi_190_a_cleared_month_leaves_none_of_its_procedures() {
+    let patients = patients_holding(patient_of_december());
+
+    let months = ["2024-12".to_string()];
+    let updates = patient_tracking_updates(&patients, &recorded_in_december(), &months, &[], &[])
+        .await
+        .expect("the tracking is computed");
+
+    assert_eq!(updates.len(), 1);
+    assert_eq!(updates[0].latest_date, None);
+    assert_eq!(updates[0].latest_procedure_amount, None);
+}
+
+#[tokio::test]
+async fn exi_190_of_two_rows_on_one_date_the_first_of_the_workbook_counts() {
+    let patients = patients_holding(patient_of_december());
+
+    let created = prepare_batch(
+        [30_000, 40_000]
+            .map(|billed_amount| ProcedureCandidate {
+                billed_amount,
+                ..candidate(Some("fund-id-1"), "type-id-1")
+            })
+            .to_vec(),
     );
+    let months = ["2024-12".to_string()];
+    let updates =
+        patient_tracking_updates(&patients, &recorded_in_december(), &months, &created, &[])
+            .await
+            .expect("the tracking is computed");
+
+    assert_eq!(updates[0].latest_procedure_amount, Some(30_000));
 }
 
 #[tokio::test]
@@ -114,7 +155,7 @@ async fn test_patient_tracking_clears_latest_fund_when_newest_has_no_fund() {
     let patients = patients_holding(patient);
 
     let procedures = prepare_batch(vec![candidate(None, "new-type-id")]);
-    let updates = patient_tracking_updates(&patients, &procedures, &[])
+    let updates = patient_tracking_updates(&patients, &[], &[], &procedures, &[])
         .await
         .expect("the tracking is computed");
 
@@ -139,7 +180,7 @@ async fn patient_tracking_read_patient_db_error_returns_database_error() {
     let patients = PatientService::new(Arc::new(mock), Arc::new(EventBus::new()));
 
     let procedures = prepare_batch(vec![candidate(None, "type-1")]);
-    let result = patient_tracking_updates(&patients, &procedures, &[]).await;
+    let result = patient_tracking_updates(&patients, &[], &[], &procedures, &[]).await;
 
     assert!(matches!(result, Err(PatientError::DatabaseError)));
 }

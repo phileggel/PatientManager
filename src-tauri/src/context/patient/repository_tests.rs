@@ -236,3 +236,25 @@ async fn test_591_delete_in_removes_the_row_unless_a_procedure_names_it() {
         .await
         .unwrap());
 }
+
+/// PRO-262 — a statement creates a patient with their latest procedure.
+#[tokio::test]
+async fn pro_262_a_patient_is_inserted_with_their_latest_procedure() -> anyhow::Result<()> {
+    let db = setup_test_repo().await;
+    let mut patient = make_patient_with_id("a");
+    patient.latest_date = "2026-01-20".parse().ok();
+    patient.latest_procedure_type = Some("type".to_string());
+    patient.latest_fund = Some("fund".to_string());
+    patient.latest_procedure_amount = Some(40_000);
+
+    let mut conn = db.pool.acquire().await?;
+    SqlitePatientRepository::insert_in(&mut conn, &patient).await?;
+    drop(conn);
+
+    let read = db.read_patients_by_ids(&["a".to_string()]).await?;
+    assert_eq!(read[0].latest_date, patient.latest_date);
+    assert_eq!(read[0].latest_procedure_type, patient.latest_procedure_type);
+    assert_eq!(read[0].latest_fund, patient.latest_fund);
+    assert_eq!(read[0].latest_procedure_amount, Some(40_000));
+    Ok(())
+}

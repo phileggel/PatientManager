@@ -1,3 +1,4 @@
+use crate::shared::domain::reserved_procedure_type::RESERVED_PROCEDURE_TYPE_ID;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use uuid::Uuid;
@@ -20,7 +21,7 @@ pub struct ProcedureType {
 
 impl ProcedureType {
     /// The procedure type the PDF reconciliation files its procedures under.
-    pub const RESERVED_ID: &'static str = "import-pdf";
+    pub const RESERVED_ID: &'static str = RESERVED_PROCEDURE_TYPE_ID;
 
     /// A user may edit or delete any procedure type but the reserved one.
     pub fn ensure_mutable(id: &str) -> Result<(), ProcedureError> {
