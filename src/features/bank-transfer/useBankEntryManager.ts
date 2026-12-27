@@ -9,6 +9,8 @@ import { formatBankManualMatchError } from "./shared/errorPresenter";
 import { type BankEntryKind, paymentMethodKey } from "./shared/presenter";
 import { useBankTransferController } from "./useBankTransferController";
 
+const withoutSpaces = (text: string) => text.replace(/\s/g, "");
+
 /**
  * #642 — the entries one page lists (direct payments or fund wires), narrowed by its
  * search on what a row shows: the date, the amount, the method or the account.
@@ -58,6 +60,8 @@ export function useBankEntryManager(kind: BankEntryKind, searchTerm: string, noG
         : transfers;
     const term = searchTerm.trim().toLowerCase();
     if (!term) return own;
+    // #1174 — the spaces of an amount are non-breaking, and may be left out when typing one.
+    const amountTyped = withoutSpaces(term);
     return own.filter((entry) => {
       const methodKey = paymentMethodKey(entry.transfer_type);
       const shown = [
@@ -65,7 +69,10 @@ export function useBankEntryManager(kind: BankEntryKind, searchTerm: string, noG
         formatCurrency(entry.amount),
         kind === "fund" ? entry.bank_account.name : methodKey ? t(methodKey) : "",
       ];
-      return shown.join(" ").toLowerCase().includes(term);
+      return (
+        shown.join(" ").toLowerCase().includes(term) ||
+        withoutSpaces(formatCurrency(entry.amount)).includes(amountTyped)
+      );
     });
   }, [transfers, fundWires, kind, noGroupOnly, searchTerm, formatDate, formatCurrency, t]);
 

@@ -1,5 +1,6 @@
 import { renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import i18n from "@/i18n/config";
 import { makeBankAccount, makeBankEntry } from "@/tests/bank.factory";
 import { useBankTransferStore } from "./store";
 import { useBankEntryManager } from "./useBankEntryManager";
@@ -38,6 +39,24 @@ describe("useBankEntryManager (#642)", () => {
     expect(direct.count).toBe(2);
     await waitFor(() => expect(fund.current.entries.map((e) => e.id)).toEqual(["wire"]));
   });
+
+  it.each(["1 234,50", "1234,50", "1234,50 €"])(
+    "finds an entry by its amount typed %j",
+    async (typed) => {
+      await i18n.changeLanguage("fr");
+      onTestFinished(async () => void (await i18n.changeLanguage("en")));
+      useBankTransferStore.setState({
+        transfers: [
+          makeBankEntry({ id: "wanted", transfer_type: "PATIENT_CHECK", amount: 1234500 }),
+          makeBankEntry({ id: "other", transfer_type: "PATIENT_CHECK", amount: 234500 }),
+        ],
+      });
+
+      const { result } = renderHook(() => useBankEntryManager("direct", typed));
+
+      expect(result.current.entries.map((e) => e.id)).toEqual(["wanted"]);
+    },
+  );
 
   it("searches a direct payment by its method", () => {
     const { result } = renderHook(() => useBankEntryManager("direct", "cash"));
