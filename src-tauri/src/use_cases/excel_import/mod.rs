@@ -14,6 +14,7 @@ pub mod error;
 pub mod excel_codec;
 mod monthly_row;
 mod monthly_sheets;
+mod one_line;
 mod orchestrator;
 mod parser;
 mod procedure_batch;

@@ -10,6 +10,7 @@ use crate::use_cases::excel_import::excel_codec::{
     convert_excel_date_to_iso, parse_text_date_to_iso, ExcelFund, ExcelProcedure, ParsingIssues,
     RowSsn, SkipReason, SkippedRow,
 };
+use crate::use_cases::excel_import::one_line::one_line;
 
 /// The cells of a monthly-sheet row the parse reads, as typed unless said.
 struct RowCells {
@@ -39,7 +40,7 @@ impl RowCells {
         // EXI-080 — names are compared trimmed at their ends, then lowercased.
         let patient_name = row
             .get(idx.patient)
-            .map(|c| c.to_string().trim().to_string())
+            .map(|c| one_line(c.to_string().trim()))
             .unwrap_or_default();
         let fund_identifier_raw = row.get(idx.fund).map(|c| c.to_string()).unwrap_or_default();
         // Treat NO_FUND_PLACEHOLDER as no fund (patient without fund).
@@ -216,7 +217,7 @@ pub(super) fn valid_ssn(cell: &str) -> Option<String> {
 pub(super) fn row_ssn(row: &[calamine::Data], sheet: &str, row_number: u32) -> Option<RowSsn> {
     let ssn = valid_ssn(&row.first()?.to_string())?;
     let name = row.get(codec::monthly_header::PATIENT_COL)?.to_string();
-    let name = name.trim().to_string();
+    let name = one_line(name.trim());
     (!name.is_empty() && !is_excel_error(&name)).then(|| RowSsn {
         sheet: sheet.to_string(),
         row_number,
@@ -229,7 +230,7 @@ pub(super) fn row_ssn(row: &[calamine::Data], sheet: &str, row_number: u32) -> O
 /// code that is no SSN, else by its name.
 ///
 /// `row_ssn` is trimmed, its inner spaces kept: the `(code: …)` key is the cell as
-/// typed (EXI-030); `valid_ssn` removes every space itself.
+/// typed, on one line (EXI-030C, EXI-085); `valid_ssn` removes every space itself.
 fn patient_temp_id(row_ssn: &str, patient_name: &str, lookups: &RowLookups) -> Option<String> {
     let name = patient_name.to_lowercase();
     if let Some(ssn) = valid_ssn(row_ssn) {
@@ -241,7 +242,8 @@ fn patient_temp_id(row_ssn: &str, patient_name: &str, lookups: &RowLookups) -> O
             .cloned();
     }
     let has_code = !row_ssn.is_empty() && !is_excel_error(row_ssn);
-    let coded = has_code.then(|| format!("{patient_name} (code: {row_ssn})").to_lowercase());
+    let coded =
+        has_code.then(|| format!("{patient_name} (code: {})", one_line(row_ssn)).to_lowercase());
     coded
         .and_then(|key| lookups.patient_by_name.get(&key))
         .or_else(|| lookups.patient_by_name.get(&name))

@@ -519,3 +519,33 @@ async fn exi_080_a_name_several_records_have_creates_nobody() -> anyhow::Result<
     })
     .await
 }
+
+/// EXI-S31 — a line break typed in a cell, in the patients sheet and in a monthly one.
+#[tokio::test]
+async fn exi_s31_a_name_typed_on_two_lines_is_recorded_on_one() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+
+    let listed = [("Claire\nMartin", "")];
+    import_january(&ctx, Some(&listed), &[("", "Claire\r\nMartin")]).await?;
+
+    assert_eq!(recorded(&ctx).await?, ["Claire Martin/"]);
+    assert_eq!(
+        rows_of(&ctx, "2026-01").await?,
+        [(2, "Claire Martin/".to_string())]
+    );
+    Ok(())
+}
+
+/// EXI-085, EXI-030C — a workbook without a patients sheet, its code on two lines too.
+#[tokio::test]
+async fn exi_085_a_line_break_in_a_monthly_name_or_code_is_imported_as_a_space(
+) -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+
+    import_january(&ctx, None, &[("AB\n12", "Claire\nMartin")]).await?;
+
+    let claire = "Claire Martin (code: AB 12)/";
+    assert_eq!(recorded(&ctx).await?, [claire]);
+    assert_eq!(rows_of(&ctx, "2026-01").await?, [(2, claire.to_string())]);
+    Ok(())
+}

@@ -9,6 +9,7 @@ use crate::use_cases::excel_import::monthly_row::{
     is_excel_error, is_n_a, procedure_from_row, row_ssn, skip_row, valid_ssn, RowLookups,
 };
 use crate::use_cases::excel_import::monthly_sheets::{month_sheet, MonthSheet};
+use crate::use_cases::excel_import::one_line::one_line;
 use crate::use_cases::excel_import::sheet_rows::numbered_rows;
 use crate::use_cases::excel_import::workbook_file;
 use calamine::{Reader, Xlsx};
@@ -29,8 +30,8 @@ impl ExcelParserService {
         if let Some(ssn) = valid_ssn(ssn) {
             return (name, ssn.clone(), ssn);
         }
-        let ssn = ssn.trim();
-        let name = if ssn.is_empty() || is_excel_error(ssn) {
+        let ssn = one_line(ssn.trim());
+        let name = if ssn.is_empty() || is_excel_error(&ssn) {
             name
         } else {
             format!("{name} (code: {ssn})")
@@ -174,7 +175,7 @@ impl ExcelParserService {
                     .get(sheet.columns.patient)
                     .map(|c| c.to_string())
                     .unwrap_or_default();
-                let name = name.trim().to_string();
+                let name = one_line(name.trim());
 
                 if name.is_empty() || is_excel_error(&name) {
                     continue;
@@ -271,7 +272,7 @@ impl ExcelParserService {
             };
 
             // Only require name, SSN and fund are optional
-            let name = name.trim().to_string();
+            let name = one_line(name.trim());
             if !name.is_empty() {
                 // EXI-030, EXI-080 — the SSN kept only when valid; a repeated
                 // patient is the first row's.
@@ -340,7 +341,7 @@ impl ExcelParserService {
             }
 
             let fund_identifier = row.first().map(|c| c.to_string()).unwrap_or_default();
-            let fund_name = row.get(1).map(|c| c.to_string()).unwrap_or_default();
+            let fund_name = (row.get(1)).map_or_else(String::new, |c| one_line(&c.to_string()));
             let fund_address_str = row.get(2).map(|c| c.to_string()).unwrap_or_default();
 
             // Skip rows with Excel error values silently
