@@ -32,4 +32,16 @@ describe("the calendar of a date field in a window (#1155)", () => {
 
     assert.strictEqual(await field.getValue(), "15/02/2024");
   });
+
+  // #1240 — the browser closes a window on Escape by itself: only a real one shows it.
+  it("Escape closes the calendar, and leaves the window open", async () => {
+    await $("#procedure-form-date").click();
+    const day = $("#procedure-form-date-day-15");
+    await day.waitForDisplayed({ timeout: 5000 });
+
+    await browser.keys(["Escape"]);
+
+    await day.waitForExist({ timeout: 5000, reverse: true });
+    assert.ok(await $("#procedure-form-modal").isDisplayed(), "the window is still open");
+  });
 });

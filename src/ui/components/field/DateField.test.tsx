@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DateField } from "./DateField";
 
 const onChange = vi.fn();
@@ -110,5 +110,96 @@ describe("DateField — the calendar (#1155)", () => {
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ target: expect.objectContaining({ value: expected }) }),
     );
+  });
+});
+
+describe("DateField — the month as a French calendar (#1240)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  /** The calendar's cells in reading order: seven headings, then the days, "" before the first. */
+  const cells = (id: string) => {
+    const texts = (grid: string) =>
+      Array.from(document.getElementById(grid)?.children ?? [], (cell) => cell.textContent);
+    return { headings: texts(`${id}-weekdays`), days: texts(`${id}-days`) };
+  };
+  const open = async (value: string) => {
+    render(<DateField id="any-date" label="Date" value={value} onChange={onChange} />);
+    await userEvent.click(screen.getByLabelText("Date"));
+    return cells("any-date");
+  };
+
+  it.each([
+    ["a month that starts on a Sunday", "2026-11-12", 6],
+    ["a month that starts on a Monday", "2026-06-12", 0],
+    ["a month that starts on a Tuesday", "2026-12-14", 1],
+  ])("starts the week on Monday, in %s", async (_month, value, before) => {
+    const { headings, days } = await open(value);
+
+    expect(headings).toEqual(["L", "M", "M", "J", "V", "S", "D"]);
+    expect(days.indexOf("1")).toBe(before);
+  });
+
+  it("marks the chosen day, told apart from today", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 28, 9) });
+    await open("2026-12-14");
+
+    const day = (n: number) => document.getElementById(`any-date-day-${n}`);
+    expect(day(14)).toHaveAttribute("aria-pressed", "true");
+    expect(day(28)).toHaveAttribute("aria-pressed", "false");
+    expect(day(28)).toHaveAttribute("aria-current", "date");
+    expect(day(14)).not.toHaveAttribute("aria-current");
+    expect(day(14)?.className).not.toBe(day(28)?.className);
+  });
+
+  it("marks no day in another month than the chosen one's", async () => {
+    await open("2026-12-14");
+    await userEvent.click(document.getElementById("any-date-next-month") as HTMLElement);
+
+    expect(document.querySelectorAll('[aria-pressed="true"]')).toHaveLength(0);
+  });
+
+  it("ends above the field when there is no room below, however many weeks it holds", async () => {
+    vi.spyOn(HTMLInputElement.prototype, "getBoundingClientRect").mockReturnValue({
+      top: 500,
+      bottom: 540,
+      left: 20,
+    } as DOMRect);
+    vi.stubGlobal("innerHeight", 768);
+    await open("2026-11-12");
+
+    const calendar = screen.getByRole("dialog", { hidden: true });
+    expect(calendar).toHaveStyle({ top: "auto", bottom: "272px" });
+  });
+
+  it("closes on Escape, alone: the window behind keeps what was typed", async () => {
+    const onEscape = vi.fn();
+    render(
+      // biome-ignore lint/a11y/noStaticElementInteractions: stands for the window behind
+      <div onKeyDown={onEscape}>
+        <DateField id="any-date" label="Date" value="2026-12-14" onChange={onChange} />
+      </div>,
+    );
+    await userEvent.click(screen.getByLabelText("Date"));
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument();
+    expect(onEscape).not.toHaveBeenCalled();
+
+    await userEvent.keyboard("{Escape}");
+    expect(onEscape).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays open when it is asked for again just after a day was chosen", async () => {
+    await open("2026-12-14");
+    await userEvent.click(document.getElementById("any-date-day-15") as HTMLElement);
+    await userEvent.click(screen.getByLabelText("Date"));
+
+    // Longer than the delay after which leaving the field closes the calendar.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
   });
 });
