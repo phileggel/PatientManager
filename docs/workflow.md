@@ -13,10 +13,9 @@ what is this project's; where it and they disagree on what they state, they are 
 - **Its own labels**, beside a kind, never in its place (owner, 2026-10-18): `spec`, a `task` on a spec,
   glossary, ADR or `ARCHITECTURE.md` (drift met during a task gets no issue: that
   task settles it, `loop.md` § 6); `mock`, a Design needing a mock.
-- **Priority**, one label each when filed or refined (owner, 2026-11-22, #750): `P1` a bug, checked
-  against the code before it keeps the label; `P2` a feature; `P3` a task where something can go wrong
-  (security, data, robustness, decided tooling); `P4` refactoring, drift and cleanup. The
-  priority decides what enters a batch, not its order (`method.md` § 2).
+- **Priority**, one label each, by gravity whatever the issue's kind (owner, 2026-12-27): `P1` data lost or
+  wrong; `P2` work blocked; `P3` a nuisance or a risk; `P4` cleanup. The agent proposes it when it files or
+  refines the issue, the owner changes it at will. It decides what enters a batch, not its order (`method.md` § 2).
 - **No expiry** (owner, 2026-11-07, ticket #575): an open issue is never closed for its age.
 
 ## Spec and design
