@@ -9,7 +9,7 @@ import { useFuzzySearch } from "@/lib/useFuzzySearch";
  *
  * `priorityKey` is an optional opt-in: when set, items whose
  * `item[priorityKey]` field is truthy are surfaced before items where it
- * is falsy, preserving Fuse's intra-bucket match-score order.
+ * is falsy, after an exact match, preserving Fuse's intra-bucket match-score order.
  */
 export function useComboboxField<T extends object>(
   items: T[],

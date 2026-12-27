@@ -142,6 +142,7 @@ export function ProcedureFormModal({
               items={patientItems}
               displayKey="label"
               idKey="id"
+              searchKeys={["name", "label"]}
               priorityKey="hasSsn"
               value={patientId}
               onChange={handlePatientChange}
@@ -158,6 +159,7 @@ export function ProcedureFormModal({
               items={patientItems}
               displayKey="label"
               idKey="id"
+              searchKeys={["name", "label"]}
               priorityKey="hasSsn"
               value={patientId}
               onChange={handlePatientChange}

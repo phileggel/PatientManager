@@ -123,6 +123,26 @@ describe("ProcedureFormModal — create mode (ComboboxField wiring)", () => {
     expect(await screen.findByRole("option", { name: "CPAM" })).toBeInTheDocument();
   });
 
+  it("offers first the patient whose whole name is typed, one with an SSN before a namesake", async () => {
+    const named = (id: string, name: string, ssn: string | null) => ({
+      ...makePatient({ id }),
+      name,
+      ssn,
+    });
+    const close = ["a", "b", "c", "d", "e", "f", "g"].map((end, i) =>
+      named(end, `Dupont${end}`, `100000000000${i}`),
+    );
+    useCacheStore.setState({
+      patients: [...close, named("bare", "Dupont", null), named("full", "Dupont", "2000000000000")],
+    });
+    renderCreate();
+
+    await userEvent.type(screen.getByLabelText("Patient"), "dupont");
+
+    const offered = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    expect(offered.slice(0, 2)).toEqual(["Dupont (2000000000000)", "Dupont"]);
+  });
+
   it("PRO-126: Save is enabled in edit mode with the type cleared", async () => {
     render(<ProcedureFormModal mode="edit" procedure={MOCK_PROCEDURE} isOpen onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Procedure Type"), { target: { value: "" } });
