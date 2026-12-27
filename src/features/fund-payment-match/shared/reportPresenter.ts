@@ -3,7 +3,7 @@ import type {
   CorrectionGroup,
   Fund,
   ReconciliationMatch,
-  UnreconciledProcedure,
+  UnreconciledReport,
   UnreconciledRow,
   UnreconciledSection,
 } from "@/bindings";
@@ -252,17 +252,17 @@ export function buildCorrectionGroups(input: CorrectionGroupsInput): CorrectionG
 /**
  * Build the `unreconciled` field of `ReportGenerationRequest`.
  *
- * - `Empty` variant when `rows` is empty (FPR-032).
+ * - `Empty` variant when no procedure is listed (FPR-032).
  * - `Rows` variant otherwise: each cell is pre-formatted (date, currency)
- *   and the total is summed and formatted on the FE (FPR-033).
+ *   the backend's total too (FPR-033).
  */
 export function buildUnreconciledSection(
-  rows: UnreconciledProcedure[],
+  report: UnreconciledReport,
   locale: string,
   t: (k: string) => string,
 ): UnreconciledSection {
   const heading = t("print.section1.heading");
-  if (rows.length === 0) {
+  if (report.procedures.length === 0) {
     return {
       type: "Empty",
       data: {
@@ -272,13 +272,12 @@ export function buildUnreconciledSection(
     };
   }
 
-  const formattedRows: UnreconciledRow[] = rows.map((p) => ({
+  const formattedRows: UnreconciledRow[] = report.procedures.map((p) => ({
     date: formatShortDate(p.procedure_date, locale),
     patient: p.patient_name,
     ssn: p.ssn,
     amount: formatCurrency(p.amount, locale),
   }));
-  const totalThousandths = rows.reduce((sum, r) => sum + r.amount, 0);
 
   return {
     type: "Rows",
@@ -292,7 +291,7 @@ export function buildUnreconciledSection(
       },
       rows: formattedRows,
       total_label: t("print.section1.total"),
-      total_value: formatCurrency(totalThousandths, locale),
+      total_value: formatCurrency(report.total_amount, locale),
     },
   };
 }

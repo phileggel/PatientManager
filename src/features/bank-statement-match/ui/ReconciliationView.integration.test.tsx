@@ -43,6 +43,7 @@ vi.mock("../gateway", () => ({
   createBankAccount: vi.fn(),
   computeBankStatementReconciliation: vi.fn(),
   validateBankStatementReconciliation: vi.fn(),
+  getBankLineCover: vi.fn(),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -54,10 +55,12 @@ vi.mock("react-i18next", () => ({
 }));
 
 import * as gateway from "../gateway";
+import { coverFrom } from "../shared/__fixtures__/lineCover";
 import { ReconciliationView } from "./ReconciliationView";
 
 const mockCompute = vi.mocked(gateway.computeBankStatementReconciliation);
 const mockValidate = vi.mocked(gateway.validateBankStatementReconciliation);
+vi.mocked(gateway.getBankLineCover).mockImplementation(coverFrom({ "group-1": 150_000 }));
 
 // ---------------------------------------------------------------------------
 // Fixtures — stable references (F19 / test-rules.md)

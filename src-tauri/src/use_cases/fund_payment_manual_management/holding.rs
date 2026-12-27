@@ -31,6 +31,11 @@ pub(super) fn refuses(
     })
 }
 
+/// FPM-200, FPM-520 — the total of a new group: the billed amounts of its procedures.
+pub(super) fn total_of_new(procedures: &[Procedure]) -> i64 {
+    procedures.iter().map(|p| p.billed_amount).sum()
+}
+
 /// FPM-210 — the total of a group once it holds the `staying` procedures. `procedures`
 /// holds the group's own and those added.
 pub(super) fn total_after(

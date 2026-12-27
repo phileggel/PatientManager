@@ -18,6 +18,7 @@ use crate::shared::import_memory::BankFundLabelMapping;
 use crate::use_cases::bank_statement_reconciliation::{
     bank_pdf_codec::{BankStatementCreditLine, BankStatementParseResult},
     corrections::{self, BankStatementCorrection},
+    cover::{CoverExtent, LineCover},
     error::BankStatementReconciliationError,
     fund_suggestion::suggest_fund,
     label_rows::{label_rows, LabelRow},
@@ -367,17 +368,19 @@ fn finalize_line(
         .and_then(|fund_id| open_procedures.get(fund_id))
         .map(Vec::as_slice)
         .unwrap_or(&[]);
-    let covered_amount: i64 = wl
+    let item_amounts: Vec<i64> = wl
         .assigned_group_ids
         .iter()
         .filter_map(|gid| groups.iter().find(|g| &g.id == gid))
         .map(|g| g.total_amount)
-        .sum::<i64>()
-        + wl.assigned_procedure_ids
-            .iter()
-            .filter_map(|pid| procedure_pool.iter().find(|c| &c.procedure_id == pid))
-            .map(|c| c.billed_amount)
-            .sum::<i64>();
+        .chain(
+            wl.assigned_procedure_ids
+                .iter()
+                .filter_map(|pid| procedure_pool.iter().find(|c| &c.procedure_id == pid))
+                .map(|c| c.billed_amount),
+        )
+        .collect();
+    let cover = LineCover::of(line_amount, &item_amounts);
 
     // BAS-068 — the candidate lists support RECOMPOSING the assignment: the
     // line's own assigned items reappear (hosts pre-select them) and the
@@ -424,7 +427,7 @@ fn finalize_line(
     } else if wl.fund_id.is_none() {
         BankStatementLineStatus::NeedsLink
     } else if has_assignment {
-        if covered_amount == line_amount || wl.remainder_acknowledged {
+        if cover.extent == CoverExtent::Exact || wl.remainder_acknowledged {
             BankStatementLineStatus::Matched
         } else {
             BankStatementLineStatus::Partial
@@ -450,7 +453,7 @@ fn finalize_line(
         fund_id: wl.fund_id.clone(),
         assigned_group_ids: wl.assigned_group_ids.clone(),
         assigned_procedure_ids: wl.assigned_procedure_ids.clone(),
-        covered_amount,
+        covered_amount: cover.covered_amount,
         remainder_acknowledged: wl.remainder_acknowledged,
         candidate_groups,
         candidate_procedures,

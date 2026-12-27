@@ -41,7 +41,7 @@ use patient_manager_app::{
         bank_pdf_codec::{BankStatementCreditLine, BankStatementParseResult},
         reconciliation::BankStatementLineStatus,
         BankStatementCorrection, BankStatementReconciliationError, BankStatementReconciliationTask,
-        FundAssignment,
+        ChosenItems, CoverExtent, FundAssignment,
     },
 };
 use sqlx::sqlite::SqlitePoolOptions;
@@ -177,6 +177,40 @@ async fn insert_fund_payment_group(
     .execute(pool)
     .await
     .expect("insert fund_payment_group");
+}
+
+/// A patient and a procedure type, `patient-1` and `type-1`, for `insert_procedure`.
+async fn insert_patient_and_type(pool: &SqlitePool) {
+    for statement in [
+        "INSERT INTO patient (id, name) VALUES ('patient-1', 'Petit Emma')",
+        "INSERT INTO procedure_type (id, name, default_amount) VALUES ('type-1', 'Visite', 50000)",
+    ] {
+        sqlx::query(statement).execute(pool).await.expect("seed");
+    }
+}
+
+/// A procedure of 2026-01-10 of `patient-1`.
+async fn insert_procedure(
+    pool: &SqlitePool,
+    id: &str,
+    fund_id: Option<&str>,
+    status: &str,
+    billed: i64,
+    received: Option<i64>,
+) {
+    sqlx::query(
+        r#"INSERT INTO "procedure" (id, patient_id, fund_id, procedure_type_id,
+           procedure_date, billed_amount, payment_method, payment_status, paid_amount)
+           VALUES (?, 'patient-1', ?, 'type-1', '2026-01-10', ?, 'NONE', ?, ?)"#,
+    )
+    .bind(id)
+    .bind(fund_id)
+    .bind(billed)
+    .bind(status)
+    .bind(received)
+    .execute(pool)
+    .await
+    .expect("insert procedure");
 }
 
 // ---------------------------------------------------------------------------
@@ -720,30 +754,13 @@ async fn bas_071_an_overpaid_procedure_and_a_linked_refund_keep_their_status() -
     insert_fund(&pool, "fund-1", "93", "CPAM 93").await;
     insert_label_mapping(&pool, "map-1", "acc-1", "CPAM93", Some("fund-1")).await;
     insert_fund_payment_group(&pool, "group-1", "fund-1", "2026-01-15", 60_000, "ACTIVE").await;
-    sqlx::query("INSERT INTO patient (id, name) VALUES ('patient-1', 'Petit Emma')")
-        .execute(&pool)
-        .await?;
-    sqlx::query(
-        "INSERT INTO procedure_type (id, name, default_amount) VALUES ('type-1', 'Visite', 50000)",
-    )
-    .execute(&pool)
-    .await?;
+    insert_patient_and_type(&pool).await;
     for (id, status, billed, received) in [
         ("overpaid", "OVERPAID", 50_000, 30_000),
         ("reconciled", "RECONCILED", 50_000, 50_000),
         ("taken-back", "OVERPAYMENT_REFUND", -20_000, -20_000),
     ] {
-        sqlx::query(
-            r#"INSERT INTO "procedure" (id, patient_id, fund_id, procedure_type_id,
-               procedure_date, billed_amount, payment_method, payment_status, paid_amount)
-               VALUES (?, 'patient-1', 'fund-1', 'type-1', '2026-01-10', ?, 'NONE', ?, ?)"#,
-        )
-        .bind(id)
-        .bind(billed)
-        .bind(status)
-        .bind(received)
-        .execute(&pool)
-        .await?;
+        insert_procedure(&pool, id, Some("fund-1"), status, billed, Some(received)).await;
         sqlx::query(
             "INSERT INTO fund_payment_line (id, fund_payment_group_id, procedure_id) VALUES (?, 'group-1', ?)",
         )
@@ -797,13 +814,8 @@ async fn seed_three_settlements(
     insert_fund(pool, "fund-1", "93", "CPAM 93").await;
     insert_fund_payment_group(pool, "group-1", "fund-1", "2026-01-15", 60_000, "ACTIVE").await;
     insert_fund_payment_group(pool, "group-last", "fund-1", "2026-01-15", 70_000, "ACTIVE").await;
-    for statement in [
-        "INSERT INTO patient (id, name) VALUES ('pat-1', 'Marie Exemple')",
-        "INSERT INTO procedure_type (id, name, default_amount) VALUES ('type-1', 'Visite', 50000)",
-        r#"INSERT INTO "procedure" (id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount, payment_status) VALUES ('proc-1', 'pat-1', 'fund-1', 'type-1', '2026-01-05', 50000, 'CREATED')"#,
-    ] {
-        sqlx::query(statement).execute(pool).await.expect("seed");
-    }
+    insert_patient_and_type(pool).await;
+    insert_procedure(pool, "proc-1", Some("fund-1"), "CREATED", 50_000, None).await;
     let mut parse_result = parse_result_with_one_line("CPAM93", "2026-01-15", 60_000);
     for amount in [50_000, 70_000] {
         let mut line = parse_result.credit_lines[0].clone();
@@ -1201,4 +1213,105 @@ async fn bas_055e_a_correction_on_a_line_recorded_since_refuses_the_validate() {
         "BAS-055D: a rejection made in the import changes nothing"
     );
     assert_eq!(ctx.validate(&statement, &[link]).await, 0);
+}
+
+/// BAS-091, BAS-094 — what the items chosen would cover is what the draft then says of the
+/// line, and what is said to go over is refused.
+#[tokio::test]
+async fn bas_091_the_cover_of_a_choice_is_the_one_the_draft_gives() -> anyhow::Result<()> {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    insert_bank_account(&pool, "acc-1").await;
+    insert_fund(&pool, "fund-1", "93", "CPAM 93").await;
+    insert_label_mapping(&pool, "map-1", "acc-1", "CPAM93", Some("fund-1")).await;
+    for (id, total) in [
+        ("group-1", 60_000),
+        ("group-2", 25_000),
+        ("group-3", 90_000),
+    ] {
+        insert_fund_payment_group(&pool, id, "fund-1", "2026-01-15", total, "ACTIVE").await;
+    }
+    let statement = parse_result_with_one_line("CPAM93", "2026-01-15", 100_000);
+    let line_id = ctx
+        .orchestrator
+        .compute_reconciliation("acc-1", &statement, &[])
+        .await?
+        .lines[0]
+        .line_id
+        .clone();
+    let ids = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+    let assign = |group_ids: Vec<String>| BankStatementCorrection::AssignGroups {
+        line_id: line_id.clone(),
+        group_ids,
+    };
+
+    let chosen = ids(&["group-1", "group-2"]);
+    let short = ctx
+        .orchestrator
+        .line_cover(
+            100_000,
+            ChosenItems::Groups {
+                group_ids: chosen.clone(),
+            },
+        )
+        .await?;
+    let draft = ctx
+        .orchestrator
+        .compute_reconciliation("acc-1", &statement, &[assign(chosen)])
+        .await?;
+    assert_eq!(short.extent, CoverExtent::Short);
+    assert_eq!(short.gap_amount, 15_000);
+    assert_eq!(short.covered_amount, draft.lines[0].covered_amount);
+
+    let chosen = ids(&["group-1", "group-3"]);
+    let over = ctx
+        .orchestrator
+        .line_cover(
+            100_000,
+            ChosenItems::Groups {
+                group_ids: chosen.clone(),
+            },
+        )
+        .await?;
+    let refused = ctx
+        .orchestrator
+        .compute_reconciliation("acc-1", &statement, &[assign(chosen)])
+        .await;
+    assert_eq!(over.extent, CoverExtent::Over);
+    assert!(matches!(
+        refused,
+        Err(BankStatementReconciliationError::Task(
+            BankStatementReconciliationTask::AssignmentOverflow
+        ))
+    ));
+    Ok(())
+}
+
+/// BAS-113 — procedures chosen count at their billed amount, whatever the fund paid.
+#[tokio::test]
+async fn bas_113_chosen_procedures_cover_their_billed_amount() -> anyhow::Result<()> {
+    let pool = setup_pool().await;
+    let ctx = build_ctx(&pool);
+    insert_patient_and_type(&pool).await;
+    for (id, billed) in [
+        ("first", 50_000),
+        ("second", 30_000),
+        ("not chosen", 10_000),
+    ] {
+        insert_procedure(&pool, id, None, "CREATED", billed, Some(1_000)).await;
+    }
+
+    let cover = ctx
+        .orchestrator
+        .line_cover(
+            80_000,
+            ChosenItems::Procedures {
+                procedure_ids: vec!["first".to_string(), "second".to_string()],
+            },
+        )
+        .await?;
+
+    assert_eq!(cover.covered_amount, 80_000);
+    assert_eq!(cover.extent, CoverExtent::Exact);
+    Ok(())
 }

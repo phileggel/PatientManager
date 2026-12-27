@@ -10,6 +10,7 @@ import {
   paymentFieldErrorKeys,
 } from "../shared/errorPresenter";
 import { FundPaymentPresenter } from "../shared/presenter";
+import { useNewPaymentTotal } from "../shared/useNewPaymentTotal";
 
 export function useAddFundPaymentPanel() {
   const { t } = useTranslation("fund-payment");
@@ -36,17 +37,14 @@ export function useAddFundPaymentPanel() {
     return FundPaymentPresenter.toSelectorOptions(funds, t("form.select_fund"));
   }, [funds, t]);
 
-  const selectionSummary = useMemo(() => {
-    return FundPaymentPresenter.toSelectionSummary(selectedProcedures);
-  }, [selectedProcedures]);
-
   // FPM-510 — the picker reopens with the selection pinned at the top (#622).
   const selectedProcedureIds = useMemo(
     () => selectedProcedures.map((p) => p.id),
     [selectedProcedures],
   );
 
-  const hasSelection = !selectionSummary.isEmpty;
+  const selectionTotal = useNewPaymentTotal(selectedProcedureIds);
+  const hasSelection = selectedProcedures.length > 0;
 
   // FPM-S1 — any change of fund, back to none included, empties the chosen procedures.
   const handleFundChange = (value: string) => {
@@ -135,7 +133,7 @@ export function useAddFundPaymentPanel() {
     setIsModalOpen,
     isSubmitting,
     fundSelectorLabels,
-    selectionSummary,
+    selectionTotal,
     hasSelection,
     handleOpenSelection,
     handleConfirmSelection,

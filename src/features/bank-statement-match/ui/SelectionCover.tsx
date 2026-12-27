@@ -1,19 +1,21 @@
 import { useTranslation } from "react-i18next";
+import type { LineCover } from "@/bindings";
 import { useFormatters } from "@/ui/format/formatters";
 
-/** How the selection covers the line: nothing ticked, the exact amount, above it, below it. */
-export type CoverTone = "none" | "exact" | "over" | "short";
+const TONES = { Nothing: "none", Short: "short", Exact: "exact", Over: "over" } as const;
 
 interface SelectionCoverProps {
-  covered: number;
+  /** `null` while unknown. */
+  cover: LineCover | null;
   lineAmount: number;
-  tone: CoverTone;
 }
 
-/** BAS-091 — the cover: green when exact, orange with the reliquat stated when short. */
-export function SelectionCover({ covered, lineAmount, tone }: SelectionCoverProps) {
+/** BAS-091 — the cover: green when exact, orange with the remainder stated when short. */
+export function SelectionCover({ cover, lineAmount }: SelectionCoverProps) {
   const { t } = useTranslation("bank");
   const { formatCurrency } = useFormatters();
+  const tone = TONES[cover?.extent ?? "Nothing"];
+  const covered = cover?.covered_amount ?? 0;
 
   return (
     <div className="space-y-1.5">
@@ -26,7 +28,7 @@ export function SelectionCover({ covered, lineAmount, tone }: SelectionCoverProp
           className="font-semibold tabular-nums text-m3-on-surface"
         >
           {t("reconciliation.assign_groups.covered_of", {
-            covered: formatCurrency(covered),
+            covered: cover === null ? "—" : formatCurrency(covered),
             total: formatCurrency(lineAmount),
           })}
         </output>
@@ -42,23 +44,23 @@ export function SelectionCover({ covered, lineAmount, tone }: SelectionCoverProp
         />
       </div>
       {/* BAS-094 — a selection above the amount says so; the action stays off. */}
-      {tone === "over" && (
+      {cover?.extent === "Over" && (
         <p
           id="bank-statement-assign-groups-overflow-info"
           className="rounded-lg bg-m3-error-container px-3 py-2 text-sm text-m3-on-error-container"
         >
           {t("reconciliation.assign_groups.overflow_note", {
-            amount: formatCurrency(covered - lineAmount),
+            amount: formatCurrency(cover.gap_amount),
           })}
         </p>
       )}
-      {tone === "short" && (
+      {cover?.extent === "Short" && (
         <p
           id="bank-statement-assign-groups-remainder-info"
           className="rounded-lg bg-m3-warning-container px-3 py-2 text-sm text-m3-on-warning-container"
         >
           {t("reconciliation.assign_groups.remainder_note", {
-            amount: formatCurrency(lineAmount - covered),
+            amount: formatCurrency(cover.gap_amount),
           })}
         </p>
       )}

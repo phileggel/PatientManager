@@ -1,5 +1,6 @@
 use anyhow::{anyhow, Context};
 use sqlx::SqlitePool;
+use std::collections::HashMap;
 
 use super::{
     Fund, FundPaymentGroup, FundPaymentGroupStatus, FundPaymentLine, FundPaymentRepository,
@@ -485,25 +486,17 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
         .fetch_all(&self.pool)
         .await?;
 
-        let mut groups = Vec::new();
-
-        for row in group_rows {
-            let lines = sqlx::query_as!(
-                FundPaymentLineRow,
-                r#"
-                SELECT id, fund_payment_group_id, procedure_id
-                FROM fund_payment_line
-                WHERE fund_payment_group_id = $1
-                "#,
-                row.id,
-            )
-            .fetch_all(&self.pool)
-            .await?;
-
-            let mut group = FundPaymentGroup::from(row);
-            group.lines = lines.into_iter().map(FundPaymentLine::from).collect();
-
-            groups.push(group);
+        let mut groups: Vec<_> = (group_rows.into_iter())
+            .map(FundPaymentGroup::from)
+            .collect();
+        let ids: Vec<String> = groups.iter().map(|group| group.id.clone()).collect();
+        let mut lines: HashMap<String, Vec<FundPaymentLine>> = HashMap::new();
+        for line in self.read_lines_of_groups(&ids).await? {
+            let of_group = lines.entry(line.fund_payment_group_id.clone());
+            of_group.or_default().push(line);
+        }
+        for group in &mut groups {
+            group.lines = lines.remove(&group.id).unwrap_or_default();
         }
 
         Ok(groups)

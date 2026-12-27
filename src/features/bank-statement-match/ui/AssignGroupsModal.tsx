@@ -5,11 +5,12 @@ import { useCacheStore } from "@/infra/cache/store";
 import { Button, ErrorNotice, IconButton, ModalContainer } from "@/ui/components";
 import { SegmentedControl } from "@/ui/components/segmented/SegmentedControl";
 import { useFormatters } from "@/ui/format/formatters";
-import { coveredAmount } from "../shared/selectionPresenter";
+import { presentReconciliationError } from "../shared/reconciliationPresenter";
 import { GroupCandidateRows } from "./CandidateList";
 import { ProcedureCandidateList } from "./ProcedureCandidateList";
 import { SelectionCover } from "./SelectionCover";
 import { useCandidateChoice } from "./useCandidateChoice";
+import { useSelectionCover } from "./useSelectionCover";
 
 interface AssignGroupsModalProps {
   line: BankStatementLine;
@@ -64,8 +65,7 @@ export function AssignGroupsModal({
   const { scope, selected, selectedGroupIds, selectedProcedureIds, visibleProcedures } = choice;
 
   const lineAmount = line.credit_line.amount;
-  const covered = coveredAmount(line, selected, scope === "procedures" ? "procedures" : "groups");
-  const isOverflow = covered > lineAmount;
+  const { cover, isCurrent, error: coverError } = useSelectionCover(lineAmount, scope, selected);
 
   const assignmentCorrection = (): BankStatementCorrection =>
     scope === "procedures"
@@ -94,14 +94,8 @@ export function AssignGroupsModal({
     await onSubmit({ type: "AcknowledgeRemainder", line_id: line.line_id });
   };
 
-  const coverTone =
-    selected.length === 0
-      ? "none"
-      : covered === lineAmount
-        ? "exact"
-        : covered > lineAmount
-          ? "over"
-          : "short";
+  // BAS-094 — nothing chosen, too much, or a cover not known: no assignment to send.
+  const canSubmit = cover?.extent === "Short" || cover?.extent === "Exact";
   const fundName = useCacheStore((st) => st.funds).find((f) => f.id === line.fund_id)?.name;
   const buttonWidth = "w-48 shrink-0 whitespace-nowrap";
 
@@ -206,8 +200,13 @@ export function AssignGroupsModal({
             </button>
           )}
 
-        <SelectionCover covered={covered} lineAmount={lineAmount} tone={coverTone} />
+        <SelectionCover cover={cover} lineAmount={lineAmount} />
 
+        {coverError && (
+          <ErrorNotice id="bank-statement-assign-groups-cover-error" variant="text">
+            {t(presentReconciliationError(coverError).key)}
+          </ErrorNotice>
+        )}
         {errorText && (
           <ErrorNotice id="bank-statement-assign-groups-error" variant="text">
             {errorText}
@@ -239,15 +238,15 @@ export function AssignGroupsModal({
             id="bank-statement-assign-groups-submit"
             variant="primary"
             className={buttonWidth}
-            disabled={isBusy || isOverflow || selected.length === 0}
+            disabled={isBusy || !isCurrent || !canSubmit}
             loading={isBusy}
             onClick={() =>
-              void (coverTone === "short"
+              void (cover?.extent === "Short"
                 ? submitWithRemainder()
                 : onSubmit(assignmentCorrection()))
             }
           >
-            {coverTone === "short"
+            {cover?.extent === "Short"
               ? t("reconciliation.assign_groups.submit_with_remainder")
               : t("reconciliation.assign_groups.submit")}
           </Button>

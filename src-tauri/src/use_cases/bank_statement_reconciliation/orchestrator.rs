@@ -10,6 +10,7 @@ use crate::shared::secure_path::{self, PathPolicy};
 
 use super::bank_pdf_codec::BankStatementParseResult;
 use super::corrections::{BankStatementCorrection, FundAssignment};
+use super::cover::{ChosenItems, LineCover};
 use super::error::{BankStatementReconciliationError, BankStatementReconciliationTask};
 use super::parser;
 use super::recorded_lines::{wires_of, RecordedWire};
@@ -235,6 +236,34 @@ impl BankStatementOrchestrator {
 
         tracing::info!(target: BACKEND, entry_count, "Bank statement validated");
         Ok(u32::try_from(entry_count).unwrap_or(u32::MAX))
+    }
+
+    /// BAS-091 — what the chosen items would cover of a line, nothing written. An item that
+    /// does not exist covers nothing; the assignment is judged when made (BAS-094).
+    pub async fn line_cover(
+        &self,
+        line_amount: i64,
+        chosen: ChosenItems,
+    ) -> Result<LineCover, BankStatementReconciliationError> {
+        let amounts: Vec<i64> = match chosen {
+            ChosenItems::Groups { group_ids } => {
+                let groups = self.fund_payment_service.read_all_groups().await?;
+                (groups.iter())
+                    .filter(|group| group_ids.contains(&group.id))
+                    .map(|group| group.total_amount)
+                    .collect()
+            }
+            ChosenItems::Procedures { procedure_ids } => {
+                let procedures = (self.procedure_service.read_procedures_by_ids(procedure_ids))
+                    .await
+                    .map_err(|e| {
+                        tracing::error!(target: BACKEND, error = %e, "line_cover: read_procedures_by_ids failed");
+                        BankStatementReconciliationTask::DatabaseError
+                    })?;
+                procedures.iter().map(|p| p.billed_amount).collect()
+            }
+        };
+        Ok(LineCover::of(line_amount, &amounts))
     }
 
     /// BAS-041 — every saved label mapping, all accounts.

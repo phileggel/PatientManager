@@ -1476,3 +1476,69 @@ async fn fpm_310_fpm_400_a_procedure_let_go_has_no_payment_date() -> anyhow::Res
     }
     Ok(())
 }
+
+/// FPM-520 — the total shown while choosing is the one the new group gets.
+#[tokio::test]
+async fn fpm_520_the_total_of_a_choice_is_the_one_its_group_gets() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let first = create_procedure(&ctx, 60_000, ProcedureStatus::Created).await;
+    let second = create_procedure(&ctx, 25_500, ProcedureStatus::Created).await;
+
+    let shown = ctx
+        .orchestrator
+        .total_of_new(vec![first.clone(), second.clone()])
+        .await?;
+    assert_eq!(shown, 85_500);
+    assert_eq!(ctx.orchestrator.total_of_new(Vec::new()).await?, 0);
+
+    let group = ctx
+        .orchestrator
+        .create_group(
+            ctx.fund_id.clone(),
+            "2026-01-20".to_string(),
+            vec![first, second],
+        )
+        .await?;
+    assert_eq!(group.total_amount, shown);
+    Ok(())
+}
+
+/// FPM-361 — each group has its own period, from its earliest to its latest procedure.
+#[tokio::test]
+async fn fpm_361_a_group_covers_its_earliest_to_its_latest_procedure() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let mut ids = Vec::new();
+    for date in ["2026-01-08", "2026-01-03", "2026-01-15", "2026-01-12"] {
+        let id = create_procedure(&ctx, 10_000, ProcedureStatus::Created).await;
+        sqlx::query(r#"UPDATE "procedure" SET procedure_date = ? WHERE id = ?"#)
+            .bind(date)
+            .bind(&id)
+            .execute(&ctx.pool)
+            .await?;
+        ids.push(id);
+    }
+    let alone = ids.split_off(3);
+    let mut expected = Vec::new();
+    for (procedures, start, end) in [
+        (ids, "2026-01-03", "2026-01-15"),
+        (alone, "2026-01-12", "2026-01-12"),
+    ] {
+        let group = ctx
+            .orchestrator
+            .create_group(ctx.fund_id.clone(), "2026-01-20".to_string(), procedures)
+            .await?;
+        expected.push((group.id, start.to_string(), end.to_string()));
+    }
+
+    let mut periods: Vec<(String, String, String)> = ctx
+        .orchestrator
+        .care_periods()
+        .await?
+        .into_iter()
+        .map(|p| (p.group_id, p.start.to_string(), p.end.to_string()))
+        .collect();
+    periods.sort();
+    expected.sort();
+    assert_eq!(periods, expected);
+    Ok(())
+}

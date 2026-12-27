@@ -123,7 +123,7 @@ fn test_fpa_060_a_pdf_with_text_goes_on_unchanged() {
 }
 
 #[tokio::test]
-async fn find_unreconciled_in_range_maps_rows_and_fpa_500a_leaves_out_a_written_off_one() {
+async fn fpr_033_fpa_500a_a_written_off_procedure_is_neither_listed_nor_in_the_total() {
     let mut proc_repo = MockProcedureRepository::new();
     proc_repo
         .expect_find_unreconciled_by_date_range()
@@ -137,7 +137,11 @@ async fn find_unreconciled_in_range_maps_rows_and_fpa_500a_leaves_out_a_written_
                 amount: Some(10000),
                 written_off,
             };
-            Ok(vec![row("proc-1", false), row("written-off", true)])
+            Ok(vec![
+                row("proc-1", false),
+                row("written-off", true),
+                row("proc-3", false),
+            ])
         });
     let fund_repo = MockFundRepository::new();
 
@@ -150,11 +154,13 @@ async fn find_unreconciled_in_range_maps_rows_and_fpa_500a_leaves_out_a_written_
         .await
         .unwrap();
 
-    assert_eq!(result.len(), 1);
-    assert_eq!(result[0].procedure_id, "proc-1");
-    assert_eq!(result[0].patient_name, "Marie Dupont");
-    assert_eq!(result[0].ssn, "1234567890123");
-    assert_eq!(result[0].amount, 10000);
+    assert_eq!(result.procedures.len(), 2);
+    // FPR-033 — the total is of the procedures listed.
+    assert_eq!(result.total_amount, 20000);
+    assert_eq!(result.procedures[0].procedure_id, "proc-1");
+    assert_eq!(result.procedures[0].patient_name, "Marie Dupont");
+    assert_eq!(result.procedures[0].ssn, "1234567890123");
+    assert_eq!(result.procedures[0].amount, 10000);
 }
 
 #[tokio::test]
@@ -184,10 +190,10 @@ async fn find_unreconciled_in_range_uses_defaults_for_none_fields() {
         .await
         .unwrap();
 
-    assert_eq!(result.len(), 1);
-    assert_eq!(result[0].patient_name, "");
-    assert_eq!(result[0].ssn, "");
-    assert_eq!(result[0].amount, 0);
+    assert_eq!(result.procedures.len(), 1);
+    assert_eq!(result.procedures[0].patient_name, "");
+    assert_eq!(result.procedures[0].ssn, "");
+    assert_eq!(result.procedures[0].amount, 0);
 }
 
 #[tokio::test]

@@ -12,7 +12,7 @@
  * These tests fail until ui/AssignGroupsModal.tsx is created.
  */
 
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -25,6 +25,7 @@ import type {
 vi.mock("../gateway", () => ({
   computeBankStatementReconciliation: vi.fn(),
   validateBankStatementReconciliation: vi.fn(),
+  getBankLineCover: vi.fn(),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -35,7 +36,21 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+import { getBankLineCover } from "../gateway";
+import { coverFrom } from "../shared/__fixtures__/lineCover";
 import { AssignGroupsModal } from "./AssignGroupsModal";
+
+const mockCover = vi.mocked(getBankLineCover);
+const answerAsTheBackend = () =>
+  mockCover.mockImplementation(
+    coverFrom({
+      "group-1": 150_000,
+      "group-2": 80_000,
+      "group-3": 70_000,
+      "proc-1": 60_000,
+      "proc-2": 90_000,
+    }),
+  );
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -107,7 +122,10 @@ function makeNeedsGroupLine(overrides: Partial<BankStatementLine> = {}): BankSta
 // ---------------------------------------------------------------------------
 
 describe("AssignGroupsModal — BAS-068/090/091/094", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    answerAsTheBackend();
+  });
 
   // BAS-068 — candidate groups rendered, exact-amount first
   it("renders candidates in wire order with stable ids and exact-amount flag (BAS-068)", () => {
@@ -204,7 +222,7 @@ describe("AssignGroupsModal — BAS-068/090/091/094", () => {
   // BAS-094 — overflow guard: selecting groups that exceed line amount disables submit
   it("disables the submit button when selected group total exceeds line amount (BAS-094)", async () => {
     const user = userEvent.setup();
-    // Two partial groups whose totals sum to 150001 (overflow)
+    mockCover.mockImplementation(coverFrom({ "group-2": 100_000, "group-3": 80_000 }));
     const overflowCandidate1: BankStatementCandidate = {
       ...CANDIDATE_PARTIAL,
       total_amount: 100000,
@@ -277,7 +295,7 @@ describe("AssignGroupsModal — BAS-068/090/091/094", () => {
 
   // BAS-068 — the selection is seeded with the line's current assignment so
   // submitting recomposes rather than silently dropping existing groups.
-  it("pre-selects the line's currently assigned groups", () => {
+  it("pre-selects the line's currently assigned groups", async () => {
     const line = makeNeedsGroupLine({
       status: "Partial",
       assigned_group_ids: ["group-2"],
@@ -300,7 +318,9 @@ describe("AssignGroupsModal — BAS-068/090/091/094", () => {
     expect(
       document.getElementById("bank-statement-assign-groups-acknowledge-remainder"),
     ).toBeNull();
-    expect(document.getElementById("bank-statement-assign-groups-remainder-info")).not.toBeNull();
+    await waitFor(() =>
+      expect(document.getElementById("bank-statement-assign-groups-remainder-info")).not.toBeNull(),
+    );
   });
 
   // BAS-090 — unchecking a selected candidate removes it from the submission.
@@ -513,6 +533,10 @@ describe("AssignGroupsModal — BAS-068/090/091/094", () => {
       const check1 = document.getElementById("bank-statement-assign-groups-check-proc-proc-1");
       if (!check1) throw new Error("procedure checkbox missing");
       await user.click(check1);
+      expect(mockCover).toHaveBeenCalledWith(150_000, {
+        type: "Procedures",
+        procedure_ids: ["proc-1"],
+      });
 
       const submitBtn = document.getElementById("bank-statement-assign-groups-submit");
       if (!submitBtn) throw new Error("submit button missing");
@@ -663,6 +687,70 @@ describe("AssignGroupsModal — BAS-068/090/091/094", () => {
         (document.getElementById("bank-statement-assign-groups-submit") as HTMLButtonElement)
           .disabled,
       ).toBe(true);
+    });
+
+    it("BAS-094: sends nothing on the cover of the items ticked before", async () => {
+      const user = userEvent.setup();
+      let answer: () => void = () => {};
+      const slow = coverFrom({ "group-2": 80_000, "group-3": 70_000 });
+      const onSubmit = vi.fn();
+      render(
+        <AssignGroupsModal
+          line={makeNeedsGroupLine({ candidate_groups: [CANDIDATE_PARTIAL, CANDIDATE_PARTIAL_2] })}
+          isOpen={true}
+          onSubmit={onSubmit}
+          onCancel={vi.fn()}
+        />,
+      );
+      const submit = screen.getByRole("button", { name: /assign_groups\.submit/ });
+      await user.click(
+        document.getElementById("bank-statement-assign-groups-check-group-2") as HTMLElement,
+      );
+      await waitFor(() => expect(submit).toBeEnabled());
+
+      mockCover.mockImplementationOnce(async (...asked) => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return slow(...asked);
+      });
+      await user.click(
+        document.getElementById("bank-statement-assign-groups-check-group-3") as HTMLElement,
+      );
+      expect(submit).toBeDisabled();
+
+      answer();
+      await waitFor(() => expect(submit).toBeEnabled());
+      await user.click(submit);
+      expect(onSubmit.mock.calls).toEqual([
+        [
+          {
+            type: "AssignGroups",
+            line_id: "line-needs-group",
+            group_ids: ["group-2", "group-3"],
+          },
+        ],
+      ]);
+    });
+
+    it("BAS-091: says when the cover cannot be known, and keeps the action off", async () => {
+      const user = userEvent.setup();
+      mockCover.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
+      render(
+        <AssignGroupsModal
+          line={makeNeedsGroupLine()}
+          isOpen={true}
+          onSubmit={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+
+      await user.click(
+        document.getElementById("bank-statement-assign-groups-check-group-1") as HTMLElement,
+      );
+
+      expect(await screen.findByText("bank:reconciliation.error.unknown")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /assign_groups\.submit/ })).toBeDisabled();
     });
 
     it("says when the fund has no open payment group (#357)", () => {

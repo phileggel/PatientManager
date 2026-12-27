@@ -100,6 +100,22 @@ pub struct UnreconciledProcedure {
     pub amount: i64,
 }
 
+/// FPR-030, FPR-033 — the unreconciled procedures of a period, with their total.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct UnreconciledReport {
+    pub procedures: Vec<UnreconciledProcedure>,
+    pub total_amount: i64,
+}
+
+impl From<Vec<UnreconciledProcedure>> for UnreconciledReport {
+    fn from(procedures: Vec<UnreconciledProcedure>) -> Self {
+        Self {
+            total_amount: procedures.iter().map(|p| p.amount).sum(),
+            procedures,
+        }
+    }
+}
+
 /// A reconciliation match result (unified discriminated union for all scenarios)
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(tag = "type", content = "data")]

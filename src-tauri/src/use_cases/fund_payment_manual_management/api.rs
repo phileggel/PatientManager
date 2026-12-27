@@ -5,7 +5,7 @@ use specta::Type;
 use tauri::State;
 
 use super::error::FundPaymentManualManagementError;
-use super::{FundPaymentGroupEdit, FundPaymentManualManagementOrchestrator};
+use super::{CarePeriod, FundPaymentGroupEdit, FundPaymentManualManagementOrchestrator};
 use crate::context::fund::FundPaymentGroup;
 use crate::context::procedure::Procedure;
 use crate::shared::logger::BACKEND;
@@ -135,4 +135,22 @@ pub async fn get_fund_payment_group_total_with(
 ) -> Result<i64, FundPaymentManualManagementError> {
     tracing::debug!(target: BACKEND, group_id = %group_id, procedure_count = procedure_ids.len(), "Computing the total of an edited fund payment group");
     orchestrator.total_with(&group_id, procedure_ids).await
+}
+
+/// FPM-520 — the total a new fund payment group of these procedures would have.
+#[tauri::command]
+pub async fn get_new_fund_payment_group_total(
+    procedure_ids: Vec<String>,
+    orchestrator: State<'_, Arc<FundPaymentManualManagementOrchestrator>>,
+) -> Result<i64, FundPaymentManualManagementError> {
+    tracing::debug!(target: BACKEND, procedure_count = procedure_ids.len(), "Computing the total of a new fund payment group");
+    orchestrator.total_of_new(procedure_ids).await
+}
+
+/// FPM-361 — the care period of every fund payment group.
+#[tauri::command]
+pub async fn get_fund_payment_care_periods(
+    orchestrator: State<'_, Arc<FundPaymentManualManagementOrchestrator>>,
+) -> Result<Vec<CarePeriod>, FundPaymentManualManagementError> {
+    orchestrator.care_periods().await
 }

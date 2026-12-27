@@ -12,12 +12,14 @@
 
 #[cfg(feature = "app")]
 pub mod api;
+mod care_period;
 pub mod error;
 mod holding;
 pub mod orchestrator;
 mod sqlx_uow;
 mod uow;
 
+pub use care_period::CarePeriod;
 pub use error::{FundPaymentManualManagementError, FundPaymentManualManagementTask};
 pub use orchestrator::{FundPaymentGroupEdit, FundPaymentManualManagementOrchestrator};
 pub use uow::{

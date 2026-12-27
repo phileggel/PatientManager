@@ -5,6 +5,7 @@ import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { getCreatedProceduresByFund } from "../gateway";
+import { useNewPaymentTotal } from "../shared/useNewPaymentTotal";
 
 export interface SelectedProcedure {
   id: string;
@@ -46,13 +47,9 @@ export function useSelectedProcedures() {
     [procedureMap],
   );
 
-  const stats = useMemo(() => {
-    const procedures = Array.from(procedureMap.values());
-    return {
-      count: procedures.length,
-      total: procedures.reduce((sum, p) => sum + (p.billed_amount || 0), 0),
-    };
-  }, [procedureMap]);
+  const selectedIds = useMemo(() => Array.from(procedureMap.keys()), [procedureMap]);
+  const total = useNewPaymentTotal(selectedIds);
+  const stats = { count: selectedIds.length, total };
 
   const reset = useCallback(() => {
     setSelected(new Set());

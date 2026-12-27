@@ -176,30 +176,32 @@ async fn read_group_returns_none_for_unknown_id() {
 }
 
 #[tokio::test]
-async fn read_all_groups_returns_all_active() {
+async fn read_all_groups_gives_each_its_own_lines() {
     let (fund_repo, payment_repo) = setup_payment_repos().await;
     let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+    let date = chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
+    let mut expected = Vec::new();
+    for ids in [vec!["p1", "p2"], vec!["p3"], vec![]] {
+        let ids: Vec<String> = ids.into_iter().map(String::from).collect();
+        let group = payment_repo
+            .create_group(fund.id.clone(), date, 10000, ids.clone())
+            .await
+            .unwrap();
+        expected.push((group.id, ids));
+    }
 
-    payment_repo
-        .create_group(
-            fund.id.clone(),
-            chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-            10000,
-            vec![],
-        )
-        .await
-        .unwrap();
-    payment_repo
-        .create_group(
-            fund.id.clone(),
-            chrono::NaiveDate::from_ymd_opt(2026, 2, 15).unwrap(),
-            20000,
-            vec![],
-        )
-        .await
-        .unwrap();
+    let groups = payment_repo.read_all_groups().await.unwrap();
 
-    assert_eq!(payment_repo.read_all_groups().await.unwrap().len(), 2);
+    let mut read: Vec<(String, Vec<String>)> = (groups.into_iter())
+        .map(|group| {
+            let mut ids: Vec<String> = group.lines.into_iter().map(|l| l.procedure_id).collect();
+            ids.sort_unstable();
+            (group.id, ids)
+        })
+        .collect();
+    read.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(read, expected);
 }
 
 /// #548 — an edit writes the date and total and replaces the lines.

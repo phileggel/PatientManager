@@ -1,4 +1,4 @@
-import type { Fund, FundPaymentGroup, Procedure } from "@/bindings";
+import type { CarePeriod, Fund, FundPaymentGroup } from "@/bindings";
 import type { FundDisplayData, FundPaymentRow } from "./types";
 
 /**
@@ -19,33 +19,18 @@ export const FundPaymentPresenter = {
    * totalAmount is kept in thousandths so callers can route through
    * the locale-aware formatCurrency.
    *
-   * `proceduresById` resolves each line's procedure to derive the care-period
-   * range (FPM-360). Lines whose procedure is missing from the map are skipped;
-   * if no procedure resolves, both range fields are undefined.
+   * `period` is the backend's care period of the group (FPM-360, FPM-361), absent while unknown.
    */
-  toRow(
-    group: FundPaymentGroup,
-    funds: Fund[],
-    proceduresById: Map<string, Procedure> = new Map(),
-  ): FundPaymentRow {
+  toRow(group: FundPaymentGroup, funds: Fund[], period?: CarePeriod): FundPaymentRow {
     const fund = funds.find((f) => f.id === group.fund_id);
-    const procedureDates: string[] = [];
-    for (const line of group.lines) {
-      const procedure = proceduresById.get(line.procedure_id);
-      if (procedure) procedureDates.push(procedure.procedure_date);
-    }
-    const procedureStartDate =
-      procedureDates.length > 0 ? procedureDates.reduce((a, b) => (a < b ? a : b)) : undefined;
-    const procedureEndDate =
-      procedureDates.length > 0 ? procedureDates.reduce((a, b) => (a > b ? a : b)) : undefined;
     return {
       rowId: group.id,
       id: group.id,
       fundId: group.fund_id,
       fundName: fund ? `${fund.fund_identifier} - ${fund.name}` : "",
       paymentDate: group.payment_date,
-      procedureStartDate,
-      procedureEndDate,
+      procedureStartDate: period?.start,
+      procedureEndDate: period?.end,
       totalAmount: group.total_amount,
       procedureCount: group.lines.length,
       isLocked: group.is_locked ?? false,
@@ -89,21 +74,5 @@ export const FundPaymentPresenter = {
           value: f.id,
         })),
     ];
-  },
-
-  /**
-   * Transform selected procedures into a UI summary.
-   * `totalAmount` is in thousandths; consumers format it via the
-   * locale-aware `useFormatters().formatCurrency`.
-   */
-  toSelectionSummary(procedures: Procedure[]) {
-    const count = procedures.length;
-    const totalAmount = procedures.reduce((sum, p) => sum + (p.billed_amount || 0), 0);
-
-    return {
-      count,
-      isEmpty: count === 0,
-      totalAmount,
-    };
   },
 };

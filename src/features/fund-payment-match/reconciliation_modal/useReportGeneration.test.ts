@@ -13,7 +13,7 @@ import type { ServiceResult } from "@/types/api";
 import {
   mockReportPeriod,
   mockSourceFileName,
-  mockUnreconciledProcedures,
+  mockUnreconciledReport,
 } from "../shared/__fixtures__/reportFixtures";
 
 // ---------------------------------------------------------------------------
@@ -100,7 +100,7 @@ const mockReconciliationData: ReconcileAndCandidatesResponse = {
 const baseArgs = {
   filePath: `/tmp/${mockSourceFileName}`,
   reportDateRange: { start: mockReportPeriod.start, end: mockReportPeriod.end },
-  unreconciledReport: mockUnreconciledProcedures,
+  unreconciledReport: mockUnreconciledReport,
   autoCorrections: new Map<string, AutoCorrection>(),
   reconciliationData: mockReconciliationData,
   fundIdToLabel: new Map<string, string>(),
@@ -158,7 +158,7 @@ describe("useReportGeneration", () => {
   it("unreconciled rows variant carries all input rows", async () => {
     mockExportAndOpen.mockResolvedValue({ success: true, data: "/home/phil/Downloads/file.pdf" });
 
-    const args = { ...baseArgs, unreconciledReport: mockUnreconciledProcedures };
+    const args = { ...baseArgs, unreconciledReport: mockUnreconciledReport };
     const { result } = renderHook(() => useReportGeneration(args));
 
     await act(async () => {
@@ -168,14 +168,14 @@ describe("useReportGeneration", () => {
     const [request] = mockExportAndOpen.mock.calls[0]!;
     expect(request.unreconciled.type).toBe("Rows");
     if (request.unreconciled.type === "Rows") {
-      expect(request.unreconciled.data.rows.length).toBe(mockUnreconciledProcedures.length);
+      expect(request.unreconciled.data.rows.length).toBe(mockUnreconciledReport.procedures.length);
     }
   });
 
   it("empty unreconciledReport → request carries unreconciled.type === 'Empty' (FPR-032)", async () => {
     mockExportAndOpen.mockResolvedValue({ success: true, data: "/home/phil/Downloads/file.pdf" });
 
-    const args = { ...baseArgs, unreconciledReport: [] };
+    const args = { ...baseArgs, unreconciledReport: { procedures: [], total_amount: 0 } };
     const { result } = renderHook(() => useReportGeneration(args));
 
     await act(async () => {

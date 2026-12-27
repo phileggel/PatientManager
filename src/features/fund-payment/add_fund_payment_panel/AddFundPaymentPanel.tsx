@@ -39,7 +39,7 @@ export function AddFundPaymentPanel() {
     errors,
     selectedFund,
     fundSelectorLabels,
-    selectionSummary,
+    selectionTotal,
     hasSelection,
     isModalOpen,
     setIsModalOpen,
@@ -130,11 +130,11 @@ export function AddFundPaymentPanel() {
                     {t("add.procedures")}
                   </span>
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-m3-primary-container text-m3-on-primary-container">
-                    {selectionSummary.count}
+                    {selectedProcedureIds.length}
                   </span>
                   <span className="flex-1" />
                   <span className="text-sm font-medium text-m3-on-surface">
-                    {formatCurrency(selectionSummary.totalAmount)}
+                    {selectionTotal === null ? "—" : formatCurrency(selectionTotal)}
                   </span>
                 </div>
               ) : (

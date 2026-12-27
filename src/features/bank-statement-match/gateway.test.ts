@@ -12,6 +12,7 @@ import type { ServiceResult } from "@/types/api";
 import {
   computeBankStatementReconciliation,
   createBankAccount,
+  getBankLineCover,
   parseBankStatement,
   resolveBankAccountFromIban,
   validateBankStatementReconciliation,
@@ -341,5 +342,25 @@ describe("bank-statement-match gateway — validateBankStatementReconciliation (
     if (!result.success) {
       expect((result.error as { code: string }).code).toBe("DatabaseError");
     }
+  });
+});
+
+describe("bank-statement-match gateway — getBankLineCover (BAS-091)", () => {
+  it("asks for the items chosen and returns their cover, or the refusal", async () => {
+    const cover = { covered_amount: 80_000, gap_amount: 70_000, extent: "Short" };
+    const chosen = { type: "Groups" as const, group_ids: ["group-2"] };
+    mockInvoke.mockResolvedValueOnce(cover);
+    mockInvoke.mockRejectedValueOnce({ code: "DatabaseError" });
+
+    expect(await getBankLineCover(150_000, chosen)).toEqual({ success: true, data: cover });
+    expect(mockInvoke).toHaveBeenLastCalledWith(
+      "get_bank_line_cover",
+      { lineAmount: 150_000, chosen },
+      undefined,
+    );
+    expect(await getBankLineCover(150_000, chosen)).toEqual({
+      success: false,
+      error: { code: "DatabaseError" },
+    });
   });
 });

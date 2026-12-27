@@ -1,4 +1,5 @@
 import {
+  type CarePeriod,
   commands,
   type FundPaymentGroup,
   type FundPaymentGroupEdit,
@@ -9,23 +10,17 @@ import {
 import { logger } from "@/infra/logger";
 import type { ServiceResult } from "@/types";
 
-export async function readProceduresByIds(ids: string[]): Promise<ServiceResult<Procedure[]>> {
-  logger.debug("Fetching procedures by ids", { count: ids.length });
-  try {
-    const result = await commands.readProceduresByIds(ids);
-    if (result.status === "ok") {
-      return { success: true, data: result.data };
-    } else {
-      // Cross-feature read of a procedure_orchestration command: keep this
-      // gateway's string envelope by surfacing the stable error code. Typed
-      // adoption belongs to the fund-payment feature's own migration.
-      logger.error("Failed to fetch procedures by ids", { code: result.error.code });
-      return { success: false, error: result.error.code };
-    }
-  } catch (error) {
-    logger.error("Exception fetching procedures by ids", { error });
-    return { success: false, error: String(error) };
+/** FPM-361 — the care period of every payment. */
+export async function getFundPaymentCarePeriods(): Promise<
+  ServiceResult<CarePeriod[], FundPaymentManualManagementError>
+> {
+  const result = await commands.getFundPaymentCarePeriods();
+
+  if (result.status === "ok") {
+    return { success: true, data: result.data };
   }
+  logger.error("Failed to read the care periods", { code: result.error.code });
+  return { success: false, error: result.error };
 }
 
 export async function getCreatedProceduresByFund(
@@ -147,4 +142,19 @@ export async function getFundPaymentGroupTotalWith(
   }
   logger.error("Failed to compute the total of a payment group", { error: result.error });
   return { success: false, error: result.error };
+}
+
+/** FPM-520 — the total a new payment of these procedures would have. */
+export async function getNewFundPaymentTotal(
+  procedureIds: string[],
+): Promise<ServiceResult<number, FundPaymentManualManagementError>> {
+  try {
+    const result = await commands.getNewFundPaymentGroupTotal(procedureIds);
+    return result.status === "ok"
+      ? { success: true, data: result.data }
+      : { success: false, error: result.error };
+  } catch (error) {
+    logger.error("Exception reading the total of a new payment", { error });
+    return { success: false, error: { code: "DatabaseError" } };
+  }
 }

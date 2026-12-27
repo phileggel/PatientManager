@@ -3,10 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCacheStore } from "@/infra/cache/store";
 import { makeFund } from "@/tests/fund.factory";
 import { makeFundPaymentGroup } from "@/tests/fund-payment.factory";
-import { makeProcedure } from "@/tests/procedure.factory";
 
 vi.mock("../gateway", () => ({
-  readProceduresByIds: vi.fn(),
+  getFundPaymentCarePeriods: vi.fn(),
   deleteFundPaymentGroup: vi.fn(),
 }));
 
@@ -18,7 +17,7 @@ import { toastService } from "@/ui/components/snackbar";
 import * as gateway from "../gateway";
 import { useFundPaymentList } from "./useFundPaymentList";
 
-const mockRead = vi.mocked(gateway.readProceduresByIds);
+const mockRead = vi.mocked(gateway.getFundPaymentCarePeriods);
 const mockDelete = vi.mocked(gateway.deleteFundPaymentGroup);
 const mockToast = vi.mocked(toastService.show);
 
@@ -38,40 +37,27 @@ describe("useFundPaymentList", () => {
     useCacheStore.setState({ funds: [], fundPaymentGroups: [], fundPaymentGroupsLoading: false });
   });
 
-  it("fetches procedures referenced by group lines and exposes them through rows (FPM-360)", async () => {
-    const proc1 = makeProcedure({ id: "p1", procedure_date: "2026-01-15" });
-    const proc2 = makeProcedure({ id: "p2", procedure_date: "2026-02-28" });
+  it("FPM-360: gives each payment the care period the backend has for it", async () => {
     seedStore([
-      makeFundPaymentGroup({
-        id: "g-1",
-        fund_id: "fund-1",
-        lines: [
-          { id: "l1", fund_payment_group_id: "g-1", procedure_id: "p1" },
-          { id: "l2", fund_payment_group_id: "g-1", procedure_id: "p2" },
-        ],
-      }),
+      makeFundPaymentGroup({ id: "g-1", fund_id: "fund-1" }),
+      makeFundPaymentGroup({ id: "g-2", fund_id: "fund-1" }),
     ]);
-    mockRead.mockResolvedValue({ success: true, data: [proc1, proc2] });
+    mockRead.mockResolvedValue({
+      success: true,
+      data: [
+        { group_id: "g-2", start: "2026-03-01", end: "2026-03-01" },
+        { group_id: "g-1", start: "2026-01-15", end: "2026-02-28" },
+      ],
+    });
 
     const { result } = renderHook(() => useFundPaymentList());
 
-    await waitFor(() => expect(mockRead).toHaveBeenCalledWith(["p1", "p2"]));
-    await waitFor(() => {
-      const row = result.current.fundPaymentRows[0];
-      expect(row?.procedureStartDate).toBe("2026-01-15");
-      expect(row?.procedureEndDate).toBe("2026-02-28");
-    });
-    expect(mockToast).not.toHaveBeenCalled();
-  });
-
-  it("skips the fetch when no groups carry procedure lines", async () => {
-    seedStore([]);
-
-    renderHook(() => useFundPaymentList());
-
-    // No procedure ids → empty key → effect calls readProceduresByIds([]) once;
-    // assert the empty-arg call and that no toast fires.
-    await waitFor(() => expect(mockRead).toHaveBeenCalledWith([]));
+    await waitFor(() =>
+      expect(result.current.fundPaymentRows).toMatchObject([
+        { id: "g-1", procedureStartDate: "2026-01-15", procedureEndDate: "2026-02-28" },
+        { id: "g-2", procedureStartDate: "2026-03-01", procedureEndDate: "2026-03-01" },
+      ]),
+    );
     expect(mockToast).not.toHaveBeenCalled();
   });
 
@@ -83,7 +69,7 @@ describe("useFundPaymentList", () => {
         lines: [{ id: "l1", fund_payment_group_id: "g-1", procedure_id: "p1" }],
       }),
     ]);
-    mockRead.mockResolvedValue({ success: false, error: "boom" });
+    mockRead.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
 
     const { result } = renderHook(() => useFundPaymentList());
 
@@ -106,7 +92,7 @@ describe("useFundPaymentList", () => {
       ]);
       mockRead.mockResolvedValueOnce({
         success: true,
-        data: [makeProcedure({ id: "p1", procedure_date: "2026-01-15" })],
+        data: [{ group_id: "g-1", start: "2026-01-15", end: "2026-01-15" }],
       });
       const { result } = renderHook(() => useFundPaymentList());
       const careStart = () => result.current.fundPaymentRows[0]?.procedureStartDate;
@@ -118,7 +104,7 @@ describe("useFundPaymentList", () => {
       const careStart = await listed();
       mockRead.mockResolvedValueOnce({
         success: true,
-        data: [makeProcedure({ id: "p1", procedure_date: "2026-03-02" })],
+        data: [{ group_id: "g-1", start: "2026-03-02", end: "2026-03-02" }],
       });
 
       await changed();
@@ -128,7 +114,7 @@ describe("useFundPaymentList", () => {
 
     it("a read that fails leaves the care period shown, and says so", async () => {
       const careStart = await listed();
-      mockRead.mockResolvedValueOnce({ success: false, error: "boom" });
+      mockRead.mockResolvedValueOnce({ success: false, error: { code: "DatabaseError" } });
 
       await changed();
 

@@ -207,26 +207,6 @@ pub async fn get_created_procedures_by_fund(
         })
 }
 
-/// Tauri command: Get procedures by their IDs
-#[tauri::command]
-pub async fn read_procedures_by_ids(
-    ids: Vec<String>,
-    service: State<'_, Arc<ProcedureOrchestrationService>>,
-) -> Result<Vec<Procedure>, ProcedureOrchestrationError> {
-    tracing::debug!(target: BACKEND, count = ids.len(), "Processing read procedures by IDs");
-
-    service
-        .read_procedures_by_ids(ids)
-        .await
-        .inspect(|procedures| {
-            tracing::info!(
-                target: BACKEND,
-                count = procedures.len(),
-                "Retrieved procedures by IDs successfully"
-            );
-        })
-}
-
 /// PRO-280 — delete a procedure type; the patients' defaults that name it go.
 #[tauri::command]
 pub async fn delete_procedure_type(

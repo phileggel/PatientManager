@@ -12,11 +12,13 @@ vi.mock("../gateway", () => ({
   deleteFundPaymentGroup: vi.fn(),
   updatePaymentGroupWithProcedures: vi.fn(),
   getFundPaymentGroupEditData: vi.fn(),
+  getNewFundPaymentTotal: vi.fn(async () => ({ success: true, data: 0 })),
 }));
 
-import { getCreatedProceduresByFund } from "../gateway";
+import { getCreatedProceduresByFund, getNewFundPaymentTotal } from "../gateway";
 
 const mockFetch = vi.mocked(getCreatedProceduresByFund);
+const mockTotal = vi.mocked(getNewFundPaymentTotal);
 const mockToast = vi.mocked(toastService.show);
 
 const NO_SELECTION: string[] = [];
@@ -43,16 +45,16 @@ describe("useSelectedProcedures", () => {
     expect(result.current.stats.count).toBe(0);
   });
 
-  it("FPM-520: stats.total sums billed_amount across selected procedures", () => {
+  it("FPM-520: the total shown is the backend's for the procedures ticked", async () => {
+    mockTotal.mockResolvedValue({ success: true, data: 34_990 });
     const { result } = renderHook(() => useSelectedProcedures());
-    const proc1 = makeProcedure({ id: "p1", billed_amount: 10000 });
-    const proc2 = makeProcedure({ id: "p2", billed_amount: 25000 });
+    expect(result.current.stats).toEqual({ count: 0, total: 0 });
 
-    act(() => result.current.toggleSelection(proc1));
-    act(() => result.current.toggleSelection(proc2));
+    act(() => result.current.toggleSelection(makeProcedure({ id: "p1", billed_amount: 10000 })));
+    act(() => result.current.toggleSelection(makeProcedure({ id: "p2", billed_amount: 25000 })));
 
-    expect(result.current.stats.total).toBe(35000);
-    expect(result.current.stats.count).toBe(2);
+    await waitFor(() => expect(result.current.stats).toEqual({ count: 2, total: 34_990 }));
+    expect(mockTotal).toHaveBeenLastCalledWith(["p1", "p2"]);
   });
 
   it("getSelectedProcedures returns all toggled procedures", () => {

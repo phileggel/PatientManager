@@ -181,10 +181,11 @@ describe("fund-payment-match gateway — typed ServiceResult pass-through", () =
   });
 
   it("getUnreconciledProceduresInRange ok / error", async () => {
-    mockInvoke.mockResolvedValueOnce([]);
+    const report = { procedures: [], total_amount: 0 };
+    mockInvoke.mockResolvedValueOnce(report);
     expect(await getUnreconciledProceduresInRange("2026-01-01", "2026-01-31")).toEqual({
       success: true,
-      data: [],
+      data: report,
     });
 
     mockInvoke.mockRejectedValueOnce({ code: "InvalidDateRange" });

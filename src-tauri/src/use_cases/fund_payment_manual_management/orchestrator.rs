@@ -9,6 +9,7 @@ use crate::context::fund::{
 use crate::context::procedure::{Procedure, ProcedureService};
 use crate::shared::logger::BACKEND;
 
+use super::care_period::{care_periods, CarePeriod};
 use super::error::{FundPaymentManualManagementError, FundPaymentManualManagementTask};
 use super::holding;
 use super::uow::{ManualFundPaymentOperation, ManualFundPaymentTransactionManager};
@@ -81,7 +82,7 @@ impl FundPaymentManualManagementOrchestrator {
         let date =
             FundPaymentGroup::read_form(Some(&fund_id), &payment_date, procedure_ids.len(), read)?;
 
-        let total_amount = procedures.iter().map(|p| p.billed_amount).sum();
+        let total_amount = holding::total_of_new(&procedures);
         let group = FundPaymentGroup::new(fund_id, date, total_amount, procedure_ids)?;
         let reconciled: Vec<Procedure> = (procedures.into_iter())
             .map(|p| p.reconcile_with_fund_payment(date))
@@ -176,6 +177,32 @@ impl FundPaymentManualManagementOrchestrator {
         let procedures = self.read_procedures(&group, &procedure_ids).await?;
         let staying: HashSet<String> = procedure_ids.into_iter().collect();
         Ok(holding::total_after(&group, &procedures, &staying))
+    }
+
+    /// FPM-520 — the total a new group of these procedures would have, nothing written.
+    pub async fn total_of_new(
+        &self,
+        procedure_ids: Vec<String>,
+    ) -> Result<i64, FundPaymentManualManagementError> {
+        let procedures = self
+            .procedure_service
+            .read_procedures_by_ids(procedure_ids)
+            .await?;
+        Ok(holding::total_of_new(&procedures))
+    }
+
+    /// FPM-361 — the care period of every group.
+    pub async fn care_periods(&self) -> Result<Vec<CarePeriod>, FundPaymentManualManagementError> {
+        let groups = self.fund_payment_service.read_all_groups().await?;
+        let ids: HashSet<String> = (groups.iter())
+            .flat_map(|group| &group.lines)
+            .map(|line| line.procedure_id.clone())
+            .collect();
+        let procedures = self
+            .procedure_service
+            .read_procedures_by_ids(ids.into_iter().collect())
+            .await?;
+        Ok(care_periods(&groups, &procedures))
     }
 
     /// Delete a group, its procedures `Created` again (FPM-400); a refund's group

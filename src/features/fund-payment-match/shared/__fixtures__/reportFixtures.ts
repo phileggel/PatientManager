@@ -16,11 +16,12 @@ import type {
   ReconciliationMatch,
   ReportGenerationRequest,
   UnreconciledProcedure,
+  UnreconciledReport,
 } from "@/bindings";
 
 // ── Patient + procedure mock domain ────────────────────────────────────────
 
-export const mockUnreconciledProcedures: UnreconciledProcedure[] = [
+const unreconciledProcedures: UnreconciledProcedure[] = [
   {
     procedure_id: "proc-1",
     patient_name: "DUPONT Jean",
@@ -43,6 +44,12 @@ export const mockUnreconciledProcedures: UnreconciledProcedure[] = [
     amount: 110_000, // 110,00 €
   },
 ];
+
+/** The total is not the sum of the rows, so that a test sees which one is shown. */
+export const mockUnreconciledReport: UnreconciledReport = {
+  procedures: unreconciledProcedures,
+  total_amount: 254_990,
+};
 
 export const mockFundIdToLabel: Map<string, string> = new Map([
   ["fund-cpam-75", "CPAM 75"],

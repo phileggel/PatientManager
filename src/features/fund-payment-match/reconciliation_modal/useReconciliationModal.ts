@@ -16,7 +16,7 @@ import type {
   AutoCorrection,
   PdfParseResult,
   ReconcileAndCandidatesResponse,
-  UnreconciledProcedure,
+  UnreconciledReport,
 } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
@@ -57,9 +57,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
   const [isValidating, setIsValidating] = useState(false);
   const [validationError, setValidationError] = useState<ReconciliationErrorState | null>(null);
 
-  const [unreconciledReport, setUnreconciledReport] = useState<UnreconciledProcedure[] | null>(
-    null,
-  );
+  const [unreconciledReport, setUnreconciledReport] = useState<UnreconciledReport | null>(null);
   const [reportDateRange, setReportDateRange] = useState<{ start: string; end: string } | null>(
     null,
   );
