@@ -25,6 +25,7 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
     setFundFilter,
     filteredCandidates,
     kept,
+    keptOutBy,
     getFundName,
     toggleGroup,
     handleExpand,
@@ -89,13 +90,22 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
         />
       )}
 
-      {/* #1163 — ticked, and out of the list since the date changed */}
+      {/* Ticked, and out of the list: the date changed (#1163), or a text is typed (#1193) */}
       {kept.length > 0 && (
-        <div
-          id="bank-transfer-group-kept-list"
-          className="bg-m3-surface-container-low rounded-xl flex flex-col"
-        >
-          {kept.map((group) => renderRow(group, "candidate"))}
+        <div className="flex flex-col gap-1">
+          {keptOutBy && (
+            <p id="bank-transfer-group-kept-notice" className="text-sm text-m3-on-surface-variant">
+              {keptOutBy === "search"
+                ? t("transfer.select_groups.kept_out_of_search", { count: kept.length })
+                : t("transfer.select_groups.kept_out_of_days", { count: kept.length })}
+            </p>
+          )}
+          <div
+            id="bank-transfer-group-kept-list"
+            className="bg-m3-surface-container-low rounded-xl flex flex-col"
+          >
+            {kept.map((group) => renderRow(group, "candidate"))}
+          </div>
         </div>
       )}
 

@@ -6,7 +6,7 @@ import {
   getAllEligibleProceduresForDirectPayment,
   getEligibleProceduresForDirectPayment,
 } from "../gateway";
-import { useKeptTicked } from "./useKeptTicked";
+import { keptOutBy, useKeptTicked } from "./useKeptTicked";
 
 interface UseSelectProceduresPanelProps {
   transferDate: string;
@@ -79,23 +79,6 @@ export function useSelectProceduresPanel({
   const getPatientName = (patientId: string): string =>
     patients.find((p) => p.id === patientId)?.name ?? patientId;
 
-  // Current items have their own section.
-  const { kept, remember } = useKeptTicked(
-    [...(currentProcedures ?? []), ...candidates],
-    selectedProcedureIds,
-    procedure_id,
-  );
-
-  // The selection's total is the backend's (BSM-072, `useSelectionTotal`).
-  const toggleProcedure = (proc: DirectPaymentProcedureCandidate) => {
-    remember(proc);
-    onSelectionChange(
-      selectedProcedureIds.includes(proc.procedure_id)
-        ? selectedProcedureIds.filter((id) => id !== proc.procedure_id)
-        : [...selectedProcedureIds, proc.procedure_id],
-    );
-  };
-
   const handleExpand = () => {
     setSearchQuery("");
     setExpandedDate(transferDate);
@@ -120,6 +103,23 @@ export function useSelectProceduresPanel({
       })
     : withoutCurrent;
 
+  // Current items have their own section.
+  const { kept, remember } = useKeptTicked(
+    [...(currentProcedures ?? []), ...filteredCandidates],
+    selectedProcedureIds,
+    procedure_id,
+  );
+
+  // The selection's total is the backend's (BSM-072, `useSelectionTotal`).
+  const toggleProcedure = (proc: DirectPaymentProcedureCandidate) => {
+    remember(proc);
+    onSelectionChange(
+      selectedProcedureIds.includes(proc.procedure_id)
+        ? selectedProcedureIds.filter((id) => id !== proc.procedure_id)
+        : [...selectedProcedureIds, proc.procedure_id],
+    );
+  };
+
   return {
     loading,
     loadFailed,
@@ -128,6 +128,7 @@ export function useSelectProceduresPanel({
     setSearchQuery,
     filteredCandidates,
     kept,
+    keptOutBy: keptOutBy({ isExpanded, typed: searchQuery, needsDate, loading, loadFailed }),
     getPatientName,
     toggleProcedure,
     handleExpand,

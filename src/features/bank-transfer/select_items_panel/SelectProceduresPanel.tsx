@@ -25,6 +25,7 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
     setSearchQuery,
     filteredCandidates,
     kept,
+    keptOutBy,
     getPatientName,
     toggleProcedure,
     handleExpand,
@@ -91,13 +92,25 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
         />
       )}
 
-      {/* #1163 — ticked, and out of the list since the date changed */}
+      {/* Ticked, and out of the list: the date changed (#1163), or a text is typed (#1193) */}
       {kept.length > 0 && (
-        <div
-          id="bank-transfer-procedure-kept-list"
-          className="bg-m3-surface-container-low rounded-xl flex flex-col"
-        >
-          {kept.map((proc) => renderRow(proc, "candidate"))}
+        <div className="flex flex-col gap-1">
+          {keptOutBy && (
+            <p
+              id="bank-transfer-procedure-kept-notice"
+              className="text-sm text-m3-on-surface-variant"
+            >
+              {keptOutBy === "search"
+                ? t("transfer.select_procedures.kept_out_of_search", { count: kept.length })
+                : t("transfer.select_procedures.kept_out_of_days", { count: kept.length })}
+            </p>
+          )}
+          <div
+            id="bank-transfer-procedure-kept-list"
+            className="bg-m3-surface-container-low rounded-xl flex flex-col"
+          >
+            {kept.map((proc) => renderRow(proc, "candidate"))}
+          </div>
         </div>
       )}
 
