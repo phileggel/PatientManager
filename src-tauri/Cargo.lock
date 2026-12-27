@@ -327,9 +327,9 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "azul-core"
-version = "0.0.22"
+version = "0.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e698c75373243bc2cb4c329f197cf45667f4fa431cca1992cb8165c8c752d56"
+checksum = "8f4e556d4deabfd836b458f4879df91bf426e1ccadd0849194202c3e32582d0b"
 dependencies = [
  "azul-css",
  "gl-context-loader",
@@ -339,9 +339,9 @@ dependencies = [
 
 [[package]]
 name = "azul-css"
-version = "0.0.22"
+version = "0.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "04a8cf7a81dc46931631249a8850bd68daed746723ce78c7ac080cb97278d322"
+checksum = "7e67cb63eeaa9c29b886914c37b0feb8df92c3b5a82c4c8966ebf9d55c98e3a0"
 dependencies = [
  "azul-simplecss",
  "libm",
@@ -349,9 +349,9 @@ dependencies = [
 
 [[package]]
 name = "azul-layout"
-version = "0.0.22"
+version = "0.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "26057fb0eba9035d4667d4142e34701d1b291cb69ebe46a577ea91ad798a16cb"
+checksum = "ec509d1167487f584fc8eb635fd18234d559161201f919f9ea65482d0af7e8b5"
 dependencies = [
  "allsorts-azul",
  "azul-core",
@@ -2650,33 +2650,6 @@ dependencies = [
 
 [[package]]
 name = "lopdf"
-version = "0.47.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6ad532ff9262dd4bfd6e085400cbb39959d48cb8d08518b01b68f77bdf6feca"
-dependencies = [
- "aes 0.9.4",
- "bitflags",
- "brotli-decompressor 5.0.3",
- "cbc 0.2.1",
- "ecb 0.2.1",
- "encoding_rs",
- "flate2",
- "getrandom 0.4.4",
- "indexmap 2.15.0",
- "itoa",
- "log",
- "md-5 0.11.0",
- "nom",
- "rand",
- "rangemap",
- "sha2 0.11.3",
- "stringprep",
- "thiserror 2.0.24",
- "weezl 0.2.1",
-]
-
-[[package]]
-name = "lopdf"
 version = "0.48.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e32d92ba4102ffe82657c3a174078dac23c6ba3190357ff0dd4e8c10585a3328"
@@ -2705,9 +2678,9 @@ dependencies = [
 
 [[package]]
 name = "lru"
-version = "0.18.5"
+version = "0.19.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ef9ac18847474e638e3702b76c65d4eb93428471a74778ef0f1be711717f89b5"
+checksum = "d4e2a1b977b42ee8b53a2a4adbd1183431c493f1d1960b7ccd893e2f0b9407ba"
 
 [[package]]
 name = "markup5ever"
@@ -3599,9 +3572,9 @@ dependencies = [
 
 [[package]]
 name = "printpdf"
-version = "0.13.2"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b16dbac5d7798d9d93bba435424bf058181d69d5998386d968e49b4a42c9c0e"
+checksum = "524028c20c68716f9ae9034b08e9e3f20c95313d60c720280e2572ec4f768908"
 dependencies = [
  "allsorts-azul",
  "azul-core",
@@ -3612,7 +3585,7 @@ dependencies = [
  "flate2",
  "getrandom 0.4.4",
  "glyph-names",
- "lopdf 0.47.0",
+ "lopdf 0.48.0",
  "rust-fontconfig",
  "serde",
  "serde_derive",
@@ -3881,9 +3854,9 @@ dependencies = [
 
 [[package]]
 name = "rust-fontconfig"
-version = "5.3.0"
+version = "5.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a995692b2df6d90ff159a516d8bc74d4f0ee3c211a36e0d9f2e62414ca6119cc"
+checksum = "c14ad77d3c3d3942d24449ae72887e8f5f02b4685149dc5e19c63b964f563654"
 dependencies = [
  "allsorts-azul",
  "mmapio",
@@ -3892,9 +3865,9 @@ dependencies = [
 
 [[package]]
 name = "rust_xlsxwriter"
-version = "0.106.0"
+version = "0.107.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aaa3476bc9f6fa85789163b4f7ee65b25c984aa1d5f5db19a48371c8fa72174f"
+checksum = "aa9eb129d2e27b0ae98885cabe9e6389acfd98c31181294552828b0c6907a248"
 dependencies = [
  "zip",
 ]
