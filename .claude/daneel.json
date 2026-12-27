@@ -6,6 +6,7 @@
     "path_roots": ["src/", "src-tauri/", "docs/", "scripts/", "e2e/", ".github/", ".claude/", ".githooks/"]
   },
   "plan-batch": { "owner": "phileggel", "number": 4, "workflow": "docs/workflow.md" },
+  "backlog": { "target": 100 },
   "review": {
     "owners": "docs/README.md",
     "setup": "docs/agentic-setup.md",
