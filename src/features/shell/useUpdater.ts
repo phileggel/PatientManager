@@ -6,10 +6,11 @@ import { logger } from "@/infra/logger";
 
 const TAG = "[Updater]";
 
-type UpdaterState = "idle" | "available" | "downloading" | "done";
+type UpdaterState = "idle" | "available" | "downloading" | "failed" | "done";
 
 export interface UpdaterResult {
   state: UpdaterState;
+  /** The version offered, or the one last tried (UPD-014). */
   version: string | null;
   /** The version's summary in the application's language; `null` without one. */
   summary: string | null;
@@ -53,18 +54,24 @@ export function useUpdater(): UpdaterResult {
   }, []);
 
   const install = useCallback(async () => {
-    if (state !== "available") return;
+    if (state !== "available" && state !== "failed") return;
     setState("downloading");
     try {
       const update = await check();
-      if (update?.available) {
-        await update.downloadAndInstall();
-        setState("done");
-        await relaunch();
+      if (!update?.available) {
+        logger.warn(TAG, "no version offered any more");
+        setState("failed");
+        return;
       }
+      // UPD-015 — the latest version, which may be newer than the one offered.
+      setVersion(update.version);
+      setRawJson(update.rawJson);
+      await update.downloadAndInstall();
+      setState("done");
+      await relaunch();
     } catch (err) {
       logger.error(TAG, "update install failed", { err });
-      setState("available");
+      setState("failed");
     }
   }, [state]);
 

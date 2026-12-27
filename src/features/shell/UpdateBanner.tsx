@@ -14,15 +14,22 @@ export function UpdateBanner({ updater }: UpdateBannerProps) {
   if (updater.state === "idle" || updater.state === "done") return null;
 
   const isDownloading = updater.state === "downloading";
+  const hasFailed = updater.state === "failed";
 
   return (
     <>
       <div className="flex items-center justify-center gap-3 px-4 text-m3-on-primary-container text-xs">
-        <span>
-          {isDownloading
-            ? t("updater.downloading")
-            : t("updater.available", { version: updater.version })}
-        </span>
+        {hasFailed ? (
+          <span id="update-banner-error" role="alert">
+            {t("updater.failed", { version: updater.version })}
+          </span>
+        ) : (
+          <span>
+            {isDownloading
+              ? t("updater.downloading")
+              : t("updater.available", { version: updater.version })}
+          </span>
+        )}
         {!isDownloading && updater.summary && (
           <BannerLink id="update-banner-summary" onClick={() => setIsSummaryOpen(true)}>
             {t("updater.summary")}
@@ -30,7 +37,7 @@ export function UpdateBanner({ updater }: UpdateBannerProps) {
         )}
         {!isDownloading && (
           <BannerLink id="update-banner-install" onClick={updater.install}>
-            {t("updater.install")}
+            {t(hasFailed ? "action.retry" : "updater.install")}
           </BannerLink>
         )}
       </div>

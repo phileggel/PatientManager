@@ -14,6 +14,10 @@ import { useUpdater } from "./useUpdater";
 const FRENCH = "Vous pouvez enregistrer une copie anonyme d'un relevé de caisse.";
 const ENGLISH = "You can save an anonymised copy of a fund statement.";
 
+const FAILED = "La mise à jour v0.39.0 n'a pas pu être installée —";
+
+const offered = () => screen.getAllByRole("button").map((button) => button.textContent);
+
 const downloadAndInstall = vi.fn();
 
 function Banner() {
@@ -26,6 +30,14 @@ async function offer(rawJson: Record<string, unknown>) {
   vi.mocked(check).mockResolvedValue(update as unknown as Update);
   render(<Banner />);
   await screen.findByText("Mise à jour v0.39.0 disponible —");
+}
+
+/** Publishes version 0.40.0 once the banner has made its offer; gives its installation. */
+function publishNewer() {
+  const install = vi.fn().mockResolvedValue(undefined);
+  const update = { available: true, version: "0.40.0", rawJson: {}, downloadAndInstall: install };
+  vi.mocked(check).mockResolvedValue(update as unknown as Update);
+  return install;
 }
 
 const click = (scope: { getByRole: typeof screen.getByRole }, name: string) =>
@@ -74,9 +86,7 @@ describe("UpdateBanner", () => {
     { what: "that is absent", rawJson: {} },
   ])("offers the version alone with a summary $what", async ({ rawJson }) => {
     await offer(rawJson);
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Installer et redémarrer",
-    ]);
+    expect(offered()).toEqual(["Installer et redémarrer"]);
   });
 
   it("UPD-012: installs from the summary, which closes", async () => {
@@ -96,14 +106,70 @@ describe("UpdateBanner", () => {
     await vi.waitFor(() => expect(relaunch).toHaveBeenCalledOnce());
   });
 
-  it("UPD-012: a failed installation offers the version and its summary again", async () => {
+  it("UPD-012: a failed installation from the summary keeps the summary on offer", async () => {
     downloadAndInstall.mockRejectedValue(new Error("lost"));
     await offer({ summary: { fr: FRENCH } });
     await click(screen, "Nouveautés");
     await click(within(screen.getByRole("dialog")), "Installer et redémarrer");
 
-    expect(await screen.findByRole("button", { name: "Nouveautés" })).toBeInTheDocument();
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(offered()).toEqual(["Nouveautés", "Réessayer"]);
     expect(relaunch).not.toHaveBeenCalled();
+  });
+
+  it("UPD-S3: a failed download is said, and trying again installs the version", async () => {
+    downloadAndInstall.mockRejectedValueOnce(new Error("lost"));
+    await offer({});
+    await click(screen, "Installer et redémarrer");
+    expect(await screen.findByRole("alert")).toHaveTextContent(FAILED);
+    expect(offered()).toEqual(["Réessayer"]);
+
+    await click(screen, "Réessayer");
+
+    await vi.waitFor(() => expect(relaunch).toHaveBeenCalledOnce());
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it("UPD-S4: a version withdrawn since the offer is said not to be installed", async () => {
+    await offer({});
+    vi.mocked(check).mockResolvedValue(null);
+
+    await click(screen, "Installer et redémarrer");
+
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
+    expect(offered()).toEqual(["Réessayer"]);
+    expect(relaunch).not.toHaveBeenCalled();
+  });
+
+  it("UPD-S5: a version newer than the one offered is the one installed", async () => {
+    await offer({});
+    const installNewer = publishNewer();
+
+    await click(screen, "Installer et redémarrer");
+
+    await vi.waitFor(() => expect(relaunch).toHaveBeenCalledOnce());
+    expect(installNewer).toHaveBeenCalledOnce();
+    expect(downloadAndInstall).not.toHaveBeenCalled();
+  });
+
+  it("UPD-014: a newer version that fails is the one named", async () => {
+    await offer({});
+    publishNewer().mockRejectedValue(new Error("lost"));
+
+    await click(screen, "Installer et redémarrer");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "La mise à jour v0.40.0 n'a pas pu être installée —",
+    );
+  });
+
+  it("UPD-013: an application that does not restart by itself counts as a failure", async () => {
+    vi.mocked(relaunch).mockRejectedValueOnce(new Error("refused"));
+    await offer({});
+
+    await click(screen, "Installer et redémarrer");
+
+    expect(await screen.findByText(FAILED)).toBeInTheDocument();
   });
 });
