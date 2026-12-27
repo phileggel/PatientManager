@@ -86,8 +86,8 @@ describe("Bank statement reconciliation — full flow from a statement PDF", () 
     });
     // #697 — the label starts linked (« Reconnu »): its link is saved by a first
     // validate of a one-line statement that matches nothing (BAS-035), so no
-    // bank entry is created. The fund field is a ComboboxField, which WebDriver
-    // cannot drive (e2e-rules E14).
+    // bank entry is created. The fund field is a ComboboxField, which this
+    // test does not drive (e2e-rules E14).
     await invokeOk("validate_bank_statement_reconciliation", {
       bankAccountId: account.id,
       parseResult: {
