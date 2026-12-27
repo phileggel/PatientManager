@@ -100,9 +100,8 @@ fn emission_iban_only(data: &BankStatementParseResult) -> Vec<String> {
 ///
 /// The `B.I.C. TESTFRPPXXX` prefix mirrors real bank statements (and the
 /// existing inline parser test fixture at `parser.rs:test_extract_iban`).
-/// The parser's regex captures only the `FR\d[\d\s]*` portion — the BIC
-/// prefix is decorative and the parser ignores everything before
-/// `I.B.A.N.`.
+/// The parser reads the IBAN only — the BIC prefix is decorative and the
+/// parser ignores everything before `I.B.A.N.`.
 fn format_iban_header(data: &BankStatementParseResult) -> String {
     let iban = data
         .iban

@@ -59,12 +59,12 @@ pub struct BankAccount {
 }
 
 impl BankAccount {
-    /// Normalizes a raw IBAN: trims whitespace, removes inner spaces, and
+    /// Normalizes a raw IBAN: removes every kind of space (BAC-012), and
     /// returns `None` for empty results. Single source of truth for IBAN
     /// canonicalization — used by both factory methods and by the service-layer
     /// uniqueness guard (BAC-014) so all paths compare the same form.
     pub fn normalize_iban(raw: Option<&str>) -> Option<String> {
-        raw.map(|i| i.trim().replace(' ', ""))
+        raw.map(|i| i.split_whitespace().collect::<String>())
             .filter(|i| !i.is_empty())
     }
 
@@ -162,6 +162,15 @@ mod tests {
         )
         .unwrap();
         assert_eq!(account.iban.as_deref(), Some("FR7600000000000000000000000"));
+    }
+
+    #[test]
+    fn bac_012_every_kind_of_space_is_removed_from_an_iban() {
+        let typed = "\u{a0}FR76\u{a0}0000\u{202f}0000\u{2009}0000\t0000 0000 000\n";
+        assert_eq!(
+            BankAccount::normalize_iban(Some(typed)).as_deref(),
+            Some("FR7600000000000000000000000")
+        );
     }
 
     #[test]

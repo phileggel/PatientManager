@@ -1,4 +1,5 @@
 use super::bank_pdf_codec::{self as codec, BankStatementCreditLine, BankStatementParseResult};
+use crate::context::bank::BankAccount;
 use crate::shared::logger::BACKEND;
 use regex::Regex;
 
@@ -28,7 +29,9 @@ pub fn parse_bank_statement(text: &str) -> BankStatementParseResult {
 }
 
 /// Extract IBAN from PDF text.
-/// Expected format: `I.B.A.N. FR7600000000000000000000000`
+/// Expected format: `I.B.A.N. FR7600000000000000000000000`, 27 characters. Its account
+/// number may hold capital letters, and the text that follows may touch it: no more than
+/// 27 are read.
 fn extract_iban(text: &str) -> Option<String> {
     let prefix = codec::IBAN_COUNTRY_PREFIX;
     // The header marker's letters, each dot optional: "I.B.A.N." and "IBAN" both match.
@@ -37,15 +40,13 @@ fn extract_iban(text: &str) -> Option<String> {
         .filter(char::is_ascii_alphanumeric)
         .map(|c| format!(r"{}\.?", regex::escape(&c.to_string())))
         .collect();
-    let re = Regex::new(&format!(r"{marker}\s*({prefix}\d[\d\s]*)")).ok()?;
+    let re = Regex::new(&format!(
+        r"{marker}\s*({prefix}\d{{2}}(?:\s*[0-9A-Z]){{10,23}})"
+    ))
+    .ok()?;
     let caps = re.captures(text)?;
     let raw = caps.get(1)?.as_str();
-    let normalized = raw.replace(' ', "").trim().to_string();
-    if normalized.len() >= 14 {
-        Some(normalized)
-    } else {
-        None
-    }
+    BankAccount::normalize_iban(Some(raw))
 }
 
 /// Extract statement period.
@@ -207,6 +208,18 @@ mod tests {
             extract_iban(text),
             Some("FR7600000000000000000000000".to_string())
         );
+    }
+
+    #[test]
+    fn bas_020_an_iban_holding_letters_is_read_whole() {
+        let expected = Some("FR7600000000000AB00000C0000".to_string());
+        for text in [
+            "I.B.A.N. FR7600000000000AB00000C0000\nMOUVEMENTS",
+            "I.B.A.N. FR7600000000000AB00000C0000MOUVEMENTS",
+            "I.B.A.N. FR76 0000\u{a0}0000 000A\u{202f}B000 00C0 000 MOUVEMENTS",
+        ] {
+            assert_eq!(extract_iban(text), expected, "{text}");
+        }
     }
 
     #[test]
