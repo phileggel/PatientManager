@@ -26,7 +26,7 @@ tidied (id, name) AS (
 )
 UPDATE patient
 SET name = (
-    SELECT trim(replace(tidied.name, char(10), ' '))
+    SELECT trim(replace(tidied.name, char(10), ' '), ' ' || char(160) || char(8239))
     FROM tidied
     WHERE tidied.id = patient.id
     ORDER BY length(tidied.name)
@@ -55,7 +55,7 @@ tidied (id, name) AS (
 )
 UPDATE fund
 SET name = (
-    SELECT trim(replace(tidied.name, char(10), ' '))
+    SELECT trim(replace(tidied.name, char(10), ' '), ' ' || char(160) || char(8239))
     FROM tidied
     WHERE tidied.id = fund.id
     ORDER BY length(tidied.name)

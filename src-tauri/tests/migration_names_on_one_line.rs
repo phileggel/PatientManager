@@ -98,7 +98,7 @@ async fn exi_086_a_recorded_name_is_put_on_one_line_as_the_import_does() -> anyh
         ("b", "Claire \r\n\r\n  Martin (code: AB\t12)\n"),
         ("c", " Claire  Martin "),
         ("d", "Claire\u{a0}\u{b}\u{7f}\u{202f}Martin"),
-        ("e", "Anne\u{a0}Claire\nMartin\n\u{a0}"),
+        ("e", "\u{202f}Anne\u{a0}Claire\nMartin\u{a0}"),
     ];
     for (id, name) in recorded {
         sqlx::query("INSERT INTO patient (id, is_anonymous, name) VALUES (?, 0, ?)")
