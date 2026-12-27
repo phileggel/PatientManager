@@ -1,0 +1,183 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toEuros } from "@/ui/format/amount";
+import { toProcedureRow } from "../model/procedure-row.presenter";
+import type { ProcedureRow, ProcedureRowReferenceData } from "../model/procedure-row.types";
+import { useProcedurePeriod } from "./useProcedurePeriod";
+import { type MonthOfYear, useUnpaidProcedures } from "./useUnpaidProcedures";
+import { useWrittenOffProcedures } from "./useWrittenOffProcedures";
+
+type UnpaidPeriod = { from: MonthOfYear; to: MonthOfYear };
+
+const monthIndex = ({ month, year }: MonthOfYear) => year * 12 + month;
+
+const isMonth = (value: unknown): value is MonthOfYear =>
+  typeof value === "object" &&
+  value !== null &&
+  Number.isInteger((value as MonthOfYear).month) &&
+  Number.isInteger((value as MonthOfYear).year);
+
+/** #494 — the session's unpaid period, or January to this month when none is valid. */
+function readUnpaidPeriod(): UnpaidPeriod {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("procedureUnpaidPeriod") ?? "null");
+    if (isMonth(saved?.from) && isMonth(saved?.to)) return saved;
+  } catch {
+    // A value from another version: the default period below.
+  }
+  const now = new Date();
+  return {
+    from: { month: 1, year: now.getFullYear() },
+    to: { month: now.getMonth() + 1, year: now.getFullYear() },
+  };
+}
+
+/**
+ * Which procedures the list shows: those of a month (PRO-010), the unpaid ones of a period
+ * (PRO-330) or the written-off ones (PRO-344), then the search and the status (PRO-100).
+ * `rowsVersion` changes each time `rows` is read again.
+ */
+export function useShownProcedures(
+  rows: ProcedureRow[],
+  rowsVersion: number,
+  referenceData: ProcedureRowReferenceData,
+) {
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const saved = sessionStorage.getItem("procedureSelectedMonth");
+    return saved ? parseInt(saved, 10) : new Date().getMonth() + 1;
+  });
+  const [selectedYear, setSelectedYear] = useState(() => {
+    const saved = sessionStorage.getItem("procedureSelectedYear");
+    return saved ? parseInt(saved, 10) : new Date().getFullYear();
+  });
+  // #494 — the unpaid list and its period, kept for the session like the month (PRO-010).
+  const [unpaidOnly, setUnpaidOnly] = useState(
+    () => sessionStorage.getItem("procedureUnpaidOnly") === "true",
+  );
+  const [unpaidPeriod, setUnpaidPeriod] = useState<UnpaidPeriod>(readUnpaidPeriod);
+  // #597 — the written-off list, kept for the session too; one list at a time.
+  const [writtenOffOnly, setWrittenOffOnly] = useState(
+    () => sessionStorage.getItem("procedureWrittenOffOnly") === "true",
+  );
+  const changeUnpaidOnly = useCallback((on: boolean) => {
+    setUnpaidOnly(on);
+    if (on) setWrittenOffOnly(false);
+  }, []);
+  const changeWrittenOffOnly = useCallback((on: boolean) => {
+    setWrittenOffOnly(on);
+    if (on) setUnpaidOnly(false);
+  }, []);
+  // A first month after the last moves the other one with it: the period stays valid (PRO-333).
+  const changeUnpaidPeriod = useCallback((next: UnpaidPeriod) => {
+    setUnpaidPeriod((prev) => {
+      if (monthIndex(next.from) <= monthIndex(next.to)) return next;
+      return next.from !== prev.from
+        ? { from: next.from, to: next.from }
+        : { from: next.to, to: next.to };
+    });
+  }, []);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("");
+
+  // Persist selected month/year to session storage (PRO-010)
+  useEffect(() => {
+    sessionStorage.setItem("procedureSelectedMonth", selectedMonth.toString());
+    sessionStorage.setItem("procedureSelectedYear", selectedYear.toString());
+  }, [selectedMonth, selectedYear]);
+
+  useEffect(() => {
+    sessionStorage.setItem("procedureUnpaidOnly", String(unpaidOnly));
+    sessionStorage.setItem("procedureUnpaidPeriod", JSON.stringify(unpaidPeriod));
+    sessionStorage.setItem("procedureWrittenOffOnly", String(writtenOffOnly));
+  }, [unpaidOnly, unpaidPeriod, writtenOffOnly]);
+
+  // Filter rows by selected period
+  const { yearRange, filteredRows: periodFilteredRows } = useProcedurePeriod(
+    rows,
+    selectedMonth,
+    selectedYear,
+  );
+
+  // #494 — the unpaid procedures of the period, read again whenever a procedure changes.
+  const { unpaid, loading: unpaidLoading } = useUnpaidProcedures(
+    unpaidOnly,
+    unpaidPeriod,
+    rowsVersion,
+  );
+  const unpaidRows = useMemo(() => {
+    const overdue = new Set(rows.filter((row) => row.isOverdue).map((row) => row.id));
+    return unpaid.map(
+      (item): ProcedureRow => ({
+        ...toProcedureRow(item.procedure, referenceData),
+        awaitedAmount: toEuros(item.awaited_amount),
+        awaitedFrom: item.awaited_from,
+        isOverdue: overdue.has(item.procedure.id),
+      }),
+    );
+  }, [unpaid, rows, referenceData]);
+
+  // #597 — the written-off procedures, whatever their month (PRO-344).
+  const { writtenOff, loading: writtenOffLoading } = useWrittenOffProcedures(
+    writtenOffOnly,
+    rowsVersion,
+  );
+  const writtenOffRows = useMemo(
+    () => writtenOff.map((procedure) => toProcedureRow(procedure, referenceData)),
+    [writtenOff, referenceData],
+  );
+
+  // Apply search + status filters on top of period filter (PRO-100)
+  const shownRows = useMemo(() => {
+    let result = writtenOffOnly ? writtenOffRows : unpaidOnly ? unpaidRows : periodFilteredRows;
+
+    const term = searchTerm.trim().toLowerCase();
+    if (term) {
+      result = result.filter(
+        (row) =>
+          (row.patientName?.toLowerCase().includes(term) ?? false) ||
+          (row.procedureName?.toLowerCase().includes(term) ?? false) ||
+          (row.fundName?.toLowerCase().includes(term) ?? false) ||
+          (row.ssn?.toLowerCase().includes(term) ?? false),
+      );
+    }
+
+    if (selectedStatus) {
+      result = result.filter((row) => (row.status?.toUpperCase() ?? "NONE") === selectedStatus);
+    }
+
+    return result;
+  }, [
+    writtenOffOnly,
+    writtenOffRows,
+    unpaidOnly,
+    unpaidRows,
+    periodFilteredRows,
+    searchTerm,
+    selectedStatus,
+  ]);
+
+  return {
+    shownRows,
+    isLoading: (unpaidOnly && unpaidLoading) || (writtenOffOnly && writtenOffLoading),
+    isFiltered: searchTerm.trim().length > 0 || selectedStatus !== "",
+    unpaidOnly,
+    writtenOffOnly,
+    /** What the header shows and changes. */
+    filters: {
+      selectedMonth,
+      selectedYear,
+      yearRange,
+      onMonthChange: setSelectedMonth,
+      onYearChange: setSelectedYear,
+      selectedStatus,
+      onStatusChange: setSelectedStatus,
+      searchTerm,
+      onSearchChange: setSearchTerm,
+      unpaidOnly,
+      onUnpaidOnlyChange: changeUnpaidOnly,
+      unpaidPeriod,
+      onUnpaidPeriodChange: changeUnpaidPeriod,
+      writtenOffOnly,
+      onWrittenOffOnlyChange: changeWrittenOffOnly,
+    },
+  };
+}
