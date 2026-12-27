@@ -13,7 +13,7 @@ ID is defined twice, or when a guide grows past its ceiling (`workflow.md` § Th
   `visual-proof-rules.md`: how code, screens, tests, strings, commits and visual proofs are
   written. The backend, frontend, test and E2E ones add to the common rules of `app@daneel`
   (the plugin's own files), and win where the two differ.
-- **Rule examples** — `error-model.md`, `reconciliation-ux-pattern.md`: worked shapes for
+- **Rule examples** — `error-model.md`: worked shapes for
   rules already stated in the rules docs.
 - **Decisions** — `adr/`: technical choices costly to reverse, never domain ones; its
   `README.md` holds the gate and the format.
