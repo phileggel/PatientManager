@@ -1,17 +1,15 @@
 import { X } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankStatementCorrection, BankStatementLine } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { Button, ErrorNotice, IconButton, ModalContainer } from "@/ui/components";
 import { SegmentedControl } from "@/ui/components/segmented/SegmentedControl";
 import { useFormatters } from "@/ui/format/formatters";
-import { coveredAmount, filterProceduresByWindow } from "../shared/selectionPresenter";
+import { coveredAmount } from "../shared/selectionPresenter";
 import { GroupCandidateRows } from "./CandidateList";
 import { ProcedureCandidateList } from "./ProcedureCandidateList";
-
-/** The search scopes of the « Rapprocher » modal: the line's fund only (BAS-090A). */
-type AssignScope = "fund" | "procedures";
+import { SelectionCover } from "./SelectionCover";
+import { useCandidateChoice } from "./useCandidateChoice";
 
 interface AssignGroupsModalProps {
   line: BankStatementLine;
@@ -62,69 +60,12 @@ export function AssignGroupsModal({
 }: AssignGroupsModalProps) {
   const { t } = useTranslation("bank");
   const { formatCurrency, formatDate } = useFormatters();
-  // A per-dialog override revealing procedures older than the window.
-  const [showOlderProcedures, setShowOlderProcedures] = useState(false);
-  const windowedProcedures =
-    procedureWindowDays === undefined
-      ? line.candidate_procedures
-      : filterProceduresByWindow(
-          line.candidate_procedures,
-          procedureWindowDays,
-          now ?? new Date(),
-          line.assigned_procedure_ids,
-        );
-  const visibleProcedures = showOlderProcedures ? line.candidate_procedures : windowedProcedures;
-
-  // The procedure scope exists only for a linked line.
-  const canUseProcedures = line.fund_id !== null;
-  // Default-scope rule: a line reopening with assigned procedures seeds the
-  // procedure scope (takes precedence); otherwise the procedure scope opens
-  // only when the fund-filtered group scope is empty and open procedures
-  // exist (the no-bordereau case).
-  const initialScope: AssignScope =
-    canUseProcedures &&
-    (line.assigned_procedure_ids.length > 0 ||
-      (line.candidate_groups.length === 0 && line.candidate_procedures.length > 0))
-      ? "procedures"
-      : "fund";
-
-  const [scope, setScope] = useState<AssignScope>(initialScope);
-  // Split selections (BAS-113) — seeded with the current assignment so
-  // submitting recomposes (replaces) the set rather than silently dropping it
-  // (BAS-068); only the initial scope's selection is seeded.
-  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>(
-    initialScope === "procedures" ? [] : line.assigned_group_ids,
-  );
-  const [selectedProcedureIds, setSelectedProcedureIds] = useState<string[]>(
-    initialScope === "procedures" ? line.assigned_procedure_ids : [],
-  );
-
-  // Switching scope always clears the visible selection; it never
-  // silently spans scopes (and is not re-seeded when switching back).
-  const switchScope = (next: AssignScope) => {
-    if (next === scope) return;
-    setScope(next);
-    setSelectedGroupIds([]);
-    setSelectedProcedureIds([]);
-  };
-
-  const toggleGroup = (groupId: string) => {
-    setSelectedGroupIds((prev) =>
-      prev.includes(groupId) ? prev.filter((id) => id !== groupId) : [...prev, groupId],
-    );
-  };
-  const toggleProcedure = (procedureId: string) => {
-    setSelectedProcedureIds((prev) =>
-      prev.includes(procedureId) ? prev.filter((id) => id !== procedureId) : [...prev, procedureId],
-    );
-  };
+  const choice = useCandidateChoice(line, procedureWindowDays, now);
+  const { scope, selected, selectedGroupIds, selectedProcedureIds, visibleProcedures } = choice;
 
   const lineAmount = line.credit_line.amount;
-  const selected = scope === "procedures" ? selectedProcedureIds : selectedGroupIds;
   const covered = coveredAmount(line, selected, scope === "procedures" ? "procedures" : "groups");
   const isOverflow = covered > lineAmount;
-  // Live: tracks the current selection like the balance above it.
-  const remainder = lineAmount - covered;
 
   const assignmentCorrection = (): BankStatementCorrection =>
     scope === "procedures"
@@ -208,7 +149,7 @@ export function AssignGroupsModal({
           label={t("reconciliation.assign_groups.scope_label")}
           options={[
             { value: "fund", label: t("reconciliation.assign_groups.scope_fund") },
-            ...(canUseProcedures
+            ...(choice.canUseProcedures
               ? [
                   {
                     value: "procedures" as const,
@@ -218,7 +159,7 @@ export function AssignGroupsModal({
               : []),
           ]}
           value={scope}
-          onChange={switchScope}
+          onChange={choice.switchScope}
         />
 
         {/* The candidate list is the dialog's only scrollable region, five rows tall (#692). */}
@@ -240,7 +181,7 @@ export function AssignGroupsModal({
                 candidates={visibleProcedures}
                 idPrefix="bank-statement-assign-groups"
                 selected={selectedProcedureIds}
-                onToggle={toggleProcedure}
+                onToggle={choice.toggleProcedure}
               />
             )
           ) : (
@@ -248,71 +189,24 @@ export function AssignGroupsModal({
               candidates={line.candidate_groups}
               idPrefix="bank-statement-assign-groups"
               selected={selectedGroupIds}
-              onToggle={toggleGroup}
+              onToggle={choice.toggleGroup}
             />
           )}
         </div>
         {scope === "procedures" &&
-          !showOlderProcedures &&
+          !choice.showOlderProcedures &&
           visibleProcedures.length < line.candidate_procedures.length && (
             <button
               type="button"
               id="bank-statement-assign-groups-show-older"
-              onClick={() => setShowOlderProcedures(true)}
+              onClick={choice.revealOlderProcedures}
               className="self-start text-sm font-medium text-m3-primary hover:underline"
             >
               {t("reconciliation.assign_groups.show_older", { days: procedureWindowDays })}
             </button>
           )}
 
-        {/* BAS-091 — the cover: green when exact, orange with the reliquat stated when short. */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-m3-on-surface-variant">
-              {t("reconciliation.assign_groups.covered")}
-            </span>
-            <output
-              id="bank-statement-assign-groups-balance"
-              className="font-semibold tabular-nums text-m3-on-surface"
-            >
-              {t("reconciliation.assign_groups.covered_of", {
-                covered: formatCurrency(covered),
-                total: formatCurrency(lineAmount),
-              })}
-            </output>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-m3-surface-container-highest">
-            <div
-              id="bank-statement-assign-groups-cover-bar"
-              data-tone={coverTone}
-              className={`h-full rounded-full ${coverTone === "exact" ? "bg-[var(--color-snackbar-success-text)]" : coverTone === "over" ? "bg-m3-error" : "bg-[var(--color-snackbar-warning-text)]"}`}
-              style={{
-                width: `${lineAmount > 0 ? Math.min(100, Math.round((covered / lineAmount) * 100)) : 0}%`,
-              }}
-            />
-          </div>
-          {/* BAS-094 — a selection above the amount says so; the action stays off. */}
-          {coverTone === "over" && (
-            <p
-              id="bank-statement-assign-groups-overflow-info"
-              className="rounded-lg bg-m3-error-container px-3 py-2 text-sm text-m3-on-error-container"
-            >
-              {t("reconciliation.assign_groups.overflow_note", {
-                amount: formatCurrency(-remainder),
-              })}
-            </p>
-          )}
-          {coverTone === "short" && (
-            <p
-              id="bank-statement-assign-groups-remainder-info"
-              className="rounded-lg bg-m3-warning-container px-3 py-2 text-sm text-m3-on-warning-container"
-            >
-              {t("reconciliation.assign_groups.remainder_note", {
-                amount: formatCurrency(remainder),
-              })}
-            </p>
-          )}
-        </div>
+        <SelectionCover covered={covered} lineAmount={lineAmount} tone={coverTone} />
 
         {errorText && (
           <ErrorNotice id="bank-statement-assign-groups-error" variant="text">
