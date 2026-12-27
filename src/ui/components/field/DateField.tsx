@@ -49,40 +49,44 @@ export function DateField({
     monthYear,
     openCalendar,
     closeCalendar,
+    handleKeyDown,
     clearDate,
     handleInputChange,
     handleDateSelect,
     getDaysInMonth,
-    getFirstDayOfMonth,
+    getDaysBeforeMonth,
+    isChosen,
   } = useDateField(value, onChange, locale);
 
   const renderCalendar = () => {
     const daysInMonth = getDaysInMonth(currentMonth);
-    const firstDay = getFirstDayOfMonth(currentMonth);
+    const daysBefore = getDaysBeforeMonth(currentMonth);
     const days = [];
 
-    for (let i = 0; i < firstDay; i++) {
+    for (let i = 0; i < daysBefore; i++) {
       days.push(<div key={`empty-${i}`} className="h-9" />);
     }
 
     for (let day = 1; day <= daysInMonth; day++) {
       const date = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), day);
       const isToday = new Date().toDateString() === date.toDateString();
+      const chosen = isChosen(date);
+      let look = "text-m3-on-surface hover:bg-m3-surface-container";
+      if (isToday) look = "border border-m3-primary text-m3-primary";
+      if (chosen) look = "bg-m3-primary text-m3-on-primary";
       days.push(
         <button
           id={`${id}-day-${day}`}
           key={day}
           type="button"
           tabIndex={-1}
+          aria-pressed={chosen}
+          aria-current={isToday ? "date" : undefined}
           onMouseDown={(e) => {
             e.preventDefault();
             handleDateSelect(date);
           }}
-          className={`h-9 rounded-full text-xs font-medium transition-colors cursor-pointer ${
-            isToday
-              ? "bg-m3-primary text-m3-on-primary"
-              : "hover:bg-m3-surface-container text-m3-on-surface"
-          }`}
+          className={`h-9 rounded-full text-xs font-medium transition-colors cursor-pointer ${look}`}
         >
           {day}
         </button>,
@@ -107,11 +111,7 @@ export function DateField({
           onChange={handleInputChange}
           // Not on focus: the keyboard goes through the field with nothing over the others.
           onClick={openCalendar}
-          onKeyDown={(e) => {
-            if (e.key !== "ArrowDown") return;
-            e.preventDefault();
-            openCalendar();
-          }}
+          onKeyDown={handleKeyDown}
           onBlur={closeCalendar}
           disabled={disabled}
           placeholder={t("field.date_placeholder")}
@@ -156,12 +156,7 @@ export function DateField({
             popover="manual"
             onMouseDown={(e) => e.preventDefault()}
             role="dialog"
-            style={{
-              top: calendarPos.top,
-              left: calendarPos.left,
-              right: "auto",
-              bottom: "auto",
-            }}
+            style={{ right: "auto", ...calendarPos }}
             className="fixed m-0 border-0 bg-m3-surface-container-lowest rounded-2xl shadow-elevation-3 p-3 w-64"
           >
             <div className="flex items-center justify-between mb-3">
@@ -194,9 +189,9 @@ export function DateField({
               </button>
             </div>
 
-            <div className="grid grid-cols-7 gap-0.5 mb-2">
+            <div id={`${id}-weekdays`} className="grid grid-cols-7 gap-0.5 mb-2">
               {Array.from({ length: 7 }, (_, i) => {
-                const date = new Date(1970, 0, 4 + i);
+                const date = new Date(1970, 0, 5 + i);
                 const dayLabel = new Intl.DateTimeFormat(locale, { weekday: "narrow" }).format(
                   date,
                 );
@@ -211,7 +206,9 @@ export function DateField({
               })}
             </div>
 
-            <div className="grid grid-cols-7 gap-0.5">{renderCalendar()}</div>
+            <div id={`${id}-days`} className="grid grid-cols-7 gap-0.5">
+              {renderCalendar()}
+            </div>
           </div>
         )}
       </div>

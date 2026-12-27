@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 
-// Calendar popup dimensions for viewport clamping (w-64 = 256px, approx height 290px)
+// The calendar's width (w-64), and its height for a month over six weeks, the tallest.
 const CALENDAR_WIDTH = 256;
-const CALENDAR_HEIGHT = 290;
+const CALENDAR_HEIGHT = 340;
 
 /** A complete ISO date (YYYY-MM-DD), the only value shown reformatted. */
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -11,8 +11,15 @@ function getDaysInMonth(date: Date): number {
   return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
 }
 
-function getFirstDayOfMonth(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), 1).getDay();
+/** How many days of the first week come before the month's first one: the week starts on Monday. */
+function getDaysBeforeMonth(date: Date): number {
+  return (new Date(date.getFullYear(), date.getMonth(), 1).getDay() + 6) % 7;
+}
+
+function toIsoDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 /**
@@ -27,10 +34,11 @@ export function useDateField(
   locale: string,
 ) {
   const [showCalendar, setShowCalendar] = useState(false);
-  const [calendarPos, setCalendarPos] = useState({ top: 0, left: 0 });
+  const [calendarPos, setCalendarPos] = useState<CSSProperties>({});
   const [displayValue, setDisplayValue] = useState("");
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const inputRef = useRef<HTMLInputElement>(null);
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   // Format ISO date (YYYY-MM-DD) to locale string (e.g., DD/MM/YYYY for fr-FR)
   const formatDateForDisplay = useCallback(
@@ -81,26 +89,48 @@ export function useDateField(
 
   // Open calendar and compute fixed position based on input bounding rect
   const openCalendar = () => {
+    // Asked for again while the field left a moment ago still waits to close it.
+    clearTimeout(closing.current);
     if (inputRef.current) {
       const rect = inputRef.current.getBoundingClientRect();
       const gap = 4;
 
-      let top = rect.bottom + gap;
       let left = rect.left;
 
       if (left + CALENDAR_WIDTH > window.innerWidth - 8) {
         left = window.innerWidth - CALENDAR_WIDTH - 8;
       }
-      if (top + CALENDAR_HEIGHT > window.innerHeight - 8) {
-        top = rect.top - CALENDAR_HEIGHT - gap;
-      }
+      // With no room below, it is held by its bottom: it ends just above the field, whatever
+      // the number of weeks.
+      const fitsBelow = rect.bottom + gap + CALENDAR_HEIGHT <= window.innerHeight - 8;
 
-      setCalendarPos({ top, left });
+      setCalendarPos({
+        left,
+        top: fitsBelow ? rect.bottom + gap : "auto",
+        bottom: fitsBelow ? "auto" : window.innerHeight - rect.top + gap,
+      });
     }
     setShowCalendar(true);
   };
 
-  const closeCalendar = () => setTimeout(() => setShowCalendar(false), 200);
+  const closeCalendar = () => {
+    clearTimeout(closing.current);
+    closing.current = setTimeout(() => setShowCalendar(false), 200);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      openCalendar();
+    } else if (e.key === "Escape" && showCalendar) {
+      // The calendar alone closes: the window behind would take the key too.
+      e.preventDefault();
+      e.stopPropagation();
+      setShowCalendar(false);
+    }
+  };
+
+  const isChosen = (date: Date) => toIsoDate(date) === value;
 
   const clearDate = () => {
     setDisplayValue("");
@@ -123,10 +153,7 @@ export function useDateField(
   };
 
   const handleDateSelect = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    const isoDate = `${year}-${month}-${day}`;
+    const isoDate = toIsoDate(date);
     setDisplayValue(formatDateForDisplay(isoDate));
     setShowCalendar(false);
     onChange?.({ target: { value: isoDate } } as React.ChangeEvent<HTMLInputElement>);
@@ -148,10 +175,12 @@ export function useDateField(
     monthYear,
     openCalendar,
     closeCalendar,
+    handleKeyDown,
     clearDate,
     handleInputChange,
     handleDateSelect,
     getDaysInMonth,
-    getFirstDayOfMonth,
+    getDaysBeforeMonth,
+    isChosen,
   };
 }
