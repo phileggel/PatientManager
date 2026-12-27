@@ -520,3 +520,13 @@ async fn exi_010_a_month_that_starts_far_to_the_right_is_still_read_by_its_title
         [SkipReason::MissingPatientName]
     );
 }
+
+/// EXI-085 — a fund's name typed on two lines.
+#[test]
+fn exi_085_a_line_break_in_a_fund_name_is_read_as_a_space() {
+    let rows = [vec![s("75"), s("Caisse\nde Paris")]];
+
+    let funds = ExcelParserService::funds_from_rows(numbered(&rows), &mut issues());
+
+    assert_eq!(funds[0].fund_name, "Caisse de Paris");
+}
