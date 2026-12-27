@@ -66,13 +66,12 @@ reads the tests behind `dev-fixtures`. `--coverage` runs them and adds the floor
 
 ## Reviewers
 
-- This project keeps no contract: a step that writes or reviews one is skipped (owner, 2026-12-25, #1083; until phileggel/daneel#395).
-  The lanes `adr` and `guides` run locally before the first push, never in CI whatever `loop.md` § 5 says; the batch sweep reads the batch's documents (owner, 2026-11-14, #677).
+- The lanes `adr` and `guides` run locally before the first push, never in CI whatever `loop.md` § 5 says; the batch sweep reads the batch's documents (owner, 2026-11-14, #677).
 - Of the other documents, only a spec (its reviewer, in its gate) and `.githooks/README.md` (`infra`) are reviewed. In CI a lane reviews
   a PR once (`loop.md` § 5; owner, 2026-11-16, #691).
 - A "not a finding" rule, and a rule for what CI found and the local run missed, go in the
-  lane's rules document (`review.rules` of `.claude/daneel.json`): the prompts `loop.md` § 5
-  names are daneel's, pinned, not this repository's (phileggel/daneel#15).
+  lane's rules document (`review.rules` of `.claude/daneel.json`), at the gate of `loop.md` § 2: the
+  reviewer prompts are daneel's, pinned, not this repository's (phileggel/daneel#15).
 
 ## The usage log
 

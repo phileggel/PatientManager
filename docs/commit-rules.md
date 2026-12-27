@@ -43,8 +43,8 @@ A task (an issue, or a request) lands on `main` as **one** commit: review fixes,
 top-ups and closure edits belong inside it. One exception: the moves and splits that change
 no behaviour go first, in commits of their own.
 
-- A fix is `git commit --fixup <sha>`: the first `push.py` folds those made before it,
-  `merge.py` the later ones; a commit on the remote is never rewritten by hand.
+- A fix is `git commit --fixup <sha>`, folded as `loop.md` § 5 says; a commit on the remote is
+  never rewritten by hand.
 - The check accepts `fixup! <valid title>`; never `squash!` / `amend!`.
 
 ## One changelog line per user-visible change
