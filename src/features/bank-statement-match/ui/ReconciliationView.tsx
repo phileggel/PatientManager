@@ -94,6 +94,20 @@ export function ReconciliationView({
     );
   }
 
+  // #1190 — the first computation failed: no draft to show.
+  if (reconciliation === null && error !== null) {
+    return (
+      <div id="reconciliation-first-error" className="flex flex-col gap-4">
+        <ErrorStep error={t(presentReconciliationError(error).key)} />
+        <div className="flex justify-end">
+          <Button id="reconciliation-first-error-close" variant="secondary" onClick={onCancel}>
+            {t("statement.modal.close")}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (reconciliation === null) {
     return <LoadingStep message={t("statement.modal.loading")} />;
   }

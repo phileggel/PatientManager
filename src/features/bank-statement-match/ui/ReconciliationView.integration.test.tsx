@@ -214,6 +214,18 @@ describe("ReconciliationView — loading state", () => {
       expect(document.getElementById("reconciliation-list")).toBeNull();
     });
   });
+
+  it("a first computation that fails shows its error and a button to close, not the loading", async () => {
+    const onCancel = vi.fn();
+    mockCompute.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
+
+    renderView(vi.fn(), onCancel);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("reconciliation.error.unknown");
+    expect(screen.queryByText("statement.modal.loading")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "statement.modal.close" }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
 });
 
 // ---------------------------------------------------------------------------
