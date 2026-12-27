@@ -110,7 +110,7 @@ The non-obvious facts that constrain future work — things you'd never guess fr
   plus refund branches `Overpaid` / `OverpaymentRefund` (REF-160 / REF-090) and import variants `ImportDirectlyPaid` / `ImportFundPaid`.
   A procedure with a "blocking status" (reconciled or paid) **cannot be deleted** without first un-reconciling (R5, REF-220, REF-230).
 - **Patient name dedup is Unicode-aware** (since 2026-05-18 fix `1a4a4d6`): comparison happens in Rust via `str::to_lowercase()`, not SQLite `LOWER()` which is ASCII-only. EXI-080 symmetry holds across accented characters.
-- **Reserved sentinel `procedure_type.id = "import-pdf"`** (displayed as "Import" in the UI). Hidden from the type-management UI, protected against add/update/delete. Used when the fund-PDF reconciliation flow has to create a procedure for an unmatched line, and for an Excel procedure mapped to the default type `imported-from-excel` (EXI-131).
+- **Reserved sentinel `procedure_type.id = "import-pdf"`** (displayed as "Import" in the UI). Hidden from the type-management UI, protected against add/update/delete. Used when the fund-PDF reconciliation flow has to create a procedure for an unmatched line, and proposed by the Excel import for an amount with no remembered type (EXI-252).
 - **Technical accounts**: `cash-account-default`, `check-account-default`, `card-account-default` — the accounts a patient's direct payment of each type is recorded on, never listed or chosen (`BankAccountType`, BAC-050A to BAC-056, BSM-026).
 - **Typed errors**: [`docs/error-model.md`](docs/error-model.md).
 - **`sqlx-mysql` is compiled in** via `sqlx-macros` even though we use SQLite only. The dead-code `rsa` dep has a Marvin timing CVE (RUSTSEC-2023-0071) — tracked as techdebt; not invoked at runtime.

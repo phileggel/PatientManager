@@ -42,13 +42,11 @@ impl SqliteExcelAmountMappingRepository {
     }
 
     /// EXI-251 — really deletes the mappings whose procedure type is gone; answers how many.
-    /// Those of the default type, which has no row, stay.
     pub(super) async fn delete_orphans(&self) -> anyhow::Result<u64> {
         let result = sqlx::query!(
             r#"
             DELETE FROM excel_amount_type_mapping
-            WHERE procedure_type_id <> 'imported-from-excel'
-              AND NOT EXISTS (SELECT 1 FROM procedure_type WHERE id = procedure_type_id)
+            WHERE NOT EXISTS (SELECT 1 FROM procedure_type WHERE id = procedure_type_id)
             "#
         )
         .execute(&self.pool)
@@ -61,14 +59,13 @@ impl SqliteExcelAmountMappingRepository {
 #[async_trait::async_trait]
 impl ExcelAmountMappingRepository for SqliteExcelAmountMappingRepository {
     async fn find_all(&self) -> anyhow::Result<Vec<ExcelAmountMapping>> {
-        // EXI-250 — a mapping whose procedure type no longer exists is left out, except
-        // the 'imported-from-excel' sentinel, which has no row.
+        // EXI-250 — a mapping whose procedure type no longer exists is left out, those of
+        // the former default type 'imported-from-excel' included.
         let rows = sqlx::query!(
             r#"
             SELECT m.amount, m.procedure_type_id
             FROM excel_amount_type_mapping m
-            WHERE m.procedure_type_id = 'imported-from-excel'
-               OR EXISTS (SELECT 1 FROM procedure_type WHERE id = m.procedure_type_id)
+            WHERE EXISTS (SELECT 1 FROM procedure_type WHERE id = m.procedure_type_id)
             "#
         )
         .fetch_all(&self.pool)
@@ -215,8 +212,8 @@ mod tests {
         assert_eq!(all[0].procedure_type_id, "type-new");
     }
 
-    /// EXI-250 — a mapping whose procedure type is gone is left out; the sentinel
-    /// stays.
+    /// EXI-250 — a mapping whose procedure type is gone is left out, one of the
+    /// former default type included.
     #[tokio::test]
     async fn test_589_an_orphan_mapping_is_left_out() {
         let (repo, pool) = setup_test_repo().await;
@@ -247,22 +244,6 @@ mod tests {
             .collect();
 
         read.sort();
-        assert_eq!(read, ["imported-from-excel", "type-live"]);
-    }
-
-    #[tokio::test]
-    async fn test_imported_from_excel_always_returned() {
-        let (repo, _pool) = setup_test_repo().await;
-
-        repo.save_mappings(vec![SaveExcelAmountMappingRequest {
-            amount: 24000,
-            procedure_type_id: "imported-from-excel".to_string(),
-        }])
-        .await
-        .unwrap();
-
-        let all = repo.find_all().await.unwrap();
-        assert_eq!(all.len(), 1);
-        assert_eq!(all[0].procedure_type_id, "imported-from-excel");
+        assert_eq!(read, ["type-live"]);
     }
 }

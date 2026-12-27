@@ -17,7 +17,6 @@
     "amount": "Amount",
     "procedure_type": "Procedure Type",
     "type_for_amount": "Procedure type for {{amount}}",
-    "imported_from_excel": "Imported from Excel",
     "create_new": "+ Create new type...",
     "continue": "Continue",
     "processing": "Processing..."

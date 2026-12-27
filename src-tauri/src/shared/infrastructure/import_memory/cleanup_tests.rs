@@ -16,7 +16,7 @@ async fn remembered() -> SqlitePool {
         "INSERT INTO procedure_type (id, name, default_amount) VALUES ('type-live', 'Live', 24000)",
         "INSERT INTO excel_amount_type_mapping (id, amount, procedure_type_id) VALUES
             ('a-live', 1000, 'type-live'), ('a-gone', 2000, 'type-gone'),
-            ('a-default', 3000, 'imported-from-excel'), ('a-reserved', 4000, 'import-pdf')",
+            ('a-former-default', 3000, 'imported-from-excel'), ('a-reserved', 4000, 'import-pdf')",
         "INSERT INTO fund (id, fund_identifier, name) VALUES ('fund-live', '93', 'Live')",
         "INSERT INTO bank_account (id, name) VALUES ('acc', 'Account')",
         "INSERT INTO bank_fund_label_mapping (id, bank_account_id, bank_label, fund_id) VALUES
@@ -39,15 +39,12 @@ const AMOUNTS: &str = "SELECT id FROM excel_amount_type_mapping ORDER BY id";
 const LABELS: &str = "SELECT id FROM bank_fund_label_mapping ORDER BY id";
 
 #[tokio::test]
-async fn exi_251_the_amounts_of_a_deleted_type_are_removed() {
+async fn exi_251_the_amounts_of_a_deleted_type_or_of_the_former_default_are_removed() {
     let pool = remembered().await;
 
     forget_what_names_nothing(&pool).await;
 
-    assert_eq!(
-        ids(&pool, AMOUNTS).await,
-        ["a-default", "a-live", "a-reserved"]
-    );
+    assert_eq!(ids(&pool, AMOUNTS).await, ["a-live", "a-reserved"]);
 }
 
 #[tokio::test]

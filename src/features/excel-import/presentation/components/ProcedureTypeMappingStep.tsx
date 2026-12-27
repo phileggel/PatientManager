@@ -21,8 +21,6 @@ interface ProcedureTypeMappingStepProps {
   isLoading?: boolean;
 }
 
-const IMPORTED_FROM_EXCEL_ID = "imported-from-excel";
-
 export function ProcedureTypeMappingStep({
   procedureMappings,
   savedMappingsRead,
@@ -89,9 +87,6 @@ export function ProcedureTypeMappingStep({
                         className="flex-1 px-3 py-2 border border-m3-outline-variant rounded-xl bg-m3-surface text-m3-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-m3-primary/30"
                         disabled={isLoading || newTypeAmount !== null}
                       >
-                        <option value={IMPORTED_FROM_EXCEL_ID}>
-                          {t("mapping.imported_from_excel")}
-                        </option>
                         {availableTypes.map((type) => (
                           <option key={type.id} value={type.id}>
                             {type.name} ({formatCurrency(procMapping.amount)})

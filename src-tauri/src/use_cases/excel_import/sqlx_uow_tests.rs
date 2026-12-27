@@ -556,35 +556,6 @@ async fn test_580_a_successful_import_replaces_the_month_and_tracks_the_new_pati
 }
 
 #[tokio::test]
-async fn test_581_exi_131_the_default_type_imports_under_the_reserved_type() {
-    let pool = seeded_pool().await;
-    let types_before = procedure_types(&pool).await;
-
-    let result = orchestrator(&pool)
-        .execute_import(
-            workbook(vec![row("Jan", "2026-01-15")]),
-            mapping("imported-from-excel"),
-            vec!["Jan".to_string()],
-        )
-        .await
-        .expect("the import succeeds");
-
-    assert_eq!(result.procedures_created, 1);
-    let (type_id,): (String,) = sqlx::query_as(
-        r#"SELECT procedure_type_id FROM "procedure" WHERE procedure_date = '2026-01-15'"#,
-    )
-    .fetch_one(&pool)
-    .await
-    .expect("the imported procedure");
-    assert_eq!(type_id, "import-pdf");
-    assert_eq!(
-        procedure_types(&pool).await,
-        types_before,
-        "no procedure type is created"
-    );
-}
-
-#[tokio::test]
 async fn exi_240_an_import_applies_the_mapping_it_is_given_not_the_saved_one() {
     let pool = seeded_pool().await;
     let given = row("Jan", "2026-01-15");
@@ -613,14 +584,6 @@ async fn exi_240_an_import_applies_the_mapping_it_is_given_not_the_saved_one() {
     .await
     .expect("the imported procedure");
     assert_eq!(type_id, "type-1");
-}
-
-async fn procedure_types(pool: &SqlitePool) -> i64 {
-    let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM procedure_type")
-        .fetch_one(pool)
-        .await
-        .expect("procedure types");
-    count
 }
 
 /// EXI-161 (#621): a procedure a bank entry names blocks its month, whatever its status;

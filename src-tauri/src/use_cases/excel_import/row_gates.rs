@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use chrono::Datelike;
 
-use crate::context::procedure::{ProcedureCandidate, ProcedureType};
+use crate::context::procedure::ProcedureCandidate;
 use crate::shared::domain::iso_date::read_iso_date;
 use crate::shared::logger::BACKEND;
 use crate::use_cases::excel_import::dto::ParseExcelResponse;
@@ -12,19 +12,6 @@ use crate::use_cases::excel_import::excel_codec::{
     sheet_nominal_month, ExcelProcedure, SkipReason, SkippedRow,
 };
 use crate::use_cases::excel_import::workbook_patients::RowPatients;
-
-/// The default type a mapping may hold (EXI-130). It has no row of its own.
-pub(super) const DEFAULT_TYPE_ID: &str = "imported-from-excel";
-
-/// The procedure type a mapped id is stored as: the default type becomes the
-/// reserved type, every other id is kept (EXI-131).
-fn stored_type_id(mapped: &str) -> String {
-    if mapped == DEFAULT_TYPE_ID {
-        ProcedureType::RESERVED_ID.to_string()
-    } else {
-        mapped.to_string()
-    }
-}
 
 /// EXI-282 — the year most rows are dated in, the latest on a tie; `None` when no
 /// row has a well-formed date (EXI-171).
@@ -112,7 +99,7 @@ impl RowGates<'_> {
         let procedure_type_id = self
             .type_mapping
             .get(&row.procedure_type_tmp_id)
-            .map(|id| stored_type_id(id))
+            .cloned()
             .ok_or(SkipReason::UnmappedAmount { amount: row.amount })?;
 
         // EXI-280 — a payment date the parse could not read comes as typed, a short

@@ -123,3 +123,44 @@ async fn a_mapping_that_cannot_be_saved_is_answered_as_a_database_error() {
 
     assert!(matches!(result, Err(ExcelImportError::DatabaseError)));
 }
+
+#[tokio::test]
+async fn exi_232_an_amount_whose_save_fails_keeps_its_former_type() {
+    let (step, pool) = remembered().await;
+    for event in [
+        "CREATE TRIGGER refused_insert BEFORE INSERT ON excel_amount_type_mapping
+         BEGIN SELECT RAISE(ABORT, 'refused'); END",
+        "CREATE TRIGGER refused_update BEFORE UPDATE ON excel_amount_type_mapping
+         BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    ] {
+        run(&pool, event).await;
+    }
+
+    let mapping = SaveExcelAmountMappingRequest {
+        amount: 40_000,
+        procedure_type_id: "type-2".to_string(),
+    };
+    let result = step.save_mappings(vec![mapping]).await;
+
+    assert!(matches!(result, Err(ExcelImportError::DatabaseError)));
+    assert_eq!(
+        proposed(&step, &[40_000]).await,
+        (vec!["type-1".to_string()], true)
+    );
+}
+
+/// EXI-S30 — the former default type is no longer a choice: it recorded the reserved type.
+#[tokio::test]
+async fn exi_s30_an_amount_remembered_with_the_former_choice_is_proposed_the_reserved_type() {
+    let (step, pool) = remembered().await;
+    run(
+        &pool,
+        "UPDATE excel_amount_type_mapping SET procedure_type_id = 'imported-from-excel'",
+    )
+    .await;
+
+    assert_eq!(
+        proposed(&step, &[40_000]).await,
+        (vec!["import-pdf".to_string()], true)
+    );
+}
