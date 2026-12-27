@@ -42,17 +42,26 @@ fn tell_apart(names: &str, total_fund_name: &str) -> Option<LineNames> {
             (fund.trim().to_string(), patient.trim().to_string())
         }
         None => {
+            let patient = words_after_fund(names, total_fund_name)?;
             let fund: Vec<&str> = total_fund_name.split_whitespace().collect();
-            let words: Vec<&str> = names.split_whitespace().collect();
-            let (start, patient) = words.split_at_checked(fund.len())?;
-            let is_whole_name = start.iter().zip(&fund).all(|(a, b)| fold(a) == fold(b));
-            if fund.is_empty() || !is_whole_name {
-                return None;
-            }
-            (fund.join(" "), patient.join(" "))
+            (fund.join(" "), patient)
         }
     };
     (!patient.is_empty()).then_some(LineNames { fund, patient })
+}
+
+/// What follows the fund's whole name, when the line begins with it (FPA-033).
+pub(super) fn words_after_fund(names: &str, fund_name: &str) -> Option<String> {
+    let fund: Vec<&str> = fund_name.split_whitespace().collect();
+    let words: Vec<&str> = names.split_whitespace().collect();
+    let (start, rest) = words.split_at_checked(fund.len())?;
+    let is_whole_name = start.iter().zip(&fund).all(|(a, b)| fold(a) == fold(b));
+    (is_whole_name && !fund.is_empty()).then(|| rest.join(" "))
+}
+
+/// Whether the line carries this fund number (FPA-032).
+pub(super) fn gives_fund_number(names: &str, number: &str) -> bool {
+    fund_number(names) == Some(number)
 }
 
 /// Two funds are compared by their numbers, else by their names.

@@ -1,5 +1,5 @@
 //! Integration tests for a statement with a payment whose names cannot be read
-//! (`docs/spec/core/fund-payment-auto-match.md`, FPA-032 to FPA-034, FPA-054, FPA-073,
+//! (`docs/spec/core/fund-payment-auto-match.md`, FPA-032 to FPA-037, FPA-054, FPA-073,
 //! FPA-074, FPA-077), from its text to its validation, against an in-memory SQLite database.
 
 use std::sync::Arc;
@@ -12,7 +12,11 @@ use patient_manager_app::{
             SqliteFundRepository,
         },
         patient::{PatientService, SqlitePatientRepository},
-        procedure::{ProcedureService, SqliteProcedureRefundRepository, SqliteProcedureRepository},
+        procedure::{
+            PaymentMethod, ProcedureService, ProcedureStatus, ProcedureTypeService,
+            SqliteProcedureRefundRepository, SqliteProcedureRepository,
+            SqliteProcedureTypeRepository,
+        },
     },
     shared::{event_bus::EventBus, uow::SqlxTransactionManager},
     use_cases::fund_payment_reconciliation::{
@@ -352,5 +356,105 @@ async fn fpa_s30_no_total_of_the_statement_is_recognised() -> anyhow::Result<()>
 
     assert!(!read.already_imported);
     assert!(read.candidates.is_empty(), "nothing can be validated");
+    Ok(())
+}
+
+/// FPA-S35 — A line whose total is not recognised stays out of the next payment.
+#[tokio::test]
+async fn fpa_s35_a_total_in_the_middle_is_not_recognised() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let statement = format!(
+        "{EMMA_WITHOUT_TOTAL}\
+         05/05/2026 003 CPAM n° 931 CLAIRE EXEMPLE 2000000000001 SF 28/04/2026 412,30 €\n\
+         Total réglé le 05/05/2026 par la Caisse (n° 931) 412,30 €\n"
+    );
+    let parsed = parse_pdf_text(&statement);
+    assert_eq!(
+        parsed.unparsed_lines,
+        ["02/05/2026 002 CPAM n° 931 EMMA EXEMPLE 2000000000002 SF 27/04/2026 60,00 €"]
+    );
+
+    let unclosed = parsed.unclosed_dates.expect("Emma's line has a date");
+    assert_eq!((unclosed.start, unclosed.end), (day(4, 27), day(4, 27)));
+
+    let read = read(&ctx, &statement).await?;
+    let created = validate(&ctx, read).await?;
+
+    assert_eq!(created.len(), 1);
+    assert_eq!(
+        (created[0].payment_date, created[0].total_amount),
+        (day(5, 5), 412_300)
+    );
+    assert_eq!(created[0].lines.len(), 1);
+    assert_eq!(patient_names(&ctx).await?, ["CLAIRE EXEMPLE"]);
+    Ok(())
+}
+
+/// Claire's procedure of 28/04/2026, 160,00 €, for the fund `MUTUELLE 403`.
+async fn record_claire_s_procedure(ctx: &Ctx) -> anyhow::Result<String> {
+    let bus = Arc::new(EventBus::new());
+    let fund = FundService::new(
+        Arc::new(SqliteFundRepository::new(ctx.pool.clone())),
+        bus.clone(),
+    )
+    .create_fund("MUTUELLE 403".to_string(), "MUTUELLE 403".to_string())
+    .await?;
+    let visit = ProcedureTypeService::new(
+        Arc::new(SqliteProcedureTypeRepository::new(ctx.pool.clone())),
+        bus.clone(),
+    )
+    .add_procedure_type("Visite".to_string(), 160_000, None)
+    .await?;
+    let claire = (ctx.patients)
+        .create_patient(
+            Some("Claire Exemple".to_string()),
+            Some("2000000000001".to_string()),
+        )
+        .await?;
+    let procedure = ProcedureService::new(
+        Arc::new(SqliteProcedureRepository::new(ctx.pool.clone())),
+        bus,
+    )
+    .create_procedure(
+        claire.id,
+        Some(fund.id),
+        visit.id,
+        day(4, 28),
+        160_000,
+        PaymentMethod::None,
+        None,
+        None,
+        None,
+        ProcedureStatus::Created,
+    )
+    .await?;
+    Ok(procedure.id)
+}
+
+/// FPA-S36 — The number the line gives with its fund is no part of the total.
+#[tokio::test]
+async fn fpa_s36_the_fund_s_name_ends_with_a_number() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let procedure = record_claire_s_procedure(&ctx).await?;
+    let read = read(
+        &ctx,
+        "02/05/2026 001 MUTUELLE 403 CLAIRE EXEMPLE 2000000000001 SF 28/04/2026 160,00 €\n\
+         Total réglé le 02/05/2026 par MUTUELLE 403 160,00 €",
+    )
+    .await?;
+    assert_eq!(read.issue_count, 0, "Claire's line is not one to handle");
+    let created = validate(&ctx, read).await?;
+
+    assert_eq!(created.len(), 1);
+    assert_eq!(created[0].total_amount, 160_000);
+    assert_eq!(created[0].lines.len(), 1);
+    assert_eq!(created[0].lines[0].procedure_id, procedure);
+    let funds: Vec<(String, String)> = sqlx::query_as("SELECT id, name FROM fund")
+        .fetch_all(&ctx.pool)
+        .await?;
+    assert_eq!(
+        funds,
+        [(created[0].fund_id.clone(), "MUTUELLE 403".to_string())]
+    );
     Ok(())
 }
