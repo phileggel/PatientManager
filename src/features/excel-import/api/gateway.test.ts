@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ImportExecutionResult, ParseExcelResponse, SkippedRow } from "@/bindings";
 import { commands } from "@/bindings";
+import { logger } from "@/infra/logger";
 import * as gateway from "./gateway";
 
 // Gateway tests mock at the bindings boundary — the gateway is a typed pass-through
@@ -67,6 +68,32 @@ describe("excel-import gateway — readExcelAmountsToMap", () => {
       success: false,
       error,
     });
+  });
+});
+
+describe("excel-import gateway — saveExcelAmountMappings", () => {
+  const mappings = [{ amount: 40000, procedure_type_id: "type-1" }];
+
+  it.each([
+    [
+      "a refused save",
+      () =>
+        vi
+          .mocked(commands.saveExcelAmountMappings)
+          .mockResolvedValue({ status: "error", error: { code: "DatabaseError" } }),
+    ],
+    [
+      "a call that fails",
+      () => vi.mocked(commands.saveExcelAmountMappings).mockRejectedValue(new Error("ipc")),
+    ],
+  ])("EXI-232: %s is only logged, and the import goes on", async (_, fail) => {
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => {});
+    fail();
+
+    await expect(gateway.saveExcelAmountMappings(mappings)).resolves.toBeUndefined();
+
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
   });
 });
 

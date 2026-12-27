@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as gateway from "../../api/gateway";
@@ -51,6 +51,19 @@ describe("ProcedureTypeMappingStep", () => {
 
     expect(typeOf(/^Procedure type for .*40/)).toHaveDisplayValue(/^Consultation/);
     expect(typeOf(/^Procedure type for .*55/)).toHaveDisplayValue(/^Import \(/);
+  });
+
+  it("offers the procedure types and a new one, nothing else", () => {
+    renderStep();
+
+    const offered = within(typeOf(/^Procedure type for .*40/)).getAllByRole("option");
+
+    expect(offered.map((option) => option.textContent?.replace(/ \(.*/, ""))).toEqual([
+      "Import",
+      "Consultation",
+      "Visite",
+      "+ Create new type...",
+    ]);
   });
 
   it("sends and saves the types shown: the one chosen, and the proposed one left alone", async () => {

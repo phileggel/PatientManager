@@ -16,7 +16,7 @@ use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::excel_codec::{sheet_nominal_month, ExcelFund, ExcelPatient};
 use crate::use_cases::excel_import::procedure_batch::{patient_tracking_updates, prepare_batch};
 use crate::use_cases::excel_import::report::merge_skipped_rows;
-use crate::use_cases::excel_import::row_gates::{workbook_year, RowGates, DEFAULT_TYPE_ID};
+use crate::use_cases::excel_import::row_gates::{workbook_year, RowGates};
 use crate::use_cases::excel_import::uow::ExcelImportTransactionManager;
 use crate::use_cases::excel_import::workbook_patients::resolve_patients;
 
@@ -273,10 +273,7 @@ impl ExcelImportOrchestrator {
         &self,
         mapping: &HashMap<String, String>,
     ) -> Result<(), ExcelImportError> {
-        let mut mapped_types: Vec<&String> = mapping
-            .values()
-            .filter(|id| id.as_str() != DEFAULT_TYPE_ID)
-            .collect();
+        let mut mapped_types: Vec<&String> = mapping.values().collect();
         mapped_types.sort();
         mapped_types.dedup();
         for type_id in mapped_types {

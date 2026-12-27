@@ -17,7 +17,6 @@
     "amount": "Montant",
     "procedure_type": "Type d'acte",
     "type_for_amount": "Type d'acte pour {{amount}}",
-    "imported_from_excel": "Importé depuis Excel",
     "create_new": "+ Créer un nouveau type...",
     "continue": "Continuer",
     "processing": "Traitement..."

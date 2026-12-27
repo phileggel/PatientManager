@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT m.amount, m.procedure_type_id\n            FROM excel_amount_type_mapping m\n            WHERE m.procedure_type_id = 'imported-from-excel'\n               OR EXISTS (SELECT 1 FROM procedure_type WHERE id = m.procedure_type_id)\n            ",
+  "query": "\n            SELECT m.amount, m.procedure_type_id\n            FROM excel_amount_type_mapping m\n            WHERE EXISTS (SELECT 1 FROM procedure_type WHERE id = m.procedure_type_id)\n            ",
   "describe": {
     "columns": [
       {
@@ -34,5 +34,5 @@
       false
     ]
   },
-  "hash": "34b601647b5c5c39db971ab6cc6620362703feb4a934d1e0434e9389125b66af"
+  "hash": "a4b87d69442bedc1531198742ff764d08e8a013aa6dcbee5fc80c6e46d131749"
 }
