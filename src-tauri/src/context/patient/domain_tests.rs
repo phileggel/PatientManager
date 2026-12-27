@@ -142,7 +142,7 @@ fn pro_270_the_latest_is_found_again_among_those_left() {
 }
 
 #[test]
-fn pro_270_of_two_left_on_one_date_the_last_given_wins() {
+fn pro_270_of_two_left_on_one_date_the_first_recorded_wins() {
     let mut patient = patient_with(None, Some(("2026-05-10", 500)));
 
     patient.recompute_latest_procedure([
@@ -150,7 +150,7 @@ fn pro_270_of_two_left_on_one_date_the_last_given_wins() {
         procedure_on("2026-03-10", 300),
     ]);
 
-    assert_eq!(patient.latest_procedure_amount, Some(300));
+    assert_eq!(patient.latest_procedure_amount, Some(100));
 }
 
 #[test]
@@ -390,4 +390,102 @@ fn pat_015_an_ssn_is_anothers_when_one_of_its_holders_is_not_this_patient() {
     assert_eq!(other_ssn_holder([&claire], "claire"), None);
     assert_eq!(other_ssn_holder([&julie], "claire"), Some(&julie));
     assert_eq!(other_ssn_holder([&claire, &julie], "claire"), Some(&julie));
+}
+
+fn of_reserved_type(date: &str, amount: i64) -> LatestProcedure {
+    LatestProcedure::new(
+        date.parse().unwrap(),
+        RESERVED_PROCEDURE_TYPE_ID.to_string(),
+        None,
+        amount,
+    )
+}
+
+#[test]
+fn pro_261_a_negative_procedure_is_never_the_latest() {
+    let mut patient = patient_with(None, Some(("2026-01-10", 100)));
+
+    assert!(!patient.record_procedure(procedure_on("2026-03-10", -300)));
+    assert_eq!(patient.latest_procedure_amount, Some(100));
+
+    patient.recompute_latest_procedure([
+        procedure_on("2026-02-10", 200),
+        procedure_on("2026-03-10", -300),
+    ]);
+    assert_eq!(patient.latest_procedure_amount, Some(200));
+}
+
+#[test]
+fn pro_261_a_procedure_billed_at_zero_can_be_the_latest() {
+    let mut patient = patient_with(None, Some(("2026-01-10", 100)));
+
+    assert!(patient.record_procedure(procedure_on("2026-03-10", 0)));
+}
+
+#[test]
+fn pro_263_a_creation_of_the_reserved_type_keeps_the_type_known() {
+    for (known, expected) in [(Some(("2026-01-10", 100)), Some("type")), (None, None)] {
+        let mut patient = patient_with(None, known);
+
+        assert!(patient.record_procedure(of_reserved_type("2026-03-10", 300)));
+
+        assert_eq!(patient.latest_procedure_type.as_deref(), expected);
+        assert_eq!(patient.latest_procedure_amount, Some(300));
+    }
+}
+
+#[test]
+fn pro_263_a_recompute_takes_the_type_of_the_most_recent_other_type() {
+    let mut patient = patient_with(None, Some(("2026-05-10", 500)));
+
+    patient.recompute_latest_procedure([
+        procedure_on("2026-01-10", 100),
+        procedure_on("2026-02-10", 200),
+        procedure_on("2026-02-20", -50),
+        of_reserved_type("2026-03-10", 300),
+    ]);
+    assert_eq!(patient.latest_procedure_type.as_deref(), Some("type-200"));
+    assert_eq!(patient.latest_procedure_amount, Some(300));
+
+    patient.recompute_latest_procedure([of_reserved_type("2026-03-10", 300)]);
+    assert_eq!(patient.latest_procedure_type, None);
+}
+
+#[test]
+fn pro_263_a_stored_reserved_type_counts_as_none() {
+    let stored = Patient::restore(
+        "p".to_string(),
+        false,
+        Some("Marie Dupont".to_string()),
+        None,
+        Some(RESERVED_PROCEDURE_TYPE_ID.to_string()),
+        None,
+        "2026-01-10".parse().ok(),
+        Some(100),
+    );
+
+    assert_eq!(stored.latest_procedure_type, None);
+}
+
+#[test]
+fn pdu_023_the_type_is_the_other_s_when_one_of_the_two_has_none() {
+    let mut untyped = patient_with(None, Some(("2026-03-10", 300)));
+    untyped.latest_procedure_type = None;
+    let typed = patient_with(None, Some(("2026-01-10", 100)));
+
+    for merged in [
+        typed.clone().absorb(&untyped),
+        untyped.clone().absorb(&typed),
+    ] {
+        assert_eq!(merged.latest_procedure_type.as_deref(), Some("type"));
+        assert_eq!(merged.latest_procedure_amount, Some(300));
+    }
+}
+
+#[test]
+fn exi_190_a_recompute_tells_whether_a_field_changed() {
+    let mut patient = patient_with(None, None);
+
+    assert!(patient.recompute_latest_procedure([procedure_on("2026-01-10", 100)]));
+    assert!(!patient.recompute_latest_procedure([procedure_on("2026-01-10", 100)]));
 }

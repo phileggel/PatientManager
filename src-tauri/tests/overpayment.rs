@@ -34,7 +34,7 @@ use patient_manager_app::{
         error::{OverpaymentInvalidReason, OverpaymentTask},
         CreateOverpaymentRequest, OverpaymentError, OverpaymentOrchestrator,
     },
-    use_cases::procedure_orchestration::ProcedureOrchestrationService,
+    use_cases::procedure_orchestration::{CreateProcedureRequest, ProcedureOrchestrationService},
 };
 use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 
@@ -48,6 +48,7 @@ struct Ctx {
     procedure_service: Arc<ProcedureService>,
     procedure_type_service: Arc<ProcedureTypeService>,
     fund_payment_service: Arc<FundPaymentService>,
+    patient_service: Arc<PatientService>,
     bank_entry_service: Arc<BankEntryService>,
     link_repo: Arc<SqliteBankEntryLinkRepository>,
     refund_repo: Arc<SqliteProcedureRefundRepository>,
@@ -178,6 +179,7 @@ async fn build_ctx_paid_as(status: &str) -> Ctx {
         .expect("mark FUND_PAYED");
 
     Ctx {
+        patient_service,
         orchestrator,
         procedure_orchestration,
         payments,
@@ -1331,5 +1333,46 @@ async fn ref_s10_s11_261_a_refund_and_its_cancellation_keep_the_write_off() -> a
         .read_unpaid_procedures("2026-01", "2026-01")
         .await?;
     assert!(unpaid.iter().all(|u| u.procedure.id != ctx.source_id));
+    Ok(())
+}
+
+/// The scenario's dates are a year back: a refund is never in the future (REF-045).
+#[tokio::test]
+async fn pro_s9_the_last_procedure_left_is_a_refund() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let emma = (ctx.patient_service)
+        .create_patient(Some("Emma Exemple".to_string()), None)
+        .await?;
+    let on = |day: u32| NaiveDate::from_ymd_opt(2025, 9, day).expect("a valid date");
+    let typed = |day: u32, billed_amount: i64, paid: bool| CreateProcedureRequest {
+        patient_id: emma.id.clone(),
+        fund_id: Some(ctx.fund_id.clone()),
+        procedure_type_id: ctx.proc_type_id.clone(),
+        procedure_date: on(day),
+        billed_amount,
+        payment_method: None,
+        confirmed_payment_date: paid.then(|| on(day)),
+        paid_amount: paid.then_some(billed_amount),
+    };
+    let form = &ctx.procedure_orchestration;
+    let paid = form.create_procedure(typed(5, 30_000, true)).await?;
+    let source = paid.id;
+    let refund = CreateOverpaymentRequest {
+        source_procedure_id: source.clone(),
+        ..request(&ctx, "2025-09-20", "CreditCard", &ctx.account_id)
+    };
+    ctx.orchestrator.create_overpayment(refund).await?;
+
+    let mistaken = form.create_procedure(typed(25, 50_000, false)).await?;
+    form.delete_procedure(&mistaken.id).await?;
+
+    let amount = || async {
+        let emma = ctx.patient_service.read_patient(&emma.id).await?;
+        anyhow::Ok(emma.and_then(|emma| emma.latest_procedure_amount))
+    };
+    assert_eq!(amount().await?, Some(30_000));
+    // PRO-261 — nor does the refund's cancellation move it.
+    ctx.orchestrator.cancel_overpayment(&source).await?;
+    assert_eq!(amount().await?, Some(30_000));
     Ok(())
 }

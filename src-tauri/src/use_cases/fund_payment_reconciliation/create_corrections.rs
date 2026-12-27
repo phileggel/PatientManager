@@ -9,7 +9,7 @@ use super::orchestrator::FundPaymentReconciliationOrchestrator;
 use super::split::read_split;
 use super::validation_plan::{PlacedProcedure, ValidationPlan};
 use crate::context::patient::{Patient, PatientService};
-use crate::context::procedure::{PaymentMethod, Procedure, ProcedureStatus};
+use crate::context::procedure::{PaymentMethod, Procedure, ProcedureStatus, ProcedureType};
 use crate::shared::logger::BACKEND;
 
 /// What a planned procedure takes from its PDF line (FPA-250, FPA-257).
@@ -133,7 +133,7 @@ impl FundPaymentReconciliationOrchestrator {
         let procedure = Procedure::new(
             patient_id,
             Some(fund_id),
-            "import-pdf".to_string(),
+            ProcedureType::RESERVED_ID.to_string(),
             procedure_date,
             billed_amount,
             PaymentMethod::None,

@@ -224,7 +224,8 @@ impl FundPaymentReconciliationOrchestrator {
     /// 3. Adds the created and linked procedures to their candidates
     /// 4. Plans the groups and the reconciliation of their procedures
     /// 5. Refuses a line its procedures do not settle (FPA-301, FPA-302)
-    /// 6. Writes the plan on one unit of work — all of it, or none
+    /// 6. Moves the latest procedure of the patients of the created ones (PRO-262)
+    /// 7. Writes the plan on one unit of work — all of it, or none
     ///    (FPA-076) — then tells listeners
     pub async fn create_multiple_with_auto_corrections(
         &self,
@@ -269,6 +270,8 @@ impl FundPaymentReconciliationOrchestrator {
         }
         plan.ensure_lines_settled(&candidates)?;
         plan.settle_refund_links(&groups)?;
+        plan.track_latest_procedures(&candidates, &patient_service)
+            .await?;
 
         self.write(plan, &groups, &patient_service).await?;
 

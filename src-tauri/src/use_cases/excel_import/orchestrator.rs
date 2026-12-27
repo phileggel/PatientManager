@@ -214,16 +214,9 @@ impl ExcelImportOrchestrator {
         let months_imported = months_to_clear.len() as u32;
 
         let procedures = prepare_batch(rows.candidates);
-        let tracked_patients = patient_tracking_updates(
-            &self.patient_service,
-            &procedures,
-            &new_patients,
-        )
-        .await
-        .map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "Failed to compute patient tracking");
-            ExcelImportError::ImportFailed
-        })?;
+        let tracked_patients = self
+            .tracked_patients(&months_to_clear, &procedures, &new_patients)
+            .await?;
 
         let procedures_created = procedures.len() as u32;
         let patients_written = !new_patients.is_empty() || !tracked_patients.is_empty();
@@ -317,6 +310,36 @@ impl ExcelImportOrchestrator {
         }
         self.patient_service.get_all_patients().await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "Failed to read the recorded patients");
+            ExcelImportError::ImportFailed
+        })
+    }
+
+    /// The patients whose latest procedure the import moves (EXI-190), found among every
+    /// procedure recorded before it. None is read when the import neither replaces a month
+    /// nor creates a procedure.
+    async fn tracked_patients(
+        &self,
+        months_to_clear: &[String],
+        created: &[Procedure],
+        new_patients: &[Patient],
+    ) -> Result<Vec<Patient>, ExcelImportError> {
+        if months_to_clear.is_empty() && created.is_empty() {
+            return Ok(Vec::new());
+        }
+        let recorded = (self.procedure_service.read_all_procedures().await).map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "Failed to read the recorded procedures");
+            ExcelImportError::ImportFailed
+        })?;
+        patient_tracking_updates(
+            &self.patient_service,
+            &recorded,
+            months_to_clear,
+            created,
+            new_patients,
+        )
+        .await
+        .map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "Failed to compute patient tracking");
             ExcelImportError::ImportFailed
         })
     }

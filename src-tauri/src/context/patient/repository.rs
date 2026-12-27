@@ -77,12 +77,16 @@ impl SqlitePatientRepository {
         sqlx::query!(
             r#"
             INSERT INTO patient (id, is_anonymous, name, ssn, latest_procedure_type, latest_fund, latest_date, latest_procedure_amount)
-            VALUES ($1, $2, $3, $4, NULL, NULL, NULL, NULL)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             "#,
             patient.id,
             patient.is_anonymous,
             patient.name,
             patient.ssn,
+            patient.latest_procedure_type,
+            patient.latest_fund,
+            patient.latest_date,
+            patient.latest_procedure_amount,
         )
         .execute(conn)
         .await

@@ -47,23 +47,30 @@ pub(super) fn prepare_batch(candidates: Vec<ProcedureCandidate>) -> Vec<Procedur
     procedures
 }
 
-/// The patients whose tracking fields (latest_date, latest_procedure_type, ...) the
-/// procedures move, as they should be stored. `new_patients` are about to be written in
-/// the same unit of work, so they are not read from the database.
+/// EXI-190 — the patients who had a procedure in a month to clear or have one created, each
+/// with the tracking fields of the most recent of the procedures they are left with; those
+/// it changes only. `recorded` is every stored procedure, in the order recorded.
+/// `new_patients` are about to be written in the same unit of work, so they are not read
+/// from the database.
 pub(super) async fn patient_tracking_updates(
     patients: &PatientService,
-    procedures: &[Procedure],
+    recorded: &[Procedure],
+    months_to_clear: &[String],
+    created: &[Procedure],
     new_patients: &[Patient],
 ) -> Result<Vec<Patient>, PatientError> {
-    let mut per_patient: HashMap<&str, Vec<&Procedure>> = HashMap::new();
-    for procedure in procedures {
-        per_patient
-            .entry(procedure.patient_id.as_str())
-            .or_default()
-            .push(procedure);
+    let (cleared, kept): (Vec<&Procedure>, Vec<&Procedure>) =
+        (recorded.iter()).partition(|procedure| months_to_clear.contains(&month_of(procedure)));
+    let mut left: HashMap<&str, Vec<&Procedure>> = (cleared.into_iter().chain(created))
+        .map(|procedure| (procedure.patient_id.as_str(), Vec::new()))
+        .collect();
+    for procedure in kept.into_iter().chain(created) {
+        if let Some(theirs) = left.get_mut(procedure.patient_id.as_str()) {
+            theirs.push(procedure);
+        }
     }
 
-    let known_ids: Vec<String> = (per_patient.keys())
+    let known_ids: Vec<String> = (left.keys())
         .filter(|id| !new_patients.iter().any(|p| p.id == **id))
         .map(|id| id.to_string())
         .collect();
@@ -74,16 +81,20 @@ pub(super) async fn patient_tracking_updates(
 
     let mut updates = Vec::new();
     for mut patient in touched {
-        let mut moved = false;
-        for procedure in per_patient.get(patient.id.as_str()).into_iter().flatten() {
-            moved |= patient.record_procedure(as_latest(procedure));
-        }
-        if moved {
+        let Some(theirs) = left.get(patient.id.as_str()) else {
+            continue;
+        };
+        if patient.recompute_latest_procedure(theirs.iter().map(|p| as_latest(p))) {
             updates.push(patient);
         }
     }
 
     Ok(updates)
+}
+
+/// The month of a procedure, as `months_to_clear` writes it (YYYY-MM).
+fn month_of(procedure: &Procedure) -> String {
+    procedure.procedure_date.format("%Y-%m").to_string()
 }
 
 /// What the patient's defaults keep of this procedure.

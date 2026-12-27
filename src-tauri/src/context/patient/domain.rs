@@ -1,3 +1,4 @@
+use crate::shared::domain::reserved_procedure_type::RESERVED_PROCEDURE_TYPE_ID;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -14,7 +15,30 @@ pub struct LatestProcedure {
     pub amount: i64,
 }
 
+/// The first given of the most recent.
+fn most_recent<'a>(
+    procedures: impl Iterator<Item = &'a LatestProcedure>,
+) -> Option<&'a LatestProcedure> {
+    procedures.reduce(|latest, other| {
+        if other.date > latest.date {
+            other
+        } else {
+            latest
+        }
+    })
+}
+
 impl LatestProcedure {
+    /// PRO-261 — a refund or a negative line of a statement is never the latest.
+    fn is_followed(&self) -> bool {
+        self.amount >= 0
+    }
+
+    /// PRO-263 — whether its type is proposed for the next procedure.
+    fn has_proposed_type(&self) -> bool {
+        self.procedure_type_id != RESERVED_PROCEDURE_TYPE_ID
+    }
+
     pub fn new(
         date: NaiveDate,
         procedure_type_id: String,
@@ -28,6 +52,11 @@ impl LatestProcedure {
             amount,
         }
     }
+}
+
+/// PRO-263 — the reserved type counts as none.
+fn proposable(procedure_type_id: Option<String>) -> Option<String> {
+    procedure_type_id.filter(|id| id != RESERVED_PROCEDURE_TYPE_ID)
 }
 
 /// PAT-015, FPA-245 — of the patients holding an SSN, the first who is not this one: the
@@ -134,44 +163,75 @@ impl Patient {
 
     /// PDU-022, PDU-023 — what this patient becomes when `other` is merged into
     /// it: it takes the other's INS when it has none, and the other's
-    /// latest-procedure defaults when those are more recent.
+    /// latest-procedure defaults when those are more recent. When one of the two
+    /// has no type to propose, it is the other's (PRO-263).
     pub fn absorb(mut self, other: &Patient) -> Self {
         if !self.has_ssn() {
             self.ssn = other.ssn.clone();
         }
+        let other_type = other.latest_procedure_type.clone();
         if other.latest_date > self.latest_date {
             self.latest_date = other.latest_date;
-            self.latest_procedure_type = other.latest_procedure_type.clone();
+            self.latest_procedure_type = other_type.or(self.latest_procedure_type);
             self.latest_fund = other.latest_fund.clone();
             self.latest_procedure_amount = other.latest_procedure_amount;
+        } else {
+            self.latest_procedure_type = self.latest_procedure_type.or(other_type);
         }
         self
     }
 
     /// PRO-260 — a procedure becomes the latest one when it is strictly more recent
-    /// than the one known, or when none is. True when it did.
+    /// than the one known, or when none is; a negative one never does (PRO-261). One of
+    /// the reserved type keeps the type known (PRO-263). True when it did.
     pub fn record_procedure(&mut self, procedure: LatestProcedure) -> bool {
-        if self
-            .latest_date
-            .is_some_and(|latest| procedure.date <= latest)
-        {
+        let is_older = (self.latest_date).is_some_and(|latest| procedure.date <= latest);
+        if is_older || !procedure.is_followed() {
             return false;
         }
-        self.set_latest_procedure(Some(procedure));
+        let proposed = if procedure.has_proposed_type() {
+            Some(procedure.procedure_type_id.clone())
+        } else {
+            self.latest_procedure_type.take()
+        };
+        self.set_latest_procedure(Some(&procedure), proposed);
         true
     }
 
-    /// PRO-270 — the latest procedure is found again among those left after a
-    /// delete, or cleared when none is. On one date, the last given wins.
-    pub fn recompute_latest_procedure(&mut self, left: impl IntoIterator<Item = LatestProcedure>) {
-        self.set_latest_procedure(left.into_iter().max_by_key(|procedure| procedure.date));
+    /// PRO-270, EXI-190 — the latest procedure is found again among those left, or cleared
+    /// when none is, the negative ones aside (PRO-261). They are given as they were
+    /// recorded: on one date, the first wins. The type is that of the most recent one of
+    /// another type than the reserved one (PRO-263). True when a field changed.
+    pub fn recompute_latest_procedure(
+        &mut self,
+        left: impl IntoIterator<Item = LatestProcedure>,
+    ) -> bool {
+        let followed: Vec<_> = (left.into_iter())
+            .filter(LatestProcedure::is_followed)
+            .collect();
+        let typed = followed.iter().filter(|p| p.has_proposed_type());
+        let proposed = most_recent(typed).map(|p| p.procedure_type_id.clone());
+        let before = self.clone();
+        self.set_latest_procedure(most_recent(followed.iter()), proposed);
+        !self.has_same_latest_procedure(&before)
     }
 
-    fn set_latest_procedure(&mut self, latest: Option<LatestProcedure>) {
-        self.latest_date = latest.as_ref().map(|l| l.date);
-        self.latest_procedure_amount = latest.as_ref().map(|l| l.amount);
-        self.latest_fund = latest.as_ref().and_then(|l| l.fund_id.clone());
-        self.latest_procedure_type = latest.map(|l| l.procedure_type_id);
+    fn has_same_latest_procedure(&self, other: &Patient) -> bool {
+        self.latest_date == other.latest_date
+            && self.latest_procedure_amount == other.latest_procedure_amount
+            && self.latest_fund == other.latest_fund
+            && self.latest_procedure_type == other.latest_procedure_type
+    }
+
+    fn set_latest_procedure(
+        &mut self,
+        latest: Option<&LatestProcedure>,
+        proposed_type: Option<String>,
+    ) {
+        self.latest_date = latest.map(|l| l.date);
+        self.latest_procedure_amount = latest.map(|l| l.amount);
+        self.latest_fund = latest.and_then(|l| l.fund_id.clone());
+        self.latest_procedure_type = proposed_type;
     }
 
     /// What this stored patient becomes when a user edits its name and SSN, read by
@@ -202,7 +262,8 @@ impl Patient {
     }
 
     /// Restores a Patient from database storage (no validation).
-    /// Data from storage is already validated.
+    /// Data from storage is already validated. A reserved type an earlier version stored
+    /// as the latest counts as none (PRO-263).
     #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     pub fn restore(
         id: String,
@@ -220,7 +281,7 @@ impl Patient {
             name,
             ssn,
             temp_id: None,
-            latest_procedure_type,
+            latest_procedure_type: proposable(latest_procedure_type),
             latest_fund,
             latest_date,
             latest_procedure_amount,
