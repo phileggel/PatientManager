@@ -91,16 +91,22 @@ impl BankAccountRepository for SqliteBankAccountRepository {
     async fn find_by_iban(&self, iban: &str) -> anyhow::Result<Option<BankAccount>> {
         tracing::trace!(target: BACKEND, "Finding bank account by IBAN");
 
-        let row = sqlx::query!(
+        // An earlier version stored an IBAN with its non-breaking spaces: each is compared
+        // without them (BAC-012), the one stored as asked for first.
+        let rows = sqlx::query!(
             r#"
             SELECT id, name, iban, account_type
             FROM bank_account
-            WHERE iban = $1
+            WHERE iban IS NOT NULL
+            ORDER BY iban = $1 DESC
             "#,
             iban,
         )
-        .fetch_optional(&self.pool)
+        .fetch_all(&self.pool)
         .await?;
+        let row = rows
+            .into_iter()
+            .find(|r| BankAccount::normalize_iban(r.iban.as_deref()).as_deref() == Some(iban));
 
         row.map(|r| restore_row(r.id, r.name, r.iban, &r.account_type))
             .transpose()
@@ -299,6 +305,29 @@ mod tests {
 
         let found = db.read_account(&new_account.id).await.unwrap();
         assert!(found.is_none());
+    }
+
+    // BAC-012 — an IBAN an earlier version stored with its non-breaking spaces.
+    #[tokio::test]
+    async fn bac_012_an_iban_stored_with_non_breaking_spaces_is_found() -> anyhow::Result<()> {
+        let db = setup_test_repo().await;
+        sqlx::query("INSERT INTO bank_account (id, name, iban) VALUES ('spaced', 'Main', ?)")
+            .bind("FR76\u{a0}2222\u{202f}2222 2222 2222 2222 222")
+            .execute(&db.pool)
+            .await?;
+
+        let found = db.find_by_iban("FR7622222222222222222222222").await?;
+
+        assert_eq!(found.map(|account| account.id).as_deref(), Some("spaced"));
+
+        // A second account may hold the same one without spaces: it comes first.
+        sqlx::query("INSERT INTO bank_account (id, name, iban) VALUES ('clean', 'Second', ?)")
+            .bind("FR7622222222222222222222222")
+            .execute(&db.pool)
+            .await?;
+        let found = db.find_by_iban("FR7622222222222222222222222").await?;
+        assert_eq!(found.map(|account| account.id).as_deref(), Some("clean"));
+        Ok(())
     }
 
     // BAC-041 — a deleted account is really deleted: its IBAN resolves to nothing.
