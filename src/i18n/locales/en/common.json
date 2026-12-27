@@ -74,6 +74,7 @@
     "available": "Update v{{version}} available —",
     "install": "Install and restart",
     "downloading": "Downloading...",
+    "failed": "Update v{{version}} could not be installed —",
     "summary": "What's new",
     "summary_title": "What's new in version {{version}}"
   },
