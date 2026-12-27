@@ -5,7 +5,7 @@ use serde::Serialize;
 use specta::Type;
 
 use crate::shared::db_diagnostics::DatabaseDiagnostics;
-use crate::shared::logger::BACKEND;
+use crate::shared::logger::{why_it_stopped, BACKEND};
 use crate::shared::secure_path;
 
 use super::error::DiagnosticReportError;
@@ -44,7 +44,7 @@ impl DiagnosticReportOrchestrator {
             })
         })
         .await
-        .unwrap_or_else(|joined| Err(std::io::Error::other(joined)))
+        .unwrap_or_else(|joined| Err(std::io::Error::other(why_it_stopped(&joined))))
         .map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "Failed to write the diagnostic report");
             DiagnosticReportError::ReportFailed

@@ -4,16 +4,21 @@
 use patient_manager_app::shared::create_specta_builder;
 #[cfg(debug_assertions)]
 use patient_manager_app::shared::export_bindings;
-use patient_manager_app::shared::logger::BACKEND;
+use patient_manager_app::shared::logger::{log_panic, panic_place};
 use patient_manager_app::{bring_window_back, initialize_app};
 
 fn main() {
-    // Capture panics to both stderr and the tracing log file. Critical on
-    // Windows release builds where windows_subsystem=windows hides default
-    // panic output, leaving silent crashes with no diagnostic trail.
+    // Capture panics to both stderr and the log. Critical on Windows release builds
+    // where windows_subsystem=windows hides default panic output, leaving silent
+    // crashes with no diagnostic trail. stderr also has those that come before the log
+    // opens; the message, which may quote a document, is for a developer's build only.
     std::panic::set_hook(Box::new(|info| {
-        eprintln!("PANIC: {info}");
-        tracing::error!(target: BACKEND, panic = %info, "Application panic");
+        if cfg!(debug_assertions) {
+            eprintln!("PANIC: {info}");
+        } else {
+            eprintln!("PANIC: {}", panic_place(info));
+        }
+        log_panic(info);
     }));
 
     // Create tauri-specta builder for type-safe bindings
