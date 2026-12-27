@@ -19,6 +19,7 @@ mod parser;
 mod procedure_batch;
 mod report;
 mod row_gates;
+mod sheet_rows;
 mod sqlx_uow;
 mod uow;
 mod workbook_file;

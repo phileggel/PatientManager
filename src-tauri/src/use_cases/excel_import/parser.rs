@@ -9,8 +9,10 @@ use crate::use_cases::excel_import::monthly_row::{
     is_excel_error, is_n_a, procedure_from_row, row_ssn, skip_row, valid_ssn, RowLookups,
 };
 use crate::use_cases::excel_import::monthly_sheets::{month_sheet, MonthSheet};
+use crate::use_cases::excel_import::sheet_rows::numbered_rows;
 use crate::use_cases::excel_import::workbook_file;
 use calamine::{Reader, Xlsx};
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::path::Path;
@@ -219,20 +221,18 @@ impl ExcelParserService {
             }
         };
 
-        Self::patients_from_rows(range.rows(), parsing_issues)
+        Self::patients_from_rows(numbered_rows(&range), parsing_issues)
     }
 
     /// The patients of the Patiente sheet's rows, in order.
     fn patients_from_rows<'a>(
-        rows: impl Iterator<Item = &'a [calamine::Data]>,
+        rows: impl Iterator<Item = (u32, Cow<'a, [calamine::Data]>)>,
         parsing_issues: &mut ParsingIssues,
     ) -> Vec<ExcelPatient> {
         let sheet_name = codec::PATIENTE_SHEET;
         let mut patients = Vec::new();
         let mut seen = HashSet::new();
-        for (row_idx, row) in rows.enumerate() {
-            let row_number = (row_idx + 1) as u32;
-
+        for (row_number, row) in rows {
             if row.len() < 4 {
                 tracing::warn!(
                     target: BACKEND,
@@ -313,20 +313,18 @@ impl ExcelParserService {
             }
         };
 
-        Self::funds_from_rows(range.rows(), parsing_issues)
+        Self::funds_from_rows(numbered_rows(&range), parsing_issues)
     }
 
     /// The funds of the Secu sheet's rows, in order.
     fn funds_from_rows<'a>(
-        rows: impl Iterator<Item = &'a [calamine::Data]>,
+        rows: impl Iterator<Item = (u32, Cow<'a, [calamine::Data]>)>,
         parsing_issues: &mut ParsingIssues,
     ) -> Vec<ExcelFund> {
         let sheet_name = codec::SECU_SHEET;
         let mut funds = Vec::new();
         let mut seen = HashSet::new();
-        for (row_idx, row) in rows.enumerate() {
-            let row_number = (row_idx + 1) as u32;
-
+        for (row_number, row) in rows {
             if row.len() < 2 {
                 tracing::warn!(
                     target: BACKEND,
@@ -439,9 +437,9 @@ impl ExcelParserService {
                 skip_row(parsing_issues, month, sheet.header_number(), reason);
             }
             for (row_number, row) in sheet.rows() {
-                row_ssns.extend(row_ssn(row, month, row_number));
+                row_ssns.extend(row_ssn(&row, month, row_number));
                 procedures.extend(procedure_from_row(
-                    row,
+                    &row,
                     columns,
                     month,
                     row_number,
