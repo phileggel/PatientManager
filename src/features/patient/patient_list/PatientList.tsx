@@ -41,7 +41,7 @@ export function PatientList({ searchTerm }: PatientListProps) {
   );
 
   // Modals
-  const [deleteData, setDeleteData] = useState<{ id: string; name: string } | null>(null);
+  const [deleteData, setDeleteData] = useState<{ id: string; name: string | null } | null>(null);
   const [editData, setEditData] = useState<Patient | null>(null);
 
   const handleRowClick = (patientId: string | undefined) => {
@@ -135,7 +135,11 @@ export function PatientList({ searchTerm }: PatientListProps) {
                         variant="ghost"
                         size="sm"
                         shape="round"
-                        aria-label={t("action.edit_aria_label", { name: patient.name || "" })}
+                        aria-label={
+                          patient.name
+                            ? t("action.edit_aria_label", { name: patient.name })
+                            : t("action.edit_aria_label_unnamed")
+                        }
                         icon={<Pen size={16} />}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -147,12 +151,16 @@ export function PatientList({ searchTerm }: PatientListProps) {
                         variant="danger"
                         size="sm"
                         shape="round"
-                        aria-label={t("action.delete_aria_label", { name: patient.name || "" })}
+                        aria-label={
+                          patient.name
+                            ? t("action.delete_aria_label", { name: patient.name })
+                            : t("action.delete_aria_label_unnamed")
+                        }
                         icon={<Trash size={16} />}
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (patient.id && patient.name)
-                            setDeleteData({ id: patient.id, name: patient.name });
+                          if (patient.id)
+                            setDeleteData({ id: patient.id, name: patient.name || null });
                         }}
                       />
                     </div>
@@ -177,7 +185,12 @@ export function PatientList({ searchTerm }: PatientListProps) {
             try {
               await deletePatient(deleteData.id);
               setDeleteData(null);
-              toastService.show("success", t("action.delete.success", { name: deleteData.name }));
+              toastService.show(
+                "success",
+                deleteData.name
+                  ? t("action.delete.success", { name: deleteData.name })
+                  : t("action.delete.success_unnamed"),
+              );
             } catch (error) {
               logger.error("Delete patient failed", { error, patientId: deleteData.id });
               toastService.show(
@@ -190,7 +203,11 @@ export function PatientList({ searchTerm }: PatientListProps) {
           }
         }}
         title={t("action.delete.title")}
-        message={t("action.delete.message", { name: deleteData?.name })}
+        message={
+          deleteData?.name
+            ? t("action.delete.message", { name: deleteData.name })
+            : t("action.delete.message_unnamed")
+        }
         confirmLabel={t("action.delete.confirm")}
         cancelLabel={tc("action.cancel")}
         variant="danger"

@@ -30,12 +30,16 @@
     "update_success": "Patient \"{{name}}\" updated successfully",
     "update_error": "Failed to update patient: {{error}}",
     "edit_aria_label": "Edit patient {{name}}",
+    "edit_aria_label_unnamed": "Edit the patient with no name",
     "delete_aria_label": "Delete patient {{name}}",
+    "delete_aria_label_unnamed": "Delete the patient with no name",
     "delete": {
       "title": "Delete Patient",
       "message": "Are you sure you want to delete {{name}}?",
+      "message_unnamed": "Are you sure you want to delete this patient with no name?",
       "confirm": "Delete",
       "success": "Patient \"{{name}}\" deleted successfully",
+      "success_unnamed": "Patient with no name deleted successfully",
       "error": "Failed to delete patient: {{error}}",
       "failed_fallback": "Failed to delete patient"
     }
