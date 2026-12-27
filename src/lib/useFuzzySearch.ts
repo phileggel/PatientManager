@@ -6,7 +6,7 @@ interface FuzzySearchOptions<T> {
   threshold?: number;
   /**
    * Optional opt-in: items where `item[priorityKey]` is truthy bubble up
-   * above falsy ones via a stable secondary sort, preserving Fuse's
+   * above falsy ones, after an exact match, via a stable sort, preserving Fuse's
    * intra-bucket match-score order.
    */
   priorityKey?: keyof T;
@@ -14,6 +14,8 @@ interface FuzzySearchOptions<T> {
 
 /**
  * Generic hook to handle fuzzy search logic using Fuse.js.
+ *
+ * An item one of whose keys is the text typed, whatever its case, comes first (#1169).
  */
 export function useFuzzySearch<T>(
   query: string,
@@ -37,13 +39,15 @@ export function useFuzzySearch<T>(
       return [];
     }
 
-    const ranked = fuse.search(query).map((result) => result.item);
-    if (!priorityKey) return ranked;
+    const typed = query.trim().toLowerCase();
+    const isExact = (item: T) =>
+      keys.some((key) => String(item[key as keyof T] ?? "").toLowerCase() === typed);
+    const rank = (item: T) =>
+      2 * Number(isExact(item)) + Number(!!priorityKey && !!item[priorityKey]);
 
-    return [...ranked].sort((a, b) => {
-      const aHas = !!a[priorityKey];
-      const bHas = !!b[priorityKey];
-      return Number(bHas) - Number(aHas);
-    });
-  }, [query, fuse, priorityKey]);
+    return fuse
+      .search(query)
+      .map((result) => result.item)
+      .sort((a, b) => rank(b) - rank(a));
+  }, [query, fuse, keys, priorityKey]);
 }

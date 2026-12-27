@@ -87,6 +87,22 @@ describe("useFuzzySearch", () => {
       expect(prioritisedFalseBucket).toEqual(baselineOrderInFalseBucket);
     });
 
+    it("puts the exact name typed first, before more than six close names with the field", () => {
+      const close = ["a", "b", "c", "d", "e", "f", "g"].map((end) => ({
+        name: `Dupont ${end}`,
+        hasSsn: true,
+      }));
+      const list = [...close, { name: "Dupont", hasSsn: false }];
+
+      const options = { priorityKey: "hasSsn" as const };
+
+      for (const typed of ["Dupont", " dupont "]) {
+        const { result } = renderHook(() => useFuzzySearch(typed, list, keys, options));
+        expect(result.current).toHaveLength(8);
+        expect(result.current[0]).toEqual({ name: "Dupont", hasSsn: false });
+      }
+    });
+
     it("is a no-op when omitted (current callers are unaffected)", () => {
       const { result: withoutOptions } = renderHook(() =>
         useFuzzySearch("dup", patients, ["name"]),

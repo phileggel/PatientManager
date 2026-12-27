@@ -14,7 +14,7 @@ interface ComboboxFieldProps<T extends object> {
   searchKeys?: (keyof T)[];
   /**
    * Optional opt-in: items whose `item[priorityKey]` field is truthy are
-   * surfaced above items where it is falsy, preserving fuzzy match-score
+   * surfaced above items where it is falsy, after an exact match, preserving fuzzy match-score
    * order within each bucket. Use to promote complete items (e.g. patients
    * with an SSN, funds with an identifier) over incomplete ones.
    */

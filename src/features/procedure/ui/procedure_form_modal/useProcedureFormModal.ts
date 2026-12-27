@@ -234,11 +234,13 @@ export function useProcedureFormModal({
 
   // Patient items formatted with INS for ComboboxField (R28, R31).
   // `hasSsn` flag opts the combobox into surfacing SSN-bearing patients first
-  // (matches the priorityKey contract on ComboboxField).
+  // (matches the priorityKey contract on ComboboxField); `name` is searched on its own, so
+  // that a whole name typed is an exact match whatever the label adds to it (#1169).
   const patientItems = useMemo(
     () =>
       patients.map((p) => ({
         id: p.id,
+        name: p.name ?? "",
         label: formatPatientLabel(p),
         hasSsn: !!p.ssn,
       })),
