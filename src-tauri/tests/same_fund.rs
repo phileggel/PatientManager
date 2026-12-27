@@ -344,7 +344,7 @@ async fn fpa_041_055_a_negative_line_finds_its_procedure_under_either_spelling(
     let read = read(&ctx, &statement).await?;
 
     assert_eq!(not_found(&read), 1, "Lucie's line alone");
-    let taken = read.candidates.iter().flat_map(|c| &c.procedure_ids);
+    let taken = read.candidates.iter().flat_map(|c| c.procedure_ids());
     assert_eq!(taken.collect::<Vec<_>>(), ["waiting"]);
     Ok(())
 }

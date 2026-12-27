@@ -222,6 +222,7 @@
     "split_invalid": "This split does not add up to the line, or one of its parts is not valid.",
     "procedure_linked_twice": "A procedure is linked to several lines of the statement: nothing was saved. Change one of these links, then validate again.",
     "linked_procedure_differs": "A procedure linked to a line of this statement was changed in the meantime: nothing was saved. Close this window and reconcile the statement again.",
+    "line_not_settled": "A procedure of this statement does not match its line: nothing was saved. Close this window and reconcile the statement again.",
     "refund_source_not_eligible": "The procedure chosen for an amount taken back can no longer be linked: it was refunded or is no longer paid. Change this choice, then validate again."
   },
   "split": {

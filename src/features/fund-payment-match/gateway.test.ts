@@ -17,6 +17,7 @@ vi.mock("@/infra/logger", () => ({
 
 import { invoke } from "@tauri-apps/api/core";
 import {
+  checkDistribution,
   createFundPaymentWithAutoCorrections,
   exportAndOpenReportPdf,
   extractPdfText,
@@ -144,6 +145,23 @@ describe("fund-payment-match gateway — typed ServiceResult pass-through", () =
     expect(await reconcileAndCreateCandidates({} as any)).toEqual({
       success: false,
       error: { code: "DatabaseError" },
+    });
+  });
+
+  it("checkDistribution ok / error", async () => {
+    const shares = [{ procedure_id: "p1", amount: 30_000, choice: null }];
+    mockInvoke.mockResolvedValueOnce(false);
+    expect(await checkDistribution(30_000, shares)).toEqual({ success: true, data: false });
+    expect(mockInvoke).toHaveBeenLastCalledWith(
+      "check_distribution",
+      { lineAmount: 30_000, shares },
+      undefined,
+    );
+
+    mockInvoke.mockRejectedValueOnce({ code: "ProcedureNotFound", procedure_id: "p1" });
+    expect(await checkDistribution(30_000, shares)).toEqual({
+      success: false,
+      error: { code: "ProcedureNotFound", procedure_id: "p1" },
     });
   });
 

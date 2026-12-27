@@ -678,8 +678,8 @@ async fn left_beside_a_recorded_payment(
     Ok(read
         .candidates
         .iter()
-        .flat_map(|candidate| &candidate.line_indexes)
-        .map(|index| format!("line {index}"))
+        .flat_map(|candidate| &candidate.lines)
+        .map(|line| format!("line {}", line.line_index))
         .collect())
 }
 

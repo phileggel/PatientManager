@@ -68,6 +68,7 @@ export function ReconciliationResultsView({
     blockingCount,
     unreadAmounts,
     markAmountUnread,
+    distributionState,
   } = useReconciliationResults(
     result,
     acceptedKeys,
@@ -246,6 +247,7 @@ export function ReconciliationResultsView({
               onUnacceptCorrection={onUnacceptCorrection}
               unreadAmounts={unreadAmounts}
               onAmountUnread={markAmountUnread}
+              isAccepted={distributionState(currentIssue.data.pdf_line.line_index) === "accepted"}
             />
           )}
           {currentIssue.type === "TooManyMatchIssue" && (

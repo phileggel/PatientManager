@@ -110,7 +110,7 @@ impl FundPaymentReconciliationOrchestrator {
     async fn plan_groups(
         &self,
         plan: &mut ValidationPlan,
-        candidates: Vec<FundPaymentGroupCandidate>,
+        candidates: &[FundPaymentGroupCandidate],
     ) -> Result<Vec<FundPaymentGroup>, FundPaymentReconciliationError> {
         let mut groups = Vec::with_capacity(candidates.len());
         for candidate in candidates {
@@ -119,7 +119,7 @@ impl FundPaymentReconciliationOrchestrator {
                 fund_id,
                 candidate.payment_date,
                 candidate.total_amount,
-                candidate.procedure_ids.clone(),
+                candidate.procedure_ids().cloned().collect(),
             )?);
         }
 
@@ -223,7 +223,8 @@ impl FundPaymentReconciliationOrchestrator {
     ///    procedures, created and corrected patients, created funds)
     /// 3. Adds the created and linked procedures to their candidates
     /// 4. Plans the groups and the reconciliation of their procedures
-    /// 5. Writes the plan on one unit of work — all of it, or none
+    /// 5. Refuses a line its procedures do not settle (FPA-301, FPA-302)
+    /// 6. Writes the plan on one unit of work — all of it, or none
     ///    (FPA-076) — then tells listeners
     pub async fn create_multiple_with_auto_corrections(
         &self,
@@ -245,11 +246,12 @@ impl FundPaymentReconciliationOrchestrator {
 
         let mut candidates = candidates;
         for placed in created_procs {
-            if let Some(candidate) = candidates
+            if let Some(line) = candidates
                 .iter_mut()
-                .find(|candidate| candidate.line_indexes.contains(&placed.line_index))
+                .flat_map(|candidate| &mut candidate.lines)
+                .find(|line| line.line_index == placed.line_index)
             {
-                candidate.procedure_ids.push(placed.procedure_id);
+                line.procedure_ids.push(placed.procedure_id);
             } else {
                 tracing::warn!(
                     target: BACKEND,
@@ -261,10 +263,11 @@ impl FundPaymentReconciliationOrchestrator {
 
         // Disputed procedures (PartiallyReconciled) already carry their status
         // and paid amount from the dispute: they keep them.
-        let groups = self.plan_groups(&mut plan, candidates).await?;
+        let groups = self.plan_groups(&mut plan, &candidates).await?;
         if groups.is_empty() {
             return Err(FundPaymentReconciliationTask::NoValidCandidatesAfterCorrections.into());
         }
+        plan.ensure_lines_settled(&candidates)?;
         plan.settle_refund_links(&groups)?;
 
         self.write(plan, &groups, &patient_service).await?;
@@ -322,7 +325,7 @@ impl FundPaymentReconciliationOrchestrator {
                 .read_procedure(&line.procedure_id)
                 .await?
             {
-                payments_total += procedure.paid_amount.unwrap_or(0);
+                payments_total += procedure.amount_paid();
             } else {
                 tracing::warn!(
                     target: BACKEND,

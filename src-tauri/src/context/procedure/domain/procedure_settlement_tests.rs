@@ -87,3 +87,21 @@ fn fpa_300_an_announced_payment_is_not_received_yet() {
         assert_eq!(result.confirmed_payment_date, None);
     }
 }
+
+#[test]
+fn fpa_304_an_amount_pays_in_full_from_the_billed_one_up() {
+    let billed_50 = procedure(ProcedureStatus::Created, None);
+
+    for (amount, is_in_full) in [(49_999, false), (50_000, true), (50_001, true)] {
+        assert_eq!(billed_50.is_paid_in_full_by(amount), is_in_full, "{amount}");
+    }
+}
+
+#[test]
+fn a_procedure_with_no_paid_amount_is_paid_nothing() {
+    let mut paid = procedure(ProcedureStatus::Created, None);
+    assert_eq!(paid.amount_paid(), 30_000);
+
+    paid.paid_amount = None;
+    assert_eq!(paid.amount_paid(), 0);
+}

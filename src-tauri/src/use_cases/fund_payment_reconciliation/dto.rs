@@ -190,17 +190,39 @@ pub struct FundPaymentGroupCandidate {
     pub payment_date: NaiveDate,
     /// Total amount stated in PDF for this group
     pub total_amount: i64,
-    /// List of matched procedure IDs for this group
-    pub procedure_ids: Vec<String>,
     /// Sum of matched procedure amounts
     pub matched_amount: i64,
     /// Coverage status: is matched_amount == total_amount?
     pub is_fully_covered: bool,
-    /// The lines of the statement this payment pays, by their index
-    pub line_indexes: Vec<u32>,
+    /// The lines of the statement this payment pays
+    pub lines: Vec<CandidateLine>,
     /// Recorded payments with this fund, date and total that already stood for other
     /// groups when the statement was read (FPA-061)
     pub recorded_for_others: Vec<String>,
+}
+
+impl FundPaymentGroupCandidate {
+    /// The procedures of its lines, in the lines' order.
+    pub fn procedure_ids(&self) -> impl Iterator<Item = &String> {
+        self.lines.iter().flat_map(|line| &line.procedure_ids)
+    }
+}
+
+/// A line a payment pays: what its procedures are judged on (FPA-301, FPA-302).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct CandidateLine {
+    /// Its index in the statement
+    pub line_index: u32,
+    #[specta(type = String)]
+    pub procedure_start_date: NaiveDate,
+    /// The start date again for a line with one date
+    #[specta(type = String)]
+    pub procedure_end_date: NaiveDate,
+    /// Amount in thousandths of a euro
+    pub amount: i64,
+    /// The procedures the matching gave it
+    pub procedure_ids: Vec<String>,
 }
 
 /// A group of the PDF the import leaves out because its stated total is not
@@ -329,6 +351,23 @@ pub enum AutoCorrection {
         /// Amount actually paid by the fund (from PDF), in thousandths of a euro
         paid_amount: i64,
     },
+}
+
+/// What the user chose for an amount below the billed one (FPA-304).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, Type)]
+pub enum AmountChoice {
+    Corrected,
+    Disputed,
+}
+
+/// What a line is given to one of its procedures, as the card sent it (FPA-304).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct DistributionShare {
+    pub procedure_id: String,
+    /// In thousandths of a euro
+    pub amount: i64,
+    pub choice: Option<AmountChoice>,
 }
 
 /// Request to create fund payment groups with auto-corrections

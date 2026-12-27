@@ -1,6 +1,6 @@
 /// Group reconciliation results into fund payment candidates.
 use crate::use_cases::fund_payment_reconciliation::dto::{
-    DbMatch, FundPaymentGroupCandidate, ReconciliationMatch, ReconciliationResult,
+    CandidateLine, DbMatch, FundPaymentGroupCandidate, ReconciliationMatch, ReconciliationResult,
 };
 use crate::use_cases::fund_payment_reconciliation::service::GroupToReconcile;
 use std::collections::HashMap;
@@ -22,25 +22,35 @@ impl PdfCandidateMapper {
             .filter(|to_reconcile| !to_reconcile.group.lines.is_empty())
             .map(|to_reconcile| {
                 let group = &to_reconcile.group;
-                let line_indexes: Vec<u32> =
-                    group.lines.iter().map(|line| line.line_index).collect();
-                let found: Vec<&DbMatch> = line_indexes
-                    .iter()
-                    .filter_map(|index| found_of.get(index))
-                    .flat_map(|found| found.iter())
+                let found = |line_index: u32| {
+                    found_of
+                        .get(&line_index)
+                        .copied()
+                        .unwrap_or_default()
+                        .iter()
+                };
+                let matched_amount = (group.lines.iter())
+                    .flat_map(|line| found(line.line_index))
+                    .filter_map(|found| found.amount)
+                    .sum();
+                let lines = (group.lines.iter())
+                    .map(|line| CandidateLine {
+                        line_index: line.line_index,
+                        procedure_start_date: line.procedure_start_date,
+                        procedure_end_date: line.procedure_end_date,
+                        amount: line.amount,
+                        procedure_ids: found(line.line_index)
+                            .map(|found| found.procedure_id.clone())
+                            .collect(),
+                    })
                     .collect();
-                let matched_amount = found.iter().filter_map(|found| found.amount).sum();
                 FundPaymentGroupCandidate {
                     fund_label: group.fund_label.clone(),
                     payment_date: group.payment_date,
                     total_amount: group.total_amount,
-                    procedure_ids: found
-                        .iter()
-                        .map(|found| found.procedure_id.clone())
-                        .collect(),
                     matched_amount,
                     is_fully_covered: group.total_amount == matched_amount,
-                    line_indexes,
+                    lines,
                     recorded_for_others: to_reconcile.recorded_for_others.clone(),
                 }
             })
@@ -163,7 +173,7 @@ mod tests {
         };
         let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
-        assert_eq!(candidates[0].procedure_ids, vec!["proc-1"]);
+        assert_eq!(candidates[0].lines[0].procedure_ids, ["proc-1"]);
         assert_eq!(candidates[0].matched_amount, 50000);
         assert!(candidates[0].is_fully_covered);
     }
@@ -184,7 +194,7 @@ mod tests {
         };
         let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
-        assert_eq!(candidates[0].procedure_ids.len(), 2);
+        assert_eq!(candidates[0].procedure_ids().count(), 2);
         assert_eq!(candidates[0].matched_amount, 80000);
         assert!(candidates[0].is_fully_covered);
     }
@@ -225,7 +235,7 @@ mod tests {
         };
         let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
-        assert_eq!(candidates[0].procedure_ids.len(), 2);
+        assert_eq!(candidates[0].procedure_ids().count(), 2);
     }
 
     #[test]
@@ -242,7 +252,7 @@ mod tests {
         };
         let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
-        assert_eq!(candidates[0].procedure_ids.len(), 0);
+        assert_eq!(candidates[0].procedure_ids().count(), 0);
         assert_eq!(candidates[0].total_amount, 50000);
     }
 
@@ -258,6 +268,6 @@ mod tests {
         };
         let candidates = PdfCandidateMapper::map(&result, &groups);
         assert_eq!(candidates.len(), 1);
-        assert_eq!(candidates[0].procedure_ids.len(), 0);
+        assert_eq!(candidates[0].procedure_ids().count(), 0);
     }
 }

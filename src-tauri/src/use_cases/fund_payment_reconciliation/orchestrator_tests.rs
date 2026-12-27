@@ -1,16 +1,26 @@
 use super::*;
-use crate::use_cases::fund_payment_reconciliation::SplitPart;
+use crate::use_cases::fund_payment_reconciliation::{CandidateLine, SplitPart};
 use std::sync::Arc;
+
+/// The first line of a statement, over January 2026, with the procedures it takes.
+fn line_of_january(amount: i64, procedure_ids: &[&str]) -> CandidateLine {
+    CandidateLine {
+        line_index: 0,
+        procedure_start_date: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+        procedure_end_date: NaiveDate::from_ymd_opt(2026, 1, 31).unwrap(),
+        amount,
+        procedure_ids: procedure_ids.iter().map(|id| id.to_string()).collect(),
+    }
+}
 
 fn candidate_with_total(total_amount: i64) -> FundPaymentGroupCandidate {
     FundPaymentGroupCandidate {
         fund_label: "CPAM".to_string(),
         payment_date: NaiveDate::from_ymd_opt(2026, 8, 26).unwrap(),
         total_amount,
-        procedure_ids: vec![],
         matched_amount: 0,
         is_fully_covered: false,
-        line_indexes: vec![0],
+        lines: vec![line_of_january(total_amount, &[])],
         recorded_for_others: vec![],
     }
 }
@@ -191,10 +201,9 @@ fn candidate(
         fund_label: fund_label.to_string(),
         payment_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
         total_amount,
-        procedure_ids: procedure_ids.iter().map(|id| id.to_string()).collect(),
         matched_amount: total_amount,
         is_fully_covered: true,
-        line_indexes: vec![0],
+        lines: vec![line_of_january(total_amount, procedure_ids)],
         recorded_for_others: vec![],
     }
 }
@@ -720,16 +729,7 @@ async fn create_multiple_with_auto_corrections_bails_before_writes_on_a_payment_
 
     let result = orchestrator
         .create_multiple_with_auto_corrections(
-            vec![FundPaymentGroupCandidate {
-                fund_label: "CPAM n° 75".to_string(),
-                payment_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-                total_amount: 75_000,
-                procedure_ids: vec!["proc-1".to_string()],
-                matched_amount: 75_000,
-                is_fully_covered: true,
-                line_indexes: vec![0],
-                recorded_for_others: vec![],
-            }],
+            vec![candidate("CPAM n° 75", 75_000, &["proc-1"])],
             vec![AutoCorrection::AmountMismatch {
                 procedure_id: "proc-1".to_string(),
                 pdf_amount: 12_345,
@@ -771,16 +771,7 @@ async fn create_multiple_with_auto_corrections_refuses_a_disputed_amount_correct
 
     let result = orchestrator
         .create_multiple_with_auto_corrections(
-            vec![FundPaymentGroupCandidate {
-                fund_label: "CPAM n° 75".to_string(),
-                payment_date: NaiveDate::from_ymd_opt(2026, 1, 15).unwrap(),
-                total_amount: 40_000,
-                procedure_ids: vec!["proc-1".to_string()],
-                matched_amount: 40_000,
-                is_fully_covered: true,
-                line_indexes: vec![0],
-                recorded_for_others: vec![],
-            }],
+            vec![candidate("CPAM n° 75", 40_000, &["proc-1"])],
             vec![
                 AutoCorrection::DisputeAmount {
                     procedure_id: "proc-1".to_string(),
@@ -830,9 +821,14 @@ async fn validate_a_dispute(
         MockFundPaymentRepository::new(),
         procedure_repo,
     );
+    let mut disputed = candidate("CPAM n° 75", 40_000, &["proc-1"]);
+    // A dispute out of range is refused first, though the line has another amount (FPA-301).
+    if (0..50_000).contains(&paid_amount) {
+        disputed.lines = vec![line_of_january(paid_amount, &["proc-1"])];
+    }
     let result = orchestrator
         .create_multiple_with_auto_corrections(
-            vec![candidate("CPAM n° 75", 40_000, &["proc-1"])],
+            vec![disputed],
             vec![AutoCorrection::DisputeAmount {
                 procedure_id: "proc-1".to_string(),
                 paid_amount,

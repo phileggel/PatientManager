@@ -1,6 +1,7 @@
 import {
   type CreateFundPaymentWithAutoCorrectionsRequest,
   commands,
+  type DistributionShare,
   type FundPaymentGroup,
   type FundPaymentReconciliationError,
   type NormalizedPdfLine,
@@ -94,6 +95,22 @@ export async function checkSplitIntoProcedures(
   const result = await commands.checkSplitIntoProcedures(line, parts);
   if (result.status === "error") return { success: false, error: result.error };
   return { success: true, data: null };
+}
+
+/**
+ * Check a distribution of a line over several procedures before the card validates it
+ * (FPA-304): whether it is accepted, on the procedures as they are recorded now.
+ */
+export async function checkDistribution(
+  lineAmount: number,
+  shares: DistributionShare[],
+): Promise<ServiceResult<boolean, FundPaymentReconciliationError>> {
+  const result = await commands.checkDistribution(lineAmount, shares);
+  if (result.status === "error") {
+    logger.error(TAG, "Failed to check a distribution", { error: result.error });
+    return { success: false, error: result.error };
+  }
+  return { success: true, data: result.data };
 }
 
 /**

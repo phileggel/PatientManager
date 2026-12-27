@@ -16,6 +16,7 @@ import {
 } from "../shared/correctionPresenter";
 import { isDistributionResolved } from "../shared/distributionPresenter";
 import { sortIssuesByPriority } from "../shared/issuePresenter";
+import { useDistributionChecks } from "./useDistributionChecks";
 
 export function useReconciliationResults(
   result: ReconciliationResult,
@@ -41,6 +42,13 @@ export function useReconciliationResults(
       return next;
     });
   }, []);
+
+  const distributionState = useDistributionChecks(
+    sortedIssues,
+    acceptedKeys,
+    autoCorrections,
+    unreadAmounts,
+  );
 
   // Keep index in bounds when issues list changes
   useEffect(() => {
@@ -78,18 +86,16 @@ export function useReconciliationResults(
       }
 
       if (match.type === "GroupMatchIssue") {
-        return isDistributionResolved({
-          pdfLine: match.data.pdf_line,
-          dbMatches: match.data.db_matches,
+        return isDistributionResolved(
+          distributionState(match.data.pdf_line.line_index) === "accepted",
+          match.data.db_matches,
           acceptedKeys,
-          autoCorrections,
-          unreadAmounts,
-        });
+        );
       }
 
       return false; // TooManyMatchIssue: cannot be resolved
     },
-    [acceptedKeys, autoCorrections, unreadAmounts],
+    [acceptedKeys, distributionState],
   );
 
   const resolvedCount = useMemo(
@@ -116,6 +122,9 @@ export function useReconciliationResults(
   }, [unresolvedGroupCount, onReportUnresolvedGroupCount]);
 
   const currentIssue = sortedIssues[currentIndex] ?? null;
+  const isCurrentWaiting =
+    currentIssue?.type === "GroupMatchIssue" &&
+    distributionState(currentIssue.data.pdf_line.line_index) === "waiting";
 
   // PDM-023 — a link left unsettled on a card no longer shown is dropped with its choices.
   useEffect(() => {
@@ -134,6 +143,8 @@ export function useReconciliationResults(
   // PDM-010: half a second after the last change, so that an amount still being typed is
   // not cut short.
   useEffect(() => {
+    // Whether the card is resolved is not known until the backend answers (PDM-037).
+    if (isCurrentWaiting) return;
     const isCurrentResolved = !!(currentIssue && isResolved(currentIssue));
     const lastSeen = lastSeenRef.current;
     if (!isCurrentResolved || lastSeen?.index !== currentIndex) leavingRef.current = null;
@@ -147,7 +158,7 @@ export function useReconciliationResults(
     if (nextUnresolved === -1) return;
     const timer = setTimeout(() => setCurrentIndex(nextUnresolved), 500);
     return () => clearTimeout(timer);
-  }, [currentIssue, currentIndex, isResolved, sortedIssues]);
+  }, [currentIssue, currentIndex, isCurrentWaiting, isResolved, sortedIssues]);
 
   return {
     sortedIssues,
@@ -161,5 +172,6 @@ export function useReconciliationResults(
     blockingCount,
     unreadAmounts,
     markAmountUnread,
+    distributionState,
   };
 }

@@ -184,7 +184,10 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
       setIsValidating(true);
       const createResult = await createFundPaymentWithAutoCorrections({
         candidates: reconciliationData.candidates,
-        auto_corrections: Array.from(autoCorrections.values()),
+        // An amount typed with no choice made is held, not accepted (PDM-034): never sent.
+        auto_corrections: Array.from(autoCorrections)
+          .filter(([key]) => acceptedKeys.has(key))
+          .map(([, correction]) => correction),
       });
       if (!createResult.success) {
         setValidationError({ kind: "typed", error: createResult.error });
@@ -212,7 +215,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
     } finally {
       setIsValidating(false);
     }
-  }, [reconciliationData, autoCorrections, onClose, t]);
+  }, [reconciliationData, acceptedKeys, autoCorrections, onClose, t]);
 
   // FPA-020, FPA-031 — what of the statement could not be read (#662).
   const readingWarnings = useMemo(() => toReadingWarnings(parsedData), [parsedData]);

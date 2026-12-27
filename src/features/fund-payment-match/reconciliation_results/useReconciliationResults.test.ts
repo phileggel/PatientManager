@@ -3,11 +3,22 @@
  * Covers navigation state transitions (goNext, goPrev, goTo) and boundary conditions.
  */
 
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReconciliationMatch, ReconciliationResult } from "@/bindings";
 import { NO_SOURCES, takenBackIssue } from "../shared/__fixtures__/refundSources";
+
+vi.mock("../gateway", () => ({ checkDistribution: vi.fn() }));
+
+import * as gateway from "../gateway";
 import { useReconciliationResults } from "./useReconciliationResults";
+
+const answerDistributions = (data: boolean) =>
+  vi.mocked(gateway.checkDistribution).mockResolvedValue({ success: true, data });
+
+beforeEach(() => {
+  answerDistributions(true);
+});
 
 const makePdfLine = (index: number) => ({
   line_index: index,
@@ -439,8 +450,8 @@ describe("useReconciliationResults — two NotFound lines sharing candidates (#6
   });
 });
 
-// Ticket #422 (PDM-034, PDM-036): a group resolves once its total, disputed paid amounts
-// included, equals the PDF amount and every procedure paid less has its choice.
+// Ticket #422 (PDM-038): a group resolves once the backend accepts its distribution and every
+// difference is settled.
 describe("useReconciliationResults — a group with procedures paid less (#422)", () => {
   const groupResult = (): ReconciliationResult => ({
     matches: [
@@ -463,28 +474,46 @@ describe("useReconciliationResults — a group with procedures paid less (#422)"
         { DisputeAmount: { procedure_id: id, paid_amount: paid } },
       ]),
     );
-  const resolvedCount = (corrections: Map<string, unknown>, keys = new Set(corrections.keys())) => {
+  const resolvedCount = async (
+    corrections: Map<string, unknown>,
+    keys = new Set(corrections.keys()),
+  ) => {
     const onReport = vi.fn();
-    renderHook(() => useReconciliationResults(groupResult(), keys, corrections as never, onReport));
+    const result = groupResult();
+    renderHook(() => useReconciliationResults(result, keys, corrections as never, onReport));
+    await act(async () => {});
     return onReport.mock.lastCall?.[0];
   };
 
-  it("PDM-036: counts a disputed group unresolved while the paid amounts do not add up", () => {
-    expect(resolvedCount(disputes(4000))).toBe(0);
+  it("PDM-037: counts a disputed group unresolved while the backend refuses it", async () => {
+    answerDistributions(false);
+    expect(await resolvedCount(disputes(4000))).toBe(0);
   });
 
-  it("PDM-036: counts a disputed group resolved once the paid amounts add up", () => {
-    expect(resolvedCount(disputes(5000))).toBe(1);
+  it("PDM-037: counts a disputed group resolved once the backend accepts it", async () => {
+    expect(await resolvedCount(disputes(5000))).toBe(1);
   });
 
-  it("PDM-038: counts a group unresolved while a procedure paid less has no choice", () => {
+  it("PDM-038: counts a group unresolved while a difference has no choice", async () => {
     const typed = new Map(
       ["pa", "pb"].map((id) => [
         `AmountMismatch-${id}`,
         { AmountMismatch: { procedure_id: id, pdf_amount: 5000 } },
       ]),
     );
-    expect(resolvedCount(typed, new Set(["AmountMismatch-pa"]))).toBe(0);
+    expect(await resolvedCount(typed, new Set(["AmountMismatch-pa"]))).toBe(0);
+  });
+
+  it("PDM-010: a card with nothing to correct is not left once the backend accepts it", async () => {
+    const statement = makeResult(["GroupMatchIssue", "NotFoundIssue"]);
+    const { result } = renderHook(() =>
+      useReconciliationResults(statement, emptyKeys, emptyCorrections),
+    );
+    await waitFor(() => expect(result.current.resolvedCount).toBe(1));
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+
+    expect(result.current.currentIndex).toBe(0);
   });
 });
 

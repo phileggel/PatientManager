@@ -32,6 +32,17 @@ describe("formatReconciliationError", () => {
     }
   });
 
+  it("PDM-105: names a line its procedures do not settle with one message", () => {
+    for (const error of [
+      { code: "LineAmountsDiffer" as const, line_index: 0 },
+      { code: "MatchedProcedureDiffers" as const, procedure_id: "p" },
+    ]) {
+      expect(formatReconciliationError(error).key).toBe(
+        "fund-payment-match:errors.line_not_settled",
+      );
+    }
+  });
+
   it("maps the shared infra catch-all to database_error", () => {
     expect(formatReconciliationError({ code: "DatabaseError" }).key).toBe(
       "fund-payment-match:errors.database_error",

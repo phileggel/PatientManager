@@ -38,6 +38,10 @@ use patient_manager_app::{
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::SqlitePool;
 
+#[path = "common/statement.rs"]
+mod statement;
+use statement::whole_payment;
+
 struct Ctx {
     procedures: Arc<ProcedureService>,
     orchestration: ProcedureOrchestrationService,
@@ -490,10 +494,9 @@ async fn pro_342a_343a_a_validated_statement_matches_a_written_off_procedure() {
                 fund_label: "CPAM n° 640".to_string(),
                 payment_date: NaiveDate::from_ymd_opt(2026, 6, 30).unwrap(),
                 total_amount: 45000,
-                procedure_ids: vec!["proc-1".to_string()],
                 matched_amount: 45000,
                 is_fully_covered: true,
-                line_indexes: vec![0],
+                lines: vec![whole_payment(45000, vec!["proc-1".to_string()])],
                 recorded_for_others: vec![],
             }],
             vec![],

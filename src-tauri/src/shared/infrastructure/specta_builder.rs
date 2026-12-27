@@ -108,6 +108,7 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             fund_payment_reconciliation::discard_statement_copy,
             fund_payment_reconciliation::reconcile_and_create_candidates,
             fund_payment_reconciliation::check_split_into_procedures,
+            fund_payment_reconciliation::check_distribution,
             fund_payment_reconciliation::create_fund_payment_with_auto_corrections,
             fund_payment_reconciliation::get_unreconciled_procedures_in_range,
             fund::read_all_fund_payment_groups,

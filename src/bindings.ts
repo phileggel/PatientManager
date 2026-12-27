@@ -114,6 +114,11 @@ export const commands = {
 	 * (FPA-258): every refusal at once, the split's own and each part's.
 	 */
 	checkSplitIntoProcedures: (line: NormalizedPdfLine, parts: SplitPart[], options?: InvokeOptions) => typedError<null, FundPaymentReconciliationError>(__TAURI_INVOKE("check_split_into_procedures", { line, parts }, options)),
+	/**
+	 * Checks the distribution of a line over several procedures before the card validates it
+	 * (FPA-304): whether it is accepted, on the procedures as they are recorded now.
+	 */
+	checkDistribution: (lineAmount: number, shares: DistributionShare[], options?: InvokeOptions) => typedError<boolean, FundPaymentReconciliationError>(__TAURI_INVOKE("check_distribution", { lineAmount, shares }, options)),
 	/** Handler for creating fund payment groups with auto-corrections for anomalies */
 	createFundPaymentWithAutoCorrections: (request: CreateFundPaymentWithAutoCorrectionsRequest, options?: InvokeOptions) => typedError<FundPaymentGroup[], FundPaymentReconciliationError>(__TAURI_INVOKE("create_fund_payment_with_auto_corrections", { request }, options)),
 	/** Handler for getting all unreconciled procedures in a date range (for post-reconciliation report) */
@@ -398,6 +403,9 @@ export type AlreadyImportedPdfGroup = {
 	/**  Total stated in the PDF (thousandths of a euro) */
 	total_amount: number,
 };
+
+/**  What the user chose for an amount below the billed one (FPA-304). */
+export type AmountChoice = "Corrected" | "Disputed";
 
 /**  One amount of the selected sheets, with the id the mapping names it by. */
 export type AmountToMap = {
@@ -962,6 +970,19 @@ export type CancelOverpaymentRequest = {
 	source_procedure_id: string,
 };
 
+/**  A line a payment pays: what its procedures are judged on (FPA-301, FPA-302). */
+export type CandidateLine = {
+	/**  Its index in the statement */
+	line_index: number,
+	procedure_start_date: string,
+	/**  The start date again for a line with one date */
+	procedure_end_date: string,
+	/**  Amount in thousandths of a euro */
+	amount: number,
+	/**  The procedures the matching gave it */
+	procedure_ids: string[],
+};
+
 /**  A line the import could not read, at its place in the statement (ASC-021). */
 export type CopiedLine = {
 	page: number,
@@ -1071,6 +1092,14 @@ export type DirectPaymentProcedureCandidate = {
 	patient_id: string,
 	procedure_date: string,
 	billed_amount: number,
+};
+
+/**  What a line is given to one of its procedures, as the card sent it (FPA-304). */
+export type DistributionShare = {
+	procedure_id: string,
+	/**  In thousandths of a euro */
+	amount: number,
+	choice: AmountChoice | null,
 };
 
 /**  PDU-010 — two patients that carry the same name. */
@@ -1287,14 +1316,12 @@ export type FundPaymentGroupCandidate = {
 	payment_date: string,
 	/**  Total amount stated in PDF for this group */
 	total_amount: number,
-	/**  List of matched procedure IDs for this group */
-	procedure_ids: string[],
 	/**  Sum of matched procedure amounts */
 	matched_amount: number,
 	/**  Coverage status: is matched_amount == total_amount? */
 	is_fully_covered: boolean,
-	/**  The lines of the statement this payment pays, by their index */
-	line_indexes: number[],
+	/**  The lines of the statement this payment pays */
+	lines: CandidateLine[],
 	/**
 	 *  Recorded payments with this fund, date and total that already stood for other
 	 *  groups when the statement was read (FPA-061)
@@ -1457,6 +1484,13 @@ export type FundPaymentReconciliationTask =
  *  corrected nor disputed (FPA-240B).
  */
 { code: "LinkedProcedureDiffers"; procedure_id: string } | 
+/**  A line has no procedure, or procedures that do not add up to its amount (FPA-301). */
+{ code: "LineAmountsDiffer"; line_index: number } | 
+/**
+ *  A matched procedure has another fund or date than its line, and the difference is
+ *  not corrected (FPA-302).
+ */
+{ code: "MatchedProcedureDiffers"; procedure_id: string } | 
 /**
  *  One procedure is linked to several negative lines (FPA-243): the money it
  *  received is taken back once.
