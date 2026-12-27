@@ -20,11 +20,12 @@ what is this project's; where it and they disagree on what they state, they are 
 
 ## Spec and design
 
-The spec lives in `phileggel/PatientManager-spec`, private (`spec-proposal.repo` of `.claude/daneel.json`);
-its README holds the model the owner set on 2026-12-12 (#870). Mocks live in `phileggel/PatientManager-design`
-(`design-proposal.repo`): a view's current mock in `views/`, an older one through its issue, which links it.
-A design proposal names the existing screens that do the same thing and takes their pattern
-(controls, wording, list behaviour); it asks the owner only where it chooses to differ (owner, 2026-11-21, #724).
+The spec, its model in its README, lives in `phileggel/PatientManager-spec`, private (`spec-proposal.repo` of
+`.claude/daneel.json`); mocks in `phileggel/PatientManager-design` (`design-proposal.repo`): a view's current
+mock in `views/`, an older one through its issue, which links it. A design proposal names the existing screens
+that do the same thing and takes their pattern (controls, wording, list behaviour); it asks the owner only where
+it chooses to differ (owner, 2026-11-21, #724). Its mock shows the application's whole window, a modal over its
+screen (owner, 2026-12-27); the panel-only pattern of `visual-proof-rules.md` is for visual proofs.
 
 ## Ending a batch
 
