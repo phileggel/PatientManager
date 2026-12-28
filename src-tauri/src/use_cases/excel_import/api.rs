@@ -11,7 +11,7 @@ use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::orchestrator::ExcelImportOrchestrator;
 use crate::use_cases::excel_import::parser::ExcelParserService;
 
-use super::dto::{AmountsToMap, ImportExecutionResult, ParseExcelResponse};
+use super::dto::{AmountsToMap, ImportExecutionResult, ParseExcelResponse, SheetsToImport};
 
 // ============ Tauri Commands ============
 
@@ -74,6 +74,21 @@ pub async fn read_excel_amounts_to_map(
         .await)
 }
 
+/// Tauri command: what the import would do to the month of each of these sheets (EXI-168,
+/// EXI-173). `procedure_type_mapping` is none until the user maps the amounts.
+#[tauri::command]
+pub async fn read_excel_sheets_to_import(
+    parsed_data: ParseExcelResponse,
+    procedure_type_mapping: Option<HashMap<String, String>>,
+    sheets: Vec<String>,
+    service: State<'_, Arc<ExcelImportOrchestrator>>,
+) -> Result<SheetsToImport, ExcelImportError> {
+    tracing::debug!(target: BACKEND, ?sheets, "Processing read_excel_sheets_to_import request");
+    service
+        .read_sheets_to_import(&parsed_data, procedure_type_mapping, &sheets)
+        .await
+}
+
 /// Tauri command: Execute Excel import (creates patients, funds, and procedures)
 ///
 /// `parsed_data` must be the exact response from `parse_excel_file` — do NOT re-parse,
@@ -81,11 +96,15 @@ pub async fn read_excel_amounts_to_map(
 ///
 /// `procedure_type_mapping` maps `procedure_type_tmp_id → procedure_type_id` as selected
 /// by the user in the type-mapping UI step.
+///
+/// `confirmed_deletions` maps a sheet → how many recorded procedures of its month the user agreed
+/// to delete (EXI-174).
 #[tauri::command]
 pub async fn execute_excel_import(
     parsed_data: ParseExcelResponse,
     procedure_type_mapping: HashMap<String, String>,
     selected_sheets: Vec<String>,
+    confirmed_deletions: HashMap<String, u32>,
     service: State<'_, Arc<ExcelImportOrchestrator>>,
 ) -> Result<ImportExecutionResult, ExcelImportError> {
     tracing::debug!(
@@ -100,7 +119,12 @@ pub async fn execute_excel_import(
     // reviewer-arch FP: no api-level error log here by design — the orchestrator
     // already logs at every error site; adding one would double-log (see PR #59).
     service
-        .execute_import(parsed_data, procedure_type_mapping, selected_sheets)
+        .execute_import(
+            parsed_data,
+            procedure_type_mapping,
+            selected_sheets,
+            confirmed_deletions,
+        )
         .await
         .inspect(|result| {
             tracing::info!(

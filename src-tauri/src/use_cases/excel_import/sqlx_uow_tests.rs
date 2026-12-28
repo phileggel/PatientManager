@@ -26,6 +26,7 @@ use crate::use_cases::excel_import::excel_codec::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsingIssues, SkipReason, SkippedRow,
 };
 use crate::use_cases::excel_import::orchestrator::ExcelImportOrchestrator;
+use crate::use_cases::excel_import::sheets_to_import::every_deletion;
 use crate::use_cases::excel_import::ExcelImportError;
 
 /// January and February each hold one `Created` procedure, neither blocking.
@@ -200,6 +201,7 @@ async fn import(
             workbook(rows),
             mapping("type-1"),
             sheets.iter().map(|sheet| sheet.to_string()).collect(),
+            every_deletion(),
         )
         .await
         .expect("the import succeeds")
@@ -253,6 +255,7 @@ async fn test_580_a_failure_on_the_second_month_changes_nothing() {
             workbook(vec![row("Jan", "2026-01-15"), row("Fév", "2026-02-15")]),
             mapping("type-1"),
             vec!["Jan".to_string(), "Fév".to_string()],
+            every_deletion(),
         )
         .await;
 
@@ -271,6 +274,7 @@ async fn test_580_a_failure_at_the_creation_changes_nothing() {
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping("type-1"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await;
 
@@ -292,6 +296,7 @@ async fn test_exi_177_a_failed_import_raises_no_event_and_a_successful_one_each_
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping("no-such-type"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await;
     assert!(failed.is_err());
@@ -304,6 +309,7 @@ async fn test_exi_177_a_failed_import_raises_no_event_and_a_successful_one_each_
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping("type-1"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await
         .expect("the import succeeds");
@@ -334,6 +340,7 @@ async fn test_580_a_failure_at_the_tracking_update_changes_nothing() {
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping("type-1"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await;
 
@@ -352,7 +359,12 @@ async fn test_exi_179_a_patient_that_fails_validation_changes_nothing() {
     }
 
     let err = orchestrator(&pool)
-        .execute_import(parsed, mapping("type-1"), vec!["Jan".to_string()])
+        .execute_import(
+            parsed,
+            mapping("type-1"),
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .expect_err("the import fails");
 
@@ -393,6 +405,7 @@ async fn test_585_a_month_re_imports_after_its_fund_payment_was_deleted() {
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping("type-1"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await
         .expect("the import succeeds");
@@ -419,6 +432,7 @@ async fn test_585_exi_161_a_line_on_a_created_procedure_blocks_its_month() {
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping("type-1"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await
         .expect("the import succeeds");
@@ -450,6 +464,7 @@ async fn test_exi_176_the_import_goes_on_beside_a_blocked_month() {
             workbook(vec![row("Jan", "2026-01-15"), row("Fév", "2026-02-15")]),
             mapping("type-1"),
             vec!["Jan".to_string(), "Fév".to_string()],
+            every_deletion(),
         )
         .await
         .expect("the import succeeds");
@@ -481,6 +496,7 @@ async fn test_pro_300_a_batch_raises_one_event_and_tracks_the_most_recent_row() 
             ]),
             mapping("type-1"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await
         .expect("the import succeeds");
@@ -510,7 +526,12 @@ async fn test_exi_177_an_import_that_writes_nothing_raises_no_event() {
     parsed.patients.clear();
     parsed.funds.clear();
     let result = orchestrator_on(&pool, bus)
-        .execute_import(parsed, HashMap::new(), vec!["Mars".to_string()])
+        .execute_import(
+            parsed,
+            HashMap::new(),
+            vec!["Mars".to_string()],
+            every_deletion(),
+        )
         .await
         .expect("the import succeeds");
 
@@ -530,6 +551,7 @@ async fn test_580_a_successful_import_replaces_the_month_and_tracks_the_new_pati
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping("type-1"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await
         .expect("the import succeeds");
@@ -573,6 +595,7 @@ async fn exi_240_an_import_applies_the_mapping_it_is_given_not_the_saved_one() {
             workbook(vec![given]),
             mapping("type-1"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await
         .expect("the import succeeds");
@@ -601,6 +624,7 @@ async fn test_621_exi_161_a_bank_entry_blocks_its_month_and_its_rows_are_reporte
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping("type-1"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await
         .expect("the import succeeds");
@@ -632,6 +656,7 @@ async fn test_621_exi_161_a_refund_record_blocks_its_month() {
             workbook(vec![row("Fév", "2026-02-15")]),
             mapping("type-1"),
             vec!["Fév".to_string()],
+            every_deletion(),
         )
         .await
         .expect("the import succeeds");
@@ -657,6 +682,7 @@ async fn test_621_exi_151_a_mapped_type_gone_refuses_the_import_and_writes_nothi
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping("type-gone"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await;
 
@@ -682,6 +708,7 @@ async fn test_621_exi_151_a_gone_type_no_row_uses_still_refuses() {
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping,
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await;
 
@@ -712,6 +739,7 @@ async fn test_621_exi_178_a_failed_import_keeps_the_mappings_and_the_types() {
             workbook(vec![row("Jan", "2026-01-15")]),
             mapping("type-made"),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await;
 
@@ -739,7 +767,12 @@ async fn exi_172_a_kept_month_raises_no_event() {
     parsed.patients.clear();
     parsed.funds.clear();
     let result = orchestrator_on(&pool, bus)
-        .execute_import(parsed, mapping("type-1"), vec!["Jan".to_string()])
+        .execute_import(
+            parsed,
+            mapping("type-1"),
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .expect("the import succeeds");
 
@@ -767,7 +800,12 @@ async fn test_621_exi_177_a_tracking_only_patient_write_raises_patient_updated()
     parsed.patients[0].ssn = "1234567890123".to_string();
     parsed.funds[0].fund_identifier = "75".to_string();
     let result = orchestrator_on(&pool, bus)
-        .execute_import(parsed, mapping("type-1"), vec!["Mars".to_string()])
+        .execute_import(
+            parsed,
+            mapping("type-1"),
+            vec!["Mars".to_string()],
+            every_deletion(),
+        )
         .await
         .expect("the import succeeds");
 
@@ -995,6 +1033,7 @@ async fn exi_211_a_skipped_sheet_of_a_blocked_month_has_no_accepted_row() {
                 parsed,
                 mapping("type-1"),
                 sheets.iter().map(|sheet| sheet.to_string()).collect(),
+                every_deletion(),
             )
             .await
             .expect("the import succeeds");

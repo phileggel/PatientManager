@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
 import { ErrorNotice, FormModal } from "@/ui/components";
 import { Button } from "@/ui/components/button";
+import { DeletionConfirmationDialog } from "./components/DeletionConfirmationDialog";
 import { ImportErrorBanner } from "./components/ImportErrorBanner";
 import { ImportResultBanner } from "./components/ImportResultBanner";
 import { ParsingReportModal } from "./components/ParsingReportModal";
@@ -30,6 +31,10 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
     error,
     importError,
     parsed,
+    sheetsToImport,
+    deletion,
+    cancelDeletion,
+    confirmDeletion,
     amountsToMap,
     savedMappingsRead,
     procedureTypes,
@@ -77,9 +82,9 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
         )}
 
         {/* Sheet Selection Step */}
-        {currentStep === "sheet_selection" && parsed !== null && (
+        {currentStep === "sheet_selection" && sheetsToImport !== null && (
           <SheetSelectionStep
-            sheets={parsed.sheets}
+            sheets={sheetsToImport}
             onConfirm={handleSheetSelectionConfirm}
             isLoading={isLoading}
           />
@@ -119,6 +124,13 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
             />
           )}
         </FormModal>
+
+        <DeletionConfirmationDialog
+          deletion={deletion}
+          refusal={importError}
+          onCancel={cancelDeletion}
+          onConfirm={confirmDeletion}
+        />
 
         {currentStep === "complete" && importResult && (
           <div className="space-y-4">

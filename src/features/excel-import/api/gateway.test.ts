@@ -13,6 +13,7 @@ vi.mock("@/bindings", () => ({
     parseExcelFile: vi.fn(),
     readExcelAmountsToMap: vi.fn(),
     executeExcelImport: vi.fn(),
+    readExcelSheetsToImport: vi.fn(),
     saveExcelAmountMappings: vi.fn(),
   },
 }));
@@ -97,6 +98,23 @@ describe("excel-import gateway — saveExcelAmountMappings", () => {
   });
 });
 
+describe("excel-import gateway — readExcelSheetsToImport", () => {
+  it("gives what each month loses, or the typed error", async () => {
+    const months = {
+      sheets: [{ sheet: "Jan", refused: null, procedures_to_delete: 14 }],
+      procedures_to_delete: 14,
+    };
+    vi.mocked(commands.readExcelSheetsToImport)
+      .mockResolvedValueOnce({ status: "ok", data: months })
+      .mockResolvedValueOnce({ status: "error", error: { code: "ImportFailed" } });
+    const read = () => gateway.readExcelSheetsToImport(minimalParsedData, null, ["Jan"]);
+
+    expect(await read()).toEqual({ success: true, data: months });
+    expect(await read()).toEqual({ success: false, error: { code: "ImportFailed" } });
+    expect(commands.readExcelSheetsToImport).toHaveBeenCalledWith(minimalParsedData, null, ["Jan"]);
+  });
+});
+
 describe("excel-import gateway — executeExcelImport", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -113,12 +131,13 @@ describe("excel-import gateway — executeExcelImport", () => {
     const selectedSheets = ["Jan", "Fév", "Mars"];
     const typeMapping = { "tmp-uuid-1": "proc-type-id-1" };
 
-    await gateway.executeExcelImport(minimalParsedData, typeMapping, selectedSheets);
+    await gateway.executeExcelImport(minimalParsedData, typeMapping, selectedSheets, { Jan: 14 });
 
     expect(commands.executeExcelImport).toHaveBeenCalledWith(
       minimalParsedData,
       typeMapping,
       selectedSheets,
+      { Jan: 14 },
     );
   });
 
@@ -131,7 +150,7 @@ describe("excel-import gateway — executeExcelImport", () => {
 
     const canonicalSheets = ["Jan", "Fév"];
 
-    await gateway.executeExcelImport(minimalParsedData, {}, canonicalSheets);
+    await gateway.executeExcelImport(minimalParsedData, {}, canonicalSheets, {});
 
     const callArgs = vi.mocked(commands.executeExcelImport).mock.calls[0];
     if (!callArgs) throw new Error("expected at least one call to commands.executeExcelImport");
@@ -148,7 +167,7 @@ describe("excel-import gateway — executeExcelImport", () => {
       data: baseExecutionResult,
     });
 
-    const result = await gateway.executeExcelImport(minimalParsedData, {}, ["Jan"]);
+    const result = await gateway.executeExcelImport(minimalParsedData, {}, ["Jan"], {});
 
     expect(result.success).toBe(true);
     expect(result.data).toEqual(baseExecutionResult);
@@ -179,7 +198,7 @@ describe("excel-import gateway — executeExcelImport", () => {
       data: resultWithSkips,
     });
 
-    const result = await gateway.executeExcelImport(minimalParsedData, {}, ["Jan", "Fév"]);
+    const result = await gateway.executeExcelImport(minimalParsedData, {}, ["Jan", "Fév"], {});
 
     expect(result.success).toBe(true);
     expect(result.data?.skipped_rows).toHaveLength(2);
@@ -193,7 +212,7 @@ describe("excel-import gateway — executeExcelImport", () => {
       data: { ...baseExecutionResult, skipped_rows: [] },
     });
 
-    const result = await gateway.executeExcelImport(minimalParsedData, {}, ["Jan"]);
+    const result = await gateway.executeExcelImport(minimalParsedData, {}, ["Jan"], {});
 
     expect(result.data?.skipped_rows).toEqual([]);
   });
@@ -206,7 +225,7 @@ describe("excel-import gateway — executeExcelImport", () => {
       error: { code: "ImportFailed" },
     });
 
-    const result = await gateway.executeExcelImport(minimalParsedData, {}, ["Jan"]);
+    const result = await gateway.executeExcelImport(minimalParsedData, {}, ["Jan"], {});
 
     expect(result.success).toBe(false);
     expect(result.error).toEqual({ code: "ImportFailed" });
@@ -220,8 +239,8 @@ describe("excel-import gateway — executeExcelImport", () => {
       data: { ...baseExecutionResult, procedures_created: 0 },
     });
 
-    await gateway.executeExcelImport(minimalParsedData, {}, []);
+    await gateway.executeExcelImport(minimalParsedData, {}, [], {});
 
-    expect(commands.executeExcelImport).toHaveBeenCalledWith(minimalParsedData, {}, []);
+    expect(commands.executeExcelImport).toHaveBeenCalledWith(minimalParsedData, {}, [], {});
   });
 });

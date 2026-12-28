@@ -55,7 +55,13 @@ pub enum ExcelImportError {
     #[error("The mapping names a procedure type that does not exist")]
     ProcedureTypeNotFound { procedure_type_id: String },
 
-    /// `execute_excel_import` — catch-all: a read or a write failed (EXI-179).
+    /// EXI-174 — a month would lose more recorded procedures than the user confirmed. Nothing was
+    /// written; the numbers are to be read again.
+    #[error("A deletion was not confirmed")]
+    DeletionNotConfirmed,
+
+    /// `execute_excel_import` and `read_excel_sheets_to_import` — catch-all: a read or a
+    /// write failed (EXI-169, EXI-179).
     /// Nothing was written (EXI-175). Logged at the call site; the wire surface
     /// carries no detail.
     #[error("The import could not be completed")]
@@ -83,6 +89,10 @@ mod tests {
             ("ParseError", ExcelImportError::ParseError),
             ("PatientInvalid", ExcelImportError::PatientInvalid),
             ("FundInvalid", ExcelImportError::FundInvalid),
+            (
+                "DeletionNotConfirmed",
+                ExcelImportError::DeletionNotConfirmed,
+            ),
             ("ImportFailed", ExcelImportError::ImportFailed),
             ("DatabaseError", ExcelImportError::DatabaseError),
         ];

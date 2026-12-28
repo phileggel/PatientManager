@@ -15,7 +15,7 @@ use crate::use_cases::excel_import::dto::{BlockingProcedure, ProcedureHold};
 use crate::use_cases::excel_import::error::ExcelImportError;
 
 /// The month (YYYY-MM) a procedure is dated in.
-fn month_of(procedure: &Procedure) -> String {
+pub(super) fn month_of(procedure: &Procedure) -> String {
     procedure.procedure_date.format("%Y-%m").to_string()
 }
 

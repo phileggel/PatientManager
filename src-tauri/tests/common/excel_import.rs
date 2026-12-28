@@ -102,6 +102,12 @@ pub async fn import_sheets(
         .iter()
         .map(|row| (row.procedure_type_tmp_id.clone(), ctx.visit.clone()))
         .collect();
+    let deletions = (sheets.iter())
+        .map(|sheet| (sheet.to_string(), u32::MAX))
+        .collect();
     let sheets = sheets.iter().map(|sheet| sheet.to_string()).collect();
-    Ok(ctx.import.execute_import(parsed, types, sheets).await?)
+    Ok(ctx
+        .import
+        .execute_import(parsed, types, sheets, deletions)
+        .await?)
 }

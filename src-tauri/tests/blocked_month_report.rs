@@ -236,9 +236,10 @@ async fn import_february(ctx: &Ctx) -> anyhow::Result<ImportExecutionResult> {
         },
     };
     let mapping = HashMap::from([("tmp-type".to_string(), ctx.visit.clone())]);
+    let deletions = HashMap::from([("Fév".to_string(), u32::MAX)]);
     Ok(ctx
         .import
-        .execute_import(workbook, mapping, vec!["Fév".to_string()])
+        .execute_import(workbook, mapping, vec!["Fév".to_string()], deletions)
         .await?)
 }
 

@@ -17,6 +17,7 @@ use crate::shared::event_bus::EventBus;
 use crate::use_cases::excel_import::excel_codec::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsingIssues, SkipReason, SkippedRow,
 };
+use crate::use_cases::excel_import::sheets_to_import::every_deletion;
 use crate::use_cases::excel_import::uow::{ExcelImportOperation, ExcelImportUnitOfWork};
 
 /// What the orchestrator asked the unit of work to write.
@@ -271,7 +272,7 @@ async fn exi_220_an_import_reports_what_the_parse_skipped_and_missed() {
     };
 
     let result = make_orchestrator(OrchestratorMocks::default())
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap();
 
@@ -284,7 +285,12 @@ async fn execute_import_empty_input_returns_all_zeros() {
     let orchestrator = make_orchestrator(OrchestratorMocks::default());
 
     let result = orchestrator
-        .execute_import(empty_parse_result(), HashMap::new(), vec![])
+        .execute_import(
+            empty_parse_result(),
+            HashMap::new(),
+            vec![],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -327,7 +333,7 @@ async fn execute_import_reuses_existing_patient_by_ssn() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap();
 
@@ -368,7 +374,7 @@ async fn execute_import_with_empty_ssn_reuses_patient_by_name() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap();
 
@@ -398,7 +404,7 @@ async fn execute_import_with_empty_ssn_creates_new_when_name_not_in_db() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap();
 
@@ -426,7 +432,7 @@ async fn execute_import_creates_new_patient_when_not_found() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap();
 
@@ -458,7 +464,7 @@ async fn execute_import_reuses_existing_fund() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap();
 
@@ -498,7 +504,12 @@ async fn execute_import_skips_blocked_month() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            HashMap::new(),
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -567,7 +578,12 @@ async fn debt_031_a_blocked_month_is_neither_deleted_nor_recreated() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -616,7 +632,12 @@ async fn execute_import_skips_procedure_for_unresolved_patient() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -642,7 +663,7 @@ async fn execute_import_creates_new_fund_when_not_found() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap();
 
@@ -701,7 +722,12 @@ async fn execute_import_skips_procedure_for_unmapped_type() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec!["Fév".to_string()])
+        .execute_import(
+            parse_result,
+            HashMap::new(),
+            vec!["Fév".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -753,7 +779,12 @@ async fn exi_270_row_excluded_when_sheet_not_selected() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            HashMap::new(),
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -802,7 +833,12 @@ async fn exi_270_row_included_when_sheet_selected_continues_to_gates() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            HashMap::new(),
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -880,7 +916,12 @@ async fn exi_280_malformed_procedure_date_skips_row_with_raw_text_in_reason() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -955,7 +996,12 @@ async fn exi_280_malformed_confirmed_payment_date_skips_row_with_raw_text_in_rea
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -1042,7 +1088,12 @@ async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -1111,7 +1162,12 @@ async fn exi_281_procedure_date_in_wrong_month_skips_row_with_parsed_date_in_rea
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -1199,7 +1255,12 @@ async fn exi_281_procedure_date_in_correct_month_is_accepted() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -1268,6 +1329,7 @@ async fn test_621_exi_180_the_writes_follow_the_execution_order() {
             parse_result,
             HashMap::from([("type-1".to_string(), "real-type-id".to_string())]),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await
         .unwrap();
@@ -1349,7 +1411,12 @@ async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -1419,7 +1486,12 @@ async fn exi_281_unknown_sheet_name_soft_skips_row_without_panic() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["UnknownSheet".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["UnknownSheet".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -1441,7 +1513,12 @@ async fn exi_290_skipped_rows_empty_when_all_rows_pass() {
     let orchestrator = make_orchestrator(OrchestratorMocks::default());
 
     let result = orchestrator
-        .execute_import(empty_parse_result(), HashMap::new(), vec![])
+        .execute_import(
+            empty_parse_result(),
+            HashMap::new(),
+            vec![],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -1524,7 +1601,12 @@ async fn exi_290_skipped_rows_count_covers_all_gate_failures() {
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -1614,7 +1696,12 @@ async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_repo
         ..Default::default()
     });
     let result = orchestrator
-        .execute_import(parse_result, type_mapping, vec!["Jan".to_string()])
+        .execute_import(
+            parse_result,
+            type_mapping,
+            vec!["Jan".to_string()],
+            every_deletion(),
+        )
         .await
         .unwrap();
 
@@ -1650,6 +1737,7 @@ async fn empty_workbook_no_procedures_skips_block_delete_returns_zeros() {
             empty_parse_result(),
             HashMap::new(),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await
         .unwrap();
@@ -1687,7 +1775,7 @@ async fn execute_import_patient_lookup_db_error_returns_import_failed() {
         ..Default::default()
     });
     let err = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap_err();
     assert_eq!(err, ExcelImportError::ImportFailed);
@@ -1713,7 +1801,7 @@ async fn execute_import_fund_lookup_db_error_returns_import_failed() {
         ..Default::default()
     });
     let err = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap_err();
     assert_eq!(err, ExcelImportError::ImportFailed);
@@ -1740,7 +1828,7 @@ async fn execute_import_patient_write_error_returns_import_failed() {
         ..Default::default()
     });
     let err = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap_err();
     assert_eq!(err, ExcelImportError::ImportFailed);
@@ -1765,7 +1853,7 @@ async fn execute_import_fund_write_error_returns_import_failed() {
         ..Default::default()
     });
     let err = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap_err();
     assert_eq!(err, ExcelImportError::ImportFailed);
@@ -1790,7 +1878,7 @@ async fn exi_179_a_fund_that_fails_validation_fails_the_import() {
         ..Default::default()
     });
     let err = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap_err();
     assert_eq!(err, ExcelImportError::FundInvalid);
@@ -1832,6 +1920,7 @@ async fn execute_import_has_blocking_db_error_returns_import_failed() {
             parse_result_with_january_anchor(),
             HashMap::new(),
             vec!["Jan".to_string()],
+            every_deletion(),
         )
         .await
         .unwrap_err();
@@ -1856,7 +1945,7 @@ async fn execute_import_write_error_returns_import_failed() {
         ..Default::default()
     });
     let err = orchestrator
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap_err();
     assert_eq!(err, ExcelImportError::ImportFailed);
@@ -1880,7 +1969,7 @@ async fn exi_211_a_sheet_skipped_whole_at_the_parse_is_refused() {
     ];
 
     let result = make_orchestrator(OrchestratorMocks::default())
-        .execute_import(parse_result, HashMap::new(), vec![])
+        .execute_import(parse_result, HashMap::new(), vec![], every_deletion())
         .await
         .unwrap();
 

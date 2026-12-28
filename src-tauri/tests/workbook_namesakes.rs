@@ -176,7 +176,10 @@ async fn exi_290_the_patient_comes_before_the_amount() -> anyhow::Result<()> {
     let parsed = workbook(Some(&listed), &[("Jan", 1, &rows)]).await?;
 
     let sheets = vec!["Jan".to_string()];
-    let result = (ctx.import.execute_import(parsed, HashMap::new(), sheets)).await?;
+    let result = (ctx
+        .import
+        .execute_import(parsed, HashMap::new(), sheets, HashMap::new()))
+    .await?;
 
     let reported = [(2, shared("Léa")), (3, not_on_record("Emma"))];
     assert_eq!(left_out(&result), reported);

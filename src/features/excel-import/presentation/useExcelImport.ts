@@ -1,15 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ImportExecutionResult, ParseExcelResponse } from "@/bindings";
+import type {
+  ImportExecutionResult,
+  ParseExcelResponse,
+  SheetsToImport,
+  SheetToImport,
+} from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { useFormatters } from "@/ui/format/formatters";
-import { executeExcelImport, parseExcelFile } from "../api/gateway";
+import { executeExcelImport, parseExcelFile, readExcelSheetsToImport } from "../api/gateway";
 import { formatExcelImportError, formatImportFailure } from "../shared/presenter";
 import { useAmountsToMap } from "./useAmountsToMap";
 
 /** A refusal, its message already translated: the only error whose text is shown (FE-11). */
 class RefusalShown extends Error {}
+
+/** What an import would delete, and the mapping it waits with for the user's answer. */
+interface Deletion {
+  months: SheetsToImport;
+  mapping: Record<string, string>;
+}
 
 type Step = "parsing" | "sheet_selection" | "mapping_procedure_types" | "importing" | "complete";
 
@@ -30,6 +41,9 @@ export function useExcelImport(filePath: string) {
 
   // Parsed data from Excel (held in state so the mapping step can use it)
   const [parsed, setParsed] = useState<ParseExcelResponse | null>(null);
+
+  const [sheetsToImport, setSheetsToImport] = useState<SheetToImport[] | null>(null);
+  const [deletion, setDeletion] = useState<Deletion | null>(null);
 
   const { selectedSheets, amountsToMap, savedMappingsRead, readAmounts } = useAmountsToMap();
 
@@ -77,7 +91,7 @@ export function useExcelImport(filePath: string) {
         setCurrentStep("importing");
         setIsLoading(true);
 
-        const result = await executeExcelImport(parseResult.data, {}, []);
+        const result = await executeExcelImport(parseResult.data, {}, [], {});
         if (!result.success) {
           const { key, params } = formatExcelImportError(result.error);
           throw new RefusalShown(t(key, params));
@@ -86,6 +100,14 @@ export function useExcelImport(filePath: string) {
         setCurrentStep("complete");
         return;
       }
+
+      // EXI-169 — without the numbers of its months, the import does not start.
+      const months = await readExcelSheetsToImport(parseResult.data, null, parseResult.data.sheets);
+      if (!months.success) {
+        const { key, params } = formatExcelImportError(months.error);
+        throw new RefusalShown(t(key, params));
+      }
+      setSheetsToImport(months.data.sheets);
 
       // Show sheet selection UI
       setCurrentStep("sheet_selection");
@@ -129,8 +151,23 @@ export function useExcelImport(filePath: string) {
     [parsed, readAmounts, t, shown],
   );
 
-  const handleMappingComplete = useCallback(
-    async (mapping: Record<string, string>) => {
+  /** Reads what the import deletes and asks the user about it; false when it deletes nothing. */
+  const askDeletion = useCallback(
+    async (parsedData: ParseExcelResponse, mapping: Record<string, string>) => {
+      const months = await readExcelSheetsToImport(parsedData, mapping, selectedSheets);
+      if (!months.success) {
+        const { key, params } = formatExcelImportError(months.error);
+        throw new RefusalShown(t(key, params));
+      }
+      const isAsked = months.data.procedures_to_delete > 0;
+      if (isAsked) setDeletion({ months: months.data, mapping });
+      return isAsked;
+    },
+    [selectedSheets, t],
+  );
+
+  const runImport = useCallback(
+    async (mapping: Record<string, string>, confirmedDeletions: Record<string, number>) => {
       if (!parsed) return;
 
       setIsLoading(true);
@@ -144,9 +181,16 @@ export function useExcelImport(filePath: string) {
 
       setImportError(null);
       try {
-        const result = await executeExcelImport(parsed, mapping, selectedSheets);
+        const result = await executeExcelImport(
+          parsed,
+          mapping,
+          selectedSheets,
+          confirmedDeletions,
+        );
 
         if (!result.success) {
+          // EXI-174 — more to delete than was confirmed: the numbers are read and asked again.
+          if (result.error.code === "DeletionNotConfirmed") await askDeletion(parsed, mapping);
           // EXI-151 — a gone type is named, with the amounts mapped to it.
           const message = formatImportFailure(result.error, {
             mapping,
@@ -171,8 +215,39 @@ export function useExcelImport(filePath: string) {
         setLoadingStatus("");
       }
     },
-    [parsed, t, shown, selectedSheets, amountsToMap, procedureTypes, formatCurrency],
+    [parsed, askDeletion, t, shown, selectedSheets, amountsToMap, procedureTypes, formatCurrency],
   );
+
+  /** Imports, once the user has agreed to what it deletes (EXI-174). */
+  const handleMappingComplete = useCallback(
+    async (mapping: Record<string, string>) => {
+      if (!parsed) return;
+      setImportError(null);
+      setIsLoading(true);
+      try {
+        if (await askDeletion(parsed, mapping)) return;
+      } catch (err) {
+        setImportError(shown(err));
+        logger.error("[useExcelImport] Reading what the import deletes failed", { error: err });
+        return;
+      } finally {
+        setIsLoading(false);
+      }
+      await runImport(mapping, {});
+    },
+    [parsed, askDeletion, runImport, shown],
+  );
+
+  const cancelDeletion = useCallback(() => setDeletion(null), []);
+
+  const confirmDeletion = useCallback(() => {
+    if (deletion === null) return;
+    setDeletion(null);
+    const confirmed = deletion.months.sheets.map(
+      ({ sheet, procedures_to_delete }) => [sheet, procedures_to_delete] as const,
+    );
+    void runImport(deletion.mapping, Object.fromEntries(confirmed));
+  }, [deletion, runImport]);
 
   const dismissError = useCallback(() => setError(null), []);
 
@@ -192,6 +267,10 @@ export function useExcelImport(filePath: string) {
     error,
     importError,
     parsed,
+    sheetsToImport,
+    deletion: deletion?.months ?? null,
+    cancelDeletion,
+    confirmDeletion,
     amountsToMap,
     savedMappingsRead,
     procedureTypes,

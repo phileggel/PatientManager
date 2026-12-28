@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { SheetToImport } from "@/bindings";
 import { Button } from "@/ui/components/button";
+import { SheetNote } from "./SheetNote";
 
 interface SheetSelectionStepProps {
   /** The sheets of the workbook, in month order. */
-  sheets: string[];
+  sheets: SheetToImport[];
   onConfirm: (selectedSheets: string[]) => void;
   isLoading: boolean;
 }
 
 export function SheetSelectionStep({ sheets, onConfirm, isLoading }: SheetSelectionStepProps) {
   const { t } = useTranslation("excel-import");
-  const [selected, setSelected] = useState<Set<string>>(new Set(sheets));
+  const [selected, setSelected] = useState<Set<string>>(new Set(sheets.map(({ sheet }) => sheet)));
 
   const toggleSheet = (sheet: string) => {
     setSelected((prev) => {
@@ -29,7 +31,7 @@ export function SheetSelectionStep({ sheets, onConfirm, isLoading }: SheetSelect
     if (selected.size === sheets.length) {
       setSelected(new Set());
     } else {
-      setSelected(new Set(sheets));
+      setSelected(new Set(sheets.map(({ sheet }) => sheet)));
     }
   };
 
@@ -67,13 +69,14 @@ export function SheetSelectionStep({ sheets, onConfirm, isLoading }: SheetSelect
 
         {/* Sheet list */}
         <ul className="flex flex-col">
-          {sheets.map((sheet) => (
+          {sheets.map(({ sheet, ...month }) => (
             <li key={sheet} className="flex items-center gap-3 px-4 py-3">
               <input
                 id={`sheet-selection-sheet-${sheet}`}
                 type="checkbox"
                 checked={selected.has(sheet)}
                 onChange={() => toggleSheet(sheet)}
+                aria-describedby={`sheet-note-${sheet}`}
                 className="w-4 h-4 accent-primary-60"
               />
               <label
@@ -82,6 +85,7 @@ export function SheetSelectionStep({ sheets, onConfirm, isLoading }: SheetSelect
               >
                 {t(`sheet_selection.sheets.${sheet}`)}
               </label>
+              <SheetNote sheet={{ sheet, ...month }} />
             </li>
           ))}
         </ul>

@@ -30,6 +30,8 @@ export function formatExcelImportError(err: ExcelImportError): {
     case "FundInvalid":
     case "ImportFailed":
       return { key: "excel-import:errors.import_failed" };
+    case "DeletionNotConfirmed":
+      return { key: "excel-import:errors.deletion_not_confirmed" };
     case "DatabaseError":
       return { key: "excel-import:errors.database_error" };
     case "ProcedureTypeNotFound":

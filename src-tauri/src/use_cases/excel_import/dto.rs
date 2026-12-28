@@ -97,6 +97,24 @@ pub struct RefusedSheet {
     pub reason: RefusedSheetReason,
 }
 
+/// What the import would do to a sheet's month, told before it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct SheetToImport {
+    /// Canonical sheet name, as in `ExcelProcedure.sheet_month`.
+    pub sheet: String,
+    /// EXI-168 — why its month would be left as it is; none when it would be imported.
+    pub refused: Option<RefusedSheetReason>,
+    /// EXI-173 — the recorded procedures its import would delete.
+    pub procedures_to_delete: u32,
+}
+
+/// The sheets asked about, in the order asked, and what they delete together.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct SheetsToImport {
+    pub sheets: Vec<SheetToImport>,
+    pub procedures_to_delete: u32,
+}
+
 /// What holds a blocking procedure, so what the user undoes (EXI-164).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "kind")]

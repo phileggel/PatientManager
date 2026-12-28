@@ -21,6 +21,15 @@
     "continue": "Continuer",
     "processing": "Traitement..."
   },
+  "deletion": {
+    "title_one": "Supprimer {{count}} acte enregistré ?",
+    "title_other": "Supprimer {{count}} actes enregistrés ?",
+    "months": "L'import remplace les actes de ces mois par ceux du classeur, y compris les actes saisis à la main :",
+    "procedures_one": "{{count}} acte",
+    "procedures_other": "{{count}} actes",
+    "final": "Cette suppression est définitive.",
+    "confirm": "Supprimer et importer"
+  },
   "progress": {
     "upload": "Chargement",
     "parsing": "Analyse",
@@ -32,7 +41,7 @@
   },
   "sheet_selection": {
     "title": "Sélectionner les feuilles à importer",
-    "description": "Choisissez les feuilles à importer. Les actes existants pour les mois correspondants seront supprimés et remplacés. Les mois contenant des actes déjà rapprochés, réglés ou passés en perte ne peuvent pas être réimportés.",
+    "description": "Choisissez les feuilles à importer. Les actes déjà enregistrés pour un mois importé sont supprimés et remplacés par ceux de la feuille, y compris ceux saisis à la main.",
     "select_all": "Tout sélectionner",
     "deselect_all": "Tout désélectionner",
     "sheets_selected": "feuilles sélectionnées",
@@ -50,7 +59,11 @@
       "Oct": "Octobre",
       "Nov": "Novembre",
       "Déc": "Décembre"
-    }
+    },
+    "will_delete_one": "{{count}} acte enregistré sera supprimé",
+    "will_delete_other": "{{count}} actes enregistrés seront supprimés",
+    "will_refuse_month_blocked": "Ne sera pas importé : actes déjà rapprochés, réglés ou passés en perte",
+    "will_refuse_no_accepted_row": "Ne sera pas importé : aucune ligne acceptée"
   },
   "result": {
     "title": "Import réussi !",
@@ -87,7 +100,8 @@
     "database_error": "Une erreur de base de données inattendue s'est produite.",
     "procedure_type_not_found": "Un type d'acte de l'association n'existe plus. Choisissez-en un autre, puis importez de nouveau.",
     "procedure_type_not_found_named": "Le type d'acte « {{name}} » choisi pour {{amounts}} n'existe plus. Choisissez-en un autre, puis importez de nouveau.",
-    "procedure_type_not_found_for": "Le type d'acte choisi pour {{amounts}} n'existe plus. Choisissez-en un autre, puis importez de nouveau."
+    "procedure_type_not_found_for": "Le type d'acte choisi pour {{amounts}} n'existe plus. Choisissez-en un autre, puis importez de nouveau.",
+    "deletion_not_confirmed": "Rien n'a été importé : le nombre d'actes à supprimer a changé."
   },
   "parsing_report": {
     "unified_title": "Rapport d'import",
