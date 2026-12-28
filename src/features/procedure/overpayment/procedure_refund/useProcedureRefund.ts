@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import type { LinkedRefund, Procedure, ProcedureActions } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import type { ProcedureFormMode } from "../../ui/procedure_form_modal/ProcedureFormModalHeader";
 import * as gateway from "../gateway";
 import { formatOverpaymentError } from "../shared/presenter";
 
@@ -17,7 +18,7 @@ const TAG = "[useProcedureRefund]";
 type OpenWindow = "refund" | "link" | { cancelOf: string } | null;
 
 interface UseProcedureRefundOptions {
-  mode: "create" | "edit" | "view" | "overpaid" | "refund";
+  mode: ProcedureFormMode;
   procedure: Procedure | null | undefined;
   /** What may be done with it (REF-010, REF-250), the backend's word. */
   actions: ProcedureActions | undefined;

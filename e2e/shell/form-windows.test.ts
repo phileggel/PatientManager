@@ -1,7 +1,7 @@
 import assert from "node:assert";
 import { $, $$, browser } from "@wdio/globals";
 import { formArea } from "../helpers/layout";
-import { openManagementPage } from "../helpers/navigation";
+import { focusedId, openManagementPage } from "../helpers/navigation";
 
 // #738 — under WebKit a form window gave its scrolling area no height: 40 px of
 // padding for a few hundred of content. Chromium (the visual proofs) never showed it.
@@ -42,8 +42,6 @@ describe("form windows show their fields (#738)", () => {
 // #1239 — the browser's own choice at the opening is the header's cross: only the real window
 // makes it, and the field takes the focus back.
 describe("form windows open ready to be filled (#1239)", () => {
-  const focused = () => browser.execute(() => document.activeElement?.id ?? "");
-
   it("the procedure window opens in the patient field, and Enter leaves it open", async () => {
     await browser.keys(["Escape"]);
     const nav = await $("#nav-procedures");
@@ -53,7 +51,7 @@ describe("form windows open ready to be filled (#1239)", () => {
     await fab.waitForClickable({ timeout: 10000 });
     await fab.click();
     await $("#procedure-form-modal").waitForDisplayed({ timeout: 5000 });
-    assert.strictEqual(await focused(), "procedure-form-patient");
+    assert.strictEqual(await focusedId(), "procedure-form-patient");
 
     await browser.keys(["Enter"]);
 
@@ -74,7 +72,7 @@ describe("form windows open ready to be filled (#1239)", () => {
     await fab.click();
     await $("#direct-payment-add-modal").waitForDisplayed({ timeout: 5000 });
 
-    assert.strictEqual(await focused(), "direct-payment-add-date");
+    assert.strictEqual(await focusedId(), "direct-payment-add-date");
     assert.ok(!(await $("#direct-payment-add-date-day-1").isExisting()), "no calendar");
     await browser.keys(["Escape"]);
   });

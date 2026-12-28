@@ -448,3 +448,31 @@ describe("ProcedurePage — the figures of the rows shown", () => {
     await waitFor(() => expect(figure()).toHaveTextContent(/\D0\.00/));
   });
 });
+
+describe("ProcedurePage — PRC-010: Ctrl+N adds a procedure", () => {
+  const press = (key: string, modifiers = { ctrlKey: true }) =>
+    fireEvent.keyDown(document.body, { key, ...modifiers });
+  const titles = () => screen.queryAllByRole("heading", { name: "Add Procedure" });
+
+  beforeEach(() => {
+    vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
+    render(<ProcedurePage />);
+  });
+
+  test("opens the window that adds a procedure", () => {
+    const isLeftToTheBrowser = press("n");
+
+    expect(titles()).toHaveLength(1);
+    expect(isLeftToTheBrowser).toBe(false);
+  });
+
+  test("does nothing for N alone, nor while a window is open", () => {
+    press("n", { ctrlKey: false });
+    expect(titles()).toHaveLength(0);
+
+    act(() => capturedOnEdit?.(makeRow("CREATED")));
+    press("n");
+
+    expect(titles()).toHaveLength(0);
+  });
+});

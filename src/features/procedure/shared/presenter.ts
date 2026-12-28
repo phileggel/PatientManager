@@ -1,4 +1,10 @@
-import type { PatientError, ProcedureInvalidReason, ProcedureOrchestrationError } from "@/bindings";
+import type {
+  Patient,
+  PatientError,
+  ProcedureInvalidReason,
+  ProcedureOrchestrationError,
+} from "@/bindings";
+import type { FormMessage } from "../hooks/useCreateEntityForm";
 
 /** The procedure form's fields a refusal can name (PRO-120, PRO-125). */
 export type ProcedureFormField = "patientId" | "procedureTypeId" | "procedureDate" | "billedAmount";
@@ -22,9 +28,35 @@ export function procedureFieldErrorKeys(
   return Object.fromEntries(err.reasons.map((reason) => FIELD_ERROR_KEYS[reason]));
 }
 
-/** The i18n key to show under the new-patient form's name, or null (TODO-026). */
-export function patientNameErrorKey(err: PatientError): string | null {
-  return err.code === "NameEmpty" ? "procedure:form_errors.patient_name_missing" : null;
+/**
+ * What the new-patient form shows of a refusal (TODO-026): a message under the field it
+ * names, or `submit`, for the form itself (F30). The error of an SSN already used carries
+ * the id of who holds it (PAT-015): the name is found among `patients`.
+ */
+export function newPatientMessages(
+  err: PatientError,
+  patients: Patient[],
+): Record<string, FormMessage> {
+  switch (err.code) {
+    case "NameEmpty":
+      return { name: { key: "procedure:form_errors.patient_name_missing" } };
+    case "SsnAlreadyUsed": {
+      const name = patients.find((patient) => patient.id === err.patient_id)?.name;
+      return {
+        ssn: name
+          ? { key: "patient:errors.ssn_already_used", params: { name } }
+          : { key: "patient:errors.ssn_already_used_unnamed" },
+      };
+    }
+    case "InvalidSsn":
+      return { submit: { key: "patient:errors.invalid_ssn" } };
+    case "NonAnonymousRequiresName":
+      return { submit: { key: "patient:errors.non_anonymous_requires_name" } };
+    case "PatientNotFound":
+      return { submit: { key: "patient:errors.patient_not_found" } };
+    case "DatabaseError":
+      return { submit: { key: "patient:errors.database_error" } };
+  }
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useCacheStore } from "@/infra/cache/store";
+import { RESERVED_PROCEDURE_TYPE_ID, useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { deleteProcedureType, reloadProcedureTypes } from "../gateway";
 import {
@@ -8,7 +8,6 @@ import {
   formatProcedureTypeDeletionError,
   ProcedureTypePresenter,
 } from "../shared/presenter";
-import { RESERVED_PROCEDURE_TYPE_ID } from "../shared/types";
 
 /**
  * Hook for ProcedureTypeList component

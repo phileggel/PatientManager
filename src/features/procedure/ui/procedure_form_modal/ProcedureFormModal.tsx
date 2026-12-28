@@ -1,8 +1,7 @@
 /**
- * ProcedureFormModal — Unified modal for creating, editing and viewing a procedure.
+ * ProcedureFormModal — the window that edits or views a procedure (`add_procedure_modal/`
+ * adds one).
  *
- * mode="create":  ComboboxField for Patient (with inline creation, R9) and Fund
- *                 (search only), calls addProcedure on submit.
  * mode="edit":    ComboboxField for Patient (no inline creation, R29/R32), SelectField
  *                 for Fund, payment fields absent (R30), calls updateProcedure.
  *                 Shows "Refund" button for ImportFundPaid status (REF-010).
@@ -32,7 +31,6 @@ import { formatPatientLabel } from "../../model";
 import { LinkedRefundField } from "../../overpayment/procedure_refund/LinkedRefundField";
 import { ProcedureRefundWindows } from "../../overpayment/procedure_refund/ProcedureRefundWindows";
 import { useProcedureRefund } from "../../overpayment/procedure_refund/useProcedureRefund";
-import { CreatePatientForm } from "../form/CreatePatientForm";
 import { ProcedureFormFooter } from "./ProcedureFormFooter";
 import { ProcedureFormModalHeader, type ProcedureFormMode } from "./ProcedureFormModalHeader";
 import { useProcedureFormModal } from "./useProcedureFormModal";
@@ -91,13 +89,9 @@ export function ProcedureFormModal({
     loading,
     fieldErrors,
     handleSubmit,
-    patientModal,
-    setPatientModal,
-    handlePatientCreated,
   } = useProcedureFormModal({
-    mode: mode === "overpaid" || mode === "refund" ? "view" : mode,
+    mode: mode === "edit" ? "edit" : "view",
     procedure,
-    isOpen,
     onSuccess,
     onClose,
   });
@@ -139,23 +133,6 @@ export function ProcedureFormModal({
               value={selectedPatient ? formatPatientLabel(selectedPatient) : "—"}
               readOnly
             />
-          ) : mode === "create" ? (
-            <ComboboxField
-              id="procedure-form-patient"
-              label={t("form.patient")}
-              items={patientItems}
-              displayKey="label"
-              idKey="id"
-              searchKeys={["name", "label"]}
-              priorityKey="hasSsn"
-              value={patientId}
-              onChange={handlePatientChange}
-              placeholder={t("form.select_patient")}
-              onCreateNew={(q) => setPatientModal({ open: true, query: q })}
-              createLabel={t("create_patient.submit")}
-              noResultLabel={(query) => t("form.no_patient_found", { query })}
-              error={fieldErrors.patientId && t(fieldErrors.patientId)}
-            />
           ) : (
             <ComboboxField
               id="procedure-form-update-patient"
@@ -180,19 +157,6 @@ export function ProcedureFormModal({
               label={t("form.fund")}
               value={sortedFunds.find((f) => f.id === fundId)?.fund_identifier ?? "—"}
               readOnly
-            />
-          ) : mode === "create" ? (
-            <ComboboxField
-              id="procedure-form-fund"
-              label={t("form.fund")}
-              items={sortedFunds}
-              displayKey="fund_identifier"
-              idKey="id"
-              searchKeys={["fund_identifier", "name"]}
-              value={fundId}
-              onChange={setFundId}
-              placeholder={t("form.select_fund")}
-              isClearable
             />
           ) : (
             <SelectField
@@ -277,16 +241,6 @@ export function ProcedureFormModal({
 
         <ProcedureFormFooter mode={mode} refund={refund} loading={loading} onClose={onClose} />
       </ModalContainer>
-
-      {/* Patient creation modal — create mode only (R9) */}
-      {mode === "create" && (
-        <CreatePatientForm
-          isOpen={patientModal.open}
-          initialQuery={patientModal.query}
-          onClose={() => setPatientModal({ open: false, query: "" })}
-          onSubmit={handlePatientCreated}
-        />
-      )}
 
       {procedure && (
         <ProcedureRefundWindows refund={refund} procedure={procedure} patient={selectedPatient} />
