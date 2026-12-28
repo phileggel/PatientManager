@@ -29,12 +29,12 @@ Its timeout is stated, as EE-5 asks: `waitUntilGone(() => $("#my-modal"), 8000, 
 A seed's success snackbar can cover the next button a test clicks. A test that checks a
 snackbar first runs `browser.execute(() => { window.__e2eSnackbars = true; })`.
 
-## E12 — What the E2E build changes goes through `window.__e2e`
+## E12 — How the E2E build answers a native dialog
 
-A test cannot drive a native dialog, so a gateway answers in its place.
+A test cannot drive a native dialog, so a gateway answers in its place. The backend opens the backups' own (ADR-012): with
+`PATIENT_MANAGER_E2E_BACKUP_FOLDER` set (`wdio.conf.ts`), a debug build answers the folder's and the export's, never the restore's.
 
-- A gateway method that wraps a native API and is reachable from the screen routes through
-  `e2eOverride("<method name>", real)` (`src/lib/e2e.ts`).
+- A gateway method that wraps a native API and is reachable from the screen routes through `e2eOverride("<method name>", real)` (`src/lib/e2e.ts`).
 - One typed key per method in `Window["__e2e"]`, named after it, never `as any`, mirrored by
   hand in `e2e/helpers/e2e.ts`. A test sets its overrides and clears them itself.
 - The override lives only in the modes `e2eOverride` lists (`development`, `test`, `e2e`): an

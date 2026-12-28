@@ -34,8 +34,6 @@ import { browser } from "@wdio/globals";
 export interface E2eOverrides {
   pickExcelFilePath?: string | null;
   pickPdfFilePath?: string | null;
-  pickExportPath?: string | null;
-  pickImportPath?: string | null;
   pickDiagnosticReportPath?: string | null;
   pickStartupFailureReportPath?: string | null;
   pickStatementToCopyPath?: string | null;

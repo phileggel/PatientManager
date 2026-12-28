@@ -12,12 +12,13 @@
 // Run:
 //   npm run test:e2e          # local (headed window); Windows CI (release gate)
 //   npm run test:e2e:ci       # headless (xvfb virtual display); CI runs `just ci-e2e`
-import os from "os";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { spawn, spawnSync, type ChildProcess } from "child_process";
-import { fileURLToPath } from "url";
+
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import type { Options } from "@wdio/types";
+import { type ChildProcess, spawn, spawnSync } from "child_process";
+import os from "os";
+import { fileURLToPath } from "url";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
@@ -39,6 +40,17 @@ const BINARY_PATH = resolve(__dirname, "src-tauri", "target", "debug", BINARY_NA
 // The E2E build's own identifier (`tauri.e2e.conf.json`, E13) keeps its data and
 // log folders apart from the real application's.
 const E2E_DB_PATH = resolve(os.tmpdir(), "patient_manager_e2e.db");
+
+/** What the backend's dialogs of a folder and of an export answer with (E12), one a session. */
+let backupFolder: string | undefined;
+
+/** The database of a session, what the automatic backup keeps beside it, and its folder. */
+function removeSessionFiles(): void {
+  rmSync(E2E_DB_PATH, { force: true });
+  rmSync(`${E2E_DB_PATH}.automatic_backup.json`, { force: true });
+  if (backupFolder) rmSync(backupFolder, { recursive: true, force: true });
+  backupFolder = undefined;
+}
 
 // What a failed test or hook leaves, so that a CI run is read without running it again.
 // The directory is git-ignored; CI keeps it as an artifact on failure (`just
@@ -164,9 +176,9 @@ export const config: Options.Testrunner = {
   // intermediary and must be alive when the worker creates the session.
   beforeSession: () => {
     // Delete any leftover ephemeral DB from a previous interrupted run.
-    if (existsSync(E2E_DB_PATH)) {
-      rmSync(E2E_DB_PATH);
-    }
+    removeSessionFiles();
+    backupFolder = mkdtempSync(join(os.tmpdir(), "patient-manager-backups-"));
+    process.env.PATIENT_MANAGER_E2E_BACKUP_FOLDER = backupFolder;
     // Expose the ephemeral DB path to the binary via env var. tauri-driver
     // inherits this process environment and passes it to the launched binary.
     process.env.PATIENT_MANAGER_E2E_DB = E2E_DB_PATH;
@@ -204,9 +216,7 @@ export const config: Options.Testrunner = {
   afterSession: () => {
     exit = true;
     tauriDriver?.kill();
-    if (existsSync(E2E_DB_PATH)) {
-      rmSync(E2E_DB_PATH);
-    }
+    removeSessionFiles();
   },
 };
 
@@ -228,7 +238,5 @@ function onShutdown(fn: () => void) {
 onShutdown(() => {
   exit = true;
   tauriDriver?.kill();
-  if (existsSync(E2E_DB_PATH)) {
-    rmSync(E2E_DB_PATH);
-  }
+  removeSessionFiles();
 });

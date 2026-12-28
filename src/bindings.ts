@@ -277,26 +277,33 @@ export const commands = {
 	 */
 	getProceduresTotal: (procedureIds: string[], options?: InvokeOptions) => typedError<number, BankManualMatchError>(__TAURI_INVOKE("get_procedures_total", { procedureIds }, options)),
 	/**
-	 * Exports the active database to the given destination path as a gzip-compressed
-	 * SQLite file (R7, R8). The path is obtained from a native save-file dialog on
-	 * the frontend.
-	 * 
-	 * The frontend-supplied `dest_path` is validated as a new file in an existing
-	 * directory under the user's home, with a `.gz` extension — a crafted IPC
-	 * call that bypasses the save dialog cannot reach the filesystem layer with
-	 * an unrestricted path.
+	 * R2 — asks where the export goes, in a dialog of the backend: the path never goes through
+	 * the WebView (ADR-012). `false` when the user gives up.
 	 */
-	exportDatabase: (destPath: string, options?: InvokeOptions) => typedError<null, DbBackupError>(__TAURI_INVOKE("export_database", { destPath }, options)),
+	pickExportFile: (texts: BackupDialogTexts, options?: InvokeOptions) => typedError<boolean, DbBackupError>(__TAURI_INVOKE("pick_export_file", { texts }, options)),
+	/** Exports the active database, compressed, to the file picked last (R7, R8). */
+	exportDatabase: (options?: InvokeOptions) => typedError<null, DbBackupError>(__TAURI_INVOKE("export_database", undefined, options)),
 	/**
-	 * Decompresses, validates, and stages a backup file as a pending import (R9, R10).
-	 * The replacement takes effect on the next application startup.
-	 * The frontend is responsible for relaunching the app after this command succeeds (R6).
-	 * 
-	 * The frontend-supplied `source_path` is validated as an existing regular
-	 * file under the user's home with a `.gz` extension — a crafted IPC call
-	 * cannot trick the importer into reading arbitrary files.
+	 * R4 — asks which backup to restore, in a dialog of the backend (ADR-012). `false` when the
+	 * user gives up.
 	 */
-	importDatabase: (sourcePath: string, options?: InvokeOptions) => typedError<null, DbBackupError>(__TAURI_INVOKE("import_database", { sourcePath }, options)),
+	pickRestoreFile: (texts: BackupDialogTexts, options?: InvokeOptions) => typedError<boolean, DbBackupError>(__TAURI_INVOKE("pick_restore_file", { texts }, options)),
+	/**
+	 * Decompresses, validates, and stages the backup picked last (R9, R10). The replacement takes
+	 * effect on the next start: the frontend relaunches the application once this succeeds (R6).
+	 */
+	importDatabase: (options?: InvokeOptions) => typedError<null, DbBackupError>(__TAURI_INVOKE("import_database", undefined, options)),
+	/** The automatic backup as it stands, once the attempt under way ends. */
+	getAutomaticBackup: (options?: InvokeOptions) => typedError<AutomaticBackupState, DbBackupError>(__TAURI_INVOKE("get_automatic_backup", undefined, options)),
+	/**
+	 * DBB-024 — asks for the folder of the automatic backup and makes one there. None when the
+	 * user gives up: nothing changes.
+	 */
+	chooseAutomaticBackupFolder: (title: string, options?: InvokeOptions) => typedError<AutomaticBackupState | null, DbBackupError>(__TAURI_INVOKE("choose_automatic_backup_folder", { title }, options)),
+	/** DBB-029, DBB-031 — turns the automatic backup on or off. */
+	setAutomaticBackup: (isOn: boolean, options?: InvokeOptions) => typedError<AutomaticBackupState, DbBackupError>(__TAURI_INVOKE("set_automatic_backup", { isOn }, options)),
+	/** DBB-027 — tries a failed automatic backup again. */
+	retryAutomaticBackup: (options?: InvokeOptions) => typedError<AutomaticBackupState, DbBackupError>(__TAURI_INVOKE("retry_automatic_backup", undefined, options)),
 	/**
 	 * Writes a diagnostic report to `dest_path` (DGR-020 to DGR-025) and returns
 	 * its support code.
@@ -516,8 +523,31 @@ export type AutoCorrection =
 	paid_amount: number,
 } }) & { AmountMismatch?: never; CreateProcedure?: never; DateMismatch?: never; FundMismatch?: never; LinkProcedure?: never; LinkRefund?: never; SplitIntoProcedures?: never };
 
+/**  DBB-025 — an attempt that failed, and why. */
+export type AutomaticBackupFailure = {
+	reason: ExportFailure,
+	at: string,
+};
+
+/**  What the window shows of the automatic backup. */
+export type AutomaticBackupState = {
+	is_on: boolean,
+	/**  None as long as none was ever chosen (DBB-030). */
+	folder: string | null,
+	/**  The last one made in that folder. */
+	last_made_at: string | null,
+	failure: AutomaticBackupFailure | null,
+};
+
 /**  PRO-332 — whom an unpaid procedure's awaited amount is awaited from. */
 export type AwaitedFrom = { kind: "Fund"; fund_id: string } | { kind: "Patient" };
+
+/**  What the screen writes on a dialog, in the user's language. */
+export type BackupDialogTexts = {
+	title: string,
+	/**  What the kind of file is called. */
+	file_kind: string,
+};
 
 /**
  *  Bank Account aggregate root
@@ -1072,14 +1102,11 @@ export type CreateOverpaymentRequest = {
  *  leak absolute paths). The frontend maps each code to a localized message.
  */
 export type DbBackupError = 
+/**  DBB-015 — the place picked is inside the application's own folders. */
+{ code: "InsideAppFolder" } | 
 /**
- *  The user's home directory could not be resolved — the allowed-root for
- *  path validation is unavailable.
- */
-{ code: "HomeUnresolved" } | 
-/**
- *  The frontend-supplied path was rejected by the secure-path validator
- *  (outside the allowed root, wrong extension, or wrong file kind).
+ *  The path picked was rejected by the secure-path validator (wrong
+ *  extension, or wrong file kind).
  */
 { code: "PathRejected" } | 
 /**  Producing the compressed snapshot failed (VACUUM, gzip, or file I/O). */
@@ -1091,7 +1118,9 @@ export type DbBackupError =
  *  not one of the application's (DBB-010), or holding a view or a trigger
  *  that is not its own (DBB-011).
  */
-{ code: "BackupCorrupted" };
+{ code: "BackupCorrupted" } | 
+/**  What the user chose for the automatic backup could not be written. */
+{ code: "SettingNotSaved" };
 
 /**  A single DB procedure match within an issue */
 export type DbMatch = {
@@ -1248,6 +1277,11 @@ export type ExcelProcedure = {
 	 */
 	source_row: number,
 };
+
+/**  DBB-025 — why a backup could not be made. The cause is logged where it happens. */
+export type ExportFailure = "FolderMissing" | "NotWritable" | "DiskFull" | 
+/**  The copy could not be made. */
+"Failed";
 
 /**  Fund aggregate root */
 export type Fund = {

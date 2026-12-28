@@ -3,8 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../gateway", () => ({
-  pickExportPath: vi.fn(),
+  pickExportFile: vi.fn(),
   exportDatabase: vi.fn(),
+  getAutomaticBackup: vi.fn(() => new Promise(() => {})),
+  onAutomaticBackupUpdated: vi.fn(() => () => {}),
 }));
 
 import * as gateway from "../gateway";
@@ -39,7 +41,7 @@ describe("DbBackupModal", () => {
   });
 
   it("turns the injected sections off while an export runs", async () => {
-    vi.mocked(gateway.pickExportPath).mockResolvedValue("/home/me/backup.db.gz");
+    vi.mocked(gateway.pickExportFile).mockResolvedValue({ success: true, data: true });
     vi.mocked(gateway.exportDatabase).mockReturnValue(new Promise(() => {}));
     render(
       <DbBackupModal

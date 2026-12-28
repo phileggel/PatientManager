@@ -166,6 +166,29 @@ async fn test_import_rejects_valid_gzip_with_non_sqlite_content() {
     );
 }
 
+/// DBB-025 — each cause of a failed write has its own reason.
+#[test]
+fn dbb_025_what_a_failed_write_comes_from() {
+    let dir = tempdir().expect("tempdir");
+    let dest = dir.path().join("backup.db.gz");
+    for (kind, reason) in [
+        (io::ErrorKind::StorageFull, ExportFailure::DiskFull),
+        (io::ErrorKind::QuotaExceeded, ExportFailure::DiskFull),
+        (io::ErrorKind::PermissionDenied, ExportFailure::NotWritable),
+        (
+            io::ErrorKind::ReadOnlyFilesystem,
+            ExportFailure::NotWritable,
+        ),
+        (io::ErrorKind::InvalidData, ExportFailure::Failed),
+    ] {
+        assert_eq!(
+            ExportFailure::of_writing(&kind.into(), &dest),
+            reason,
+            "{kind:?}"
+        );
+    }
+}
+
 /// R11: export failure leaves no temp file behind.
 /// The destination is in a folder that does not exist, so the write fails.
 #[tokio::test]
@@ -181,8 +204,8 @@ async fn test_export_cleans_up_temp_file_on_failure() {
     let result = export(&db, bad_dest.to_str().unwrap()).await;
 
     assert!(
-        matches!(result, Err(DbBackupFailure::Failed)),
-        "unreachable destination should be Failed, got {result:?}"
+        matches!(result, Err(ExportFailure::FolderMissing)),
+        "unreachable destination should be FolderMissing, got {result:?}"
     );
     let left = file_named(dir.path(), "tmp_export");
     assert_eq!(left, None, "temp export file should be removed on failure");

@@ -5,7 +5,7 @@ import { BankStatementLabelManager } from "@/features/bank-statement-label";
 import { BankStatementPage } from "@/features/bank-statement-match";
 import { BankEntryManager } from "@/features/bank-transfer";
 import DashboardPage from "@/features/dashboard/presentation/DashboardPage";
-import { DbBackupModal } from "@/features/db-backup";
+import { DbBackupModal, useAutomaticBackupNotice } from "@/features/db-backup";
 import { DiagnosticReportSection, ReportProblemDialog } from "@/features/diagnostic-report";
 import { ImportExcelPage } from "@/features/excel-import/presentation";
 import { FundsManager } from "@/features/fund";
@@ -54,6 +54,8 @@ function AppContent() {
 
   // Initialize app data and event listeners
   useCacheSync();
+  const openDbBackup = useCallback(() => setIsDbBackupOpen(true), []);
+  useAutomaticBackupNotice(openDbBackup);
   const updater = useUpdater();
 
   useEffect(() => {
@@ -136,7 +138,7 @@ function AppContent() {
         onToggle={toggleDrawer}
         currentPage={currentPage}
         onNavigate={handleNavigate}
-        onOpenDbBackup={() => setIsDbBackupOpen(true)}
+        onOpenDbBackup={openDbBackup}
         onOpenImport={() => setIsImportOpen(true)}
         onOpenManagement={() => setIsManagementOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
