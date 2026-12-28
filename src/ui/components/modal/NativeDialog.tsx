@@ -14,9 +14,9 @@ interface NativeDialogProps {
   children: ReactNode;
 }
 
-/** A field the user can fill: neither disabled nor read-only. */
+/** A field the user can fill: neither hidden, disabled nor read-only. */
 const FIELD_TO_FILL =
-  "input:not([disabled], [readonly]), select:not([disabled]), textarea:not([disabled], [readonly])";
+  "input:not([type=hidden], [disabled], [readonly]), select:not([disabled]), textarea:not([disabled], [readonly])";
 
 /**
  * Shared base for all modal primitives (ADR-008): a native `<dialog>` opened

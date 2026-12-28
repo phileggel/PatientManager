@@ -112,6 +112,7 @@ describe("NativeDialog", () => {
           <button type="button" onClick={onClose}>
             close
           </button>
+          <input type="hidden" />
           <input aria-label="read only" readOnly />
           <input aria-label="disabled" disabled />
           <input aria-label="name" />
