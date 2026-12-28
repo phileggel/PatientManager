@@ -30,7 +30,7 @@ export function useFundPaymentList() {
       return;
     }
     if (!isRefresh) setPeriods([]);
-    toastService.show("error", t("list.errors.procedures_fetch_failed"));
+    toastService.showSilently("error", t("list.errors.procedures_fetch_failed"));
   });
 
   const fundPaymentRows = useMemo(() => {

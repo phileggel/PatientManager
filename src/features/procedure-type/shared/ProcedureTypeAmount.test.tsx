@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProcedureType } from "@/tests/procedure.factory";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { CreateProcedureTypeModal } from "../create_procedure_type_modal/CreateProcedureTypeModal";
 import { EditProcedureTypeModal } from "../edit_procedure_type_modal/EditProcedureTypeModal";
 import { addProcedureType, updateProcedureType } from "../gateway";
@@ -101,6 +102,7 @@ describe("the amount of a procedure type, typed in its window", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Default amount cannot be negative",
       );
+      expect(soundService.play).toHaveBeenCalledWith("refused");
       expect(toastService.show).not.toHaveBeenCalled();
     },
   );

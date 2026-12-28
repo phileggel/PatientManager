@@ -24,7 +24,8 @@ const FAILED: AutomaticBackupState = {
 };
 
 const openBackup = vi.fn();
-const said = () => vi.mocked(toastService.show).mock.calls;
+const silent = () => vi.mocked(toastService.showSilently).mock.calls;
+const said = () => [...vi.mocked(toastService.show).mock.calls, ...silent()];
 
 function holds(state: AutomaticBackupState) {
   vi.mocked(gateway.getAutomaticBackup).mockResolvedValue({ success: true, data: state });
@@ -37,12 +38,11 @@ async function opened(state: AutomaticBackupState) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.spyOn(toastService, "show").mockImplementation(() => {});
 });
 
 describe("useAutomaticBackupNotice", () => {
   it.each([
-    ["dbb_026 the last backup failed", FAILED, "error", /folder cannot be found/],
+    ["dbb_026 snd_s4 the last backup failed", FAILED, "error", /folder cannot be found/],
     ["dbb_030 no folder was ever chosen", NEVER, "warning", /not backed up/],
   ] as const)("%s: said once, with a way to the window", async (_, state, type, text) => {
     await opened(state);
@@ -51,6 +51,8 @@ describe("useAutomaticBackupNotice", () => {
     expect(said()[0]).toEqual([type, expect.stringMatching(text), expect.anything()]);
     said()[0]?.[2]?.onClick();
     expect(openBackup).toHaveBeenCalledOnce();
+    // Nobody asked for the backup: its failure has no sound (SND-012).
+    expect(silent()).toHaveLength(type === "error" ? 1 : 0);
   });
 
   it.each([

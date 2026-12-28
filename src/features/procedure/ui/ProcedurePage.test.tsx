@@ -12,7 +12,7 @@ import ProcedurePage from "./ProcedurePage";
 
 vi.mock("../api/gateway");
 vi.mock("@/ui/components/snackbar", () => ({
-  toastService: { show: vi.fn() },
+  toastService: { show: vi.fn(), showSilently: vi.fn() },
 }));
 
 type ProcedureListProps = {
@@ -275,7 +275,10 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
     });
 
     await waitFor(() =>
-      expect(toastService.show).toHaveBeenCalledWith("error", "Failed to reload procedures"),
+      expect(toastService.showSilently).toHaveBeenCalledWith(
+        "error",
+        "Failed to reload procedures",
+      ),
     );
   });
 

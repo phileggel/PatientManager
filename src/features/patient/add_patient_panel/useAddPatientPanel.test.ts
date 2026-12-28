@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCacheStore } from "@/infra/cache/store";
 import { makePatient } from "@/tests/patient.factory";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { useAddPatientPanel } from "./useAddPatientPanel";
 
 vi.mock("../gateway", () => ({
@@ -58,6 +59,7 @@ describe("useAddPatientPanel", () => {
     expect(result.current.errors).toEqual({ ssn: "SSN already used by Marie Dupont" });
     expect(result.current.formData.ssn).toBe("2000000000001");
     expect(mockToast).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("PAT-S7: a wrong SSN is said in a toast", async () => {

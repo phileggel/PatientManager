@@ -102,7 +102,7 @@ describe("BankEntryManager (#642)", () => {
     render(<BankEntryManager kind="fund" />);
 
     await waitFor(() =>
-      expect(toastService.show).toHaveBeenCalledWith(
+      expect(toastService.showSilently).toHaveBeenCalledWith(
         "error",
         "An unexpected database error occurred",
       ),
@@ -124,7 +124,7 @@ describe("BankEntryManager (#642)", () => {
 
     act(() => useBankTransferStore.setState({ transfers: [wire] }));
 
-    await waitFor(() => expect(toastService.show).toHaveBeenCalled());
+    await waitFor(() => expect(toastService.showSilently).toHaveBeenCalled());
     expect(document.getElementById("fund-wire-row-w-1")).not.toBeNull();
     expect(document.getElementById("fund-wire-load-error")).toBeNull();
   });

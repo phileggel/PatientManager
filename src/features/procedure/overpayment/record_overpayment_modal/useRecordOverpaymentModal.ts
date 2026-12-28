@@ -13,6 +13,7 @@ import type { OverpaymentError, Procedure, RefundSource } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import {
   formatOverpaymentError,
@@ -82,7 +83,7 @@ export function useRecordOverpaymentModal({
         if (stale) return;
         if (!result.success) {
           const { key, params } = formatOverpaymentError(result.error);
-          toastService.show("error", t(key, params));
+          toastService.showSilently("error", t(key, params));
           return;
         }
         setSource(result.data);
@@ -90,7 +91,7 @@ export function useRecordOverpaymentModal({
       .catch((error) => {
         logger.error(`${TAG} Exception reading the refund's source`, { error });
         if (stale) return;
-        toastService.show("error", tc("error.unknown"));
+        toastService.showSilently("error", tc("error.unknown"));
       });
     return () => {
       stale = true;
@@ -122,6 +123,7 @@ export function useRecordOverpaymentModal({
     (error: OverpaymentError) => {
       const keys = refundFieldErrorKeys(error);
       if (keys) {
+        soundService.play("refused");
         setFieldErrors(Object.fromEntries(Object.entries(keys).map(([f, key]) => [f, t(key)])));
         return;
       }

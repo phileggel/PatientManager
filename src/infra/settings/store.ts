@@ -24,3 +24,14 @@ export function setProcedureWindowDays(days: number): void {
   if (!isValidWindow(days)) return;
   localStorage.setItem(PROCEDURE_WINDOW_STORAGE_KEY, String(days));
 }
+
+const SOUNDS_STORAGE_KEY = "settings:sounds";
+
+/** SND-020 — whether the sounds are played: yes until the user turns them off. */
+export function areSoundsOn(): boolean {
+  return localStorage.getItem(SOUNDS_STORAGE_KEY) !== "off";
+}
+
+export function setSoundsOn(isOn: boolean): void {
+  localStorage.setItem(SOUNDS_STORAGE_KEY, isOn ? "on" : "off");
+}

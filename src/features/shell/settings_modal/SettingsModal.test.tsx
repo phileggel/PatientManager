@@ -17,7 +17,7 @@
  * These tests fail until settings_modal/SettingsModal.tsx is created.
  */
 
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,6 +25,8 @@ vi.mock("@/infra/settings/store", () => ({
   DEFAULT_PROCEDURE_WINDOW_DAYS: 90,
   getProcedureWindowDays: vi.fn(),
   setProcedureWindowDays: vi.fn(),
+  areSoundsOn: vi.fn(() => true),
+  setSoundsOn: vi.fn(),
 }));
 
 vi.mock("react-i18next", () => ({
@@ -36,6 +38,7 @@ vi.mock("react-i18next", () => ({
 }));
 
 import * as settingsStore from "@/infra/settings/store";
+import { soundService } from "@/ui/sound/soundService";
 import { SettingsModal } from "./SettingsModal";
 
 const mockGet = vi.mocked(settingsStore.getProcedureWindowDays);
@@ -152,5 +155,45 @@ describe("SettingsModal — BAS-118B", () => {
 
     expect(mockSet).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SettingsModal — the sounds", () => {
+  const press = (id: string) => userEvent.click(document.getElementById(id) as HTMLElement);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGet.mockReturnValue(90);
+  });
+
+  it("snd_s2 keeps the sounds off once saved", async () => {
+    render(<SettingsModal isOpen onClose={vi.fn()} />);
+    expect(screen.getByRole("switch")).toBeChecked();
+
+    await press("settings-sounds-switch");
+    expect(settingsStore.setSoundsOn).not.toHaveBeenCalled();
+    await press("settings-save");
+
+    expect(settingsStore.setSoundsOn).toHaveBeenCalledWith(false);
+  });
+
+  it("snd_021 the buttons play a sound while the switch is shown on, saved or not", async () => {
+    render(<SettingsModal isOpen onClose={vi.fn()} />);
+    await press("settings-sound-saved");
+    await press("settings-sound-refused");
+    expect(vi.mocked(soundService.listen).mock.calls).toEqual([["saved"], ["refused"]]);
+
+    await press("settings-sounds-switch");
+
+    expect(document.getElementById("settings-sound-saved")).toBeDisabled();
+    expect(document.getElementById("settings-sound-refused")).toBeDisabled();
+  });
+
+  it("snd_011 a refused number of days has the refusal's sound", async () => {
+    render(<SettingsModal isOpen onClose={vi.fn()} />);
+    await userEvent.clear(document.getElementById("settings-window-days-input") as HTMLElement);
+    await press("settings-save");
+    expect(soundService.play).toHaveBeenCalledWith("refused");
+    expect(settingsStore.setSoundsOn).not.toHaveBeenCalled();
   });
 });

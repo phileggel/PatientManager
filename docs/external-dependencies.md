@@ -29,4 +29,5 @@ One: GitHub Releases. The application sends no other request; its data stays on 
 - **Liberation Sans** (regular, bold), in the fund payment report's PDF —
   `src-tauri/resources/fonts/`, OFL-1.1, its text beside the files. The licence allows a font to be
   bundled with software and embedded in a document. Keep.
-- **Roboto**, same folder — Apache-2.0. Used by the test fixture writers only: not shipped.
+- **The two sounds**, `src/ui/sound/` — made for this application: no third party's licence. Keep.
+- **Roboto**, in the folder of Liberation Sans — Apache-2.0. Used by the test fixture writers only: not shipped.

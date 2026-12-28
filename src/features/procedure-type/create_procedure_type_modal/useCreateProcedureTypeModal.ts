@@ -4,6 +4,7 @@ import { addProcedureType } from "@/features/procedure-type/gateway";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { toThousandths } from "@/ui/format/amount";
+import { soundService } from "@/ui/sound/soundService";
 import { formatProcedureError, isAmountNegative, isNameMissing } from "../shared/presenter";
 import type { FormErrors, ProcedureTypeFormData } from "../shared/types";
 
@@ -47,6 +48,7 @@ export function useCreateProcedureTypeModal(isOpen: boolean, onClose: () => void
 
     const defaultAmount = toThousandths(formData.defaultAmount);
     if (defaultAmount === null) {
+      soundService.play("refused");
       setErrors({ defaultAmount: tc("field.amount_invalid") });
       return;
     }
@@ -62,8 +64,10 @@ export function useCreateProcedureTypeModal(isOpen: boolean, onClose: () => void
         toastService.show("success", t("action.add_success"));
         onClose();
       } else if (isNameMissing(result.error)) {
+        soundService.play("refused");
         setErrors({ name: t("form.name_required") });
       } else if (isAmountNegative(result.error)) {
+        soundService.play("refused");
         setErrors({ defaultAmount: t("errors.default_amount_negative") });
       } else {
         const { key, params } = formatProcedureError(result.error);

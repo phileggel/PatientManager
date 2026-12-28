@@ -8,6 +8,7 @@ import i18n from "@/i18n/config";
 vi.mock("@tauri-apps/plugin-process", () => ({ relaunch: vi.fn() }));
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: vi.fn() }));
 
+import { soundService } from "@/ui/sound/soundService";
 import { UpdateBanner } from "./UpdateBanner";
 import { useUpdater } from "./useUpdater";
 
@@ -140,6 +141,7 @@ describe("UpdateBanner", () => {
     expect(await screen.findByText(FAILED)).toBeInTheDocument();
     expect(offered()).toEqual(["Réessayer"]);
     expect(relaunch).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("UPD-S5: a version newer than the one offered is the one installed", async () => {
@@ -162,6 +164,7 @@ describe("UpdateBanner", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "La mise à jour v0.40.0 n'a pas pu être installée —",
     );
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("UPD-013: an application that does not restart by itself counts as a failure", async () => {

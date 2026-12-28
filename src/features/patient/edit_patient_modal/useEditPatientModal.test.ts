@@ -4,6 +4,7 @@ import type { Patient } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { makePatient } from "@/tests/patient.factory";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { useEditPatientModal } from "./useEditPatientModal";
 
 vi.mock("../gateway", () => ({
@@ -101,6 +102,7 @@ describe("useEditPatientModal", () => {
     expect(result.current.errors.name).toBeTruthy();
     expect(mockToast).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("PAT-015: says under the SSN field who holds the SSN, and stays open", async () => {
@@ -121,6 +123,7 @@ describe("useEditPatientModal", () => {
     expect(result.current.errors).toEqual({ ssn: "SSN already used by Claire Martin" });
     expect(mockToast).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("calls onSuccess and shows success toast when update succeeds", async () => {

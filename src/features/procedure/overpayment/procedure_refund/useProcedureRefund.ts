@@ -4,7 +4,7 @@
  * the refund shown (REF-210, REF-256).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LinkedRefund, Procedure, ProcedureActions } from "@/bindings";
 import { logger } from "@/infra/logger";
@@ -41,6 +41,7 @@ export function useProcedureRefund({
   const [linkedRefund, setLinkedRefund] = useState<LinkedRefund | null | undefined>(undefined);
   const [readFailed, setReadFailed] = useState(false);
   const [readAttempt, setReadAttempt] = useState(0);
+  const isReadAsked = useRef(false);
 
   const procedureId = procedure?.id;
   const canCancel = mode === "overpaid" || mode === "refund";
@@ -55,6 +56,9 @@ export function useProcedureRefund({
     setLinkedRefund(undefined);
     setReadFailed(false);
     if (!isOpen || !canCancel || !procedureId) return;
+    // SND-012 — read again on the user's click, a failure is a refusal; read by itself, it is not.
+    const say = isReadAsked.current ? toastService.show : toastService.showSilently;
+    isReadAsked.current = false;
     let stale = false;
     gateway
       .getLinkedRefund(procedureId)
@@ -65,14 +69,14 @@ export function useProcedureRefund({
         } else {
           setReadFailed(true);
           const { key, params } = formatOverpaymentError(result.error);
-          toastService.show("error", t(key, params));
+          say("error", t(key, params));
         }
       })
       .catch((error) => {
         logger.error(`${TAG} Exception reading the linked refund`, { error });
         if (stale) return;
         setReadFailed(true);
-        toastService.show("error", tc("error.unknown"));
+        say("error", tc("error.unknown"));
       });
     return () => {
       stale = true;
@@ -83,6 +87,7 @@ export function useProcedureRefund({
     if (!procedureId) return;
     // A linked refund cannot be told from another: read again before naming what is cancelled.
     if (linkedRefund === undefined) {
+      isReadAsked.current = true;
       setReadAttempt((attempt) => attempt + 1);
       return;
     }

@@ -123,11 +123,11 @@ export function useProcedureSelectionModal({
           }
         } else {
           logger.error("Failed to load procedures", { error: result.error });
-          toastService.show("error", t("select.error_load"));
+          toastService.showSilently("error", t("select.error_load"));
         }
       } catch (e) {
         logger.error("Failed to load procedures", { error: e });
-        toastService.show("error", t("select.error_load"));
+        toastService.showSilently("error", t("select.error_load"));
       } finally {
         if (isCurrent) setLoading(false);
       }

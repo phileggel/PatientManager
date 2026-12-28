@@ -24,7 +24,7 @@ export function useDashboardPage() {
       return;
     }
     logger.error("[useDashboardPage] The figures could not be read", { code: result.error.code });
-    if (isRefresh) toastService.show("error", t("reload_failed"));
+    if (isRefresh) toastService.showSilently("error", t("reload_failed"));
     else setError(t("load_failed"));
   });
 

@@ -2,6 +2,7 @@ import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import i18n from "@/i18n/config";
+import { soundService } from "@/ui/sound/soundService";
 
 /**
  * Global test setup
@@ -16,6 +17,8 @@ i18n.changeLanguage("en");
 
 afterEach(() => {
   cleanup();
+  // A test reads the sounds of its own action, never those of the one before.
+  vi.mocked(soundService.play).mockClear();
 });
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -24,7 +27,11 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 // The service's file, never its folder, which holds a component (TE-14).
 vi.mock("@/ui/components/snackbar/toastService", () => ({
-  toastService: { show: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
+  toastService: { show: vi.fn(), showSilently: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
+}));
+
+vi.mock("@/ui/sound/soundService", () => ({
+  soundService: { play: vi.fn(), listen: vi.fn() },
 }));
 
 Object.defineProperty(window, "matchMedia", {

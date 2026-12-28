@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@/infra/logger";
+import { soundService } from "@/ui/sound/soundService";
 import { type FormMessage, useCreateEntityForm } from "./useCreateEntityForm";
 
 type TestFields = { name: string };
@@ -134,6 +135,7 @@ describe("useCreateEntityForm", () => {
     expect(result.current.errors.submit).toEqual({ key: "common:error.unknown" });
     expect(onClose).not.toHaveBeenCalled();
     expect(result.current.isSubmitting).toBe(false);
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("handleClose resets fields and calls onClose", () => {

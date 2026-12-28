@@ -4,6 +4,7 @@ import type { Fund } from "@/bindings";
 import { updateFund } from "@/features/fund/gateway";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { FundPresenter, formatFundError, fundFieldErrorKeys } from "../shared/presenter";
 import type { FormErrors, FundFormData } from "../shared/types";
 
@@ -64,6 +65,7 @@ export function useEditFundModal(fund: Fund | null, onSuccess?: () => void) {
       } else {
         const fieldKeys = fundFieldErrorKeys(result.error);
         if (fieldKeys) {
+          soundService.play("refused");
           setErrors(
             Object.fromEntries(Object.entries(fieldKeys).map(([field, key]) => [field, t(key)])),
           );

@@ -234,8 +234,13 @@ describe("a link is cancelled from either side (REF-S2)", () => {
     renderWindow("overpaid", makeProcedure({ id: "source", payment_status: "OVERPAID" }));
 
     await waitFor(() =>
-      expect(toastService.show).toHaveBeenCalledWith("error", expect.any(String)),
+      expect(toastService.showSilently).toHaveBeenCalledWith("error", expect.any(String)),
     );
+    // Read again on the user's click, a failure is a refusal: it has its sound (SND-011).
+    vi.mocked(toastService.show).mockClear();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel Refund" }));
+    expect(toastService.show).toHaveBeenCalledWith("error", expect.any(String));
+
     vi.mocked(gateway.getLinkedRefund).mockResolvedValue({ success: true, data: LINKED });
     await userEvent.click(screen.getByRole("button", { name: "Cancel Refund" }));
 

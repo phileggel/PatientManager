@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { soundService } from "@/ui/sound/soundService";
 import { toastService } from "./toastService";
 
 // The real service: the test setup replaces it everywhere else.
@@ -33,5 +34,26 @@ describe("toastService", () => {
 
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener).toHaveBeenCalledWith("info", "shown", undefined);
+  });
+
+  it.each([
+    ["success", ["saved"]],
+    ["error", ["refused"]],
+    ["info", []],
+    ["warning", []],
+  ] as const)("snd_010 snd_011 snd_012 the sound of a message: %s", (type, sounds) => {
+    vi.mocked(soundService.play).mockClear();
+    toastService.show(type, "a message");
+    expect(vi.mocked(soundService.play).mock.calls.flat()).toEqual(sounds);
+  });
+
+  it("snd_012 says with no sound what the application did by itself", () => {
+    vi.mocked(soundService.play).mockClear();
+    const listener = vi.fn();
+    const unsubscribe = toastService.subscribe(listener);
+    toastService.showSilently("error", "failed by itself");
+    unsubscribe();
+    expect(listener).toHaveBeenCalledOnce();
+    expect(soundService.play).not.toHaveBeenCalled();
   });
 });

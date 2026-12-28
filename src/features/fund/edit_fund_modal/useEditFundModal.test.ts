@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeFund } from "@/tests/fund.factory";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { useEditFundModal } from "./useEditFundModal";
 
 vi.mock("../gateway", () => ({
@@ -74,6 +75,7 @@ describe("useEditFundModal", () => {
 
     expect(result.current.errors.name).toBeTruthy();
     expect(result.current.errors.fund_identifier).toBeUndefined();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("sends what was typed as it is: reading it is the backend's", async () => {

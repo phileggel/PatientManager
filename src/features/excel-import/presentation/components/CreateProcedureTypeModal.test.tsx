@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as procedureTypeGateway from "@/features/procedure-type/gateway";
 import { makeProcedureType } from "@/tests/procedure.factory";
+import { soundService } from "@/ui/sound/soundService";
 import { CreateProcedureTypeModal } from "./CreateProcedureTypeModal";
 
 vi.mock("@/features/procedure-type/gateway");
@@ -39,6 +40,7 @@ describe("CreateProcedureTypeModal — a type created during an import", () => {
     expect(await screen.findByText("Enter a valid amount.")).toBeInTheDocument();
     expect(procedureTypeGateway.addProcedureType).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
 
     await user.type(amountField(), "1");
     expect(screen.queryByText("Enter a valid amount.")).not.toBeInTheDocument();
@@ -75,6 +77,7 @@ describe("CreateProcedureTypeModal — a type created during an import", () => {
 
     expect(await screen.findByText("Default amount cannot be negative")).toBeInTheDocument();
     expect(document.getElementById("create-type-error")).toBeNull();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("ticket #1062: a call that throws shows a translated message, not its own text", async () => {
@@ -86,5 +89,6 @@ describe("CreateProcedureTypeModal — a type created during an import", () => {
 
     expect(await screen.findByText("An unexpected error occurred.")).toBeInTheDocument();
     expect(screen.queryByText(/ipc down/)).not.toBeInTheDocument();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 });

@@ -14,7 +14,7 @@ export function useNewPaymentTotal(procedureIds: string[]): number | null {
   const { data, error } = useSelectionRead(procedureIds, getNewFundPaymentTotal);
 
   useEffect(() => {
-    if (error) toastService.show("error", t(formatManualManagementError(error).key));
+    if (error) toastService.showSilently("error", t(formatManualManagementError(error).key));
   }, [error, t]);
 
   return procedureIds.length === 0 ? 0 : data;

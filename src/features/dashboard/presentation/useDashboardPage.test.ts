@@ -77,7 +77,10 @@ describe("useDashboardPage", () => {
     act(() => window.dispatchEvent(new Event("procedure_updated")));
 
     await waitFor(() =>
-      expect(toastService.show).toHaveBeenCalledWith("error", "Failed to refresh dashboard data"),
+      expect(toastService.showSilently).toHaveBeenCalledWith(
+        "error",
+        "Failed to refresh dashboard data",
+      ),
     );
     expect(result.current.selected?.year).toBe(2025);
     expect(result.current.error).toBeNull();

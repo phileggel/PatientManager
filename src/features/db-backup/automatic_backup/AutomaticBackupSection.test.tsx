@@ -12,6 +12,7 @@ vi.mock("../gateway", () => ({
 }));
 
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import { AutomaticBackupSection } from "./AutomaticBackupSection";
 
@@ -111,6 +112,16 @@ describe("AutomaticBackupSection", () => {
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
+  });
+
+  it("snd_011 a backup tried again that fails once more has the refusal's sound", async () => {
+    vi.mocked(gateway.retryAutomaticBackup).mockResolvedValue(given(FAILED));
+    await shown(FAILED);
+    expect(soundService.play).not.toHaveBeenCalled();
+
+    await press(/try again/i);
+
+    expect(vi.mocked(soundService.play).mock.calls).toEqual([["refused"]]);
   });
 
   it("dbb_015 a folder of the application is refused", async () => {

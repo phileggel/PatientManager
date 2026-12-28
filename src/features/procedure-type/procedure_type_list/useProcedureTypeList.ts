@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { RESERVED_PROCEDURE_TYPE_ID, useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
+import { soundService } from "@/ui/sound/soundService";
 import { deleteProcedureType, reloadProcedureTypes } from "../gateway";
 import {
   formatProcedureError,
@@ -49,6 +50,7 @@ export function useProcedureTypeList() {
       setProcedureTypes(result.data);
       setProcedureTypesError(null);
     } else {
+      soundService.play("refused");
       setProcedureTypesError(result.error);
     }
     setLoading("procedureTypes", false);

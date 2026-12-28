@@ -90,7 +90,7 @@ export default function ProcedurePage() {
     const result = await gateway.readAllProcedures();
     if (!result.success) {
       logger.error(TAG, "Error refreshing procedures", { error: result.error });
-      toastService.show("error", t("state.reload_failed"));
+      toastService.showSilently("error", t("state.reload_failed"));
       return false;
     }
     setRows(result.data.map((line) => toProcedureRow(line, referenceData)));

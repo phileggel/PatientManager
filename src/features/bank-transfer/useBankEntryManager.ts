@@ -40,7 +40,7 @@ export function useBankEntryManager(kind: BankEntryKind, searchTerm: string, noG
       else {
         logger.error("[useBankEntryManager] fund wires not read", { code: result.error.code });
         const { key, params } = formatBankManualMatchError(result.error);
-        toastService.show("error", t(key, params));
+        toastService.showSilently("error", t(key, params));
       }
     });
     return () => {

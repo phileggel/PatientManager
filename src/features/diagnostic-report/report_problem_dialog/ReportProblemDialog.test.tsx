@@ -9,6 +9,7 @@ vi.mock("../gateway", () => ({
 }));
 
 import { reportProblem } from "@/ui/components/error";
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import { ReportProblemDialog } from "./ReportProblemDialog";
 
@@ -64,6 +65,7 @@ describe("ReportProblemDialog (#349)", () => {
     await save();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(document.getElementById("report-problem-saved")).not.toBeNull();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("stays as it was when no place is chosen", async () => {

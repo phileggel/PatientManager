@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { soundService } from "@/ui/sound/soundService";
 import { AddFundPanel } from "./AddFundPanel";
 
 vi.mock("@/features/fund/gateway", () => ({
@@ -51,6 +52,7 @@ describe("AddFundPanel", () => {
 
     expect(await screen.findByText("Fund identifier is required")).toBeInTheDocument();
     expect(screen.getByText("Fund name is required")).toBeInTheDocument();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("submits form with valid data", async () => {

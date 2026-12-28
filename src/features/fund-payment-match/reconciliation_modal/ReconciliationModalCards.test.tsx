@@ -12,6 +12,7 @@ import type {
   NotFoundCandidate,
   ReconciliationMatch,
 } from "@/bindings";
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import { NO_SOURCES } from "../shared/__fixtures__/refundSources";
 import { ReadingWarningsNotice } from "./ReadingWarningsNotice";
@@ -549,6 +550,7 @@ describe("a refused validation (PDM-069)", () => {
       ["LinkProcedure"],
       ["CreateProcedure"],
     ]);
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 });
 

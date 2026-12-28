@@ -90,6 +90,14 @@
     "window_days_unit": "jours",
     "window_days_help": "Les listes d'actes du rapprochement bancaire n'affichent que les actes plus récents que cette limite.",
     "window_days_invalid": "Saisir un nombre entier de jours supérieur à zéro.",
+    "sounds": {
+      "label": "Sons",
+      "help": "Un son confirme un enregistrement, un autre signale un refus. Le message reste toujours affiché.",
+      "saved": "Enregistré",
+      "refused": "Refusé",
+      "listen_saved": "Écouter le son : Enregistré",
+      "listen_refused": "Écouter le son : Refusé"
+    },
     "save": "Enregistrer",
     "cancel": "Fermer"
   },

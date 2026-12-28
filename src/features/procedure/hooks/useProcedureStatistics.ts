@@ -30,7 +30,7 @@ export function useProcedureStatistics(rows: ProcedureRow[]): ProcedureStatistic
     logger.error(TAG, "statistics not read", { code: result.error.code });
     if (!isRefresh) setStatistics(null);
     const { key, params } = formatProcedureOrchestrationError(result.error);
-    toastService.show("error", t(key, params));
+    toastService.showSilently("error", t(key, params));
   });
 
   return statistics;

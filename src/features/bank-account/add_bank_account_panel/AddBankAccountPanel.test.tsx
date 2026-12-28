@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import { AddBankAccountPanel } from "./AddBankAccountPanel";
 
@@ -30,6 +31,7 @@ describe("AddBankAccountPanel", () => {
     await waitFor(() => {
       expect(screen.getByText("Bank account name is required")).toBeInTheDocument();
     });
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("submits form with account name and IBAN", async () => {

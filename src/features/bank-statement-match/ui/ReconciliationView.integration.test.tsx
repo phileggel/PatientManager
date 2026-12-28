@@ -54,6 +54,7 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import { coverFrom } from "../shared/__fixtures__/lineCover";
 import { ReconciliationView } from "./ReconciliationView";
@@ -228,6 +229,7 @@ describe("ReconciliationView — loading state", () => {
     expect(screen.queryByText("statement.modal.loading")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "statement.modal.close" }));
     expect(onCancel).toHaveBeenCalledOnce();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 });
 
@@ -624,6 +626,7 @@ describe("ReconciliationView — validate flow (BAS-093)", () => {
     await user.click(closeBtn);
 
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(soundService.play).toHaveBeenCalledWith("saved");
   });
 
   it("validate returning an error does NOT transition to the done state and keeps the recap", async () => {
@@ -643,6 +646,7 @@ describe("ReconciliationView — validate flow (BAS-093)", () => {
       p.textContent?.includes("statement.modal.done"),
     );
     expect(doneText).toBeUndefined();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 });
 
@@ -747,6 +751,7 @@ describe("ReconciliationView — transfers already recorded (#1156)", () => {
       expect(document.getElementById("reconciliation-already-imported")).not.toBeNull();
     });
     expect(document.getElementById("bank-statement-label-association-title")).toBeNull();
+    expect(vi.mocked(soundService.play).mock.calls).toEqual([["refused"]]);
     await userEvent.setup().click(screen.getByRole("button"));
     expect(onCancel).toHaveBeenCalledOnce();
   });
