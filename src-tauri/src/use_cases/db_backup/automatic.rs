@@ -156,7 +156,8 @@ impl AutomaticBackupService {
             return;
         }
         let _turn = self.turn.lock().await;
-        let _ = self.change(|record| record.without_file(exported)).await;
+        self.change_regardless(|record| record.without_file(exported))
+            .await;
     }
 
     async fn shown(&self) -> AutomaticBackupState {
@@ -200,10 +201,18 @@ impl AutomaticBackupService {
             Ok(files) => record.succeeded(files.clone()),
             Err(reason) => record.failed(*reason, now),
         };
-        // Not kept on the disk, it still holds until the application closes.
-        if self.change(after).await.is_err() {
+        self.change_regardless(after).await;
+    }
+
+    /// For what has happened already: not written on the disk, it still holds until the
+    /// application closes, and the next change writes it.
+    async fn change_regardless(
+        &self,
+        change: impl Fn(AutomaticBackupRecord) -> AutomaticBackupRecord,
+    ) {
+        if self.change(&change).await.is_err() {
             let mut record = self.record.lock().await;
-            *record = after(record.clone());
+            *record = change(record.clone());
         }
     }
 
