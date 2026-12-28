@@ -73,7 +73,6 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .typ::<fund_payment_report_pdf::CorrectionGroup>()
         .typ::<fund_payment_report_pdf::NoteSection>()
         .commands(tauri_specta::collect_commands![
-            patient::add_patient,
             patient::read_all_patients,
             patient::update_patient,
             fund::add_fund,
@@ -156,6 +155,8 @@ pub fn create_specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             diagnostic_report::get_startup_failure,
             diagnostic_report::generate_startup_failure_report,
             logger::log_frontend,
+            patient_duplicates::add_patient,
+            patient_duplicates::choose_recorded_patient,
             patient_duplicates::list_patient_duplicates,
             patient_duplicates::merge_patients,
             patient_duplicates::dismiss_patient_duplicate,

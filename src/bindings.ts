@@ -10,8 +10,6 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	/** Tauri command: Add a new patient */
-	addPatient: (name: string | null, ssn: string | null, options?: InvokeOptions) => typedError<Patient, PatientError>(__TAURI_INVOKE("add_patient", { name, ssn }, options)),
 	/** Tauri command: Read all patients */
 	readAllPatients: (options?: InvokeOptions) => typedError<Patient[], PatientError>(__TAURI_INVOKE("read_all_patients", undefined, options)),
 	/** Tauri command: Update an existing patient */
@@ -309,6 +307,13 @@ export const commands = {
 	 */
 	generateStartupFailureReport: (destPath: string, options?: InvokeOptions) => typedError<DiagnosticReportResult, DiagnosticReportError>(__TAURI_INVOKE("generate_startup_failure_report", { destPath }, options)),
 	logFrontend: (level: string, message: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("log_frontend", { level, message }, options),
+	/**
+	 * PAT-020, PAT-021 — record a patient typed by hand. `is_confirmed`: the user was shown those
+	 * recorded under that name or a close one, and creates it all the same.
+	 */
+	addPatient: (name: string | null, ssn: string | null, isConfirmed: boolean, options?: InvokeOptions) => typedError<Patient, PatientDuplicatesError>(__TAURI_INVOKE("add_patient", { name, ssn, isConfirmed }, options)),
+	/** PAT-026 — the recorded patient chosen for a procedure instead of a new one. */
+	chooseRecordedPatient: (patientId: string, typedSsn: string | null, options?: InvokeOptions) => typedError<Patient, PatientDuplicatesError>(__TAURI_INVOKE("choose_recorded_patient", { patientId, typedSsn }, options)),
 	/** PDU-010 to PDU-013 — the candidate pairs, in order. */
 	listPatientDuplicates: (options?: InvokeOptions) => typedError<DuplicatePair[], PatientDuplicatesError>(__TAURI_INVOKE("list_patient_duplicates", undefined, options)),
 	/** PDU-021 to PDU-026 — merge `other_patient_id` into `kept_patient_id`. */
@@ -1126,10 +1131,9 @@ export type DistributionShare = {
 	choice: AmountChoice | null,
 };
 
-/**  PDU-010 — two patients that carry the same name. */
+/**  PDU-010, PDU-018 — two patients that carry the same name, or close ones. */
 export type DuplicatePair = {
-	/**  The name as recorded on the first patient (PDU-012). */
-	name: string,
+	reason: PairReason,
 	first: PatientSummary,
 	second: PatientSummary,
 };
@@ -1859,6 +1863,9 @@ export type OverpaymentTask =
  */
 { code: "DatabaseError" };
 
+/**  PDU-019 — why two patients form a pair. */
+export type PairReason = "SameName" | "SwappedNames" | "CloseNames";
+
 /**  Parsed Excel file with metadata (total record count) */
 export type ParseExcelResponse = {
 	patients: ExcelPatient[],
@@ -1909,17 +1916,19 @@ export type Patient = {
  */
 export type PatientDuplicatesError = PatientError | ProcedureError | PatientDuplicatesTask;
 
-/**
- *  Guards and catch-all of the patient duplicates use case. Tagged with `code`;
- *  no variant carries a payload.
- */
+/**  Guards and catch-all of the patient duplicates use case. Tagged with `code`. */
 export type PatientDuplicatesTask = 
 /**  PDU-025, PDU-032 — the two identifiers name the same patient. */
 { code: "SamePatient" } | 
 /**  PDU-025, PDU-032 — a patient does not exist or is deleted. */
 { code: "PatientNotFound" } | 
-/**  PDU-025 — a patient is anonymous, or the two do not carry the same name. */
+/**  PDU-025 — a patient is anonymous, or the two names are neither the same nor close. */
 { code: "NotACandidatePair" } | 
+/**
+ *  PAT-021 — patients are recorded under that name or a close one: these. The user may
+ *  confirm. They are data the screen shows: never logged.
+ */
+{ code: "PatientMaybeRecorded"; patients: PatientSummary[] } | 
 /**
  *  PDU-024 — the merge's unit of work failed and wrote nothing; the detail
  *  is logged at the call site.

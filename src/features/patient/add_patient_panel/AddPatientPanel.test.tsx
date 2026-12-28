@@ -62,7 +62,7 @@ describe("AddPatientPanel", () => {
 
     await waitFor(
       () => {
-        expect(gateway.addPatient).toHaveBeenCalledWith("Marie Dupont", "");
+        expect(gateway.addPatient).toHaveBeenCalledWith("Marie Dupont", "", false);
         expect(toastService.show).toHaveBeenCalledWith("success", expect.any(String));
       },
       { timeout: 1000 },

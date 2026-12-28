@@ -41,23 +41,23 @@ describe("addPatient", () => {
       status: "error",
       error: { code: "InvalidSsn" },
     });
-    const result = await addPatient("Alice", "bogus");
+    const result = await addPatient("Alice", "bogus", false);
     expect(result).toEqual({ success: false, error: { code: "InvalidSsn" } });
   });
 
   it("returns success and forwards the patient unchanged on ok", async () => {
     vi.mocked(commands.addPatient).mockResolvedValue({ status: "ok", data: SAMPLE_PATIENT });
-    const result = await addPatient("Alice", "1234567890123");
-    expect(commands.addPatient).toHaveBeenCalledWith("Alice", "1234567890123");
+    const result = await addPatient("Alice", "1234567890123", true);
+    expect(commands.addPatient).toHaveBeenCalledWith("Alice", "1234567890123", true);
     expect(result).toEqual({ success: true, data: SAMPLE_PATIENT });
   });
 
   it("coerces empty/undefined args to null at the command boundary", async () => {
     vi.mocked(commands.addPatient).mockResolvedValue({ status: "ok", data: SAMPLE_PATIENT });
-    await addPatient("Alice", undefined);
-    expect(commands.addPatient).toHaveBeenCalledWith("Alice", null);
-    await addPatient("", "");
-    expect(commands.addPatient).toHaveBeenLastCalledWith(null, null);
+    await addPatient("Alice", undefined, false);
+    expect(commands.addPatient).toHaveBeenCalledWith("Alice", null, false);
+    await addPatient("", "", false);
+    expect(commands.addPatient).toHaveBeenLastCalledWith(null, null, false);
   });
 });
 

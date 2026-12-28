@@ -26,8 +26,8 @@ impl PatientService {
         }
     }
 
-    /// Record a patient typed by hand: never anonymous (PAT-020).
-    pub async fn create_patient(
+    /// The patient a name and an SSN typed by hand make, or why they are refused. Writes nothing.
+    pub(crate) async fn judge_new_patient(
         &self,
         name: Option<String>,
         ssn: Option<String>,
@@ -36,6 +36,16 @@ impl PatientService {
         if let Some(ssn) = &patient.ssn {
             self.refuse_held_ssn(ssn, &patient.id).await?;
         }
+        Ok(patient)
+    }
+
+    /// Record a patient typed by hand: never anonymous (PAT-020).
+    pub async fn create_patient(
+        &self,
+        name: Option<String>,
+        ssn: Option<String>,
+    ) -> Result<Patient, PatientError> {
+        let patient = self.judge_new_patient(name, ssn).await?;
 
         let result = self.repository.create_patient(patient).await.map_err(|e| {
             tracing::error!(target: BACKEND, err = ?e, "create_patient: repository failed");
@@ -97,7 +107,25 @@ impl PatientService {
             PatientError::PatientNotFound
         })?;
         let edited = stored.edit(patient.name, patient.ssn)?;
-        if let Some(ssn) = edited.changed_ssn_from(&stored) {
+        self.save_edit(&stored, edited).await
+    }
+
+    /// PAT-026 — a recorded patient, with the SSN typed for it when it has none.
+    pub(crate) async fn complete_ssn(
+        &self,
+        patient_id: &str,
+        typed_ssn: Option<String>,
+    ) -> Result<Patient, PatientError> {
+        let stored = (self.read_patient(patient_id).await?).ok_or(PatientError::PatientNotFound)?;
+        match stored.completed_with(typed_ssn)? {
+            Some(completed) => self.save_edit(&stored, completed).await,
+            None => Ok(stored),
+        }
+    }
+
+    /// Writes what `stored` became, unless its new SSN is another patient's.
+    async fn save_edit(&self, stored: &Patient, edited: Patient) -> Result<Patient, PatientError> {
+        if let Some(ssn) = edited.changed_ssn_from(stored) {
             self.refuse_held_ssn(ssn, &stored.id).await?;
         }
         self.update_patient(edited).await

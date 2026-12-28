@@ -4,6 +4,7 @@ import {
   filterPairs,
   formatDuplicateError,
   hasDifferentSsn,
+  hasTwoNames,
   isStalePair,
   pairId,
 } from "./presenter";
@@ -16,16 +17,29 @@ function pair(name: string, firstId: string, secondId: string): DuplicatePair {
     procedure_count: 0,
     latest_procedure_date: null,
   });
-  return { name, first: summary(firstId), second: summary(secondId) };
+  return { reason: "SameName", first: summary(firstId), second: summary(secondId) };
 }
 
 describe("patient-duplicate/presenter", () => {
   it("test_pdu_014_keeps_the_pairs_whose_name_contains_the_text_ignoring_case_and_accents", () => {
     const pairs = [pair("Dubois Élodie", "a", "b"), pair("Martin Claire", "c", "d")];
-    expect(filterPairs(pairs, "elod").map((p) => p.name)).toEqual(["Dubois Élodie"]);
-    expect(filterPairs(pairs, "  MARTIN ").map((p) => p.name)).toEqual(["Martin Claire"]);
+    expect(filterPairs(pairs, "elod").map((p) => p.first.name)).toEqual(["Dubois Élodie"]);
+    expect(filterPairs(pairs, "  MARTIN ").map((p) => p.first.name)).toEqual(["Martin Claire"]);
     expect(filterPairs(pairs, "")).toEqual(pairs);
     expect(filterPairs(pairs, "zzz")).toEqual([]);
+  });
+
+  it("test_pdu_014_finds_a_pair_by_either_of_its_two_names", () => {
+    const base = pair("Martin Claire", "a", "b");
+    const close: DuplicatePair = {
+      ...base,
+      reason: "CloseNames",
+      second: { ...base.second, name: "Martin Clare" },
+    };
+    expect(filterPairs([close], "clare")).toEqual([close]);
+    expect(filterPairs([close], "claire")).toEqual([close]);
+    expect(hasTwoNames(close)).toBe(true);
+    expect(hasTwoNames(base)).toBe(false);
   });
 
   it("test_pdu_029_two_different_ssn_are_flagged_and_a_missing_or_equal_one_is_not", () => {

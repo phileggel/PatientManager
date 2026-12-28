@@ -62,13 +62,22 @@
     "in_use_one": "Ce patient a {{count}} acte, il ne peut pas être supprimé",
     "in_use_other": "Ce patient a {{count}} actes, il ne peut pas être supprimé"
   },
+  "recorded": {
+    "title": "Ce patient est peut-être déjà enregistré",
+    "intro_one": "Vous créez « {{name}} ». Cette fiche porte le même nom ou un nom proche :",
+    "intro_other": "Vous créez « {{name}} ». Ces fiches portent le même nom ou un nom proche :",
+    "choose": "Choisir ce patient",
+    "view": "Voir cette fiche",
+    "back": "Revenir à la saisie",
+    "create": "Créer quand même"
+  },
   "duplicates": {
     "manager": {
       "title": "Doublons de patients",
       "search_placeholder": "Rechercher un nom...",
       "panel_title": "Doublons",
-      "panel_description": "Des fiches qui portent le même nom",
-      "panel_body": "Deux fiches sont proposées lorsqu'elles portent le même nom, sans tenir compte des majuscules ni des accents.",
+      "panel_description": "Des fiches qui portent le même nom, ou presque",
+      "panel_body": "Deux fiches sont proposées lorsqu'elles portent le même nom, sans tenir compte des majuscules ni des accents. Viennent ensuite les fiches dont les noms sont proches, ou dont le nom et le prénom sont inversés.",
       "panel_actions": "« Fusionner » regroupe les actes sur la fiche que vous gardez et supprime l'autre. « Pas un doublon » retire la paire de cette liste."
     },
     "columns": {
@@ -83,11 +92,18 @@
     "activity_one": "{{count}} acte · dernier le {{date}}",
     "activity_other": "{{count}} actes · dernier le {{date}}",
     "no_procedure": "Aucun acte",
+    "close_names": "Noms proches ou inversés",
+    "reason": {
+      "CloseNames": "Noms proches",
+      "SwappedNames": "Nom et prénom inversés"
+    },
     "dismiss": "Pas un doublon",
     "merge": "Fusionner",
     "merged": "Les deux fiches ont été fusionnées.",
     "merge_dialog": {
       "title": "Fusionner « {{name}} »",
+      "title_two_names": "Fusionner deux fiches",
+      "kept_name": "Le nom gardé est <strong>« {{kept}} »</strong>. « {{other}} » ne sera plus enregistré.",
       "question": "Quelle fiche voulez-vous garder ?",
       "first": "Fiche 1",
       "second": "Fiche 2",
@@ -102,7 +118,7 @@
     },
     "error": {
       "gone": "Une des deux fiches n'existe plus. La liste a été mise à jour.",
-      "not_a_pair": "Ces deux fiches ne portent plus le même nom. La liste a été mise à jour.",
+      "not_a_pair": "Ces deux fiches ne portent plus un nom identique ou proche. La liste a été mise à jour.",
       "same_patient": "Les deux fiches sont la même.",
       "merge_failed": "La fusion a échoué. Rien n'a été modifié.",
       "unknown": "Une erreur inattendue s'est produite."

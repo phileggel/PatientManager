@@ -92,7 +92,7 @@ describe("useAddPatientPanel", () => {
       } as unknown as React.FormEvent);
     });
 
-    expect(mockAdd).toHaveBeenCalledWith("  Test Patient ", "");
+    expect(mockAdd).toHaveBeenCalledWith("  Test Patient ", "", false);
   });
 
   it("handleChange clears the error for the edited field", async () => {

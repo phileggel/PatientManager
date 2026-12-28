@@ -5,11 +5,10 @@ import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toThousandths } from "@/ui/format/amount";
 import * as gateway from "../../api/gateway";
-import type { FormMessage } from "../../hooks/useCreateEntityForm";
 import { usePatientItems } from "../../hooks/usePatientItems";
 import { useProcedureRefusal } from "../../hooks/useProcedureRefusal";
-import { newPatientMessages } from "../../shared/presenter";
 import { setLastTypeId } from "./lastTypeStore";
+import { useNewPatient } from "./useNewPatient";
 import { useProcedureEntry } from "./useProcedureEntry";
 
 const TAG = "[useAddProcedureModal]";
@@ -26,8 +25,6 @@ interface SecondProcedure {
 export const BACK_TO_ENTRY_ID = "procedure-form-second-back";
 
 const focusPatient = () => document.getElementById(PATIENT_FIELD_ID)?.focus();
-
-const NO_NEW_PATIENT = { open: false, query: "" };
 
 interface UseAddProcedureModalOptions {
   /** Called after each procedure added, the window still open or not. */
@@ -47,20 +44,12 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
 
   const { entry, chooseFund, startNext, ...typed } = useProcedureEntry(procedureTypes);
   const [lastAdded, setLastAdded] = useState<Procedure | null>(null);
-  const [newPatient, setNewPatient] = useState(NO_NEW_PATIENT);
   const [second, setSecond] = useState<SecondProcedure | null>(null);
   const { loading, fieldErrors, clearFieldError, send } = useProcedureRefusal();
 
   useEffect(() => {
     logger.info(`${TAG} Mounted`);
   }, []);
-
-  // PRC-024 — at the opening, and when a window opened over this one gives way to it. The
-  // question's own focus is on the answer that saves nothing.
-  useEffect(() => {
-    if (second) document.getElementById(BACK_TO_ENTRY_ID)?.focus();
-    else if (!newPatient.open) focusPatient();
-  }, [newPatient.open, second]);
 
   const choosePatient = useCallback(
     (patient: Patient) => {
@@ -72,6 +61,15 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
     },
     [typed.choosePatient, clearFieldError],
   );
+
+  const creation = useNewPatient(choosePatient);
+
+  // PRC-024 — at the opening, and when a window opened over this one gives way to it. The
+  // question's own focus is on the answer that saves nothing.
+  useEffect(() => {
+    if (second) document.getElementById(BACK_TO_ENTRY_ID)?.focus();
+    else if (!creation.form.open) focusPatient();
+  }, [creation.form.open, second]);
 
   const handlePatientChange = useCallback(
     (id: string) => {
@@ -150,24 +148,6 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
     await add(second.sent, second.isLast, true);
   }, [second, add]);
 
-  /**
-   * Creates the patient from the window (R9). Returns the messages of its form: under a field,
-   * or `submit` for the form itself (TODO-026); none on success.
-   */
-  const createPatient = useCallback(
-    async (data: { name: string; ssn?: string }): Promise<Record<string, FormMessage>> => {
-      const result = await gateway.createNewPatient(data.name, data.ssn ?? null);
-      if (!result.success) {
-        logger.error(`${TAG} Error creating patient`, { code: result.error.code });
-        return newPatientMessages(result.error, patients);
-      }
-      choosePatient(result.data);
-      setNewPatient(NO_NEW_PATIENT);
-      return {};
-    },
-    [patients, choosePatient],
-  );
-
   const patientItems = usePatientItems(patients);
   const sortedFunds = useMemo(
     () => funds.toSorted((a, b) => a.fund_identifier.localeCompare(b.fund_identifier)),
@@ -214,9 +194,6 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
     },
     confirmSecond,
     goBackToEntry: () => setSecond(null),
-    newPatient,
-    openNewPatient: (query: string) => setNewPatient({ open: true, query }),
-    closeNewPatient: () => setNewPatient(NO_NEW_PATIENT),
-    createPatient,
+    creation,
   };
 }

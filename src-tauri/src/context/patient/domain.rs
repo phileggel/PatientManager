@@ -252,6 +252,19 @@ impl Patient {
         Ok(edited)
     }
 
+    /// PAT-026 — what this stored patient becomes with the SSN typed for it, or none when it has
+    /// one already or none was typed.
+    pub(crate) fn completed_with(
+        &self,
+        typed_ssn: Option<String>,
+    ) -> Result<Option<Self>, PatientError> {
+        let (_, typed_ssn) = Self::read_input(None, typed_ssn);
+        if self.has_ssn() || typed_ssn.is_none() {
+            return Ok(None);
+        }
+        self.edit(self.name.clone(), typed_ssn).map(Some)
+    }
+
     /// The SSN of this edited patient, when it is not the one `stored` holds. The
     /// stored one is read as a typed one: a stray space in it is no change (PAT-032).
     pub(crate) fn changed_ssn_from(&self, stored: &Patient) -> Option<&str> {

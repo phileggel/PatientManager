@@ -1,6 +1,6 @@
 import type {
   Patient,
-  PatientError,
+  PatientDuplicatesError,
   ProcedureInvalidReason,
   ProcedureOrchestrationError,
 } from "@/bindings";
@@ -34,7 +34,7 @@ export function procedureFieldErrorKeys(
  * the id of who holds it (PAT-015): the name is found among `patients`.
  */
 export function newPatientMessages(
-  err: PatientError,
+  err: PatientDuplicatesError,
   patients: Patient[],
 ): Record<string, FormMessage> {
   switch (err.code) {
@@ -54,7 +54,8 @@ export function newPatientMessages(
       return { submit: { key: "patient:errors.non_anonymous_requires_name" } };
     case "PatientNotFound":
       return { submit: { key: "patient:errors.patient_not_found" } };
-    case "DatabaseError":
+    // The database, or a code that is not for this form: a merge's, or PAT-021's question.
+    default:
       return { submit: { key: "patient:errors.database_error" } };
   }
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { logger } from "@/infra/logger";
 
@@ -24,9 +25,12 @@ interface UseCreateEntityFormOptions<TFields, TFormData> {
   toFormData: (fields: TFields) => TFormData;
   /**
    * Submit handler: the backend judges the form (TODO-024) and the handler
-   * returns the messages to show under the refused fields, none on success.
+   * returns the messages to show under the refused fields, none on success, or null when the
+   * user goes back to the form: nothing is refused and it stays.
    */
-  onSubmit: (data: TFormData) => Promise<Record<string, FormMessage>>;
+  onSubmit: (data: TFormData) => Promise<Record<string, FormMessage> | null>;
+  /** The field that takes the focus when the user goes back to the form. */
+  firstFieldId?: string;
   /** Callback when form is closed */
   onClose: () => void;
 }
@@ -42,6 +46,7 @@ export function useCreateEntityForm<TFields extends Record<string, unknown>, TFo
   queryField,
   toFormData,
   onSubmit,
+  firstFieldId,
   onClose,
 }: UseCreateEntityFormOptions<TFields, TFormData>) {
   const [fields, setFields] = useState<TFields>(initialFields);
@@ -81,6 +86,12 @@ export function useCreateEntityForm<TFields extends Record<string, unknown>, TFo
         // The form's values stay out of the log: they are a person's name and SSN.
         logger.info("Entity form: submitting", { kind: entityName });
         const refused = await onSubmit(formData);
+        if (!refused) {
+          // The fields are disabled while the form is sent: usable before one takes the focus.
+          flushSync(() => setIsSubmitting(false));
+          if (firstFieldId) document.getElementById(firstFieldId)?.focus();
+          return;
+        }
         if (Object.keys(refused).length > 0) {
           setErrors(refused);
           return;
@@ -95,7 +106,7 @@ export function useCreateEntityForm<TFields extends Record<string, unknown>, TFo
         setIsSubmitting(false);
       }
     },
-    [entityName, fields, toFormData, onSubmit, onClose, reset],
+    [entityName, fields, toFormData, onSubmit, firstFieldId, onClose, reset],
   );
 
   const handleClose = useCallback(() => {

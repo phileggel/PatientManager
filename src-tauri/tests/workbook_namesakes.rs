@@ -4,10 +4,14 @@
 //! workbook's file to an in-memory SQLite database.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
+use patient_manager_app::context::procedure::{ProcedureService, SqliteProcedureRepository};
+use patient_manager_app::shared::{event_bus::EventBus, uow::SqlxTransactionManager};
 use patient_manager_app::use_cases::excel_import::{
     ExcelParserService, ImportExecutionResult, ParseExcelResponse, SkipReason,
 };
+use patient_manager_app::use_cases::patient_duplicates::PatientDuplicatesOrchestrator;
 
 #[path = "common/excel_import.rs"]
 mod excel_import;
@@ -548,4 +552,35 @@ async fn exi_085_a_line_break_in_a_monthly_name_or_code_is_imported_as_a_space(
     assert_eq!(recorded(&ctx).await?, [claire]);
     assert_eq!(rows_of(&ctx, "2026-01").await?, [(2, claire.to_string())]);
     Ok(())
+}
+
+/// PDU-S4 — a merged patient whose mistyped name is still in the workbook.
+#[tokio::test]
+async fn pdu_s4_the_mistake_is_still_in_the_workbook() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    record(&ctx, &[("Alice Bernard", ""), ("Alise Bernard", "")]).await?;
+    let duplicates = duplicates_of(&ctx);
+    let recorded_twice = duplicates.list_pairs().await?;
+    let pair = recorded_twice.first().expect("the pair to merge");
+    let (alice, alise) = match pair.first.name.as_str() {
+        "Alice Bernard" => (&pair.first, &pair.second),
+        _ => (&pair.second, &pair.first),
+    };
+    duplicates.merge(&alice.id, &alise.id).await?;
+    assert_eq!(recorded(&ctx).await?, ["Alice Bernard/"]);
+
+    import_january(&ctx, None, &[("", "Alise Bernard")]).await?;
+
+    assert_eq!(recorded(&ctx).await?, ["Alice Bernard/", "Alise Bernard/"]);
+    assert_eq!(duplicates.list_pairs().await?.len(), 1);
+    Ok(())
+}
+
+fn duplicates_of(ctx: &Ctx) -> PatientDuplicatesOrchestrator {
+    let procedures = Arc::new(SqliteProcedureRepository::new(ctx.pool.clone()));
+    PatientDuplicatesOrchestrator::new(
+        ctx.patients.clone(),
+        Arc::new(ProcedureService::new(procedures, Arc::new(EventBus::new()))),
+        Arc::new(SqlxTransactionManager::new(ctx.pool.clone())),
+    )
 }

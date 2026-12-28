@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { Fund, ProcedureStatus } from "@/bindings";
-import { Button, Dialog } from "@/ui/components";
+import { Button, Dialog, RecordList } from "@/ui/components";
 import { toEuros } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
 import { StatusLabel } from "../procedure_list/StatusLabel";
@@ -54,27 +54,19 @@ export function SecondProcedureDialog({
         <p className="text-sm text-m3-on-surface-variant leading-relaxed">
           {t("second.intro", { count: recorded.length, patient, date: formatDate(date) })}
         </p>
-        <ul className="flex flex-col gap-2">
-          {recorded.map(({ id, type, amount, fund, status }) => (
-            <li
-              key={id}
-              id={`procedure-form-second-${id}`}
-              className="flex flex-col gap-0.5 rounded-xl bg-m3-surface-container-high p-4"
-            >
-              <span className="text-sm font-medium text-m3-on-surface">
-                {t("second.procedure", { type, amount: formatEuros(toEuros(amount)) })}
-              </span>
-              <span className="text-xs text-m3-on-surface-variant">
-                {fund
-                  ? t("second.fund", { code: fund.fund_identifier, name: fund.name })
-                  : t("second.no_fund")}
-              </span>
-              <span className="text-xs text-m3-on-surface-variant">
-                <StatusLabel status={status} />
-              </span>
-            </li>
-          ))}
-        </ul>
+        <RecordList
+          idPrefix="procedure-form-second"
+          records={recorded.map(({ id, type, amount, fund, status }) => ({
+            id,
+            name: t("second.procedure", { type, amount: formatEuros(toEuros(amount)) }),
+            lines: [
+              fund
+                ? t("second.fund", { code: fund.fund_identifier, name: fund.name })
+                : t("second.no_fund"),
+              <StatusLabel key="status" status={status} />,
+            ],
+          }))}
+        />
       </div>
     </Dialog>
   );

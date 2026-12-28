@@ -1,6 +1,7 @@
 import {
   commands,
   type Patient,
+  type PatientDuplicatesError,
   type PatientError,
   type ProcedureOrchestrationError,
 } from "@/bindings";
@@ -16,15 +17,20 @@ export function readAllPatients(): ServiceResult<Patient[]> {
 
 export async function addPatient(
   name: string,
-  ssn?: string,
-): Promise<ServiceResult<Patient, PatientError>> {
+  ssn: string | undefined,
+  /** The user was shown those recorded under that name or a close one (PAT-021). */
+  isConfirmed: boolean,
+): Promise<ServiceResult<Patient, PatientDuplicatesError>> {
   logger.info("Adding patient", { hasName: !!name, hasSsn: !!ssn });
-  const result = await commands.addPatient(name || null, ssn || null);
+  const result = await commands.addPatient(name || null, ssn || null, isConfirmed);
   if (result.status === "ok") {
     logger.info("Patient added successfully", { patientId: result.data.id });
     return { success: true, data: result.data };
   }
-  logger.error("Failed to add patient", { code: result.error.code });
+  // PAT-021 — a question for the user, not a failure.
+  if (result.error.code !== "PatientMaybeRecorded") {
+    logger.error("Failed to add patient", { code: result.error.code });
+  }
   return { success: false, error: result.error };
 }
 

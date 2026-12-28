@@ -62,13 +62,22 @@
     "in_use_one": "This patient has {{count}} procedure, so they cannot be deleted",
     "in_use_other": "This patient has {{count}} procedures, so they cannot be deleted"
   },
+  "recorded": {
+    "title": "This patient may already be recorded",
+    "intro_one": "You are creating “{{name}}”. This record carries the same name or a close one:",
+    "intro_other": "You are creating “{{name}}”. These records carry the same name or a close one:",
+    "choose": "Choose this patient",
+    "view": "See this record",
+    "back": "Back to the entry",
+    "create": "Create anyway"
+  },
   "duplicates": {
     "manager": {
       "title": "Duplicate patients",
       "search_placeholder": "Search a name...",
       "panel_title": "Duplicates",
-      "panel_description": "Records that carry the same name",
-      "panel_body": "Two records are proposed when they carry the same name, ignoring case and accents.",
+      "panel_description": "Records that carry the same name, or almost",
+      "panel_body": "Two records are proposed when they carry the same name, ignoring case and accents. Then come the records whose names are close, or whose first and last names are swapped.",
       "panel_actions": "“Merge” moves the procedures to the record you keep and deletes the other. “Not a duplicate” removes the pair from this list."
     },
     "columns": {
@@ -83,11 +92,18 @@
     "activity_one": "{{count}} procedure · last on {{date}}",
     "activity_other": "{{count}} procedures · last on {{date}}",
     "no_procedure": "No procedure",
+    "close_names": "Close or swapped names",
+    "reason": {
+      "CloseNames": "Close names",
+      "SwappedNames": "First and last names swapped"
+    },
     "dismiss": "Not a duplicate",
     "merge": "Merge",
     "merged": "The two records have been merged.",
     "merge_dialog": {
       "title": "Merge “{{name}}”",
+      "title_two_names": "Merge two records",
+      "kept_name": "The name kept is <strong>“{{kept}}”</strong>. “{{other}}” will no longer be recorded.",
       "question": "Which record do you want to keep?",
       "first": "Record 1",
       "second": "Record 2",
@@ -102,7 +118,7 @@
     },
     "error": {
       "gone": "One of the two records no longer exists. The list has been updated.",
-      "not_a_pair": "These two records no longer carry the same name. The list has been updated.",
+      "not_a_pair": "These two records no longer carry the same name or a close one. The list has been updated.",
       "same_patient": "The two records are the same one.",
       "merge_failed": "The merge failed. Nothing was changed.",
       "unknown": "An unexpected error occurred."
