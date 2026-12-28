@@ -11,6 +11,7 @@ use super::{file, KnownData};
 use crate::context::fund::FundRepository;
 use crate::context::patient::PatientRepository;
 use crate::shared::logger::BACKEND;
+use crate::shared::pdf_apart;
 use crate::shared::pdf_extractor::{self, PagedText};
 use crate::shared::secure_path;
 
@@ -164,7 +165,7 @@ impl StatementCopyService {
 }
 
 async fn read_statement(pdf_path: &Path) -> Result<PagedText, StatementCopyError> {
-    pdf_extractor::read_apart(pdf_path, pdf_extractor::extract_paged_pdf_text)
+    pdf_apart::read_apart(pdf_path)
         .await
         .map_err(|e| {
             tracing::error!(target: BACKEND, kind = %pdf_extractor::failure_kind(&e), "PDF text extraction failed");

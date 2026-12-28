@@ -4,8 +4,8 @@ use super::error::{
 use super::parsing::pdf_parser;
 use super::service::{ensure_has_text, ReconciliationService};
 use crate::shared::logger::BACKEND;
-use crate::shared::pdf_extractor;
 use crate::shared::secure_path::{self, PathPolicy};
+use crate::shared::{pdf_apart, pdf_extractor};
 use chrono::NaiveDate;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -63,11 +63,11 @@ pub async fn extract_pdf_text(file_path: String) -> Result<String, FundPaymentRe
 
     let canonical = validated_path(&file_path, secure_path::user_home(), PICKED_PDF)
         .map_err(|_| FundPaymentReconciliationTask::PdfPathRejected)?;
-    let result = pdf_extractor::read_apart(&canonical, |pdf| pdf_extractor::extract_pdf_text(pdf)).await.map_err(|e| {
+    let result = pdf_apart::read_apart(&canonical).await.map_err(|e| {
         tracing::error!(target: BACKEND, kind = %pdf_extractor::failure_kind(&e), "PDF text extraction failed");
         FundPaymentReconciliationError::from(FundPaymentReconciliationTask::PdfExtractionFailed)
     })?;
-    let result = ensure_has_text(result)?;
+    let result = ensure_has_text(result.text)?;
 
     tracing::info!(
         target: BACKEND,

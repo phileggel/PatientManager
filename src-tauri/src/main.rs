@@ -5,9 +5,12 @@ use patient_manager_app::shared::create_specta_builder;
 #[cfg(debug_assertions)]
 use patient_manager_app::shared::export_bindings;
 use patient_manager_app::shared::logger::{log_panic, panic_place};
+use patient_manager_app::shared::pdf_apart;
 use patient_manager_app::{bring_window_back, initialize_app};
 
 fn main() {
+    pdf_apart::read_if_asked();
+
     // Capture panics to both stderr and the log. Critical on Windows release builds
     // where windows_subsystem=windows hides default panic output, leaving silent
     // crashes with no diagnostic trail. stderr also has those that come before the log
