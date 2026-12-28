@@ -35,11 +35,13 @@ export function useSnackbar(): UseSnackbarReturn {
   }, []);
 
   const addSnackbar = useCallback(
-    (type: SnackbarType, message: string, action?: SnackbarAction) => {
+    (type: SnackbarType, message: string, offered?: SnackbarAction) => {
+      // What it acts on may be gone before the message shows: it is then said with no button.
+      const action = offered?.signal?.aborted ? undefined : offered;
       const id = `${Date.now()}-${Math.random()}`;
       logger.debug("Showing snackbar", { type, message });
       setSnackbars((prev) => [...prev, { id, type, message, action }]);
-      action?.signal?.addEventListener("abort", () => dismissSnackbar(id));
+      action?.signal?.addEventListener("abort", () => dismissSnackbar(id), { once: true });
     },
     [dismissSnackbar],
   );

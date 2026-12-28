@@ -92,6 +92,23 @@ describe("a message that offers something (#1242)", () => {
     expect(screen.queryByText("Added elsewhere.")).not.toBeInTheDocument();
   });
 
+  it("offers nothing when what it acts on is gone before it shows", () => {
+    const page = new AbortController();
+    page.abort();
+    render(<Host />);
+
+    act(() =>
+      toastService.show("success", "Added elsewhere.", {
+        label: "Show it",
+        onClick: vi.fn(),
+        signal: page.signal,
+      }),
+    );
+
+    expect(screen.getByText("Added elsewhere.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show it" })).not.toBeInTheDocument();
+  });
+
   it("stays as long as an error: it takes a click", () => {
     vi.useFakeTimers();
     render(<Host />);
