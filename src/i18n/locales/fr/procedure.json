@@ -42,6 +42,7 @@
   "action": {
     "add_and_continue": "Ajouter et continuer",
     "add_and_close": "Ajouter et fermer",
+    "show_added": "Afficher l'acte",
     "fab_aria_label": "Ajouter un acte",
     "update": "Mettre à jour",
     "updating": "Mise à jour...",
@@ -130,6 +131,8 @@
   "state": {
     "loading": "Chargement des actes...",
     "added": "Acte ajouté avec succès !",
+    "added_other_month": "Acte ajouté au {{date}}, hors du mois affiché.",
+    "added_filtered_out": "Acte ajouté, masqué par la recherche ou les filtres.",
     "updated": "Acte mis à jour avec succès !",
     "deleted": "Acte supprimé avec succès !",
     "reload_failed": "Échec du rechargement des actes"

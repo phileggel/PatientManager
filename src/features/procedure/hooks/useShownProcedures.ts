@@ -9,6 +9,15 @@ type UnpaidPeriod = { from: MonthOfYear; to: MonthOfYear };
 
 const monthIndex = ({ month, year }: MonthOfYear) => year * 12 + month;
 
+/** The month of a date as the backend writes it, `YYYY-MM-DD`. */
+const monthOf = (date: string): MonthOfYear => ({
+  month: Number(date.slice(5, 7)),
+  year: Number(date.slice(0, 4)),
+});
+
+const isInMonth = (date: string, shown: MonthOfYear) =>
+  monthIndex(monthOf(date)) === monthIndex(shown);
+
 const isMonth = (value: unknown): value is MonthOfYear =>
   typeof value === "object" &&
   value !== null &&
@@ -147,7 +156,26 @@ export function useShownProcedures(
     selectedStatus,
   ]);
 
+  const isMonthShown = useCallback(
+    (date: string) =>
+      unpaidOnly || writtenOffOnly || isInMonth(date, { month: selectedMonth, year: selectedYear }),
+    [unpaidOnly, writtenOffOnly, selectedMonth, selectedYear],
+  );
+  const showMonthOf = useCallback((date: string) => {
+    const { month, year } = monthOf(date);
+    setSelectedMonth(month);
+    setSelectedYear(year);
+    setUnpaidOnly(false);
+    setWrittenOffOnly(false);
+    setSearchTerm("");
+    setSelectedStatus("");
+  }, []);
+
   return {
+    /** #1242 — whether the month chosen is no reason for a procedure of that date to be out. */
+    isMonthShown,
+    /** #1242 — shows every procedure of the month of `date`, with no search and no filter. */
+    showMonthOf,
     shownRows,
     isLoading: (unpaidOnly && unpaidLoading) || (writtenOffOnly && writtenOffLoading),
     isFiltered: searchTerm.trim().length > 0 || selectedStatus !== "",

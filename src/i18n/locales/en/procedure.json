@@ -42,6 +42,7 @@
   "action": {
     "add_and_continue": "Add and continue",
     "add_and_close": "Add and close",
+    "show_added": "Show the procedure",
     "fab_aria_label": "Add procedure",
     "update": "Update",
     "updating": "Updating...",
@@ -130,6 +131,8 @@
   "state": {
     "loading": "Loading procedures...",
     "added": "Procedure added successfully!",
+    "added_other_month": "Procedure added on {{date}}, outside the month shown.",
+    "added_filtered_out": "Procedure added, hidden by the search or the filters.",
     "updated": "Procedure updated successfully!",
     "deleted": "Procedure deleted successfully!",
     "reload_failed": "Failed to reload procedures"

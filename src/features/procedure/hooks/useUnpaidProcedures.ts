@@ -27,22 +27,23 @@ export function useUnpaidProcedures(
 ) {
   const { t } = useTranslation("procedure");
   const [unpaid, setUnpaid] = useState<ListedProcedure[]>([]);
-  const [loading, setLoading] = useState(false);
+  // The read the list answers: another one asked for is under way from that very render.
+  const [answered, setAnswered] = useState<string | null>(null);
   const from = asMonth(period.from);
   const to = asMonth(period.to);
+  const asked = `${from}/${to}/${reloadKey}`;
 
   useEffect(() => {
     if (!enabled) {
       setUnpaid([]);
-      setLoading(false);
+      setAnswered(null);
       return;
     }
     let cancelled = false;
-    setLoading(true);
     logger.debug(TAG, "reading unpaid procedures", { from, to, reloadKey });
     void getUnpaidProcedures(from, to).then((result) => {
       if (cancelled) return;
-      setLoading(false);
+      setAnswered(asked);
       if (result.success) {
         setUnpaid(result.data);
         return;
@@ -55,7 +56,7 @@ export function useUnpaidProcedures(
     return () => {
       cancelled = true;
     };
-  }, [enabled, from, to, reloadKey, t]);
+  }, [enabled, from, to, reloadKey, asked, t]);
 
-  return { unpaid, loading };
+  return { unpaid, loading: enabled && answered !== asked };
 }

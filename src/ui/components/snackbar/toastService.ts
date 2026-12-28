@@ -20,15 +20,23 @@ function snackbarsHiddenForE2e(): boolean {
 
 export type SnackbarType = "success" | "error" | "info" | "warning";
 
-type Listener = (type: SnackbarType, message: string) => void;
+/** What the message offers: a button beside its text, which closes it. */
+export interface SnackbarAction {
+  label: string;
+  onClick: () => void;
+  /** Aborted when nothing is left to act on: the message goes with it. */
+  signal?: AbortSignal;
+}
+
+type Listener = (type: SnackbarType, message: string, action?: SnackbarAction) => void;
 
 const listeners = new Set<Listener>();
 
 export const toastService = {
-  show(type: SnackbarType, message: string) {
+  show(type: SnackbarType, message: string, action?: SnackbarAction) {
     if (snackbarsHiddenForE2e()) return;
     for (const fn of listeners) {
-      fn(type, message);
+      fn(type, message, action);
     }
   },
 

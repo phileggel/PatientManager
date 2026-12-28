@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
-import { useTranslation } from "react-i18next";
 import type { Patient, Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
-import { toastService } from "@/ui/components/snackbar";
 import { toThousandths } from "@/ui/format/amount";
 import * as gateway from "../../api/gateway";
 import type { FormMessage } from "../../hooks/useCreateEntityForm";
@@ -24,8 +22,9 @@ const NO_NEW_PATIENT = { open: false, query: "" };
 
 interface UseAddProcedureModalOptions {
   /** Called after each procedure added, the window still open or not. */
-  onAdded: () => void;
-  onClose: () => void;
+  onAdded: (procedure: Procedure) => void;
+  /** Told whether an addition closes the window: its message is then the caller's to show. */
+  onClose: (isJustAdded: boolean) => void;
 }
 
 /**
@@ -33,7 +32,6 @@ interface UseAddProcedureModalOptions {
  * opens: each opening starts from its own starting values.
  */
 export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalOptions) {
-  const { t } = useTranslation("procedure");
   const patients = useCacheStore((state) => state.patients);
   const funds = useCacheStore((state) => state.funds);
   const procedureTypes = useCacheStore((state) => state.procedureTypes);
@@ -110,7 +108,7 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
     if (!added) return null;
     logger.info(`${TAG} Procedure added`, { id: added.id });
     setLastTypeId(added.procedure_type_id);
-    onAdded();
+    onAdded(added);
     return added;
   }, [loading, send, entry, onAdded]);
 
@@ -126,10 +124,8 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
   }, [add, startNext]);
 
   const addAndClose = useCallback(async () => {
-    if (!(await add())) return;
-    toastService.show("success", t("state.added"));
-    onClose();
-  }, [add, t, onClose]);
+    if (await add()) onClose(true);
+  }, [add, onClose]);
 
   /**
    * Creates the patient from the window (R9). Returns the messages of its form: under a field,

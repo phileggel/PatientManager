@@ -27,6 +27,7 @@ export function SnackbarLayer({ snackbars, onDismiss }: SnackbarLayerProps) {
         id={`snackbar-${snackbar.id}`}
         type={snackbar.type}
         message={snackbar.message}
+        action={snackbar.action}
         onDismiss={() => onDismiss(snackbar.id)}
       />
     </div>

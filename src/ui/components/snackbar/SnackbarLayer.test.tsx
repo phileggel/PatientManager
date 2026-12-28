@@ -51,6 +51,76 @@ describe("SnackbarLayer (#349)", () => {
   });
 });
 
+function Host() {
+  const { snackbars, dismissSnackbar } = useSnackbar();
+  return <SnackbarLayer snackbars={snackbars} onDismiss={dismissSnackbar} />;
+}
+
+describe("a message that offers something (#1242)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const show = (onClick: () => void) =>
+    act(() => toastService.show("success", "Added elsewhere.", { label: "Show it", onClick }));
+
+  it("does it on a click, and goes", async () => {
+    const onClick = vi.fn();
+    render(<Host />);
+    show(onClick);
+
+    await userEvent.click(screen.getByRole("button", { name: "Show it" }));
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Added elsewhere.")).not.toBeInTheDocument();
+  });
+
+  it("goes when nothing is left to act on", () => {
+    const page = new AbortController();
+    render(<Host />);
+    act(() =>
+      toastService.show("success", "Added elsewhere.", {
+        label: "Show it",
+        onClick: vi.fn(),
+        signal: page.signal,
+      }),
+    );
+    expect(screen.getByText("Added elsewhere.")).toBeInTheDocument();
+
+    act(() => page.abort());
+
+    expect(screen.queryByText("Added elsewhere.")).not.toBeInTheDocument();
+  });
+
+  it("offers nothing when what it acts on is gone before it shows", () => {
+    const page = new AbortController();
+    page.abort();
+    render(<Host />);
+
+    act(() =>
+      toastService.show("success", "Added elsewhere.", {
+        label: "Show it",
+        onClick: vi.fn(),
+        signal: page.signal,
+      }),
+    );
+
+    expect(screen.getByText("Added elsewhere.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show it" })).not.toBeInTheDocument();
+  });
+
+  it("stays as long as an error: it takes a click", () => {
+    vi.useFakeTimers();
+    render(<Host />);
+    show(vi.fn());
+
+    act(() => void vi.advanceTimersByTime(9_900));
+    expect(screen.getByText("Added elsewhere.")).toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(200));
+    expect(screen.queryByText("Added elsewhere.")).not.toBeInTheDocument();
+  });
+});
+
 // The test DOM has no popover: this one throws as the browser does on an element out of the page.
 describe("a window that closes as it shows a message (#1238)", () => {
   const shown = vi.fn();

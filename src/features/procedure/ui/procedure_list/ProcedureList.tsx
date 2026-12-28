@@ -10,6 +10,8 @@ import { useSortProcedureList } from "./useSortProcedureList";
 
 interface ProcedureListProps {
   rows: ProcedureRow[];
+  /** #1242 — the rows that stand out for a moment. */
+  highlightedIds?: string[];
   isFiltered?: boolean;
   /** #494 — the unpaid list: what is awaited and from whom, in place of the payment columns. */
   unpaid?: boolean;
@@ -25,6 +27,7 @@ interface ProcedureListProps {
 
 export function ProcedureList({
   rows,
+  highlightedIds = [],
   isFiltered,
   unpaid,
   writtenOff,
@@ -40,7 +43,8 @@ export function ProcedureList({
 
   return (
     <div className="m3-table-container">
-      <table className="w-full border-collapse min-w-[1100px]">
+      {/* The space under it keeps the last row clear of the messages and of the add button. */}
+      <table className="mb-24 w-full border-collapse min-w-[1100px]">
         <thead>
           <tr>
             <th
@@ -121,7 +125,7 @@ export function ProcedureList({
               <tr
                 key={row.rowId}
                 id={`procedure-row-${row.id ?? row.rowId}`}
-                className={row.isOverdue ? "m3-tr m3-tr-warning" : "m3-tr"}
+                className={rowClassName(row, highlightedIds)}
                 data-overdue={row.isOverdue || undefined}
                 title={row.isOverdue ? t("overdue.row_title") : undefined}
                 onDoubleClick={() => onEdit(row)}
@@ -223,6 +227,11 @@ export function ProcedureList({
       </table>
     </div>
   );
+}
+
+function rowClassName(row: ProcedureRow, highlightedIds: string[]): string {
+  if (row.id && highlightedIds.includes(row.id)) return "m3-tr m3-tr-selected";
+  return row.isOverdue ? "m3-tr m3-tr-warning" : "m3-tr";
 }
 
 function formatPaymentMethod(method: string, t: (key: string) => string): string {

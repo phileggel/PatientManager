@@ -1,6 +1,7 @@
 import { CircleCheckBig, X } from "lucide-react";
 import { Fragment, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
+import type { Procedure } from "@/bindings";
 import {
   AmountField,
   ComboboxField,
@@ -17,8 +18,9 @@ import { PATIENT_FIELD_ID, useAddProcedureModal } from "./useAddProcedureModal";
 
 interface AddProcedureModalProps {
   /** Called after each procedure added. */
-  onAdded: () => void;
-  onClose: () => void;
+  onAdded: (procedure: Procedure) => void;
+  /** Told whether an addition closes the window: its message is then the caller's to show. */
+  onClose: (isJustAdded: boolean) => void;
 }
 
 /** A browser submits a form on Enter in a text field, not in a list (PRC-011). */
@@ -38,12 +40,14 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
   const add = useAddProcedureModal({ onAdded, onClose });
   const { entry, added, loading, fieldErrors, newPatient } = add;
 
+  const close = () => onClose(false);
+
   return (
     <>
       <ModalContainer
         id="procedure-form-modal"
         isOpen
-        onClose={onClose}
+        onClose={close}
         maxWidth="max-w-2xl"
         titleId="procedure-form-modal-title"
       >
@@ -58,7 +62,7 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
             size="sm"
             aria-label={t("modal.close_aria_label")}
             icon={<X size={18} />}
-            onClick={onClose}
+            onClick={close}
           />
         </div>
 
@@ -154,7 +158,7 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
           </Fragment>
         </form>
 
-        <AddProcedureFooter loading={loading} onAddAndClose={add.addAndClose} onClose={onClose} />
+        <AddProcedureFooter loading={loading} onAddAndClose={add.addAndClose} onClose={close} />
       </ModalContainer>
 
       {/* The patient created from the window (R9) */}
