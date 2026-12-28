@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -170,5 +170,87 @@ describe("ComboboxField — what it shows is what is saved (#1153)", () => {
 
     expect(field()).toHaveValue("Martin Lucie");
     expect(screen.getByRole("status")).toHaveTextContent("2");
+  });
+});
+
+function FundHost({ initial, isClearable }: { initial: string; isClearable: boolean }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <ComboboxField
+      id="fund"
+      label="Fund"
+      items={ITEMS}
+      displayKey="label"
+      idKey="id"
+      value={value}
+      onChange={setValue}
+      isClearable={isClearable}
+    />
+  );
+}
+
+// The library counts its list as open from the first change of the text, shown or not.
+describe("ComboboxField — Enter and Escape when no list shows", () => {
+  /** The keys that went through to the browser, which sends the form or closes the window. */
+  function renderForKeys(initial: string, isClearable: boolean) {
+    const passed: string[] = [];
+    render(<FundHost initial={initial} isClearable={isClearable} />);
+    const field = screen.getByLabelText("Fund");
+    const press = async (key: "Enter" | "Escape") => {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      await act(async () => void field.dispatchEvent(event));
+      if (!event.defaultPrevented) passed.push(key);
+    };
+    return { field, press, passed };
+  }
+
+  it("PRC-011, PRC-012: both go through once the field is emptied", async () => {
+    const { field, press, passed } = renderForKeys("1", true);
+    await userEvent.clear(field);
+
+    await press("Enter");
+    await press("Escape");
+
+    expect(passed).toEqual(["Enter", "Escape"]);
+  });
+
+  it("PRC-012: Escape goes through after one character, too few for a list", async () => {
+    const { field, press, passed } = renderForKeys("", true);
+    await userEvent.type(field, "M");
+
+    await press("Escape");
+
+    expect(passed).toEqual(["Escape"]);
+  });
+
+  it.each([
+    ["emptied, when it cannot be cleared", false, ""],
+    ["under one character", true, "M"],
+  ])(
+    "Enter shows the value held again first, %s: nothing unseen is sent",
+    async (_, clearable, typed) => {
+      const { field, press, passed } = renderForKeys("1", clearable);
+      await userEvent.clear(field);
+      if (typed) await userEvent.type(field, typed);
+
+      await press("Enter");
+
+      expect(passed).toEqual([]);
+      expect(field).toHaveValue(clearable ? "" : "Martin Claire");
+    },
+  );
+
+  it("both belong to the list while it shows", async () => {
+    const { field, press, passed } = renderForKeys("", true);
+    await userEvent.type(field, "Mar");
+    await screen.findByText("Martin Claire");
+
+    await press("Escape");
+    expect(screen.queryByText("Martin Claire")).not.toBeInTheDocument();
+    await userEvent.type(field, "Mar");
+    await screen.findByText("Martin Claire");
+    await press("Enter");
+
+    expect(passed).toEqual([]);
   });
 });

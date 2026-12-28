@@ -1,5 +1,5 @@
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions } from "@headlessui/react";
-import { useMemo } from "react";
+import { type KeyboardEvent, useMemo } from "react";
 import { useComboboxField } from "./useComboboxField";
 
 interface ComboboxFieldProps<T extends object> {
@@ -93,6 +93,15 @@ export function ComboboxField<T extends object>({
   const showNoResult = isNoResult && !!noResultLabel;
   const showDropdown = query.length >= 2 && (hasResults || !!onCreateNew || showNoResult);
 
+  // The library counts its list as open from the first change of the text, and keeps Enter and
+  // Escape for it. With no list shown they go on to the form and the window: Escape always,
+  // Enter once the field is empty and holds nothing, so that no value unseen is sent.
+  const releaseKey = (e: KeyboardEvent) => {
+    if (showDropdown) return;
+    const isEmpty = query === "" && value === "";
+    if (e.key === "Escape" || (e.key === "Enter" && isEmpty)) e.stopPropagation();
+  };
+
   const handleChange = (selected: T | typeof CREATE_MARKER | typeof NO_RESULT_MARKER | null) => {
     if (selected === NO_RESULT_MARKER) return;
     if (!selected) {
@@ -130,7 +139,7 @@ export function ComboboxField<T extends object>({
         // typed: what it shows is what is saved.
         onClose={() => setQuery("")}
       >
-        <div className="relative group">
+        <div className="relative group" onKeyDownCapture={releaseKey}>
           <ComboboxInput
             id={id}
             className={inputClassName}

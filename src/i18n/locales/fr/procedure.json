@@ -36,12 +36,13 @@
       "card": "Carte",
       "transfer": "Virement"
     },
-    "card_title": "Ajouter un acte"
+    "card_title": "Ajouter un acte",
+    "added": "Acte ajouté : {{patient}}, {{type}} du {{date}}, {{amount}}"
   },
   "action": {
-    "add": "Ajouter un acte",
+    "add_and_continue": "Ajouter et continuer",
+    "add_and_close": "Ajouter et fermer",
     "fab_aria_label": "Ajouter un acte",
-    "adding": "Ajout en cours...",
     "update": "Mettre à jour",
     "updating": "Mise à jour...",
     "edit_title": "Modifier l'acte",

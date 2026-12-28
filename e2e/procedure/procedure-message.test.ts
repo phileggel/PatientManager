@@ -1,5 +1,6 @@
 import { $, $$, browser } from "@wdio/globals";
 import { waitUntilGone } from "../helpers/navigation";
+import { choosePatientByKeyboard } from "../helpers/procedure-form";
 import {
   readPatientIdByName,
   readProcedureTypeIdByName,
@@ -62,18 +63,11 @@ describe("a procedure's window closes as it shows its message", () => {
     const field = await $("#procedure-form-patient");
     await field.waitForDisplayed({ timeout: 5000 });
     await field.click();
-    // Real key presses: the list opens on them, its first choice taken by Enter.
-    await browser.keys([...patient]);
-    await $("#procedure-form-patient-create").waitForDisplayed({ timeout: 5000 });
-    await browser.keys(["Enter"]);
-    await browser.waitUntil(async () => (await field.getValue()).includes(patient), {
-      timeout: 5000,
-      timeoutMsg: "the patient is not chosen",
-    });
+    await choosePatientByKeyboard(patient);
     await setReactSelectValue("procedure-form-type", await readProcedureTypeIdByName(type));
     await setReactInputValue("procedure-form-date", "08/04/2025");
     await setReactInputValue("procedure-form-amount", "38,00");
-    await $("#procedure-form-modal-add").click();
+    await $("#procedure-form-modal-add-close").click();
     await waitUntilGone(() => $("#procedure-form-modal"), 8000, "the procedure window");
 
     await $('[id^="snackbar-"]').waitForDisplayed({ timeout: 5000 });

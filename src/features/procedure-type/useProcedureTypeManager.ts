@@ -1,6 +1,5 @@
 import { useMemo } from "react";
-import { useCacheStore } from "@/infra/cache/store";
-import { RESERVED_PROCEDURE_TYPE_ID } from "./shared/types";
+import { RESERVED_PROCEDURE_TYPE_ID, useCacheStore } from "@/infra/cache/store";
 
 /**
  * Hook for ProcedureTypeManager component

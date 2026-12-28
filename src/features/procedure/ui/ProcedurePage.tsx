@@ -8,14 +8,17 @@ import { toastService } from "@/ui/components/snackbar";
 import { toThousandths } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
 import * as gateway from "../api/gateway";
+import { useAddProcedureWindow } from "../hooks/useAddProcedureWindow";
 import { useProcedureData } from "../hooks/useProcedureData";
 import { useProcedureWriteOff } from "../hooks/useProcedureWriteOff";
 import { useShownProcedures } from "../hooks/useShownProcedures";
 import { isOverpaidStatus, isOverpaymentRefundStatus } from "../model";
 import { toProcedureRow } from "../model/procedure-row.presenter";
 import type { ProcedureRow } from "../model/procedure-row.types";
+import { AddProcedureModal } from "./add_procedure_modal/AddProcedureModal";
 import { ProcedurePageHeader } from "./ProcedurePageHeader";
 import { ProcedureFormModal } from "./procedure_form_modal/ProcedureFormModal";
+import type { ProcedureFormMode } from "./procedure_form_modal/ProcedureFormModalHeader";
 import { ProcedureList } from "./procedure_list/ProcedureList";
 
 const TAG = "[ProcedurePage]";
@@ -33,9 +36,7 @@ export default function ProcedurePage() {
   const [rows, setRows] = useState<ProcedureRow[]>([]);
   const [rowsVersion, setRowsVersion] = useState(0);
   // Modal state
-  const [modalMode, setModalMode] = useState<"create" | "edit" | "view" | "overpaid" | "refund">(
-    "create",
-  );
+  const [modalMode, setModalMode] = useState<ProcedureFormMode>("edit");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProcedure, setEditingProcedure] = useState<ProcedureRow | null>(null);
 
@@ -54,14 +55,10 @@ export default function ProcedurePage() {
   );
   const shown = useShownProcedures(rows, rowsVersion, referenceData);
 
-  const openCreateModal = useCallback(() => {
-    setModalMode("create");
-    setEditingProcedure(null);
-    setIsModalOpen(true);
-  }, []);
+  const { isAdding, openAddModal, closeAddModal } = useAddProcedureWindow(!isLoading && !error);
 
   const handleEdit = useCallback((row: ProcedureRow) => {
-    let mode: "create" | "edit" | "view" | "overpaid" | "refund" = "edit";
+    let mode: ProcedureFormMode = "edit";
     if (isOverpaidStatus(row.status)) {
       mode = "overpaid";
     } else if (isOverpaymentRefundStatus(row.status)) {
@@ -198,13 +195,14 @@ export default function ProcedurePage() {
         />
       </PageContent>
 
-      {/* FAB — open create modal (PRO-110) */}
-      <FAB id="fab-create-procedure" onClick={openCreateModal} label={t("action.fab_aria_label")} />
+      {/* FAB — adds procedures (PRO-110) */}
+      <FAB id="fab-create-procedure" onClick={openAddModal} label={t("action.fab_aria_label")} />
+      {isAdding && <AddProcedureModal onAdded={reloadRows} onClose={closeAddModal} />}
 
-      {/* Unified create/edit modal (PRO-040, PRO-110) */}
+      {/* Edits or views a procedure (PRO-040, PRO-110) */}
       <ProcedureFormModal
         mode={modalMode}
-        procedure={modalMode !== "create" ? procedureForModal : null}
+        procedure={procedureForModal}
         actions={editingProcedure?.actions}
         isOpen={isModalOpen}
         onClose={handleCloseModal}

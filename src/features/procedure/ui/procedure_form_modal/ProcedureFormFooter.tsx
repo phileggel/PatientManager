@@ -14,7 +14,7 @@ interface ProcedureFormFooterProps {
 /**
  * The buttons of the procedure window.
  * Layout by mode:
- * - create/edit: [Cancel secondary] [Add/Update primary]
+ * - edit:        [Cancel secondary] [Refund or Link primary?]  [Update primary]
  * - view:        [Close secondary]  [Refund or Link primary?]  [Save primary] (PRO-190)
  * - overpaid:    [Close secondary]  [Cancel Refund danger]  [Save primary]
  * - refund:      [Close secondary]  [Cancel Refund danger]
@@ -25,7 +25,6 @@ export function ProcedureFormFooter({ mode, refund, loading, onClose }: Procedur
   const { t: tc } = useTranslation("common");
 
   const isReadOnlyMode = mode === "view" || mode === "overpaid" || mode === "refund";
-  const isRefundMode = mode === "refund";
   const isOverpaidMode = mode === "overpaid";
   const submitLabel = loading ? t("action.updating") : t("action.update");
 
@@ -45,34 +44,20 @@ export function ProcedureFormFooter({ mode, refund, loading, onClose }: Procedur
 
       <ProcedureRefundButtons refund={refund} disabled={loading} />
 
-      {/* Save — create and edit modes */}
-      {!isRefundMode &&
-        !isReadOnlyMode &&
-        (mode === "create" ? (
-          <Button
-            id="procedure-form-modal-add"
-            type="submit"
-            form="procedure-form"
-            variant="primary"
-            loading={loading}
-            disabled={loading}
-            className="flex-1"
-          >
-            {loading ? t("action.adding") : t("action.add")}
-          </Button>
-        ) : (
-          <Button
-            id="procedure-form-modal-update"
-            type="submit"
-            form="procedure-form"
-            variant="primary"
-            loading={loading}
-            disabled={loading}
-            className="flex-1"
-          >
-            {submitLabel}
-          </Button>
-        ))}
+      {/* Save — edit mode */}
+      {!isReadOnlyMode && (
+        <Button
+          id="procedure-form-modal-update"
+          type="submit"
+          form="procedure-form"
+          variant="primary"
+          loading={loading}
+          disabled={loading}
+          className="flex-1"
+        >
+          {submitLabel}
+        </Button>
+      )}
 
       {/* Save — view and overpaid modes (procedure_type_id only, PRO-190, REF-190) */}
       {(mode === "view" || isOverpaidMode) && (

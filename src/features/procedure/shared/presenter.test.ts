@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProcedureOrchestrationError } from "@/bindings";
-import { formatProcedureOrchestrationError } from "./presenter";
+import { makePatient } from "@/tests/patient.factory";
+import { formatProcedureOrchestrationError, newPatientMessages } from "./presenter";
 
 describe("formatProcedureOrchestrationError - F27 Layer 3 (pure code → key mapping)", () => {
   // --- ProcedureOrchestrationTask (use-case guards) ---
@@ -81,5 +82,30 @@ describe("formatProcedureOrchestrationError - F27 Layer 3 (pure code → key map
     for (const [err, key] of cases) {
       expect(formatProcedureOrchestrationError(err)).toEqual({ key });
     }
+  });
+});
+
+describe("newPatientMessages — what the new-patient form shows of a refusal", () => {
+  const holder = makePatient({ id: "p1" });
+
+  it.each([
+    ["NameEmpty", { name: { key: "procedure:form_errors.patient_name_missing" } }],
+    ["InvalidSsn", { submit: { key: "patient:errors.invalid_ssn" } }],
+    ["NonAnonymousRequiresName", { submit: { key: "patient:errors.non_anonymous_requires_name" } }],
+    ["PatientNotFound", { submit: { key: "patient:errors.patient_not_found" } }],
+    ["DatabaseError", { submit: { key: "patient:errors.database_error" } }],
+  ] as const)("%s", (code, messages) => {
+    expect(newPatientMessages({ code }, [])).toEqual(messages);
+  });
+
+  it("PAT-015: names who holds the SSN, when it is known", () => {
+    const err = { code: "SsnAlreadyUsed", patient_id: "p1" } as const;
+
+    expect(newPatientMessages(err, [holder])).toEqual({
+      ssn: { key: "patient:errors.ssn_already_used", params: { name: "Marie Dupont" } },
+    });
+    expect(newPatientMessages(err, [])).toEqual({
+      ssn: { key: "patient:errors.ssn_already_used_unnamed" },
+    });
   });
 });

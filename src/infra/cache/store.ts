@@ -8,6 +8,9 @@ import type {
   ProcedureType,
 } from "@/bindings";
 
+/** The one of `procedureTypes` the application keeps for itself, « Import » (PTY R21). */
+export const RESERVED_PROCEDURE_TYPE_ID = "import-pdf";
+
 interface AppState {
   // Data (persistent, global)
   patients: Patient[];

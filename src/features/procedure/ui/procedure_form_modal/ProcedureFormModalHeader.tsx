@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@/ui/components";
 
-export type ProcedureFormMode = "create" | "edit" | "view" | "overpaid" | "refund";
+export type ProcedureFormMode = "edit" | "view" | "overpaid" | "refund";
 
 interface ProcedureFormModalHeaderProps {
   mode: ProcedureFormMode;
@@ -15,7 +15,6 @@ export function ProcedureFormModalHeader({ mode, onClose }: ProcedureFormModalHe
   const { t: tov } = useTranslation("overpayment");
 
   const title = (() => {
-    if (mode === "create") return t("form.card_title");
     if (mode === "overpaid") return tov("modal.view_title");
     if (mode === "refund") return tov("modal.refund_view_title");
     if (mode === "view") return t("modal.view_title");

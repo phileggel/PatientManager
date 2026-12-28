@@ -102,3 +102,8 @@ export async function waitUntilGone(
     { timeout, timeoutMsg: `${what} was still there after ${timeout} ms` },
   );
 }
+
+/** The id of what the keys go to, "" when it has none. */
+export async function focusedId(): Promise<string> {
+  return browser.execute(() => document.activeElement?.id ?? "");
+}

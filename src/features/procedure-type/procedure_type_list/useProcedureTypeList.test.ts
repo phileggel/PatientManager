@@ -1,8 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useCacheStore } from "@/infra/cache/store";
+import { RESERVED_PROCEDURE_TYPE_ID, useCacheStore } from "@/infra/cache/store";
 import { makeProcedureType } from "@/tests/procedure.factory";
-import { RESERVED_PROCEDURE_TYPE_ID } from "../shared/types";
 import { useProcedureTypeList } from "./useProcedureTypeList";
 
 vi.mock("../gateway", () => ({

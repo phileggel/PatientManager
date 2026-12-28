@@ -36,12 +36,13 @@
       "card": "Card",
       "transfer": "Transfer"
     },
-    "card_title": "Add Procedure"
+    "card_title": "Add Procedure",
+    "added": "Procedure added: {{patient}}, {{type}} of {{date}}, {{amount}}"
   },
   "action": {
-    "add": "Add Procedure",
+    "add_and_continue": "Add and continue",
+    "add_and_close": "Add and close",
     "fab_aria_label": "Add procedure",
-    "adding": "Adding...",
     "update": "Update",
     "updating": "Updating...",
     "edit_title": "Edit procedure",
