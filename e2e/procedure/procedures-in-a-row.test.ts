@@ -68,6 +68,10 @@ describe("a procedure is added without the mouse", () => {
     await choosePatientByKeyboard(patient);
     await browser.execute(() => document.getElementById("procedure-form-type")?.focus());
     await browser.keys(["Enter"]);
+    // It is the patient's second one on that day (PRO-S13).
+    await $("#procedure-form-second-dialog").waitForDisplayed({ timeout: 8000 });
+    assert.strictEqual(await focusedId(), "procedure-form-second-back");
+    await $("#procedure-form-second-confirm").click();
     await browser.waitUntil(async () => (await $("#procedure-form-patient").getValue()) === "", {
       timeout: 8000,
       timeoutMsg: "the second procedure is not added",

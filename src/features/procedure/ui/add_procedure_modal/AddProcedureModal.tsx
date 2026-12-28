@@ -14,6 +14,7 @@ import { toEuros } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
 import { CreatePatientForm } from "../form/CreatePatientForm";
 import { AddProcedureFooter } from "./AddProcedureFooter";
+import { SecondProcedureDialog } from "./SecondProcedureDialog";
 import { PATIENT_FIELD_ID, useAddProcedureModal } from "./useAddProcedureModal";
 
 interface AddProcedureModalProps {
@@ -168,6 +169,14 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
         onClose={add.closeNewPatient}
         onSubmit={add.createPatient}
       />
+
+      {add.second && (
+        <SecondProcedureDialog
+          {...add.second}
+          onBack={add.goBackToEntry}
+          onConfirm={add.confirmSecond}
+        />
+      )}
     </>
   );
 }

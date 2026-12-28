@@ -291,6 +291,20 @@ impl ProcedureService {
             })
     }
 
+    /// PRO-350 — refuses a new procedure whose patient has one on its day already.
+    pub async fn ensure_first_of_its_day(
+        &self,
+        procedure: &Procedure,
+    ) -> Result<(), ProcedureError> {
+        let of_patient = (self.read_procedures_by_patient_id(&procedure.patient_id)).await?;
+        let recorded = procedure.already_on_its_day(of_patient);
+        if recorded.is_empty() {
+            Ok(())
+        } else {
+            Err(ProcedureError::DayAlreadyHasProcedure { recorded })
+        }
+    }
+
     /// Create a new procedure (basic CRUD, no cross-context logic)
     #[allow(clippy::too_many_arguments, reason = "one argument per field")]
     pub async fn create_procedure(

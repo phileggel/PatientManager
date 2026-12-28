@@ -7,6 +7,7 @@ mod procedure_settlement;
 pub mod procedure_statistics;
 pub mod procedure_status;
 pub mod procedure_type;
+mod same_day;
 pub mod unpaid;
 pub mod yearly_metrics;
 

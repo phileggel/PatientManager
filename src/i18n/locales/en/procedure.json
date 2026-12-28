@@ -39,6 +39,16 @@
     "card_title": "Add Procedure",
     "added": "Procedure added: {{patient}}, {{type}} of {{date}}, {{amount}}"
   },
+  "second": {
+    "title": "This procedure may already be recorded",
+    "intro_one": "A procedure of {{patient}} is already recorded on {{date}}:",
+    "intro_other": "{{count}} procedures of {{patient}} are already recorded on {{date}}:",
+    "procedure": "{{type}}, {{amount}}",
+    "fund": "Fund {{code}} · {{name}}",
+    "no_fund": "No fund",
+    "back": "Back to the entry",
+    "confirm": "Add anyway"
+  },
   "action": {
     "add_and_continue": "Add and continue",
     "add_and_close": "Add and close",

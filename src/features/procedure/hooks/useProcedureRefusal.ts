@@ -36,14 +36,21 @@ export function useProcedureRefusal() {
     });
   }, []);
 
-  /** The backend's answer, or null once its refusal is shown. A call that throws ends the same. */
+  /**
+   * The backend's answer, or null once its refusal is shown. A call that throws ends the same.
+   * `isHandled` takes a refusal that is a question, not a mistake: nothing is shown of it here.
+   */
   const send = useCallback(
-    async <T>(call: () => Promise<Answer<T>>): Promise<T | null> => {
+    async <T>(
+      call: () => Promise<Answer<T>>,
+      isHandled?: (refusal: ProcedureOrchestrationError) => boolean,
+    ): Promise<T | null> => {
       setFieldErrors({});
       setLoading(true);
       try {
         const answer = await call();
         if (answer.success) return answer.data;
+        if (isHandled?.(answer.error)) return null;
         logger.error(`${TAG} Refused`, { code: answer.error.code });
         setFieldErrors(procedureFieldErrorKeys(answer.error) ?? {});
         const { key, params } = formatProcedureOrchestrationError(answer.error);

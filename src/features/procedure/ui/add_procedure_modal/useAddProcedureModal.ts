@@ -16,6 +16,15 @@ const TAG = "[useAddProcedureModal]";
 
 export const PATIENT_FIELD_ID = "procedure-form-patient";
 
+/** What the window asks first: what was sent, the procedures of that day, the button pressed. */
+interface SecondProcedure {
+  sent: ReturnType<typeof useProcedureEntry>["entry"];
+  recorded: Procedure[];
+  isLast: boolean;
+}
+
+export const BACK_TO_ENTRY_ID = "procedure-form-second-back";
+
 const focusPatient = () => document.getElementById(PATIENT_FIELD_ID)?.focus();
 
 const NO_NEW_PATIENT = { open: false, query: "" };
@@ -39,16 +48,19 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
   const { entry, chooseFund, startNext, ...typed } = useProcedureEntry(procedureTypes);
   const [lastAdded, setLastAdded] = useState<Procedure | null>(null);
   const [newPatient, setNewPatient] = useState(NO_NEW_PATIENT);
+  const [second, setSecond] = useState<SecondProcedure | null>(null);
   const { loading, fieldErrors, clearFieldError, send } = useProcedureRefusal();
 
   useEffect(() => {
     logger.info(`${TAG} Mounted`);
   }, []);
 
-  // PRC-024 — at the opening, and when the window that creates a patient gives way to this one.
+  // PRC-024 — at the opening, and when a window opened over this one gives way to it. The
+  // question's own focus is on the answer that saves nothing.
   useEffect(() => {
-    if (!newPatient.open) focusPatient();
-  }, [newPatient.open]);
+    if (second) document.getElementById(BACK_TO_ENTRY_ID)?.focus();
+    else if (!newPatient.open) focusPatient();
+  }, [newPatient.open, second]);
 
   const choosePatient = useCallback(
     (patient: Patient) => {
@@ -94,38 +106,49 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
     [typed.changeAmount, clearFieldError],
   );
 
-  const add = useCallback(async () => {
-    if (loading) return null;
-    const added = await send(() =>
-      gateway.addProcedure(
-        entry.patientId,
-        entry.fundId || null,
-        entry.typeId,
-        entry.date,
-        toThousandths(entry.amount),
-      ),
-    );
-    if (!added) return null;
-    logger.info(`${TAG} Procedure added`, { id: added.id });
-    setLastTypeId(added.procedure_type_id);
-    onAdded(added);
-    return added;
-  }, [loading, send, entry, onAdded]);
+  /** Adds the procedure `sent`; `isLast` closes the window then, else it waits for the next one. */
+  const add = useCallback(
+    async (sent: SecondProcedure["sent"], isLast: boolean, isConfirmed: boolean) => {
+      if (loading) return;
+      const added = await send(
+        () =>
+          gateway.addProcedure(
+            sent.patientId,
+            sent.fundId || null,
+            sent.typeId,
+            sent.date,
+            toThousandths(sent.amount),
+            isConfirmed,
+          ),
+        (refusal) => {
+          if (refusal.code !== "DayAlreadyHasProcedure") return false;
+          setSecond({ sent, recorded: refusal.recorded, isLast });
+          return true;
+        },
+      );
+      if (!added) return;
+      logger.info(`${TAG} Procedure added`, { id: added.id });
+      setLastTypeId(added.procedure_type_id);
+      onAdded(added);
+      if (isLast) {
+        onClose(true);
+        return;
+      }
+      // The next procedure's fields are new ones: in the page before the focus goes to them.
+      flushSync(() => {
+        setLastAdded(added);
+        startNext(added);
+      });
+      focusPatient();
+    },
+    [loading, send, onAdded, onClose, startNext],
+  );
 
-  const addAndContinue = useCallback(async () => {
-    const added = await add();
-    if (!added) return;
-    // The next procedure's fields are new ones: in the page before the focus goes to them.
-    flushSync(() => {
-      setLastAdded(added);
-      startNext(added);
-    });
-    focusPatient();
-  }, [add, startNext]);
-
-  const addAndClose = useCallback(async () => {
-    if (await add()) onClose(true);
-  }, [add, onClose]);
+  const confirmSecond = useCallback(async () => {
+    if (!second) return;
+    setSecond(null);
+    await add(second.sent, second.isLast, true);
+  }, [second, add]);
 
   /**
    * Creates the patient from the window (R9). Returns the messages of its form: under a field,
@@ -150,10 +173,13 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
     () => funds.toSorted((a, b) => a.fund_identifier.localeCompare(b.fund_identifier)),
     [funds],
   );
+  const nameOf = (patientId: string) => patients.find((p) => p.id === patientId)?.name ?? "—";
+  const typeOf = (procedure: Procedure) =>
+    procedureTypes.find((type) => type.id === procedure.procedure_type_id)?.name ?? "—";
   const added = lastAdded && {
     id: lastAdded.id,
-    patient: patients.find((p) => p.id === lastAdded.patient_id)?.name ?? "—",
-    type: procedureTypes.find((type) => type.id === lastAdded.procedure_type_id)?.name ?? "—",
+    patient: nameOf(lastAdded.patient_id),
+    type: typeOf(lastAdded),
     date: lastAdded.procedure_date,
     amount: lastAdded.billed_amount,
   };
@@ -172,8 +198,22 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
     handleTypeChange,
     handleDateChange,
     handleAmountChange,
-    addAndContinue,
-    addAndClose,
+    addAndContinue: () => add(entry, false, false),
+    addAndClose: () => add(entry, true, false),
+    /** The question asked before a second procedure on one day (PRO-350), or null. */
+    second: second && {
+      patient: nameOf(second.sent.patientId),
+      date: second.sent.date,
+      recorded: second.recorded.map((procedure) => ({
+        id: procedure.id,
+        type: typeOf(procedure),
+        amount: procedure.billed_amount,
+        fund: funds.find((fund) => fund.id === procedure.fund_id) ?? null,
+        status: procedure.payment_status,
+      })),
+    },
+    confirmSecond,
+    goBackToEntry: () => setSecond(null),
     newPatient,
     openNewPatient: (query: string) => setNewPatient({ open: true, query }),
     closeNewPatient: () => setNewPatient(NO_NEW_PATIENT),

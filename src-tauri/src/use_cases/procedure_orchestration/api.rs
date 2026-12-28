@@ -71,7 +71,8 @@ impl RawProcedure {
 
 // ============ Tauri Commands ============
 
-/// Tauri command: Add a new healthcare procedure
+/// Tauri command: Add a new healthcare procedure. `is_confirmed`: the user was shown those the
+/// patient has on that day, and adds it all the same (PRO-350).
 #[tauri::command]
 pub async fn add_procedure(
     patient_id: String,
@@ -79,6 +80,7 @@ pub async fn add_procedure(
     procedure_type_id: String,
     procedure_date: String,
     billed_amount: Option<i64>,
+    is_confirmed: bool,
     service: State<'_, Arc<ProcedureOrchestrationService>>,
 ) -> Result<Procedure, ProcedureOrchestrationError> {
     tracing::info!(target: BACKEND, patient_id = %patient_id, "Processing add procedure");
@@ -100,6 +102,7 @@ pub async fn add_procedure(
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed,
         })
         .await
         .inspect(|procedure| {

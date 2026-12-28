@@ -29,8 +29,11 @@ export const commands = {
 	 * procedures reference is refused.
 	 */
 	deletePatient: (id: string, options?: InvokeOptions) => typedError<null, ProcedureOrchestrationError>(__TAURI_INVOKE("delete_patient", { id }, options)),
-	/** Tauri command: Add a new healthcare procedure */
-	addProcedure: (patientId: string, fundId: string | null, procedureTypeId: string, procedureDate: string, billedAmount: number | null, options?: InvokeOptions) => typedError<Procedure, ProcedureOrchestrationError>(__TAURI_INVOKE("add_procedure", { patientId, fundId, procedureTypeId, procedureDate, billedAmount }, options)),
+	/**
+	 * Tauri command: Add a new healthcare procedure. `is_confirmed`: the user was shown those the
+	 * patient has on that day, and adds it all the same (PRO-350).
+	 */
+	addProcedure: (patientId: string, fundId: string | null, procedureTypeId: string, procedureDate: string, billedAmount: number | null, isConfirmed: boolean, options?: InvokeOptions) => typedError<Procedure, ProcedureOrchestrationError>(__TAURI_INVOKE("add_procedure", { patientId, fundId, procedureTypeId, procedureDate, billedAmount, isConfirmed }, options)),
 	/** PRO-170, PRO-310 — every procedure as the list shows it. */
 	readAllProcedures: (options?: InvokeOptions) => typedError<ListedProcedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("read_all_procedures", undefined, options)),
 	/** PRO-060, PRO-342 — the statistics of the procedures the screen shows. */
@@ -2162,6 +2165,8 @@ export type ProcedureError =
  *  `ProcedureOrchestrationService` reading the target before deletion).
  */
 { code: "ProcedureNotFound"; procedure_id: string } | 
+/**  PRO-350 — the patient has a procedure on that day already: these. The user may confirm. */
+{ code: "DayAlreadyHasProcedure"; recorded: Procedure[] } | 
 /**  PRO-190 — an edit of a procedure linked to a payment changes its type only. */
 { code: "ProcedureEditTypeOnly" } | 
 /**  PRO-030A, PRO-030B — a procedure linked to a payment is not deleted. */

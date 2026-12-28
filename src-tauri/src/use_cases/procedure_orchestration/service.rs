@@ -104,6 +104,8 @@ pub struct CreateProcedureRequest {
     pub payment_method: Option<String>,
     pub confirmed_payment_date: Option<chrono::NaiveDate>,
     pub paid_amount: Option<i64>,
+    /// The user confirmed a second procedure on that day (PRO-350).
+    pub is_confirmed: bool,
 }
 
 impl ProcedureOrchestrationService {
@@ -111,8 +113,9 @@ impl ProcedureOrchestrationService {
     ///
     /// Orchestration responsibilities:
     /// 1. Validates that referenced entities (Patient, ProcedureType, optional Fund) exist
-    /// 2. Has the patient keep it as their latest procedure when it is (PRO-260)
-    /// 3. Maps payment_method string to PaymentMethod enum
+    /// 2. Maps payment_method string to PaymentMethod enum
+    /// 3. Refuses a second procedure on one day, unless confirmed (PRO-350)
+    /// 4. Has the patient keep it as their latest procedure when it is (PRO-260)
     pub async fn create_procedure(
         &self,
         req: CreateProcedureRequest,
@@ -154,6 +157,11 @@ impl ProcedureOrchestrationService {
             req.paid_amount,
             status,
         )?;
+        if !req.is_confirmed {
+            self.context_procedure_service
+                .ensure_first_of_its_day(&procedure)
+                .await?;
+        }
 
         // The patient's latest procedure moves with it (cross-context side effect, PRO-260)
         let mut updated = patient;

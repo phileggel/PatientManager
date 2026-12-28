@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { StatusLabel } from "./StatusLabel";
 
 interface StatusBadgeProps {
   status: string | null | undefined;
@@ -29,22 +29,11 @@ function getBadgeColor(status: string | null | undefined): string {
 }
 
 export function StatusBadge({ status }: StatusBadgeProps) {
-  const { t } = useTranslation("procedure");
-  const upper = status?.toUpperCase() ?? "";
-  const isAnyPaid = [
-    "DIRECTLY_PAID",
-    "FUND_PAID",
-    "IMPORT_DIRECTLY_PAID",
-    "IMPORT_FUND_PAID",
-  ].includes(upper);
-  const key = isAnyPaid ? "paid" : (status?.toLowerCase() ?? "none");
-  const label = t(`status.${key}`, { defaultValue: "—" });
-
   return (
     <span
       className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getBadgeColor(status)}`}
     >
-      {label}
+      <StatusLabel status={status} />
     </span>
   );
 }

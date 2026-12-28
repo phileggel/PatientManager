@@ -2,6 +2,8 @@ use serde::Serialize;
 use specta::Type;
 use thiserror::Error;
 
+use super::domain::Procedure;
+
 /// Errors raised by the Procedure bounded context.
 ///
 /// Wire shape: each variant serializes as `{ "code": "<VariantName>", ... }`
@@ -39,6 +41,10 @@ pub enum ProcedureError {
     /// `ProcedureOrchestrationService` reading the target before deletion).
     #[error("Procedure not found: {procedure_id}")]
     ProcedureNotFound { procedure_id: String },
+
+    /// PRO-350 — the patient has a procedure on that day already: these. The user may confirm.
+    #[error("The patient already has {} procedure(s) on that day", recorded.len())]
+    DayAlreadyHasProcedure { recorded: Vec<Procedure> },
 
     /// PRO-190 — an edit of a procedure linked to a payment changes its type only.
     #[error("Procedure is linked to a payment: only its type can be changed")]
@@ -163,6 +169,10 @@ mod tests {
             let sent = to_value(refusal).expect("a serialisable error");
             assert_eq!(sent, json!({ "code": code }));
         }
+        assert_eq!(
+            to_value(ProcedureError::DayAlreadyHasProcedure { recorded: vec![] }).unwrap(),
+            json!({ "code": "DayAlreadyHasProcedure", "recorded": [] }),
+        );
         assert_eq!(
             to_value(ProcedureError::ProcedureTypeNameEmpty).unwrap(),
             json!({ "code": "ProcedureTypeNameEmpty" }),

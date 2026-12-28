@@ -178,6 +178,7 @@ export async function seedProcedure(
         procedureTypeId: ptId,
         procedureDate: date,
         billedAmount: amount,
+        isConfirmed: true,
       });
     },
     patientId,

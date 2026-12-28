@@ -654,6 +654,19 @@ async fn procedure_read_procedures_by_patient_id_translates_repo_failure_to_data
 }
 
 #[tokio::test]
+async fn pro_350_a_failed_read_of_the_day_is_a_database_error() {
+    let mut mock = MockProcedureRepository::new();
+    mock.expect_read_procedures_by_patient_id()
+        .returning(|_| Err(anyhow!("conn refused")));
+    let service = ProcedureService::new(Arc::new(mock), Arc::new(EventBus::new()));
+    let procedure = make_proc();
+
+    let result = service.ensure_first_of_its_day(&procedure).await;
+
+    assert!(matches!(result, Err(ProcedureError::DatabaseError)));
+}
+
+#[tokio::test]
 async fn procedure_create_procedure_translates_repo_failure_to_database_error() {
     let mut mock = MockProcedureRepository::new();
     mock.expect_create_procedure()
