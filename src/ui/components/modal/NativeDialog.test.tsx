@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NativeDialog } from "./NativeDialog";
 
@@ -99,6 +100,30 @@ describe("NativeDialog", () => {
 
     outer.unmount();
     expect(document.body.style.overflow).toBe("unset");
+  });
+
+  // #1239 — the browser gives the focus to the first control, the header's cross.
+  it("#1239 — opens in the first field to fill, where Enter closes nothing", async () => {
+    const onClose = vi.fn();
+    renderDialog({
+      onClose,
+      children: (
+        <>
+          <button type="button" onClick={onClose}>
+            close
+          </button>
+          <input type="hidden" />
+          <input aria-label="read only" readOnly />
+          <input aria-label="disabled" disabled />
+          <input aria-label="name" />
+          <input aria-label="other" />
+        </>
+      ),
+    });
+
+    expect(screen.getByLabelText("name")).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   // #693 — the dialog adds no background of its own over the caller's panel class.

@@ -105,7 +105,13 @@ export function DateField({
           className={`m3-input w-full pr-8 ${error ? "border-m3-error" : ""} ${className}`}
           value={displayValue}
           onChange={handleInputChange}
-          onFocus={openCalendar}
+          // Not on focus: the keyboard goes through the field with nothing over the others.
+          onClick={openCalendar}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowDown") return;
+            e.preventDefault();
+            openCalendar();
+          }}
           onBlur={closeCalendar}
           disabled={disabled}
           placeholder={t("field.date_placeholder")}
