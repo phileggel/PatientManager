@@ -189,7 +189,8 @@ export function useExcelImport(filePath: string) {
         );
 
         if (!result.success) {
-          // EXI-174 — more to delete than was confirmed: the numbers are read and asked again.
+          // EXI-174 — more to delete than was confirmed: the numbers are read and asked again;
+          // unread, their refusal is what is shown.
           if (result.error.code === "DeletionNotConfirmed") await askDeletion(parsed, mapping);
           // EXI-151 — a gone type is named, with the amounts mapped to it.
           const message = formatImportFailure(result.error, {

@@ -141,6 +141,9 @@ describe("SheetSelectionStep", () => {
       "14 recorded procedures will be deleted",
     );
     expect(note("Avr")).toBeNull();
+    expect(document.getElementById("sheet-selection-sheet-Avr")).not.toHaveAttribute(
+      "aria-describedby",
+    );
     expect(note("Mai")).toHaveTextContent("Will not be imported: no row accepted");
   });
 });

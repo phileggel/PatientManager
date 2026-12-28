@@ -222,6 +222,7 @@ impl ExcelImportOrchestrator {
         } else {
             self.recorded_procedures().await?
         };
+        // Counted before the unit of work, as every read of an import (ADR-003): one window writes.
         check_deletions(&months_to_replace, &recorded, &confirmed_deletions)?;
         let months_to_clear: Vec<String> = (months_to_replace.into_iter())
             .map(|replaced| replaced.month)

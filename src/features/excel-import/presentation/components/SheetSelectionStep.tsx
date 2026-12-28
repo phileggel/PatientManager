@@ -76,7 +76,11 @@ export function SheetSelectionStep({ sheets, onConfirm, isLoading }: SheetSelect
                 type="checkbox"
                 checked={selected.has(sheet)}
                 onChange={() => toggleSheet(sheet)}
-                aria-describedby={`sheet-note-${sheet}`}
+                aria-describedby={
+                  month.refused !== null || month.procedures_to_delete > 0
+                    ? `sheet-note-${sheet}`
+                    : undefined
+                }
                 className="w-4 h-4 accent-primary-60"
               />
               <label
