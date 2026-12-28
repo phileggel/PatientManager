@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.40.0] - 2026-12-28
+
+### Added
+
+- a sound confirms what is saved and another says what is refused (#1260)
+- the database is backed up by itself every day
+- an import says what it deletes and asks before it
+- a patient's name close to a recorded one is asked about first
+- a patient's second procedure on one day is asked about first
+- the list goes to the procedure just added and highlights it
+- several procedures are typed one after the other
+
+### Fixed
+
+- an exported copy is never deleted with the old automatic backups
+- the calendar starts on Monday and shows the chosen day
+- a window opens ready to type in its first field
+- the screen no longer goes blank when a window closes with a message
+
 ## [0.39.1] - 2026-12-27
 
 ### Fixed
