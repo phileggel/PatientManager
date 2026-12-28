@@ -1,4 +1,4 @@
-import type { RefusedSheet, UnreadSheet, UnreadSheetReason } from "@/bindings";
+import type { RefusedSheet, RefusedSheetReason, UnreadSheet, UnreadSheetReason } from "@/bindings";
 
 /** EXI-220 — why no row of a month was read. A month has two or three accepted names. */
 export function formatUnreadSheet(reason: UnreadSheetReason): {
@@ -12,6 +12,14 @@ export function formatUnreadSheet(reason: UnreadSheetReason): {
   return third === undefined
     ? { key: "excel-import:parsing_report.two_sheets", params: { first, second } }
     : { key: "excel-import:parsing_report.three_sheets", params: { first, second, third } };
+}
+
+/** EXI-168 — why the month of a sheet will not be imported. A sheet the user selects has rows,
+ * so it was read: of the reasons, only a blocked month and rows all refused concern it. */
+export function sheetRefusalKey(reason: RefusedSheetReason): string {
+  return reason === "MonthBlocked"
+    ? "excel-import:sheet_selection.will_refuse_month_blocked"
+    : "excel-import:sheet_selection.will_refuse_no_accepted_row";
 }
 
 /** EXI-210 — why a month was left as it was. */

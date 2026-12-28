@@ -23,6 +23,7 @@ vi.mock("@/infra/cache/store", () => ({
 const mockParseExcelFile = vi.fn();
 const mockExecuteExcelImport = vi.fn();
 const mockReadAmountsToMap = vi.fn();
+const mockReadSheetsToImport = vi.fn();
 
 const parsedDataWithProcedures = {
   patients: [
@@ -86,6 +87,19 @@ const importExecutionResult = {
   skipped_rows: [],
 };
 
+/** What the months of these sheets lose; the others lose nothing. */
+function monthsLose(deletions: Record<string, number>) {
+  mockReadSheetsToImport.mockImplementation(async (_parsed, _mapping, sheets: string[]) => {
+    const months = sheets.map((sheet) => ({
+      sheet,
+      refused: null,
+      procedures_to_delete: deletions[sheet] ?? 0,
+    }));
+    const total = months.reduce((sum, month) => sum + month.procedures_to_delete, 0);
+    return { success: true, data: { sheets: months, procedures_to_delete: total } };
+  });
+}
+
 const defaultProps = { filePath: "/tmp/data.xlsx", onClose: vi.fn() };
 
 beforeEach(() => {
@@ -104,6 +118,8 @@ beforeEach(() => {
   const serviceModule = excelImportService as Record<string, unknown>;
   serviceModule.parseExcelFile = mockParseExcelFile;
   serviceModule.executeExcelImport = mockExecuteExcelImport;
+  serviceModule.readExcelSheetsToImport = mockReadSheetsToImport;
+  monthsLose({});
   mockReadAmountsToMap.mockResolvedValue({
     success: true,
     data: {
@@ -206,7 +222,7 @@ describe("ImportExcelPage", () => {
 
     render(<ImportExcelPage {...defaultProps} />);
     await waitFor(() => expect(mockExecuteExcelImport).toHaveBeenCalledOnce());
-    expect(mockExecuteExcelImport).toHaveBeenCalledWith(parsedDataNoProcedures, {}, []);
+    expect(mockExecuteExcelImport).toHaveBeenCalledWith(parsedDataNoProcedures, {}, [], {});
   });
 
   it("says no month was imported for a file whose sheets were skipped whole (EXI-211)", async () => {
@@ -497,5 +513,103 @@ describe("ImportExcelPage — a call that throws shows a translated message (tic
 
     expect(await screen.findByText(UNKNOWN)).toBeInTheDocument();
     expect(screen.queryByText(/ipc down/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ImportExcelPage — what the import deletes (EXI-168 to EXI-174)", () => {
+  const MAPPING = { temp_proc_type_1: "type-1" };
+  const toContinue = async () =>
+    userEvent.click(await screen.findByRole("button", { name: /^continue$/i }));
+  const question = () => document.getElementById("excel-import-deletion-confirmation");
+
+  async function mapped() {
+    render(<ImportExcelPage {...defaultProps} />);
+    await toContinue();
+    await screen.findByText("Map Procedure Types");
+    await toContinue();
+  }
+
+  it("exi_s33 nothing is imported when the user cancels, and the mapping stays", async () => {
+    monthsLose({ Fév: 14 });
+    await mapped();
+
+    await waitFor(() => expect(question()).not.toBeNull());
+    expect(question()).toHaveTextContent("Delete 14 recorded procedures?");
+    expect(question()).toHaveTextContent("those typed by hand included");
+    expect(question()).toHaveTextContent("February14 procedures");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(question()).toBeNull();
+    expect(mockExecuteExcelImport).not.toHaveBeenCalled();
+    expect(screen.getByText("Map Procedure Types")).toBeInTheDocument();
+  });
+
+  it("exi_s34 the import is given what the user confirmed", async () => {
+    monthsLose({ Fév: 14 });
+    await mapped();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Delete and import" }));
+
+    await waitFor(() => expect(mockExecuteExcelImport).toHaveBeenCalledOnce());
+    expect(mockReadSheetsToImport).toHaveBeenLastCalledWith(parsedDataWithProcedures, MAPPING, [
+      "Fév",
+    ]);
+    expect(mockExecuteExcelImport).toHaveBeenCalledWith(
+      parsedDataWithProcedures,
+      MAPPING,
+      ["Fév"],
+      {
+        Fév: 14,
+      },
+    );
+  });
+
+  it("exi_s35 nothing is asked of months that hold nothing", async () => {
+    await mapped();
+
+    await waitFor(() => expect(mockExecuteExcelImport).toHaveBeenCalledOnce());
+    expect(mockExecuteExcelImport.mock.calls[0]?.[3]).toEqual({});
+    expect(question()).toBeNull();
+  });
+
+  it("exi_174 more to delete than confirmed: the numbers are read and asked again", async () => {
+    monthsLose({ Fév: 14 });
+    await mapped();
+    monthsLose({ Fév: 15 });
+    mockExecuteExcelImport.mockResolvedValueOnce({
+      success: false,
+      error: { code: "DeletionNotConfirmed" },
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Delete and import" }));
+
+    await waitFor(() => expect(question()).toHaveTextContent("Delete 15 recorded procedures?"));
+    expect(question()).toHaveTextContent(
+      "Nothing was imported: the number of procedures to delete has changed.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Delete and import" }));
+    await waitFor(() => expect(mockExecuteExcelImport).toHaveBeenCalledTimes(2));
+    expect(mockExecuteExcelImport.mock.calls[1]?.[3]).toEqual({ Fév: 15 });
+  });
+
+  it("exi_169 the import does not start when the numbers cannot be read", async () => {
+    mockReadSheetsToImport.mockResolvedValue({ success: false, error: { code: "ImportFailed" } });
+    render(<ImportExcelPage {...defaultProps} />);
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(document.getElementById("sheet-selection-continue")).toBeNull();
+  });
+
+  it("exi_169 nor after the mapping: the mapping stays and says so", async () => {
+    render(<ImportExcelPage {...defaultProps} />);
+    await toContinue();
+    await screen.findByText("Map Procedure Types");
+    mockReadSheetsToImport.mockResolvedValue({ success: false, error: { code: "ImportFailed" } });
+    await toContinue();
+
+    await waitFor(() =>
+      expect(document.getElementById("excel-import-mapping-failure")).not.toBeNull(),
+    );
+    expect(mockExecuteExcelImport).not.toHaveBeenCalled();
   });
 });

@@ -21,6 +21,15 @@
     "continue": "Continue",
     "processing": "Processing..."
   },
+  "deletion": {
+    "title_one": "Delete {{count}} recorded procedure?",
+    "title_other": "Delete {{count}} recorded procedures?",
+    "months": "The import replaces the procedures of these months with those of the workbook, those typed by hand included:",
+    "procedures_one": "{{count}} procedure",
+    "procedures_other": "{{count}} procedures",
+    "final": "This deletion is permanent.",
+    "confirm": "Delete and import"
+  },
   "progress": {
     "upload": "Upload",
     "parsing": "Parse",
@@ -32,7 +41,7 @@
   },
   "sheet_selection": {
     "title": "Select sheets to import",
-    "description": "Choose which sheets to import. Existing procedures for the corresponding months will be deleted and replaced. Months with procedures already reconciled, paid or written off cannot be re-imported.",
+    "description": "Choose the sheets to import. The procedures already recorded for an imported month are deleted and replaced with those of the sheet, those typed by hand included.",
     "select_all": "Select all",
     "deselect_all": "Deselect all",
     "sheets_selected": "sheets selected",
@@ -50,7 +59,11 @@
       "Oct": "October",
       "Nov": "November",
       "Déc": "December"
-    }
+    },
+    "will_delete_one": "{{count}} recorded procedure will be deleted",
+    "will_delete_other": "{{count}} recorded procedures will be deleted",
+    "will_refuse_month_blocked": "Will not be imported: procedures already reconciled, paid or written off",
+    "will_refuse_no_accepted_row": "Will not be imported: no row accepted"
   },
   "result": {
     "title": "Import completed successfully!",
@@ -87,7 +100,8 @@
     "database_error": "An unexpected database error occurred.",
     "procedure_type_not_found": "A procedure type of the mapping no longer exists. Choose another, then import again.",
     "procedure_type_not_found_named": "The procedure type \"{{name}}\" chosen for {{amounts}} no longer exists. Choose another, then import again.",
-    "procedure_type_not_found_for": "The procedure type chosen for {{amounts}} no longer exists. Choose another, then import again."
+    "procedure_type_not_found_for": "The procedure type chosen for {{amounts}} no longer exists. Choose another, then import again.",
+    "deletion_not_confirmed": "Nothing was imported: the number of procedures to delete has changed."
   },
   "parsing_report": {
     "unified_title": "Import report",

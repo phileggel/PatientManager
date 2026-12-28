@@ -12,9 +12,11 @@ vi.mock("@/features/shell/gateway", async (importOriginal) => ({
 }));
 
 const parseExcelFile = vi.hoisted(() => vi.fn());
+const readExcelSheetsToImport = vi.hoisted(() => vi.fn());
 vi.mock("@/features/excel-import/api/gateway", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/excel-import/api/gateway")>()),
   parseExcelFile,
+  readExcelSheetsToImport,
 }));
 
 // The page opened at start-up is another suite's, and reads the backend.
@@ -87,6 +89,13 @@ describe("A second workbook, chosen while the import page is open (#1154)", () =
   const chooseWorkbook = async (path: string, sheet: string) => {
     pickExcelFilePath.mockResolvedValueOnce(path);
     parseExcelFile.mockResolvedValueOnce({ success: true, data: workbook(sheet) });
+    readExcelSheetsToImport.mockResolvedValueOnce({
+      success: true,
+      data: {
+        sheets: [{ sheet, refused: null, procedures_to_delete: 0 }],
+        procedures_to_delete: 0,
+      },
+    });
     await userEvent.click(document.getElementById("nav-import") as HTMLElement);
     await userEvent.click(document.getElementById("import-card-excel") as HTMLElement);
   };

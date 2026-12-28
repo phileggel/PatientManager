@@ -78,6 +78,11 @@ export const commands = {
 	 */
 	readExcelAmountsToMap: (parsedData: ParseExcelResponse, selectedSheets: string[], options?: InvokeOptions) => typedError<AmountsToMap, ExcelImportError>(__TAURI_INVOKE("read_excel_amounts_to_map", { parsedData, selectedSheets }, options)),
 	/**
+	 * Tauri command: what the import would do to the month of each of these sheets (EXI-168,
+	 * EXI-173). `procedure_type_mapping` is none until the user maps the amounts.
+	 */
+	readExcelSheetsToImport: (parsedData: ParseExcelResponse, procedureTypeMapping: { [key in string]: string } | null, sheets: string[], options?: InvokeOptions) => typedError<SheetsToImport, ExcelImportError>(__TAURI_INVOKE("read_excel_sheets_to_import", { parsedData, procedureTypeMapping, sheets }, options)),
+	/**
 	 * Tauri command: Execute Excel import (creates patients, funds, and procedures)
 	 * 
 	 * `parsed_data` must be the exact response from `parse_excel_file` — do NOT re-parse,
@@ -85,8 +90,11 @@ export const commands = {
 	 * 
 	 * `procedure_type_mapping` maps `procedure_type_tmp_id → procedure_type_id` as selected
 	 * by the user in the type-mapping UI step.
+	 * 
+	 * `confirmed_deletions` maps a sheet → how many recorded procedures of its month the user agreed
+	 * to delete (EXI-174).
 	 */
-	executeExcelImport: (parsedData: ParseExcelResponse, procedureTypeMapping: { [key in string]: string }, selectedSheets: string[], options?: InvokeOptions) => typedError<ImportExecutionResult, ExcelImportError>(__TAURI_INVOKE("execute_excel_import", { parsedData, procedureTypeMapping, selectedSheets }, options)),
+	executeExcelImport: (parsedData: ParseExcelResponse, procedureTypeMapping: { [key in string]: string }, selectedSheets: string[], confirmedDeletions: { [key in string]: number }, options?: InvokeOptions) => typedError<ImportExecutionResult, ExcelImportError>(__TAURI_INVOKE("execute_excel_import", { parsedData, procedureTypeMapping, selectedSheets, confirmedDeletions }, options)),
 	/** Tauri command: Save (upsert) Excel amount → procedure type mappings */
 	saveExcelAmountMappings: (mappings: SaveExcelAmountMappingRequest[], options?: InvokeOptions) => typedError<null, ExcelImportError>(__TAURI_INVOKE("save_excel_amount_mappings", { mappings }, options)),
 	/** Handler for PDF text extraction from file path */
@@ -1196,7 +1204,13 @@ export type ExcelImportError =
 /**  EXI-151 — the mapping names a procedure type that does not exist. */
 { code: "ProcedureTypeNotFound"; procedure_type_id: string } | 
 /**
- *  `execute_excel_import` — catch-all: a read or a write failed (EXI-179).
+ *  EXI-174 — a month would lose more recorded procedures than the user confirmed. Nothing was
+ *  written; the numbers are to be read again.
+ */
+{ code: "DeletionNotConfirmed" } | 
+/**
+ *  `execute_excel_import` and `read_excel_sheets_to_import` — catch-all: a read or a
+ *  write failed (EXI-169, EXI-179).
  *  Nothing was written (EXI-175). Logged at the call site; the wire surface
  *  carries no detail.
  */
@@ -2590,6 +2604,22 @@ export type RowSsn = {
 export type SaveExcelAmountMappingRequest = {
 	amount: number,
 	procedure_type_id: string,
+};
+
+/**  What the import would do to a sheet's month, told before it. */
+export type SheetToImport = {
+	/**  Canonical sheet name, as in `ExcelProcedure.sheet_month`. */
+	sheet: string,
+	/**  EXI-168 — why its month would be left as it is; none when it would be imported. */
+	refused: RefusedSheetReason | null,
+	/**  EXI-173 — the recorded procedures its import would delete. */
+	procedures_to_delete: number,
+};
+
+/**  The sheets asked about, in the order asked, and what they delete together. */
+export type SheetsToImport = {
+	sheets: SheetToImport[],
+	procedures_to_delete: number,
 };
 
 /**

@@ -22,6 +22,7 @@ import type {
   ImportExecutionResult,
   ParseExcelResponse,
   SaveExcelAmountMappingRequest,
+  SheetsToImport,
 } from "@/bindings";
 import { commands } from "@/bindings";
 import { logger } from "@/infra/logger";
@@ -70,6 +71,21 @@ export async function readExcelAmountsToMap(
   return { success: false, error: result.error };
 }
 
+/** What the import would do to the month of each sheet: refuse it, or delete its recorded
+ * procedures (EXI-168, EXI-173). `typeMapping` is null until the user maps the amounts. */
+export async function readExcelSheetsToImport(
+  parsedData: ParseExcelResponse,
+  typeMapping: Record<string, string> | null,
+  sheets: string[],
+): Promise<ServiceResult<SheetsToImport, ExcelImportError>> {
+  const result = await commands.readExcelSheetsToImport(parsedData, typeMapping, sheets);
+  if (result.status === "ok") {
+    return { success: true, data: result.data };
+  }
+  logger.error("Failed to read what the import would delete", { code: result.error.code });
+  return { success: false, error: result.error };
+}
+
 /**
  * Persist the user's amount → procedure type mapping choices for future imports.
  * Fire-and-forget: failures are logged but do not block the import flow, so this
@@ -103,12 +119,15 @@ export async function saveExcelAmountMappings(
  *
  * @param parsedData - The ParseExcelResponse from parseExcelFile
  * @param typeMapping - Maps procedure_type_tmp_id → procedure_type_id (from user mapping step)
+ * @param confirmedDeletions - Maps a sheet → the recorded procedures of its month the user agreed
+ *   to delete (EXI-174)
  * @returns Service result with ImportExecutionResult
  */
 export async function executeExcelImport(
   parsedData: ParseExcelResponse,
   typeMapping: Record<string, string>,
   selectedSheets: string[],
+  confirmedDeletions: Record<string, number>,
 ): Promise<ServiceResult<ImportExecutionResult, ExcelImportError>> {
   logger.info("Executing Excel import", {
     patients: parsedData.patients.length,
@@ -118,7 +137,12 @@ export async function executeExcelImport(
     selectedSheets,
   });
 
-  const result = await commands.executeExcelImport(parsedData, typeMapping, selectedSheets);
+  const result = await commands.executeExcelImport(
+    parsedData,
+    typeMapping,
+    selectedSheets,
+    confirmedDeletions,
+  );
   if (result.status === "ok") {
     logger.info("Excel import completed", {
       patients_created: result.data.patients_created,

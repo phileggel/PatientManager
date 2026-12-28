@@ -21,6 +21,7 @@ mod procedure_batch;
 mod report;
 mod row_gates;
 mod sheet_rows;
+mod sheets_to_import;
 mod sqlx_uow;
 mod uow;
 mod workbook_file;

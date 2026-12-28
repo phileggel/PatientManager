@@ -16,7 +16,8 @@ use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::excel_codec::{sheet_nominal_month, ExcelFund, ExcelPatient};
 use crate::use_cases::excel_import::procedure_batch::{patient_tracking_updates, prepare_batch};
 use crate::use_cases::excel_import::report::merge_skipped_rows;
-use crate::use_cases::excel_import::row_gates::{workbook_year, RowGates};
+use crate::use_cases::excel_import::row_gates::{workbook_year, ReadRows, RowGates};
+use crate::use_cases::excel_import::sheets_to_import::check_deletions;
 use crate::use_cases::excel_import::uow::ExcelImportTransactionManager;
 use crate::use_cases::excel_import::workbook_patients::resolve_patients;
 
@@ -27,10 +28,29 @@ struct ResolvedFunds {
     reused: u32,
 }
 
+/// A month the import replaces, and the sheet it is replaced with.
+pub(super) struct MonthToReplace {
+    pub sheet: String,
+    /// YYYY-MM.
+    pub month: String,
+}
+
+/// What a workbook comes to once read against what is recorded: nothing is written yet.
+pub(super) struct ImportPlan {
+    new_patients: Vec<Patient>,
+    patients_reused: u32,
+    new_funds: Vec<Fund>,
+    funds_reused: u32,
+    rows: ReadRows,
+    pub months_to_replace: Vec<MonthToReplace>,
+    pub refused_sheets: Vec<RefusedSheet>,
+    blocked_months: Vec<BlockedMonth>,
+}
+
 /// The selected sheets, once the rows are read: every one is in one of the two.
 struct SortedSheets {
-    /// EXI-170 — the months (YYYY-MM) to replace.
-    months_to_clear: Vec<String>,
+    /// EXI-170
+    months_to_replace: Vec<MonthToReplace>,
     /// EXI-210
     refused: Vec<RefusedSheet>,
 }
@@ -86,7 +106,7 @@ fn sort_sheets(
     year: Option<i32>,
 ) -> SortedSheets {
     let mut sorted = SortedSheets {
-        months_to_clear: Vec::new(),
+        months_to_replace: Vec::new(),
         refused: Vec::new(),
     };
     for sheet in selected_sheets {
@@ -95,7 +115,10 @@ fn sort_sheets(
         }
         let month = month_key(sheet, year).filter(|_| accepted_sheets.contains(sheet));
         if let Some(month) = month {
-            sorted.months_to_clear.push(month);
+            sorted.months_to_replace.push(MonthToReplace {
+                sheet: sheet.clone(),
+                month,
+            });
             continue;
         }
         sorted.refused.push(RefusedSheet {
@@ -158,12 +181,14 @@ impl ExcelImportOrchestrator {
     /// the user chose to import (EXI-270 — sheet-based selection).
     /// The month of a selected sheet is replaced, in the same unit of work as every
     /// creation (EXI-175), unless it is blocked (EXI-160) or no row of the sheet is
-    /// accepted (EXI-172).
+    /// accepted (EXI-172). It is refused when it deletes more than `confirmed_deletions` says
+    /// for the sheet (EXI-174).
     pub async fn execute_import(
         &self,
         parsed_data: ParseExcelResponse,
         procedure_type_mapping: HashMap<String, String>,
         selected_sheets: Vec<String>,
+        confirmed_deletions: HashMap<String, u32>,
     ) -> Result<ImportExecutionResult, ExcelImportError> {
         tracing::debug!(
             target: BACKEND,
@@ -175,47 +200,37 @@ impl ExcelImportOrchestrator {
 
         self.check_mapped_types(&procedure_type_mapping).await?;
 
-        let recorded_patients = self.recorded_patients(&parsed_data.patients).await?;
-        let patients = resolve_patients(&parsed_data, &recorded_patients)?;
-        let new_patients = patients.new;
+        let ImportPlan {
+            new_patients,
+            patients_reused,
+            new_funds,
+            funds_reused,
+            rows,
+            months_to_replace,
+            refused_sheets,
+            blocked_months,
+        } = self
+            .plan(&parsed_data, &procedure_type_mapping, &selected_sheets)
+            .await?;
         let patients_created = new_patients.len() as u32;
-
-        let ResolvedFunds {
-            ids: funds_map,
-            new: new_funds,
-            reused: funds_reused,
-        } = self.resolve_funds(&parsed_data.funds).await?;
         let funds_created = new_funds.len() as u32;
+        let months_imported = months_to_replace.len() as u32;
 
-        // ── The selected sheets' months, then the rows ───────────────────────
-        let year = workbook_year(&parsed_data.procedures);
-        let blocked_months = self.blocked_months(&selected_sheets, year).await?;
-        let blocked_sheets = month_of_each_sheet(&blocked_months);
-        let rows = RowGates {
-            selected_sheets: &selected_sheets,
-            blocked_sheets: &blocked_sheets,
-            workbook_year: year,
-            patients: &patients.rows,
-            funds: &funds_map,
-            type_mapping: &procedure_type_mapping,
-        }
-        .read(&parsed_data);
-
-        let SortedSheets {
-            months_to_clear,
-            refused: refused_sheets,
-        } = sort_sheets(
-            &selected_sheets,
-            sheets_refused_at_parse(&parsed_data),
-            &rows.accepted_sheets,
-            &blocked_sheets,
-            year,
-        );
-        let months_imported = months_to_clear.len() as u32;
+        // Nothing is read when the import neither replaces a month nor creates a procedure.
+        let recorded = if months_to_replace.is_empty() && rows.candidates.is_empty() {
+            Vec::new()
+        } else {
+            self.recorded_procedures().await?
+        };
+        // Counted before the unit of work, as every read of an import (ADR-003): one window writes.
+        check_deletions(&months_to_replace, &recorded, &confirmed_deletions)?;
+        let months_to_clear: Vec<String> = (months_to_replace.into_iter())
+            .map(|replaced| replaced.month)
+            .collect();
 
         let procedures = prepare_batch(rows.candidates);
         let tracked_patients = self
-            .tracked_patients(&months_to_clear, &procedures, &new_patients)
+            .tracked_patients(&recorded, &months_to_clear, &procedures, &new_patients)
             .await?;
 
         let procedures_created = procedures.len() as u32;
@@ -253,7 +268,7 @@ impl ExcelImportOrchestrator {
 
         Ok(ImportExecutionResult {
             patients_created,
-            patients_reused: patients.reused,
+            patients_reused,
             funds_created,
             funds_reused,
             procedures_created,
@@ -265,6 +280,50 @@ impl ExcelImportOrchestrator {
             missing_sheets: parsed_data.parsing_issues.missing_sheets,
             unread_sheets: parsed_data.parsing_issues.unread_sheets,
             skipped_rows: merge_skipped_rows(parsed_data.parsing_issues.skipped_rows, rows.skipped),
+        })
+    }
+
+    /// Reads the workbook against what is recorded: its patients and funds, then the months of
+    /// the selected sheets and their rows. The import and what is told before it share it.
+    pub(super) async fn plan(
+        &self,
+        parsed: &ParseExcelResponse,
+        type_mapping: &HashMap<String, String>,
+        selected_sheets: &[String],
+    ) -> Result<ImportPlan, ExcelImportError> {
+        let recorded_patients = self.recorded_patients(&parsed.patients).await?;
+        let patients = resolve_patients(parsed, &recorded_patients)?;
+        let funds = self.resolve_funds(&parsed.funds).await?;
+
+        let year = workbook_year(&parsed.procedures);
+        let blocked_months = self.blocked_months(selected_sheets, year).await?;
+        let blocked_sheets = month_of_each_sheet(&blocked_months);
+        let rows = RowGates {
+            selected_sheets,
+            blocked_sheets: &blocked_sheets,
+            workbook_year: year,
+            patients: &patients.rows,
+            funds: &funds.ids,
+            type_mapping,
+        }
+        .read(parsed);
+        let sorted = sort_sheets(
+            selected_sheets,
+            sheets_refused_at_parse(parsed),
+            &rows.accepted_sheets,
+            &blocked_sheets,
+            year,
+        );
+
+        Ok(ImportPlan {
+            new_patients: patients.new,
+            patients_reused: patients.reused,
+            new_funds: funds.new,
+            funds_reused: funds.reused,
+            rows,
+            months_to_replace: sorted.months_to_replace,
+            refused_sheets: sorted.refused,
+            blocked_months,
         })
     }
 
@@ -311,11 +370,19 @@ impl ExcelImportOrchestrator {
         })
     }
 
+    /// Every procedure recorded before the import.
+    pub(super) async fn recorded_procedures(&self) -> Result<Vec<Procedure>, ExcelImportError> {
+        (self.procedure_service.read_all_procedures().await).map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "Failed to read the recorded procedures");
+            ExcelImportError::ImportFailed
+        })
+    }
+
     /// The patients whose latest procedure the import moves (EXI-190), found among every
-    /// procedure recorded before it. None is read when the import neither replaces a month
-    /// nor creates a procedure.
+    /// procedure recorded before it.
     async fn tracked_patients(
         &self,
+        recorded: &[Procedure],
         months_to_clear: &[String],
         created: &[Procedure],
         new_patients: &[Patient],
@@ -323,13 +390,9 @@ impl ExcelImportOrchestrator {
         if months_to_clear.is_empty() && created.is_empty() {
             return Ok(Vec::new());
         }
-        let recorded = (self.procedure_service.read_all_procedures().await).map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "Failed to read the recorded procedures");
-            ExcelImportError::ImportFailed
-        })?;
         patient_tracking_updates(
             &self.patient_service,
-            &recorded,
+            recorded,
             months_to_clear,
             created,
             new_patients,
