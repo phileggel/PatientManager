@@ -15,20 +15,21 @@ const TAG = "[useWrittenOffProcedures]";
 export function useWrittenOffProcedures(enabled: boolean, reloadKey: number) {
   const { t } = useTranslation("procedure");
   const [writtenOff, setWrittenOff] = useState<ListedProcedure[]>([]);
-  const [loading, setLoading] = useState(false);
+  // The read the list answers: another one asked for is under way from that very render.
+  const [answered, setAnswered] = useState<string | null>(null);
+  const asked = `${reloadKey}`;
 
   useEffect(() => {
     if (!enabled) {
       setWrittenOff([]);
-      setLoading(false);
+      setAnswered(null);
       return;
     }
     let cancelled = false;
-    setLoading(true);
     logger.debug(TAG, "reading written-off procedures", { reloadKey });
     void getWrittenOffProcedures().then((result) => {
       if (cancelled) return;
-      setLoading(false);
+      setAnswered(asked);
       if (result.success) {
         setWrittenOff(result.data);
         return;
@@ -41,7 +42,7 @@ export function useWrittenOffProcedures(enabled: boolean, reloadKey: number) {
     return () => {
       cancelled = true;
     };
-  }, [enabled, reloadKey, t]);
+  }, [enabled, reloadKey, asked, t]);
 
-  return { writtenOff, loading };
+  return { writtenOff, loading: enabled && answered !== asked };
 }

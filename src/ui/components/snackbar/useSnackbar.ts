@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { logger } from "@/infra/logger";
-import { type SnackbarType, toastService } from "./toastService";
-
-export type { SnackbarType };
+import { type SnackbarAction, type SnackbarType, toastService } from "./toastService";
 
 export interface Snackbar {
   id: string;
   type: SnackbarType;
   message: string;
+  action?: SnackbarAction;
 }
 
 interface UseSnackbarReturn {
@@ -18,8 +17,8 @@ interface UseSnackbarReturn {
 }
 
 const AUTO_DISMISS_TIMEOUT = 5000;
-/** #349 — an error stays longer: it takes a click to report it. */
-const ERROR_DISMISS_TIMEOUT = 10_000;
+/** #349, #1242 — an error, or a message that offers something, stays longer: it takes a click. */
+const CLICK_DISMISS_TIMEOUT = 10_000;
 
 /**
  * useSnackbar - Subscribes to toastService and manages the snackbar queue.
@@ -30,16 +29,20 @@ const ERROR_DISMISS_TIMEOUT = 10_000;
 export function useSnackbar(): UseSnackbarReturn {
   const [snackbars, setSnackbars] = useState<Snackbar[]>([]);
 
-  const addSnackbar = useCallback((type: SnackbarType, message: string) => {
-    const id = `${Date.now()}-${Math.random()}`;
-    logger.debug("Showing snackbar", { type, message });
-    setSnackbars((prev) => [...prev, { id, type, message }]);
-  }, []);
-
   const dismissSnackbar = useCallback((id: string) => {
     logger.debug("Dismissing snackbar", { id });
     setSnackbars((prev) => prev.filter((s) => s.id !== id));
   }, []);
+
+  const addSnackbar = useCallback(
+    (type: SnackbarType, message: string, action?: SnackbarAction) => {
+      const id = `${Date.now()}-${Math.random()}`;
+      logger.debug("Showing snackbar", { type, message });
+      setSnackbars((prev) => [...prev, { id, type, message, action }]);
+      action?.signal?.addEventListener("abort", () => dismissSnackbar(id));
+    },
+    [dismissSnackbar],
+  );
 
   // Subscribe to the singleton on mount
   useEffect(() => {
@@ -51,7 +54,8 @@ export function useSnackbar(): UseSnackbarReturn {
     if (snackbars.length === 0) return;
     const latest = snackbars[snackbars.length - 1];
     if (!latest) return;
-    const timeout = latest.type === "error" ? ERROR_DISMISS_TIMEOUT : AUTO_DISMISS_TIMEOUT;
+    const takesAClick = latest.type === "error" || latest.action !== undefined;
+    const timeout = takesAClick ? CLICK_DISMISS_TIMEOUT : AUTO_DISMISS_TIMEOUT;
     const timer = setTimeout(() => dismissSnackbar(latest.id), timeout);
     return () => clearTimeout(timer);
   }, [snackbars, dismissSnackbar]);

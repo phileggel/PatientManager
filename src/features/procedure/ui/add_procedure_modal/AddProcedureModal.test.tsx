@@ -137,7 +137,7 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
     await addAndClose();
 
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(mockToastShow).toHaveBeenCalledWith("success", "Procedure added successfully!");
+    expect(onClose).toHaveBeenCalledWith(true);
     expect(onAdded).toHaveBeenCalledTimes(2);
     expect(vi.mocked(gateway.addProcedure).mock.calls).toEqual([
       ["claire", "f1", "consultation", "2026-12-27", 45000],
@@ -277,7 +277,7 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
       await userEvent.click(button);
     }
 
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onClose.mock.calls).toEqual([[false], [false]]);
     expect(gateway.addProcedure).not.toHaveBeenCalled();
   });
 

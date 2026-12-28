@@ -1,12 +1,13 @@
 import { CircleCheckBig, CircleExclamationPoint, Info, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ReportProblemLink } from "../error";
-import type { SnackbarType } from "./useSnackbar";
+import type { SnackbarAction, SnackbarType } from "./toastService";
 
 interface SnackbarProps {
   id: string;
   type: SnackbarType;
   message: string;
+  action?: SnackbarAction;
   onDismiss: () => void;
 }
 
@@ -40,7 +41,7 @@ const iconMap: Record<SnackbarType, React.ReactNode> = {
   warning: <CircleExclamationPoint size={20} />,
 };
 
-export function Snackbar({ id, type, message, onDismiss }: SnackbarProps) {
+export function Snackbar({ id, type, message, action, onDismiss }: SnackbarProps) {
   const colors = colorMap[type];
   const { t } = useTranslation("common");
 
@@ -56,6 +57,19 @@ export function Snackbar({ id, type, message, onDismiss }: SnackbarProps) {
       <div className="shrink-0">{iconMap[type]}</div>
       <p className="flex-1 text-sm font-medium">{message}</p>
       {type === "error" && <ReportProblemLink id={`${id}-report`} onOpened={onDismiss} />}
+      {action && (
+        <button
+          id={`${id}-action`}
+          type="button"
+          className="shrink-0 cursor-pointer text-sm font-semibold underline underline-offset-2"
+          onClick={() => {
+            onDismiss();
+            action.onClick();
+          }}
+        >
+          {action.label}
+        </button>
+      )}
       <button
         id={`${id}-dismiss`}
         type="button"

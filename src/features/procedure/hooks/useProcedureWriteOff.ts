@@ -16,7 +16,7 @@ export type WriteOffAction = "write_off" | "undo_write_off";
  * dialog stays open when the backend refuses, for a retry; `onDone` runs once
  * the change is stored (the `procedure_updated` event reloads the lists too).
  */
-export function useProcedureWriteOff(onDone: () => Promise<void> | void) {
+export function useProcedureWriteOff(onDone: () => unknown) {
   const { t } = useTranslation("procedure");
   const [pending, setPending] = useState<{ row: ProcedureRow; action: WriteOffAction } | null>(
     null,

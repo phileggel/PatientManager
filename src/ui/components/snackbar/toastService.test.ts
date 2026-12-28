@@ -14,10 +14,11 @@ describe("toastService", () => {
     const listener = vi.fn();
     const unsubscribe = toastService.subscribe(listener);
 
-    toastService.show("success", "saved");
+    const action = { label: "Show it", onClick: vi.fn() };
+    toastService.show("success", "saved", action);
     unsubscribe();
 
-    expect(listener).toHaveBeenCalledWith("success", "saved");
+    expect(listener).toHaveBeenCalledWith("success", "saved", action);
   });
 
   it("hides the snackbars in the E2E build unless a test asks for them", () => {
@@ -31,6 +32,6 @@ describe("toastService", () => {
     unsubscribe();
 
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(listener).toHaveBeenCalledWith("info", "shown");
+    expect(listener).toHaveBeenCalledWith("info", "shown", undefined);
   });
 });

@@ -8,6 +8,7 @@ import { toastService } from "@/ui/components/snackbar";
 import { toThousandths } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
 import * as gateway from "../api/gateway";
+import { useAddedProcedures } from "../hooks/useAddedProcedures";
 import { useAddProcedureWindow } from "../hooks/useAddProcedureWindow";
 import { useProcedureData } from "../hooks/useProcedureData";
 import { useProcedureWriteOff } from "../hooks/useProcedureWriteOff";
@@ -90,11 +91,21 @@ export default function ProcedurePage() {
     if (!result.success) {
       logger.error(TAG, "Error refreshing procedures", { error: result.error });
       toastService.show("error", t("state.reload_failed"));
-      return;
+      return false;
     }
     setRows(result.data.map((line) => toProcedureRow(line, referenceData)));
     setRowsVersion((version) => version + 1);
+    return true;
   }, [referenceData, t]);
+
+  const { highlightedIds, handleAdded, handleClosed } = useAddedProcedures(shown, reloadRows);
+  const handleCloseAddModal = useCallback(
+    (isJustAdded: boolean) => {
+      closeAddModal();
+      void handleClosed(isJustAdded);
+    },
+    [closeAddModal, handleClosed],
+  );
 
   const handleConfirmDelete = useCallback(async () => {
     if (!pendingDeleteId) return;
@@ -185,6 +196,7 @@ export default function ProcedurePage() {
       <PageContent>
         <ProcedureList
           rows={shown.shownRows}
+          highlightedIds={highlightedIds}
           isFiltered={shown.isFiltered}
           unpaid={shown.unpaidOnly}
           writtenOff={shown.writtenOffOnly}
@@ -197,7 +209,7 @@ export default function ProcedurePage() {
 
       {/* FAB — adds procedures (PRO-110) */}
       <FAB id="fab-create-procedure" onClick={openAddModal} label={t("action.fab_aria_label")} />
-      {isAdding && <AddProcedureModal onAdded={reloadRows} onClose={closeAddModal} />}
+      {isAdding && <AddProcedureModal onAdded={handleAdded} onClose={handleCloseAddModal} />}
 
       {/* Edits or views a procedure (PRO-040, PRO-110) */}
       <ProcedureFormModal
