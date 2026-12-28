@@ -158,6 +158,23 @@ describe("AutomaticBackupSection", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Error loading data");
   });
 
+  it("dbb_029 turned off as the window closes, a former failure is said no more", async () => {
+    let answer = (_: ReturnType<typeof given<AutomaticBackupState>>) => {};
+    vi.mocked(gateway.setAutomaticBackup).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    vi.mocked(gateway.getAutomaticBackup).mockResolvedValue(given(FAILED));
+    const { unmount } = await act(async () => render(<AutomaticBackupSection disabled={false} />));
+    await userEvent.click(toggle());
+    unmount();
+
+    await act(async () => answer(given({ ...FAILED, is_on: false })));
+
+    expect(toastService.show).not.toHaveBeenCalled();
+  });
+
   it("dbb_026 a failure is told once the window is closed", async () => {
     let answer = (_: ReturnType<typeof given<AutomaticBackupState>>) => {};
     vi.mocked(gateway.retryAutomaticBackup).mockReturnValue(

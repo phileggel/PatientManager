@@ -184,6 +184,8 @@ impl AutomaticBackupService {
         let path = folder.join(name);
         let outcome = match db_backup::export(&self.db, &path).await {
             Ok(()) => {
+                // Made twice in one second, a file is still one.
+                files.retain(|file| file.path != path);
                 files.push(AutomaticBackupFile { path, made_at: now });
                 let made = files.clone();
                 let left = tokio::task::spawn_blocking(move || remove_oldest(files, &folder));

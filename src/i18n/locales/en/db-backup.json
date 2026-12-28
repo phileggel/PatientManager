@@ -39,6 +39,7 @@
     "title": "Export database",
     "description": "Creates a compressed copy of the database as a `.db.gz` file. This file can be used to restore your data later.",
     "button": "Export",
+    "progress": "Exporting…",
     "success": "Database exported successfully",
     "dialog_title": "Choose backup destination"
   },
@@ -46,6 +47,7 @@
     "title": "Restore a backup",
     "description": "Replaces the current database with the contents of a `.db.gz` backup file. The application will restart automatically.",
     "button": "Restore",
+    "progress": "Restoring…",
     "relaunching": "Restarting…",
     "success": "Backup imported — restarting…",
     "dialog_title": "Select a backup file",

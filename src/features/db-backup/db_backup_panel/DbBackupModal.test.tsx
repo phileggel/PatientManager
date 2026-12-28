@@ -55,5 +55,6 @@ describe("DbBackupModal", () => {
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
     expect(await screen.findByText("copy off")).toBeInTheDocument();
     expect(screen.getByText("report off")).toBeInTheDocument();
+    expect(screen.getByText("Exporting…")).toBeInTheDocument();
   });
 });

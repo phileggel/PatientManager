@@ -67,10 +67,11 @@ function AutomaticBackupControls({
   const { formatDate } = useFormatters();
   const isOn = state.is_on;
   const failure = isOn ? state.failure : null;
+  const said = failure && formatBackupFailure(failure.reason);
 
   return (
     <>
-      {failure && (
+      {said && (
         <div
           id="db-backup-automatic-failure"
           role="alert"
@@ -80,8 +81,8 @@ function AutomaticBackupControls({
           <span>
             {t("automatic.failed", {
               date: formatDate(failure.at.slice(0, 10)),
-              reason: t(formatBackupFailure(failure.reason).reasonKey),
-              advice: t(formatBackupFailure(failure.reason).adviceKey),
+              reason: t(said.reasonKey),
+              advice: t(said.adviceKey),
             })}
           </span>
         </div>

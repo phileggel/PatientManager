@@ -39,6 +39,7 @@
     "title": "Exporter la base de données",
     "description": "Crée une copie compressée de la base de données dans un fichier `.db.gz`. Ce fichier peut être utilisé pour restaurer vos données ultérieurement.",
     "button": "Exporter",
+    "progress": "Export en cours…",
     "success": "Base de données exportée avec succès",
     "dialog_title": "Choisir l'emplacement de la sauvegarde"
   },
@@ -46,6 +47,7 @@
     "title": "Restaurer une sauvegarde",
     "description": "Remplace la base de données actuelle par le contenu d'un fichier de sauvegarde `.db.gz`. L'application redémarrera automatiquement.",
     "button": "Restaurer",
+    "progress": "Restauration en cours…",
     "relaunching": "Redémarrage en cours…",
     "success": "Sauvegarde importée — redémarrage en cours…",
     "dialog_title": "Sélectionner un fichier de sauvegarde",

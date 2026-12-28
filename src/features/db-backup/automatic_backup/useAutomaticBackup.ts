@@ -50,7 +50,7 @@ export function useAutomaticBackup() {
   /** DBB-026 — a backup that failed is said in the window, or by a message once it is closed. */
   const show = (answer: AutomaticBackupState) => {
     setState(answer);
-    if (isShown.current || !answer.failure) return;
+    if (isShown.current || !answer.is_on || !answer.failure) return;
     const reason = t(formatBackupFailure(answer.failure.reason).reasonKey);
     toastService.show("error", t("automatic.notice.failed", { reason }));
   };
