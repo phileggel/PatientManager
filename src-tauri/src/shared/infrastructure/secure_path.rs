@@ -7,7 +7,8 @@
 //! WebView and could be tampered with — this module catches that case.
 //!
 //! The current policy is permissive: the user's home directory is the sole
-//! allowed root (ADR-010).
+//! allowed root, but for a path the backend's own dialog gave, which can be
+//! anywhere the computer reaches (ADR-012).
 //!
 //! Callers pass an `allowed_root` explicitly (see [`user_home`] for the
 //! standard resolution) so the validator stays pure and trivially testable.
@@ -144,29 +145,53 @@ pub fn validate_user_path(
     allowed_root: &Path,
     policy: PathPolicy,
 ) -> Result<PathBuf, PathValidationError> {
-    validate(
-        raw,
-        allowed_root,
-        APP_DIRS.get().map(Vec::as_slice).unwrap_or_default(),
-        policy,
-    )
+    validate(Path::new(raw), Some(allowed_root), app_dirs(), policy)
+}
+
+/// [`validate_user_path`] for a path the backend's own dialog gave: no root, everything else
+/// alike (ADR-012, DBB-015). Never for one that went through the WebView.
+pub fn validate_picked_path(
+    picked: &Path,
+    policy: PathPolicy,
+) -> Result<PathBuf, PathValidationError> {
+    validate(picked, None, app_dirs(), policy)
+}
+
+/// Refuses a folder the backend's own dialog gave when it is the app's (DBB-015). One that
+/// cannot be reached is not refused: writing there says why.
+pub fn refuse_app_folder(picked: &Path) -> Result<(), PathValidationError> {
+    refuse_inside(picked, app_dirs())
+}
+
+fn refuse_inside(picked: &Path, refused_dirs: &[PathBuf]) -> Result<(), PathValidationError> {
+    match fs::canonicalize(picked) {
+        Ok(folder) if refused_dirs.iter().any(|dir| folder.starts_with(dir)) => {
+            Err(PathValidationError::InsideAppData)
+        }
+        _ => Ok(()),
+    }
+}
+
+fn app_dirs() -> &'static [PathBuf] {
+    APP_DIRS.get().map(Vec::as_slice).unwrap_or_default()
 }
 
 /// [`validate_user_path`] with the refused directories given, already canonical.
 fn validate(
-    raw: &str,
-    allowed_root: &Path,
+    raw_path: &Path,
+    allowed_root: Option<&Path>,
     refused_dirs: &[PathBuf],
     policy: PathPolicy,
 ) -> Result<PathBuf, PathValidationError> {
-    let canonical_root =
-        std::fs::canonicalize(allowed_root).map_err(PathValidationError::Canonicalize)?;
-    let raw_path = PathBuf::from(raw);
+    let canonical_root = allowed_root
+        .map(std::fs::canonicalize)
+        .transpose()
+        .map_err(PathValidationError::Canonicalize)?;
 
     let (canonical, extensions) = match policy {
         PathPolicy::ExistingFile { extensions } => {
             let canonical =
-                std::fs::canonicalize(&raw_path).map_err(PathValidationError::Canonicalize)?;
+                std::fs::canonicalize(raw_path).map_err(PathValidationError::Canonicalize)?;
             let metadata = std::fs::metadata(&canonical).map_err(PathValidationError::Stat)?;
             if !metadata.is_file() {
                 return Err(PathValidationError::NotRegularFile);
@@ -190,7 +215,7 @@ fn validate(
         }
     };
 
-    if !canonical.starts_with(&canonical_root) {
+    if canonical_root.is_some_and(|root| !canonical.starts_with(root)) {
         return Err(PathValidationError::OutsideAllowedRoot);
     }
     if refused_dirs.iter().any(|dir| canonical.starts_with(dir)) {

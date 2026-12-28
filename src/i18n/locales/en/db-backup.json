@@ -1,6 +1,40 @@
 {
   "dialog_filter": "Database backup",
   "modal_title": "Database backup",
+  "automatic": {
+    "title": "Automatic backup",
+    "description": "The database is copied each day you open the application. The last 10 copies are kept; your own backups are never deleted.",
+    "on": "On",
+    "off": "Off",
+    "last": "Last backup",
+    "at": "{{date}} at {{time}}",
+    "none_yet": "None yet",
+    "folder": "Folder",
+    "not_encrypted": "These files are not encrypted: they hold the names and the INS in clear text. Choose a folder that only you can open.",
+    "retry": "Try again",
+    "change_folder": "Change folder",
+    "choose_folder": "Choose a folder and turn on",
+    "dialog_title": "Choose the automatic backup's folder",
+    "failed": "The backup of {{date}} failed: {{reason}}. {{advice}}",
+    "reason": {
+      "folder_missing": "the folder cannot be found",
+      "not_writable": "the folder cannot be written to",
+      "disk_full": "the disk is full",
+      "failed": "the copy could not be made"
+    },
+    "advice": {
+      "folder_missing": "Plug the disk back in or choose another folder.",
+      "not_writable": "Choose another folder.",
+      "disk_full": "Free some space or choose another folder.",
+      "failed": "Try again or choose another folder."
+    },
+    "notice": {
+      "failed": "The automatic backup failed: {{reason}}.",
+      "open": "Open the backup",
+      "not_set": "Your data is not backed up automatically.",
+      "choose": "Choose a folder"
+    }
+  },
   "export": {
     "title": "Export database",
     "description": "Creates a compressed copy of the database as a `.db.gz` file. This file can be used to restore your data later.",
@@ -25,11 +59,12 @@
     }
   },
   "errors": {
-    "home_unresolved": "Could not locate your home folder. Please try again.",
-    "path_rejected": "The selected location is not allowed. Choose a folder inside your home directory.",
+    "inside_app_folder": "This folder belongs to the application. Choose another one.",
+    "path_rejected": "This location cannot be used. Choose a file whose name ends with `.db.gz`.",
     "export_failed": "The database export failed. Please try again.",
     "import_failed": "The backup could not be restored. Please try again.",
     "backup_corrupted": "This file is not a valid backup, or it is corrupt. Choose a different file.",
+    "setting_not_saved": "The automatic backup's setting could not be saved. Please try again.",
     "unexpected": "An unexpected error occurred. Please try again."
   }
 }

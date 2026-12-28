@@ -1,6 +1,40 @@
 {
   "dialog_filter": "Sauvegarde de la base de données",
   "modal_title": "Sauvegarde de la base de données",
+  "automatic": {
+    "title": "Sauvegarde automatique",
+    "description": "Une copie de la base est faite chaque jour où vous ouvrez l'application. Les 10 dernières sont gardées ; vos propres sauvegardes ne sont jamais supprimées.",
+    "on": "Activée",
+    "off": "Désactivée",
+    "last": "Dernière sauvegarde",
+    "at": "{{date}} à {{time}}",
+    "none_yet": "Aucune pour l'instant",
+    "folder": "Dossier",
+    "not_encrypted": "Ces fichiers ne sont pas chiffrés : ils contiennent les noms et les INS en clair. Choisissez un dossier que vous seul pouvez ouvrir.",
+    "retry": "Réessayer",
+    "change_folder": "Changer de dossier",
+    "choose_folder": "Choisir un dossier et activer",
+    "dialog_title": "Choisir le dossier de la sauvegarde automatique",
+    "failed": "La sauvegarde du {{date}} a échoué : {{reason}}. {{advice}}",
+    "reason": {
+      "folder_missing": "le dossier est introuvable",
+      "not_writable": "le dossier n'est pas accessible en écriture",
+      "disk_full": "le disque est plein",
+      "failed": "la copie n'a pas pu être faite"
+    },
+    "advice": {
+      "folder_missing": "Rebranchez le disque ou choisissez un autre dossier.",
+      "not_writable": "Choisissez un autre dossier.",
+      "disk_full": "Libérez de la place ou choisissez un autre dossier.",
+      "failed": "Réessayez ou choisissez un autre dossier."
+    },
+    "notice": {
+      "failed": "La sauvegarde automatique a échoué : {{reason}}.",
+      "open": "Ouvrir la sauvegarde",
+      "not_set": "Vos données ne sont pas sauvegardées automatiquement.",
+      "choose": "Choisir un dossier"
+    }
+  },
   "export": {
     "title": "Exporter la base de données",
     "description": "Crée une copie compressée de la base de données dans un fichier `.db.gz`. Ce fichier peut être utilisé pour restaurer vos données ultérieurement.",
@@ -25,11 +59,12 @@
     }
   },
   "errors": {
-    "home_unresolved": "Impossible de localiser votre dossier personnel. Veuillez réessayer.",
-    "path_rejected": "L'emplacement sélectionné n'est pas autorisé. Choisissez un dossier dans votre répertoire personnel.",
+    "inside_app_folder": "Ce dossier appartient à l'application. Choisissez-en un autre.",
+    "path_rejected": "Cet emplacement ne peut pas être utilisé. Choisissez un fichier dont le nom finit par `.db.gz`.",
     "export_failed": "L'export de la base de données a échoué. Veuillez réessayer.",
     "import_failed": "La sauvegarde n'a pas pu être restaurée. Veuillez réessayer.",
     "backup_corrupted": "Ce fichier n'est pas une sauvegarde valide ou il est corrompu. Choisissez un autre fichier.",
+    "setting_not_saved": "Le réglage de la sauvegarde automatique n'a pas pu être enregistré. Veuillez réessayer.",
     "unexpected": "Une erreur inattendue s'est produite. Veuillez réessayer."
   }
 }

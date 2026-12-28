@@ -39,10 +39,6 @@ declare global {
       pickExcelFilePath?: string | null;
       /** Stub return value for `shell/gateway.ts::pickPdfFilePath`. */
       pickPdfFilePath?: string | null;
-      /** Stub return value for `db-backup/gateway.ts::pickExportPath`. */
-      pickExportPath?: string | null;
-      /** Stub return value for `db-backup/gateway.ts::pickImportPath`. */
-      pickImportPath?: string | null;
       /** Stub return value for `diagnostic-report/gateway.ts::pickDiagnosticReportPath`. */
       pickDiagnosticReportPath?: string | null;
       /** Stub return value for `shell/gateway.ts::pickStartupFailureReportPath`. */

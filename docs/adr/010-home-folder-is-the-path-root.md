@@ -1,7 +1,7 @@
 # ADR 010 — The home folder is the root of the paths a command accepts
 
 **Date**: 2026-12-22
-**Status**: Accepted
+**Status**: Superseded by ADR-012
 
 ## Context
 

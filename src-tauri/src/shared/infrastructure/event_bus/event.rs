@@ -12,6 +12,14 @@ impl BusTopic for PatientUpdated {
     type Message = Self;
 }
 
+/// DBB-026 — the application made, or tried to make, a new day's automatic backup.
+#[derive(Debug, Serialize, Clone)]
+pub struct AutomaticBackupUpdated;
+
+impl BusTopic for AutomaticBackupUpdated {
+    type Message = Self;
+}
+
 #[derive(Debug, Serialize, Clone)]
 pub struct FundUpdated;
 

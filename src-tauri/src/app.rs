@@ -31,7 +31,7 @@ use crate::shared::logger::*;
 use crate::shared::uow::SqlxTransactionManager;
 use crate::use_cases::bank_manual_match::BankManualMatchOrchestrator;
 use crate::use_cases::bank_statement_reconciliation::BankStatementOrchestrator;
-use crate::use_cases::db_backup::DbBackupOrchestrator;
+use crate::use_cases::db_backup::{AutomaticBackupService, DbBackupOrchestrator};
 use crate::use_cases::diagnostic_report::{
     reset_log_on_version_change, DiagnosticReportOrchestrator, StartupFailure,
     StartupFailureReport, START_LINE,
@@ -147,6 +147,10 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     }
     if let Ok(rx) = event_bus.subscribe::<BankAccountUpdated>() {
         EventObserver::<_, BankAccountUpdated>::new(app.clone(), rx).spawn("bankaccount_updated");
+    }
+    if let Ok(rx) = event_bus.subscribe::<AutomaticBackupUpdated>() {
+        EventObserver::<_, AutomaticBackupUpdated>::new(app.clone(), rx)
+            .spawn("automatic_backup_updated");
     }
 
     // Register event bus with Tauri state
@@ -347,7 +351,16 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     tracing::info!(target: BACKEND, "Overpayment orchestrator created");
 
     // Create database backup orchestrator
-    let db_backup_orchestrator = Arc::new(DbBackupOrchestrator::new(db.clone()));
+    // DBB-020 — the opening's automatic backup is made behind the start, which it does not hold.
+    let automatic_backup = Arc::new(AutomaticBackupService::new(db.clone(), event_bus.clone()));
+    automatic_backup
+        .clone()
+        .start(|| chrono::Local::now().naive_local())
+        .await;
+    let db_backup_orchestrator = Arc::new(DbBackupOrchestrator::new(
+        db.clone(),
+        automatic_backup.clone(),
+    ));
     tracing::info!(target: BACKEND, "Database backup orchestrator created");
 
     let diagnostic_report_orchestrator = Arc::new(DiagnosticReportOrchestrator::new(
@@ -377,6 +390,7 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
     app.manage(overpayment_orchestrator);
     app.manage(patient_duplicates_orchestrator);
     app.manage(db_backup_orchestrator);
+    app.manage(automatic_backup);
     app.manage(diagnostic_report_orchestrator);
     tracing::info!(target: BACKEND, "Application backend initialized successfully");
 }

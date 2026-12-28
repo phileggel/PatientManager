@@ -1,73 +1,107 @@
 use std::sync::Arc;
-use tauri::State;
+
+use chrono::Local;
+use tauri::{State, WebviewWindow};
 
 use crate::shared::logger::BACKEND;
-use crate::shared::secure_path::{self, PathPolicy};
 
+use super::automatic::{AutomaticBackupService, AutomaticBackupState};
+use super::dialogs::{self, BackupDialogTexts};
 use super::error::DbBackupError;
 use super::orchestrator::DbBackupOrchestrator;
 
-/// Exports the active database to the given destination path as a gzip-compressed
-/// SQLite file (R7, R8). The path is obtained from a native save-file dialog on
-/// the frontend.
-///
-/// The frontend-supplied `dest_path` is validated as a new file in an existing
-/// directory under the user's home, with a `.gz` extension — a crafted IPC
-/// call that bypasses the save dialog cannot reach the filesystem layer with
-/// an unrestricted path.
+/// R2 — asks where the export goes, in a dialog of the backend: the path never goes through
+/// the WebView (ADR-012). `false` when the user gives up.
+#[tauri::command]
+pub async fn pick_export_file(
+    texts: BackupDialogTexts,
+    window: WebviewWindow,
+    orchestrator: State<'_, Arc<DbBackupOrchestrator>>,
+) -> Result<bool, DbBackupError> {
+    tracing::info!(target: BACKEND, "pick_export_file command");
+    let name = format!("backup_{}.db.gz", Local::now().format("%Y%m%d_%H%M%S"));
+    let start = orchestrator.last_picked_folder().await;
+    let Some(picked) = dialogs::pick_destination(&window, &texts, start, &name).await else {
+        return Ok(false);
+    };
+    orchestrator.keep_export_file(&picked).await.map(|()| true)
+}
+
+/// Exports the active database, compressed, to the file picked last (R7, R8).
 #[tauri::command]
 pub async fn export_database(
-    dest_path: String,
     orchestrator: State<'_, Arc<DbBackupOrchestrator>>,
 ) -> Result<(), DbBackupError> {
     tracing::info!(target: BACKEND, "export_database command");
-
-    let allowed_root = secure_path::user_home().ok_or(DbBackupError::HomeUnresolved)?;
-    let canonical = secure_path::validate_user_path(
-        &dest_path,
-        &allowed_root,
-        PathPolicy::NewFileInExistingDir {
-            extensions: &["gz"],
-        },
-    )
-    .map_err(|e| {
-        tracing::warn!(target: BACKEND, error = %e, "Export path rejected by validator");
-        DbBackupError::PathRejected
-    })?;
-
-    orchestrator
-        .export_database(canonical.to_string_lossy().into_owned())
-        .await
+    orchestrator.export_database().await
 }
 
-/// Decompresses, validates, and stages a backup file as a pending import (R9, R10).
-/// The replacement takes effect on the next application startup.
-/// The frontend is responsible for relaunching the app after this command succeeds (R6).
-///
-/// The frontend-supplied `source_path` is validated as an existing regular
-/// file under the user's home with a `.gz` extension — a crafted IPC call
-/// cannot trick the importer into reading arbitrary files.
+/// R4 — asks which backup to restore, in a dialog of the backend (ADR-012). `false` when the
+/// user gives up.
+#[tauri::command]
+pub async fn pick_restore_file(
+    texts: BackupDialogTexts,
+    window: WebviewWindow,
+    orchestrator: State<'_, Arc<DbBackupOrchestrator>>,
+) -> Result<bool, DbBackupError> {
+    tracing::info!(target: BACKEND, "pick_restore_file command");
+    let start = orchestrator.last_picked_folder().await;
+    let Some(picked) = dialogs::pick_backup(&window, &texts, start).await else {
+        return Ok(false);
+    };
+    orchestrator.keep_restore_file(&picked).await.map(|()| true)
+}
+
+/// Decompresses, validates, and stages the backup picked last (R9, R10). The replacement takes
+/// effect on the next start: the frontend relaunches the application once this succeeds (R6).
 #[tauri::command]
 pub async fn import_database(
-    source_path: String,
     orchestrator: State<'_, Arc<DbBackupOrchestrator>>,
 ) -> Result<(), DbBackupError> {
     tracing::info!(target: BACKEND, "import_database command");
+    orchestrator.import_database().await
+}
 
-    let allowed_root = secure_path::user_home().ok_or(DbBackupError::HomeUnresolved)?;
-    let canonical = secure_path::validate_user_path(
-        &source_path,
-        &allowed_root,
-        PathPolicy::ExistingFile {
-            extensions: &["gz"],
-        },
-    )
-    .map_err(|e| {
-        tracing::warn!(target: BACKEND, error = %e, "Import path rejected by validator");
-        DbBackupError::PathRejected
-    })?;
+/// The automatic backup as it stands, once the attempt under way ends.
+#[tauri::command]
+pub async fn get_automatic_backup(
+    automatic: State<'_, Arc<AutomaticBackupService>>,
+) -> Result<AutomaticBackupState, DbBackupError> {
+    Ok(automatic.state().await)
+}
 
-    orchestrator
-        .import_database(canonical.to_string_lossy().into_owned())
-        .await
+/// DBB-024 — asks for the folder of the automatic backup and makes one there. None when the
+/// user gives up: nothing changes.
+#[tauri::command]
+pub async fn choose_automatic_backup_folder(
+    title: String,
+    window: WebviewWindow,
+    automatic: State<'_, Arc<AutomaticBackupService>>,
+) -> Result<Option<AutomaticBackupState>, DbBackupError> {
+    tracing::info!(target: BACKEND, "choose_automatic_backup_folder command");
+    let start = automatic.last_picked_folder().await;
+    let Some(folder) = dialogs::pick_folder(&window, &title, start).await else {
+        return Ok(None);
+    };
+    let now = Local::now().naive_local();
+    automatic.choose_folder(folder, now).await.map(Some)
+}
+
+/// DBB-029, DBB-031 — turns the automatic backup on or off.
+#[tauri::command]
+pub async fn set_automatic_backup(
+    is_on: bool,
+    automatic: State<'_, Arc<AutomaticBackupService>>,
+) -> Result<AutomaticBackupState, DbBackupError> {
+    tracing::info!(target: BACKEND, is_on, "set_automatic_backup command");
+    automatic.set_on(is_on, Local::now().naive_local()).await
+}
+
+/// DBB-027 — tries a failed automatic backup again.
+#[tauri::command]
+pub async fn retry_automatic_backup(
+    automatic: State<'_, Arc<AutomaticBackupService>>,
+) -> Result<AutomaticBackupState, DbBackupError> {
+    tracing::info!(target: BACKEND, "retry_automatic_backup command");
+    Ok(automatic.retry(Local::now().naive_local()).await)
 }

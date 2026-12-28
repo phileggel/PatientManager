@@ -283,8 +283,8 @@ fn test_validate_path_inside_the_app_data_dir_is_refused() {
     let refused = fs::canonicalize(&app_data).unwrap();
 
     let err = validate(
-        app_data.join("backup.gz").to_str().unwrap(),
-        root.path(),
+        &app_data.join("backup.gz"),
+        Some(root.path()),
         std::slice::from_ref(&refused),
         PathPolicy::NewFileInExistingDir {
             extensions: &["gz"],
@@ -295,8 +295,8 @@ fn test_validate_path_inside_the_app_data_dir_is_refused() {
 
     let beside = root.path().join("backup.gz");
     validate(
-        beside.to_str().unwrap(),
-        root.path(),
+        &beside,
+        Some(root.path()),
         std::slice::from_ref(&refused),
         PathPolicy::NewFileInExistingDir {
             extensions: &["gz"],
@@ -376,4 +376,41 @@ fn test_write_replacing_link_at_destination_is_replaced_and_its_target_untouched
         .file_type()
         .is_symlink());
     assert_eq!(fs::read(&dest).unwrap(), b"new");
+}
+
+// DBB-015 — a disk plugged in is outside the user's folder.
+#[test]
+fn dbb_015_a_picked_file_has_no_root() {
+    let disk = tempdir().expect("disk");
+    let picked = disk.path().join("backup.gz");
+
+    let policy = PathPolicy::NewFileInExistingDir {
+        extensions: &["gz"],
+    };
+    let validated = validate_picked_path(&picked, policy).expect("accepted");
+
+    assert_eq!(
+        validated,
+        disk.path().canonicalize().unwrap().join("backup.gz")
+    );
+}
+
+// DBB-015
+#[test]
+fn dbb_015_the_app_folder_and_those_inside_are_refused_for_the_backups() {
+    let root = tempdir().expect("root");
+    let app_data = root.path().join("app");
+    let inside = app_data.join("logs");
+    fs::create_dir_all(&inside).unwrap();
+    let app_dirs = [app_data.canonicalize().unwrap()];
+
+    for refused in [&app_data, &inside] {
+        let answer = refuse_inside(refused, &app_dirs);
+        assert!(
+            matches!(answer, Err(PathValidationError::InsideAppData)),
+            "{answer:?}"
+        );
+    }
+    assert!(refuse_inside(root.path(), &app_dirs).is_ok());
+    assert!(refuse_inside(&root.path().join("unplugged"), &app_dirs).is_ok());
 }

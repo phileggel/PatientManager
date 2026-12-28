@@ -3,6 +3,7 @@ import { type ReactNode, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
 import { Button, ConfirmationDialog, Dialog } from "@/ui/components";
+import { AutomaticBackupSection } from "../automatic_backup/AutomaticBackupSection";
 import { useDbBackupPanel } from "./useDbBackupPanel";
 
 const TAG = "[DbBackupModal]";
@@ -17,7 +18,7 @@ interface DbBackupModalProps {
 }
 
 /**
- * Database backup modal — export and import (R1–R6).
+ * Database backup modal — the automatic backup, export and import (R1–R6).
  * Opened from the Maintenance section of the navigation drawer.
  */
 export function DbBackupModal({
@@ -63,6 +64,8 @@ export function DbBackupModal({
         disableClose={isBusy}
       >
         <div className={`flex flex-col gap-8 pb-2 ${isBusy ? "cursor-wait" : ""}`}>
+          <AutomaticBackupSection disabled={isBusy} />
+
           {/* Export section */}
           <div className="flex flex-col gap-3">
             <div>

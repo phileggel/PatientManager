@@ -1,6 +1,7 @@
 pub mod domain;
 mod infrastructure;
 
+pub(crate) use infrastructure::automatic_backup_record;
 pub(crate) use infrastructure::db_backup;
 pub use infrastructure::db_diagnostics;
 pub use infrastructure::event_bus;

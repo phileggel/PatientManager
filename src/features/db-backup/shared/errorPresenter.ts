@@ -1,4 +1,4 @@
-import type { DbBackupError } from "@/bindings";
+import type { AutomaticBackupState, DbBackupError } from "@/bindings";
 
 /**
  * Layer 3 of the F27 typed-error pipeline for the database-backup use case.
@@ -10,8 +10,8 @@ import type { DbBackupError } from "@/bindings";
  */
 export function formatDbBackupError(err: DbBackupError): { key: string } {
   switch (err.code) {
-    case "HomeUnresolved":
-      return { key: "db-backup:errors.home_unresolved" };
+    case "InsideAppFolder":
+      return { key: "db-backup:errors.inside_app_folder" };
     case "PathRejected":
       return { key: "db-backup:errors.path_rejected" };
     case "ExportFailed":
@@ -20,5 +20,27 @@ export function formatDbBackupError(err: DbBackupError): { key: string } {
       return { key: "db-backup:errors.import_failed" };
     case "BackupCorrupted":
       return { key: "db-backup:errors.backup_corrupted" };
+    case "SettingNotSaved":
+      return { key: "db-backup:errors.setting_not_saved" };
+  }
+}
+
+type Reason = NonNullable<AutomaticBackupState["failure"]>["reason"];
+
+/** DBB-025 — why an automatic backup failed, and what can be done about it. */
+export function formatBackupFailure(reason: Reason): { reasonKey: string; adviceKey: string } {
+  const at = (name: string) => ({
+    reasonKey: `db-backup:automatic.reason.${name}`,
+    adviceKey: `db-backup:automatic.advice.${name}`,
+  });
+  switch (reason) {
+    case "FolderMissing":
+      return at("folder_missing");
+    case "NotWritable":
+      return at("not_writable");
+    case "DiskFull":
+      return at("disk_full");
+    case "Failed":
+      return at("failed");
   }
 }

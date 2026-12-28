@@ -1,3 +1,4 @@
+pub(crate) mod automatic_backup_record;
 mod db;
 pub(crate) mod db_backup;
 mod db_backup_check;

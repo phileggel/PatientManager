@@ -18,6 +18,7 @@ const NOT_A_PAYLOAD: &[&str] = &[
     "State",
     "AppHandle",
     "Window",
+    "WebviewWindow",
     "Arc",
     "Mutex",
     "HashMap",
