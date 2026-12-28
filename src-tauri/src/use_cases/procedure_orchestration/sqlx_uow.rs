@@ -376,6 +376,20 @@ mod tracking {
                 )
             }
 
+            fn typed() -> CreateProcedureRequest {
+                CreateProcedureRequest {
+                    patient_id: "patient-1".to_string(),
+                    fund_id: None,
+                    procedure_type_id: "type-1".to_string(),
+                    procedure_date: NaiveDate::from_ymd_opt(2026, 3, 12).unwrap(),
+                    billed_amount: 60000,
+                    payment_method: None,
+                    confirmed_payment_date: None,
+                    paid_amount: None,
+                    is_confirmed: false,
+                }
+            }
+
             #[tokio::test]
             async fn pro_260a_a_failed_tracking_write_creates_no_procedure_and_raises_nothing() {
                 let pool = seeded_pool().await;
@@ -384,18 +398,7 @@ mod tracking {
                 let mut procedure_updates = bus.subscribe::<ProcedureUpdated>().expect("subscribe");
                 let mut patient_updates = bus.subscribe::<PatientUpdated>().expect("subscribe");
 
-                let result = service
-                    .create_procedure(CreateProcedureRequest {
-                        patient_id: "patient-1".to_string(),
-                        fund_id: None,
-                        procedure_type_id: "type-1".to_string(),
-                        procedure_date: NaiveDate::from_ymd_opt(2026, 3, 12).unwrap(),
-                        billed_amount: 60000,
-                        payment_method: None,
-                        confirmed_payment_date: None,
-                        paid_amount: None,
-                    })
-                    .await;
+                let result = service.create_procedure(typed()).await;
 
                 assert!(is_database_error(result));
                 assert_eq!(procedure_ids(&pool).await, ["stored"]);
@@ -427,16 +430,7 @@ mod tracking {
                 let mut patient_updates = bus.subscribe::<PatientUpdated>().expect("subscribe");
 
                 let created = service
-                    .create_procedure(CreateProcedureRequest {
-                        patient_id: "patient-1".to_string(),
-                        fund_id: None,
-                        procedure_type_id: "type-1".to_string(),
-                        procedure_date: NaiveDate::from_ymd_opt(2026, 3, 12).unwrap(),
-                        billed_amount: 60000,
-                        payment_method: None,
-                        confirmed_payment_date: None,
-                        paid_amount: None,
-                    })
+                    .create_procedure(typed())
                     .await
                     .expect("the creation commits");
 

@@ -78,6 +78,7 @@ describe("Bank statement reconciliation — full flow from a statement PDF", () 
       procedureTypeId: procedureType.id,
       procedureDate: PROCEDURE_DATE,
       billedAmount: MATCHED_AMOUNT,
+      isConfirmed: true,
     });
     await invokeOk("create_fund_payment_group", {
       fundId,

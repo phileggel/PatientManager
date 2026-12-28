@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Fund, Patient, ProcedureInvalidReason } from "@/bindings";
+import type { Fund, Patient, Procedure, ProcedureInvalidReason } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { makePatient } from "@/tests/patient.factory";
 import { makeProcedure, makeProcedureType } from "@/tests/procedure.factory";
@@ -140,8 +140,8 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
     expect(onClose).toHaveBeenCalledWith(true);
     expect(onAdded).toHaveBeenCalledTimes(2);
     expect(vi.mocked(gateway.addProcedure).mock.calls).toEqual([
-      ["claire", "f1", "consultation", "2026-12-27", 45000],
-      ["hugo", "f2", "bilan", "2026-12-27", 60000],
+      ["claire", "f1", "consultation", "2026-12-27", 45000, false],
+      ["hugo", "f2", "bilan", "2026-12-27", 60000, false],
     ]);
   });
 
@@ -227,6 +227,7 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
       "consultation",
       "2026-12-28",
       52500,
+      false,
     );
   });
 
@@ -323,7 +324,7 @@ describe("AddProcedureModal — a refusal", () => {
     expect(screen.getByText("Choose a procedure type.")).toBeInTheDocument();
     expect(screen.getByText("Enter the procedure date.")).toBeInTheDocument();
     expect(mockToastShow).toHaveBeenCalledWith("error", expect.any(String));
-    expect(gateway.addProcedure).toHaveBeenCalledWith("", null, "", "", null);
+    expect(gateway.addProcedure).toHaveBeenCalledWith("", null, "", "", null, false);
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -396,6 +397,7 @@ describe("AddProcedureModal — the amount", () => {
       "consultation",
       "2026-12-28",
       42510,
+      false,
     );
   });
 
@@ -506,5 +508,77 @@ describe("AddProcedureModal — a patient the backend refuses", () => {
     expect(await form.findByRole("alert")).toHaveTextContent(message);
     expect(mockToastShow).not.toHaveBeenCalled();
     expect(field("Patient")).toHaveValue("");
+  });
+});
+
+describe("AddProcedureModal — a second procedure on one day (PRO-350)", () => {
+  const recorded = makeProcedure({
+    id: "recorded",
+    patient_id: "claire",
+    fund_id: "f1",
+    procedure_type_id: "consultation",
+    procedure_date: "2026-12-28",
+    billed_amount: 45000,
+    payment_status: "CREATED",
+  });
+  const askAbout = (...procedures: Procedure[]) =>
+    vi.mocked(gateway.addProcedure).mockResolvedValueOnce({
+      success: false,
+      error: { code: "DayAlreadyHasProcedure", recorded: procedures },
+    });
+  const question = () =>
+    screen.queryByRole("dialog", { name: "This procedure may already be recorded" });
+  const confirmed = () => vi.mocked(gateway.addProcedure).mock.calls.map((call) => call[5]);
+
+  it("pro_s12 the same procedure typed twice", async () => {
+    const { onAdded, onClose } = open();
+    await choose("Claire");
+    const typed = shown();
+    askAbout(recorded);
+    await addAndClose();
+
+    expect(question()).toHaveTextContent(/A procedure of Claire is already recorded on .*2026/);
+    expect(question()).toHaveTextContent(/Consultation, .*45.*Fund 931 · Caisse Nord.*Created/);
+    expect(screen.getByRole("button", { name: "Back to the entry" })).toHaveFocus();
+    expect(mockToastShow).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Back to the entry" }));
+
+    expect(question()).toBeNull();
+    expect(shown()).toEqual(typed);
+    expect(field("Patient")).toHaveFocus();
+    expect(confirmed()).toEqual([false]);
+    expect(onAdded).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("pro_s13 two real procedures on one day, and the window waits for the next patient", async () => {
+    const { onAdded, onClose } = open();
+    await choose("Claire");
+    askAbout(recorded, { ...recorded, id: "other", fund_id: null });
+    await addAndContinue();
+    expect(question()).toHaveTextContent(/2 procedures of Claire are already recorded/);
+    expect(question()).toHaveTextContent(/No fund/);
+
+    await userEvent.click(screen.getByRole("button", { name: "Add anyway" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/Procedure added: Claire/);
+    expect(question()).toBeNull();
+    expect(confirmed()).toEqual([false, true]);
+    expect(field("Patient")).toHaveValue("");
+    expect(field("Patient")).toHaveFocus();
+    expect(onAdded).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("closes the window once confirmed, when that is the button that was pressed", async () => {
+    const { onClose } = open();
+    await choose("Claire");
+    askAbout(recorded);
+    await addAndClose();
+
+    await userEvent.click(screen.getByRole("button", { name: "Add anyway" }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledWith(true));
   });
 });

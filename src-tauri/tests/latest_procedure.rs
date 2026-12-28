@@ -117,6 +117,7 @@ async fn record_claire(ctx: &Ctx) -> anyhow::Result<(String, String)> {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed: false,
         })
         .await?;
     Ok((consultation.id, mutual.id))

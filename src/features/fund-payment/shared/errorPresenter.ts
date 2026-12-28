@@ -37,6 +37,8 @@ export function formatManualManagementError(err: FundPaymentManualManagementErro
 
     // --- shared infra catch-all (both BC enums share this code) ---
     // PRO-333 — a procedure read this feature never asks for.
+    // PRO-350 — a procedure this feature never adds.
+    case "DayAlreadyHasProcedure":
     // PRO-190, REF-200, PRO-340A, PRO-341A — an edit or a write-off this feature never asks for.
     case "ProcedureAlreadyWrittenOff":
     case "ProcedureDeleteBlocked":

@@ -224,6 +224,8 @@ fn mock_fund_repo_stub() -> MockFundRepository {
 /// Build a ProcedureRepository mock that creates a procedure with id "new-proc-id"
 fn mock_proc_repo_creating() -> MockProcedureRepository {
     let mut mock = MockProcedureRepository::new();
+    mock.expect_read_procedures_by_patient_id()
+        .returning(|_| Ok(vec![]));
     mock.expect_create_procedure().returning(
         |patient_id,
          fund_id,
@@ -697,6 +699,7 @@ async fn test_create_procedure_clears_latest_fund_when_no_fund() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed: false,
         })
         .await
         .unwrap();
@@ -770,6 +773,7 @@ async fn test_606_an_older_creation_leaves_tracking_alone_and_raises_no_patient_
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed: false,
         })
         .await
         .unwrap();
@@ -1026,6 +1030,7 @@ async fn create_procedure_patient_not_found_returns_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed: false,
         })
         .await;
     assert!(matches!(
@@ -1053,6 +1058,7 @@ async fn create_procedure_type_not_found_returns_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed: false,
         })
         .await;
     assert!(matches!(
@@ -1080,6 +1086,7 @@ async fn create_procedure_fund_not_found_returns_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed: false,
         })
         .await;
     assert!(matches!(
@@ -1346,6 +1353,7 @@ async fn create_procedure_read_patient_db_error_returns_database_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed: false,
         })
         .await;
     assert!(matches!(
@@ -1373,6 +1381,7 @@ async fn create_procedure_read_type_db_error_returns_database_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed: false,
         })
         .await;
     assert!(matches!(
@@ -1400,6 +1409,7 @@ async fn create_procedure_read_fund_db_error_returns_database_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed: false,
         })
         .await;
     assert!(matches!(
@@ -1435,6 +1445,7 @@ async fn create_procedure_update_tracking_db_error_returns_database_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            is_confirmed: false,
         })
         .await;
     assert!(matches!(

@@ -39,6 +39,16 @@
     "card_title": "Ajouter un acte",
     "added": "Acte ajouté : {{patient}}, {{type}} du {{date}}, {{amount}}"
   },
+  "second": {
+    "title": "Cet acte est peut-être déjà enregistré",
+    "intro_one": "Un acte de {{patient}} est déjà enregistré au {{date}} :",
+    "intro_other": "{{count}} actes de {{patient}} sont déjà enregistrés au {{date}} :",
+    "procedure": "{{type}}, {{amount}}",
+    "fund": "Caisse {{code}} · {{name}}",
+    "no_fund": "Sans caisse",
+    "back": "Revenir à la saisie",
+    "confirm": "Ajouter quand même"
+  },
   "action": {
     "add_and_continue": "Ajouter et continuer",
     "add_and_close": "Ajouter et fermer",

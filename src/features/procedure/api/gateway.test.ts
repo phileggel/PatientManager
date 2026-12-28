@@ -148,8 +148,15 @@ describe("addProcedure", () => {
       status: "ok",
       data: SAMPLE_PROCEDURE,
     });
-    const result = await addProcedure("p-1", "f-1", "pt-1", "2026-05-01", 50000);
-    expect(commands.addProcedure).toHaveBeenCalledWith("p-1", "f-1", "pt-1", "2026-05-01", 50000);
+    const result = await addProcedure("p-1", "f-1", "pt-1", "2026-05-01", 50000, true);
+    expect(commands.addProcedure).toHaveBeenCalledWith(
+      "p-1",
+      "f-1",
+      "pt-1",
+      "2026-05-01",
+      50000,
+      true,
+    );
     expect(result).toEqual({ success: true, data: SAMPLE_PROCEDURE });
   });
 
@@ -158,7 +165,7 @@ describe("addProcedure", () => {
       status: "error",
       error: { code: "ProcedureInvalid", reasons: ["PatientIdEmpty"] },
     });
-    const result = await addProcedure("p-1", null, "pt-1", "2026-05-01", 0);
+    const result = await addProcedure("p-1", null, "pt-1", "2026-05-01", 0, false);
     expect(result).toEqual({
       success: false,
       error: { code: "ProcedureInvalid", reasons: ["PatientIdEmpty"] },

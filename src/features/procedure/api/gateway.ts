@@ -97,6 +97,8 @@ export async function addProcedure(
   procedureTypeId: string,
   procedureDate: string,
   billedAmount: number | null,
+  /** The user adds a second procedure of the patient on that day knowingly (PRO-350). */
+  isConfirmed: boolean,
 ): Promise<ServiceResult<Procedure, ProcedureOrchestrationError>> {
   const result = await commands.addProcedure(
     patientId,
@@ -104,6 +106,7 @@ export async function addProcedure(
     procedureTypeId,
     procedureDate,
     billedAmount,
+    isConfirmed,
   );
   if (result.status === "ok") return { success: true, data: result.data };
   return { success: false, error: result.error };

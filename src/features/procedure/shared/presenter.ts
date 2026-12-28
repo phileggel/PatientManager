@@ -85,6 +85,8 @@ export function formatProcedureOrchestrationError(err: ProcedureOrchestrationErr
       return { key: "procedure:errors.edit_type_only" };
     case "RefundProcedureNotEditable":
       return { key: "procedure:errors.refund_not_editable" };
+    // The window that adds asks its question instead (PRO-350).
+    case "DayAlreadyHasProcedure":
     // Reached only by the deletions (R24, PRO-291, PRO-296).
     case "ProcedureTypeInUse":
     case "FundInUse":
