@@ -6,37 +6,30 @@ use std::path::Path;
 use std::rc::Rc;
 
 use anyhow::{anyhow, Context};
+use serde::{Deserialize, Serialize};
 
 /// The largest PDF read: a picked file above it is refused, read no further
 /// than one byte past it (#512).
 const MAX_PDF_BYTES: u64 = 50 * 1024 * 1024;
 
-/// Extract text content from a PDF file
-///
-/// Uses pdf-extract crate to extract text from PDF.
-/// Returns the extracted text as a string.
-///
-/// # Arguments
-/// * `file_path` - Path to the PDF file
+/// The text of a PDF file, read in this process: for the tests of what reads a statement. A
+/// command reads it through [`super::pdf_apart`].
 pub fn extract_pdf_text<P: AsRef<Path>>(file_path: P) -> anyhow::Result<String> {
-    extract_pdf_text_from_bytes(&read_pdf(file_path.as_ref())?)
+    let pages = paged_text(&read_pdf(file_path.as_ref())?);
+    Ok(pages.context("Failed to extract PDF text")?.text)
 }
 
-/// The text [`extract_pdf_text`] gives, with the place where each page starts.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The text of a PDF, with the place where each page starts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct PagedText {
     pub(crate) text: String,
     /// The byte of `text` each page starts at, in page order.
     pub(crate) page_starts: Vec<usize>,
 }
 
-/// Extract the text of a PDF file with its pages. The text is read in one go, as
-/// [`extract_pdf_text`] reads it: page by page, a line could be cut in two.
-pub(crate) fn extract_paged_pdf_text(file_path: &Path) -> anyhow::Result<PagedText> {
-    paged_text(&read_pdf(file_path)?).context("Failed to extract PDF text")
-}
-
-fn paged_text(bytes: &[u8]) -> Result<PagedText, pdf_extract::OutputError> {
+/// The text of a PDF with its pages. It is written in one go: page by page, a line could be
+/// cut in two.
+pub(super) fn paged_text(bytes: &[u8]) -> Result<PagedText, pdf_extract::OutputError> {
     let mut document = pdf_extract::Document::load_mem(bytes)?;
     if document.is_encrypted() {
         document.decrypt("")?;
@@ -74,23 +67,8 @@ impl pdf_extract::ConvertToFmt for SharedText {
     }
 }
 
-/// What `read` gives of a PDF file, read off the async runtime. The library panics on some
-/// files: a reading that did not end is an unreadable PDF, not a command that never
-/// answers (#1165).
-pub(crate) async fn read_apart<T: Send + 'static>(
-    file_path: &Path,
-    read: fn(&Path) -> anyhow::Result<T>,
-) -> anyhow::Result<T> {
-    let path = file_path.to_path_buf();
-    tokio::task::spawn_blocking(move || read(&path))
-        .await
-        .unwrap_or_else(|stopped| {
-            Err(anyhow::Error::from(stopped).context("The PDF reading did not end"))
-        })
-}
-
 /// The bytes of a PDF file, refused above the size cap.
-fn read_pdf(file_path: &Path) -> anyhow::Result<Vec<u8>> {
+pub(super) fn read_pdf(file_path: &Path) -> anyhow::Result<Vec<u8>> {
     if !file_path.exists() {
         return Err(anyhow!("File not found"));
     }
@@ -122,21 +100,6 @@ pub fn failure_kind(e: &anyhow::Error) -> String {
         Some(io) => format!("io:{:?}", io.kind()),
         None => "not_a_readable_pdf".to_string(),
     }
-}
-
-/// Extract text content from PDF bytes
-///
-/// Uses pdf-extract crate to extract text from PDF bytes.
-/// Returns the extracted text as a string.
-///
-/// # Arguments
-/// * `bytes` - PDF file content as bytes
-pub fn extract_pdf_text_from_bytes(bytes: &[u8]) -> anyhow::Result<String> {
-    if bytes.is_empty() {
-        return Err(anyhow!("PDF file is empty"));
-    }
-
-    pdf_extract::extract_text_from_mem(bytes).context("Failed to extract PDF text")
 }
 
 /// A PDF of one page whose font has an encoding the library panics on.
@@ -173,22 +136,6 @@ pub(crate) fn pdf_the_library_panics_on() -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[tokio::test]
-    async fn test_1165_a_reading_that_panics_is_an_unreadable_pdf() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("statement.pdf");
-        std::fs::write(&path, pdf_the_library_panics_on()).unwrap();
-
-        let text = read_apart(&path, |pdf| extract_pdf_text(pdf)).await;
-        let paged = read_apart(&path, extract_paged_pdf_text).await;
-
-        for err in [text.expect_err("panics"), paged.expect_err("panics")] {
-            let cause = err.downcast_ref::<tokio::task::JoinError>();
-            assert!(cause.is_some_and(|stopped| stopped.is_panic()), "{err}");
-            assert_eq!(failure_kind(&err), "not_a_readable_pdf");
-        }
-    }
 
     #[test]
     fn debt_061_no_extraction_error_names_the_file() {
@@ -237,11 +184,11 @@ mod tests {
     }
 
     #[test]
-    fn asc_040_the_paged_text_is_the_text_the_import_reads() {
+    fn asc_040_the_paged_text_is_the_text_read_in_one_go() {
         let bytes = three_pages();
         let paged = paged_text(&bytes).unwrap();
-        let read_by_the_import = extract_pdf_text_from_bytes(&bytes).unwrap();
-        assert_eq!(paged.text, read_by_the_import);
+        let read_in_one_go = pdf_extract::extract_text_from_mem(&bytes).unwrap();
+        assert_eq!(paged.text, read_in_one_go);
         let ends = [&paged.page_starts[1..], &[paged.text.len()]].concat();
         let pages: Vec<&str> = (paged.page_starts.iter())
             .zip(ends)
@@ -261,7 +208,7 @@ mod tests {
             "{}",
             failure_kind(&read)
         );
-        let garbage = extract_pdf_text_from_bytes(b"not a pdf").expect_err("garbage");
+        let garbage = paged_text(b"not a pdf").expect_err("garbage").into();
         assert_eq!(failure_kind(&garbage), "not_a_readable_pdf");
     }
 

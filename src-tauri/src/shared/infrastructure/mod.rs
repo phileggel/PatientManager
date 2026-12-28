@@ -7,6 +7,7 @@ pub mod event_bus;
 mod export_leftover;
 pub mod import_memory;
 pub mod logger;
+pub mod pdf_apart;
 pub mod pdf_extractor;
 pub mod secure_path;
 #[cfg(feature = "app")]

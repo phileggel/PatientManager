@@ -7,6 +7,7 @@ pub use infrastructure::db_diagnostics;
 pub use infrastructure::event_bus;
 pub use infrastructure::import_memory;
 pub use infrastructure::logger;
+pub use infrastructure::pdf_apart;
 pub use infrastructure::pdf_extractor;
 pub use infrastructure::secure_path;
 pub use infrastructure::uow;
