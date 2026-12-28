@@ -59,6 +59,14 @@ impl Office {
         self.backup = opened_in(&self.app_folder).await;
         self.backup.retry(now).await
     }
+
+    async fn export_over(&self, file: &Path) {
+        let db = Database::new(self.app_folder.path().to_path_buf(), false).await;
+        let export =
+            DbBackupOrchestrator::new(Arc::new(db.expect("the database")), self.backup.clone());
+        export.keep_export_file(file).await.expect("picked");
+        export.export_database().await.expect("exported");
+    }
 }
 
 fn names(folder: &Path) -> Vec<String> {
@@ -356,14 +364,32 @@ async fn dbb_023_an_export_over_an_automatic_backup_is_never_removed() {
     let chosen = office.backup.choose_folder(folder.clone(), at(1, 9)).await;
     chosen.expect("kept");
     let first = folder.join("PatientManager_auto_20261201_090200.db.gz");
-    let db = Database::new(office.app_folder.path().to_path_buf(), false).await;
-    let export =
-        DbBackupOrchestrator::new(Arc::new(db.expect("the database")), office.backup.clone());
-    export.keep_export_file(&first).await.expect("picked");
-    export.export_database().await.expect("exported");
+    office.export_over(&first).await;
 
     for day in 2..=12 {
         office.open_at(at(day, 9)).await;
+    }
+
+    assert!(first.exists());
+    assert_eq!(names(&folder).len(), 11);
+}
+
+#[tokio::test]
+async fn dbb_023_an_export_is_never_removed_though_the_record_could_not_be_written() {
+    let office = office().await;
+    let folder = office.folder("Sauvegardes");
+    let chosen = office.backup.choose_folder(folder.clone(), at(1, 9)).await;
+    chosen.expect("kept");
+    let first = folder.join("PatientManager_auto_20261201_090200.db.gz");
+    let record = office.app_folder.path().join(RECORD);
+    fs::remove_file(&record).expect("the record");
+    fs::create_dir(&record).expect("something in its place");
+    fs::write(record.join("held"), "").expect("not empty");
+    office.export_over(&first).await;
+    fs::remove_dir_all(&record).expect("free again");
+
+    for day in 2..=12 {
+        office.backup.retry(at(day, 9)).await;
     }
 
     assert!(first.exists());

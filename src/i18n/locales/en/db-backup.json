@@ -10,7 +10,7 @@
     "at": "{{date}} at {{time}}",
     "none_yet": "None yet",
     "folder": "Folder",
-    "not_encrypted": "These files are not encrypted: they hold the names and the INS in clear text. Choose a folder that only you can open.",
+    "not_encrypted": "These files are not encrypted: they hold the names and the SSN in clear text. Choose a folder that only you can open.",
     "retry": "Try again",
     "change_folder": "Change folder",
     "choose_folder": "Choose a folder and turn on",
