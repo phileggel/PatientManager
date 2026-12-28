@@ -9,7 +9,9 @@ import ProcedurePage from "./ProcedurePage";
 
 vi.mock("../api/gateway");
 vi.mock("../hooks/useProcedureData");
-vi.mock("@/ui/components/snackbar/toastService", () => ({ toastService: { show: vi.fn() } }));
+vi.mock("@/ui/components/snackbar/toastService", () => ({
+  toastService: { show: vi.fn(), showSilently: vi.fn() },
+}));
 
 type AddWindow = {
   onAdded: (procedure: Procedure) => void;

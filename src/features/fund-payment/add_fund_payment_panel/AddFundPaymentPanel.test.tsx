@@ -90,7 +90,10 @@ describe("AddFundPaymentPanel", () => {
       });
       await choose();
       expect(await screen.findByText("—")).toBeInTheDocument();
-      expect(toastService.show).toHaveBeenCalledWith("error", expect.stringMatching(/database/i));
+      expect(toastService.showSilently).toHaveBeenCalledWith(
+        "error",
+        expect.stringMatching(/database/i),
+      );
     });
   });
 

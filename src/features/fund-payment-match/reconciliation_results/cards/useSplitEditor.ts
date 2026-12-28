@@ -12,6 +12,7 @@ import type { NormalizedPdfLine, SplitPart } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { toThousandths } from "@/ui/format/amount";
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../../gateway";
 import {
   formatReconciliationError,
@@ -107,6 +108,7 @@ export function useSplitEditor(line: NormalizedPdfLine, onAccept: (parts: SplitP
       logger.info(`${TAG} Split refused`, { code: result.error.code });
       const keys = splitFieldErrorKeys(result.error);
       if (keys) {
+        soundService.play("refused");
         setErrors(keys);
         return;
       }

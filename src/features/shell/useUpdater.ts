@@ -3,6 +3,7 @@ import { check } from "@tauri-apps/plugin-updater";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
+import { soundService } from "@/ui/sound/soundService";
 
 const TAG = "[Updater]";
 
@@ -60,6 +61,7 @@ export function useUpdater(): UpdaterResult {
       const update = await check();
       if (!update?.available) {
         logger.warn(TAG, "no version offered any more");
+        soundService.play("refused");
         setState("failed");
         return;
       }
@@ -71,6 +73,7 @@ export function useUpdater(): UpdaterResult {
       await relaunch();
     } catch (err) {
       logger.error(TAG, "update install failed", { err });
+      soundService.play("refused");
       setState("failed");
     }
   }, [state]);

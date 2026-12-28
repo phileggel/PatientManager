@@ -471,7 +471,10 @@ describe("useEditBankTransferModal — links that do not load (#642)", () => {
     renderHook(() => useEditBankTransferModal(transfer, vi.fn()));
 
     await waitFor(() =>
-      expect(toastService.show).toHaveBeenCalledWith("error", "An unexpected error occurred"),
+      expect(toastService.showSilently).toHaveBeenCalledWith(
+        "error",
+        "An unexpected error occurred",
+      ),
     );
   });
 });

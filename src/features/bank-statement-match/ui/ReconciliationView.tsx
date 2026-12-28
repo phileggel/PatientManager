@@ -7,6 +7,7 @@ import type {
 } from "@/bindings";
 import { getProcedureWindowDays } from "@/infra/settings/store";
 import { Button } from "@/ui/components/button";
+import { soundService } from "@/ui/sound/soundService";
 import { isLineClosed, presentReconciliationError } from "../shared/reconciliationPresenter";
 import { AssignGroupsModal } from "./AssignGroupsModal";
 import { ErrorStep } from "./ErrorStep";
@@ -177,6 +178,7 @@ export function ReconciliationView({
   const handleValidate = async () => {
     const count = await validate();
     if (count !== null) {
+      soundService.play("saved");
       setCreatedCount(count);
     }
   };

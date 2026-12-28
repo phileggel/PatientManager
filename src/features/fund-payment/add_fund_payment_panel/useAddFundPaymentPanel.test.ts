@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Fund, Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { makeProcedure } from "@/tests/procedure.factory";
+import { soundService } from "@/ui/sound/soundService";
 import { useAddFundPaymentPanel } from "./useAddFundPaymentPanel";
 
 vi.mock("../gateway", () => ({
@@ -129,6 +130,7 @@ describe("useAddFundPaymentPanel", () => {
     });
 
     expect(result.current.isModalOpen).toBe(false);
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("does not open modal when payment date is not entered", () => {
@@ -364,6 +366,7 @@ describe("useAddFundPaymentPanel", () => {
     await act(async () => result.current.handleCreatePayment());
 
     expect(result.current.errors).toEqual({ paymentDate: "This date does not exist." });
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("handleCreatePayment resets state and returns success:true on gateway success", async () => {

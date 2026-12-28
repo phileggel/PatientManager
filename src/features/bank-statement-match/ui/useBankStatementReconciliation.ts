@@ -6,6 +6,7 @@ import type {
   BankStatementReconciliationError,
 } from "@/bindings";
 import { logger } from "@/infra/logger";
+import { soundService } from "@/ui/sound/soundService";
 import {
   computeBankStatementReconciliation,
   validateBankStatementReconciliation,
@@ -66,9 +67,12 @@ export function useBankStatementReconciliation(
         );
         if (!result.success) {
           logger.error(TAG, "Recompute failed", { code: result.error.code });
+          soundService.play("refused");
           setError(result.error);
           return false;
         }
+        // BAS-055F — a statement with nothing new is a result that says nothing was done.
+        if (result.data.already_imported) soundService.play("refused");
         setReconciliation(result.data);
         if (nextCorrections.length === 0) {
           setInitialReconciliation((current) => current ?? result.data);
@@ -115,6 +119,7 @@ export function useBankStatementReconciliation(
       );
       if (!result.success) {
         logger.error(TAG, "Validate failed", { code: result.error.code });
+        soundService.play("refused");
         setError(result.error);
         return null;
       }

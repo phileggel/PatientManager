@@ -1,6 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AutoCorrection, ReconciliationMatch } from "@/bindings";
+import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { NO_SOURCES, takenBackIssue } from "../shared/__fixtures__/refundSources";
 import { useReconciliationModal } from "./useReconciliationModal";
 
@@ -462,6 +464,7 @@ describe("useReconciliationModal — typed gateway error surfaces a message (F27
     // F27: the hook stores the typed error, not a pre-translated string.
     expect(result.current.error).toEqual({ kind: "typed", error: { code: "PdfPathRejected" } });
     expect(result.current.reconciliationData).toBeNull();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("surfaces a validation error when getUnreconciledProceduresInRange returns a typed error", async () => {
@@ -495,6 +498,10 @@ describe("useReconciliationModal — typed gateway error surfaces a message (F27
       }),
     );
     expect(result.current.unreconciledReport).toBeNull();
+    // SND-013 — recorded all the same: the message says it, the refusal's sound is the only one.
+    expect(toastService.showSilently).toHaveBeenCalledWith("success", expect.any(String));
+    expect(toastService.show).not.toHaveBeenCalled();
+    expect(vi.mocked(soundService.play).mock.calls).toEqual([["refused"]]);
   });
 });
 

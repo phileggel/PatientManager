@@ -19,7 +19,6 @@ import { getCreatedProceduresByFund, getNewFundPaymentTotal } from "../gateway";
 
 const mockFetch = vi.mocked(getCreatedProceduresByFund);
 const mockTotal = vi.mocked(getNewFundPaymentTotal);
-const mockToast = vi.mocked(toastService.show);
 
 const NO_SELECTION: string[] = [];
 
@@ -201,7 +200,9 @@ describe("useProcedureSelectionModal — gateway fetch", () => {
       }),
     );
 
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith("error", expect.any(String)));
+    await waitFor(() =>
+      expect(toastService.showSilently).toHaveBeenCalledWith("error", expect.any(String)),
+    );
   });
 
   describe("opened for another fund (#867)", () => {
@@ -237,7 +238,9 @@ describe("useProcedureSelectionModal — gateway fetch", () => {
     it("holds nothing of the former fund when the load fails", async () => {
       mockFetch.mockResolvedValue({ success: false, error: "load failed" });
       const { result } = await openedForAnotherFund();
-      await waitFor(() => expect(mockToast).toHaveBeenCalledWith("error", expect.any(String)));
+      await waitFor(() =>
+        expect(toastService.showSilently).toHaveBeenCalledWith("error", expect.any(String)),
+      );
 
       expect(result.current.filteredProcedures).toEqual([]);
       act(() => result.current.handleConfirm());

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { logger } from "@/infra/logger";
+import { soundService } from "@/ui/sound/soundService";
 
 /** A message of the form, for its component to translate. */
 export interface FormMessage {
@@ -93,6 +94,7 @@ export function useCreateEntityForm<TFields extends Record<string, unknown>, TFo
           return;
         }
         if (Object.keys(refused).length > 0) {
+          soundService.play("refused");
           setErrors(refused);
           return;
         }
@@ -101,6 +103,7 @@ export function useCreateEntityForm<TFields extends Record<string, unknown>, TFo
       } catch (error) {
         logger.error("Entity form: submission failed", { kind: entityName, error });
         // The caught error's text may quote the form or a library: the user gets a message of ours (#465)
+        soundService.play("refused");
         setErrors({ submit: { key: "common:error.unknown" } });
       } finally {
         setIsSubmitting(false);

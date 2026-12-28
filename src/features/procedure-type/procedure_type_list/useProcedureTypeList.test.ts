@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RESERVED_PROCEDURE_TYPE_ID, useCacheStore } from "@/infra/cache/store";
 import { makeProcedureType } from "@/tests/procedure.factory";
+import { soundService } from "@/ui/sound/soundService";
 import { useProcedureTypeList } from "./useProcedureTypeList";
 
 vi.mock("../gateway", () => ({
@@ -60,6 +61,7 @@ describe("useProcedureTypeList", () => {
     });
 
     expect(useCacheStore.getState().procedureTypesError).toEqual({ code: "DatabaseError" });
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("deleteProcedureType resolves without throwing when gateway returns success=true", async () => {

@@ -47,6 +47,7 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import { useBankStatementGate } from "./useBankStatementGate";
 
@@ -110,6 +111,7 @@ describe("useBankStatementGate — parse errors", () => {
     // parseResult is still stored even when IBAN is absent
     expect(result.current.parseResult).toEqual(PARSE_RESULT_NO_IBAN);
     expect(mockResolve).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("sets phase=error for NoSepaCreditLines — dedicated key (R26)", async () => {
@@ -121,6 +123,7 @@ describe("useBankStatementGate — parse errors", () => {
 
     // formatBankStatementError maps NoSepaCreditLines → bank:statement.modal.no_vir_sepa_lines
     expect(result.current.error).toBe("bank:statement.modal.no_vir_sepa_lines");
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 });
 
@@ -141,6 +144,7 @@ describe("useBankStatementGate — resolveBankAccountFromIban errors", () => {
 
     expect(result.current.error).toBe("bank:statement.modal.unknown_error");
     expect(result.current.bankAccount).toBeNull();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 });
 
@@ -227,6 +231,7 @@ describe("useBankStatementGate — handleCreateAccountSubmit: empty name (BAS-01
 
     expect(result.current.createError).toBe("statement.modal.create_account.name_required");
     expect(mockCreate).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 });
 
@@ -278,6 +283,7 @@ describe("useBankStatementGate — handleCreateAccountSubmit: IbanAlreadyUsed (B
 
     expect(result.current.createError).toBe("bank:errors.bank_account_name_already_used");
     expect(result.current.phase).toBe("create-account");
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 });
 

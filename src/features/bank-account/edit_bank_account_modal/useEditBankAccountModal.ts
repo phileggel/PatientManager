@@ -4,6 +4,7 @@ import type { BankAccount } from "@/bindings";
 import { updateBankAccount } from "@/features/bank-account/gateway";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { BankAccountPresenter, formatBankError } from "../shared/presenter";
 import type { BankAccountFormData, FormErrors } from "../shared/types";
 
@@ -27,6 +28,7 @@ export function useEditBankAccountModal(bankAccount: BankAccount | null, onClose
     const newErrors: FormErrors = {};
 
     if (!formData.name.trim()) {
+      soundService.play("refused");
       newErrors.name = t("account.edit.name_required");
     }
 

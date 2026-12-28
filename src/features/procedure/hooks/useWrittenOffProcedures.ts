@@ -37,7 +37,7 @@ export function useWrittenOffProcedures(enabled: boolean, reloadKey: number) {
       logger.error(TAG, "written-off procedures not read", { code: result.error.code });
       setWrittenOff([]);
       const { key, params } = formatProcedureOrchestrationError(result.error);
-      toastService.show("error", t(key, params));
+      toastService.showSilently("error", t(key, params));
     });
     return () => {
       cancelled = true;

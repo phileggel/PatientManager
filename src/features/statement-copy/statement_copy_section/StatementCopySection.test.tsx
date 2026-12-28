@@ -12,6 +12,7 @@ vi.mock("../gateway", () => ({
   discardStatementCopy: vi.fn(),
 }));
 
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import { StatementCopySection } from "./StatementCopySection";
 
@@ -81,6 +82,7 @@ describe("StatementCopySection", () => {
 
     await userEvent.click(document.getElementById("statement-copy-close") as HTMLElement);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(soundService.play).toHaveBeenCalledWith("saved");
   });
 
   it("ASC-S2: lists a line not recognised with its page and its line", async () => {
@@ -108,6 +110,7 @@ describe("StatementCopySection", () => {
     await choose();
     expect(screen.getByRole("alert")).toHaveTextContent("No payment line recognised");
     expect(screen.queryByRole("button", { name: "Save the copy" })).toBeNull();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("ASC-034: gives each place of a refused copy and what it holds, and offers no save", async () => {
@@ -137,6 +140,7 @@ describe("StatementCopySection", () => {
     await choose();
     const reached = await reachedWithTab();
     expect(reached).toContain(screen.getByRole("region", { name: "The copy cannot be saved" }));
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("ASC-031: a file that cannot be read is said in a message, with no window", async () => {
@@ -164,6 +168,7 @@ describe("StatementCopySection", () => {
     await choose();
     await click("Save the copy");
     expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
 
     await click("Save the copy");
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { RealDataPlace, StatementCopy } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import {
   discardStatementCopy,
   pickStatementCopyPath,
@@ -53,8 +54,10 @@ export function useStatementCopy() {
       if (result.success) {
         setView({ kind: "check", copy: result.data });
       } else if (result.error.code === "HoldsRealData") {
+        soundService.play("refused");
         setView({ kind: "refused", places: result.error.places });
       } else if (result.error.code === "NothingToCopy") {
+        soundService.play("refused");
         setView({ kind: "nothing" });
       } else {
         toastService.show("error", t(formatStatementCopyError(result.error).key));
@@ -80,12 +83,15 @@ export function useStatementCopy() {
       setSaveErrorKey(null);
       const result = await saveStatementCopy(path);
       if (result.success) {
+        soundService.play("saved");
         setView({ kind: "saved", fileName: path.split(/[\\/]/).pop() ?? path });
       } else {
+        soundService.play("refused");
         setSaveErrorKey(formatStatementCopyError(result.error).key);
       }
     } catch (error) {
       logger.error(TAG, "save failed", { error });
+      soundService.play("refused");
       setSaveErrorKey(UNEXPECTED);
     } finally {
       setIsSaving(false);

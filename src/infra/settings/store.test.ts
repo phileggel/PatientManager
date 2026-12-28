@@ -10,10 +10,12 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  areSoundsOn,
   DEFAULT_PROCEDURE_WINDOW_DAYS,
   getProcedureWindowDays,
   PROCEDURE_WINDOW_STORAGE_KEY,
   setProcedureWindowDays,
+  setSoundsOn,
 } from "./store";
 
 describe("settings store — procedure window (BAS-118B)", () => {
@@ -67,5 +69,16 @@ describe("settings store — procedure window (BAS-118B)", () => {
     setProcedureWindowDays(60);
     setProcedureWindowDays(12.5);
     expect(getProcedureWindowDays()).toBe(60);
+  });
+});
+
+describe("settings store — the sounds", () => {
+  it("snd_020 are on until they are turned off, and the choice is kept", () => {
+    localStorage.clear();
+    expect(areSoundsOn()).toBe(true);
+    setSoundsOn(false);
+    expect(areSoundsOn()).toBe(false);
+    setSoundsOn(true);
+    expect(areSoundsOn()).toBe(true);
   });
 });

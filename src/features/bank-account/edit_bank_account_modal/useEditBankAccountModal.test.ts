@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeBankAccount } from "@/tests/bank.factory";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { useEditBankAccountModal } from "./useEditBankAccountModal";
 
 vi.mock("../gateway", () => ({
@@ -80,6 +81,7 @@ describe("useEditBankAccountModal", () => {
 
     expect(result.current.errors.name).toBeTruthy();
     expect(mockUpdate).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("calls updateBankAccount with trimmed name and null iban when iban is empty", async () => {

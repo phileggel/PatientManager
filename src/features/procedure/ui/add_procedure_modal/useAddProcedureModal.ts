@@ -4,6 +4,7 @@ import type { Patient, Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toThousandths } from "@/ui/format/amount";
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../../api/gateway";
 import { usePatientItems } from "../../hooks/usePatientItems";
 import { useProcedureRefusal } from "../../hooks/useProcedureRefusal";
@@ -132,6 +133,8 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
         onClose(true);
         return;
       }
+      // PRC-036 — the window says it by a line, not by a message.
+      soundService.play("saved");
       // The next procedure's fields are new ones: in the page before the focus goes to them.
       flushSync(() => {
         setLastAdded(added);

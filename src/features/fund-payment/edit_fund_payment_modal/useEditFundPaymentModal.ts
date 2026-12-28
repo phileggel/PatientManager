@@ -14,6 +14,7 @@ import type { FundPaymentGroup, Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import {
   getFundPaymentGroupEditData,
   getFundPaymentGroupTotalWith,
@@ -89,11 +90,11 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
           setAvailableProcedures(result.data.available_procedures);
           setSelectedIds(new Set(result.data.current_procedures.map((p) => p.id)));
         } else {
-          toastService.show("error", t(formatManualManagementError(result.error).key));
+          toastService.showSilently("error", t(formatManualManagementError(result.error).key));
         }
       } catch (error) {
         logger.error("[useEditFundPaymentModal] Failed to fetch edit data", { error });
-        if (!left) toastService.show("error", t("edit.error_load_details"));
+        if (!left) toastService.showSilently("error", t("edit.error_load_details"));
       } finally {
         if (!left) setLoading(false);
       }
@@ -117,11 +118,11 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
         if (result.success) {
           setTotalAmount(result.data);
         } else {
-          toastService.show("error", t(formatManualManagementError(result.error).key));
+          toastService.showSilently("error", t(formatManualManagementError(result.error).key));
         }
       } catch (error) {
         logger.error("[useEditFundPaymentModal] Failed to compute the total", { error });
-        if (!changed) toastService.show("error", t("edit.error_unknown"));
+        if (!changed) toastService.showSilently("error", t("edit.error_unknown"));
       }
     };
 
@@ -210,6 +211,7 @@ export function useEditFundPaymentModal(payment: FundPaymentGroup | null, onClos
         // FPM-300A — the form is sent as it is; each refusal shows under its field.
         const fieldKeys = paymentFieldErrorKeys(result.error);
         if (fieldKeys) {
+          soundService.play("refused");
           setErrors(
             Object.fromEntries(Object.entries(fieldKeys).map(([field, key]) => [field, t(key)])),
           );

@@ -5,6 +5,7 @@ import { updatePatient } from "@/features/patient/gateway";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import {
   formatPatientError,
   isNameMissing,
@@ -70,8 +71,10 @@ export function useEditPatientModal(patient: Patient | null, onSuccess?: () => v
         toastService.show("success", t("action.update_success", { name: result.data?.name }));
         onSuccess?.();
       } else if (isNameMissing(result.error)) {
+        soundService.play("refused");
         setErrors({ name: t("form.name_required") });
       } else if (ssnMessage) {
+        soundService.play("refused");
         setErrors({ ssn: t(ssnMessage.key, ssnMessage.params) });
       } else {
         const { key, params } = formatPatientError(result.error);

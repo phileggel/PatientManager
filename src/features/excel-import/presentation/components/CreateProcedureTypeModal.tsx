@@ -6,6 +6,7 @@ import { formatProcedureError, isAmountNegative } from "@/features/procedure-typ
 import { logger } from "@/infra/logger";
 import { AmountField, Button, ErrorNotice, FormModal, TextField } from "@/ui/components";
 import { toThousandths } from "@/ui/format/amount";
+import { soundService } from "@/ui/sound/soundService";
 
 interface CreateProcedureTypeModalProps {
   isOpen: boolean;
@@ -61,12 +62,14 @@ export function CreateProcedureTypeModal({
 
   const handleCreate = async () => {
     if (!newTypeName.trim()) {
+      soundService.play("refused");
       setError(t("create_type_modal.name_required"));
       return;
     }
 
     const amount = toThousandths(newTypeDefaultAmount);
     if (amount === null) {
+      soundService.play("refused");
       setAmountError(tc("field.amount_invalid"));
       return;
     }
@@ -81,11 +84,13 @@ export function CreateProcedureTypeModal({
         handleClose();
       } else {
         const { key, params } = formatProcedureError(result.error);
+        soundService.play("refused");
         if (isAmountNegative(result.error)) setAmountError(t(key, params));
         else setError(t(key, params) || t("create_type_modal.error"));
         logger.error("Failed to create procedure type", { code: result.error.code });
       }
     } catch (err) {
+      soundService.play("refused");
       setError(tc("error.unknown"));
       logger.error("Exception creating procedure type", { error: err });
     } finally {

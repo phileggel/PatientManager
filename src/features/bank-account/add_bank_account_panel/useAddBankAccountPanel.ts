@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { createBankAccount } from "../gateway";
 import { formatBankError } from "../shared/presenter";
 import type { BankAccountFormData, FormErrors } from "../shared/types";
@@ -42,6 +43,7 @@ export function useAddBankAccountPanel(): UseAddBankAccountPanelReturn {
     const newErrors: FormErrors = {};
 
     if (!formData.name.trim()) {
+      soundService.play("refused");
       newErrors.name = t("account.add.name_required");
     }
 

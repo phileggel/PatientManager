@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@/infra/logger";
+import { soundService } from "@/ui/sound/soundService";
 import { generateDiagnosticReport, pickDiagnosticReportPath } from "../gateway";
 import { formatDiagnosticReportError } from "./errorPresenter";
 
@@ -42,6 +43,7 @@ export function useDiagnosticReport(onError: (key: string) => void) {
         onError(formatDiagnosticReportError(result.error).key);
         return;
       }
+      soundService.play("saved");
       setSaved({
         fileName: destPath.split(/[\\/]/).pop() ?? destPath,
         supportCode: result.data.support_code,

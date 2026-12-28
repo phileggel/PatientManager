@@ -4,6 +4,7 @@ import type { BankAccount, OverpaymentError, OverpaymentInvalidReason } from "@/
 import { useCacheStore } from "@/infra/cache/store";
 import { makeProcedure } from "@/tests/procedure.factory";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { useRecordOverpaymentModal } from "./useRecordOverpaymentModal";
 
 vi.mock("../gateway", () => ({
@@ -89,7 +90,9 @@ describe("useRecordOverpaymentModal", () => {
       useCacheStore.setState({ bankAccounts: [MOCK_ACCOUNT, second] });
       mockSource.mockResolvedValue({ success: false, error: { code: "DatabaseError" } });
       const { result } = makeHook();
-      await waitFor(() => expect(mockToast).toHaveBeenCalledWith("error", expect.any(String)));
+      await waitFor(() =>
+        expect(toastService.showSilently).toHaveBeenCalledWith("error", expect.any(String)),
+      );
       expect(result.current.bankAccountId).toBe("");
     });
 
@@ -98,7 +101,10 @@ describe("useRecordOverpaymentModal", () => {
       mockSource.mockRejectedValue(new Error("ipc down"));
       const { result } = makeHook();
       await waitFor(() =>
-        expect(mockToast).toHaveBeenCalledWith("error", "An unexpected error occurred."),
+        expect(toastService.showSilently).toHaveBeenCalledWith(
+          "error",
+          "An unexpected error occurred.",
+        ),
       );
       expect(result.current.bankAccountId).toBe("");
     });
@@ -216,6 +222,7 @@ describe("useRecordOverpaymentModal", () => {
 
     expect(result.current.fieldErrors).toEqual({ bankAccountId: "Bank account is required." });
     expect(result.current.showConfirmation).toBe(false);
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("REF-045: a refusal on recording goes back to the details, under the field", async () => {

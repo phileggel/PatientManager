@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DiagnosticReportError } from "@/bindings";
 import { logger } from "@/infra/logger";
+import { soundService } from "@/ui/sound/soundService";
 import {
   closeApplication,
   generateStartupFailureReport,
@@ -43,15 +44,18 @@ export function useStartupFailurePage() {
       setIsExporting(true);
       const result = await generateStartupFailureReport(destPath);
       if (!result.success) {
+        soundService.play("refused");
         setError(result.error);
         return;
       }
+      soundService.play("saved");
       setSaved({
         fileName: destPath.split(/[\\/]/).pop() ?? destPath,
         supportCode: result.data.support_code,
       });
     } catch (err) {
       logger.error(TAG, "start-up failure report failed", { error: err });
+      soundService.play("refused");
       setError("unexpected");
     } finally {
       setIsExporting(false);

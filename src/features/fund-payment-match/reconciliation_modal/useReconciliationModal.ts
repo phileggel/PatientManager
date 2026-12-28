@@ -20,6 +20,7 @@ import type {
 } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import {
   createFundPaymentWithAutoCorrections,
   extractPdfText,
@@ -70,6 +71,7 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
         setError(null);
         const textResult = await extractPdfText(filePath);
         if (!textResult.success) {
+          soundService.play("refused");
           setError({ kind: "typed", error: textResult.error });
           return;
         }
@@ -77,16 +79,19 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
         setParsedData(parsed);
         const reconResult = await reconcileAndCreateCandidates(parsed);
         if (!reconResult.success) {
+          soundService.play("refused");
           setError({ kind: "typed", error: reconResult.error });
           return;
         }
         if (reconResult.data.already_imported) {
+          soundService.play("refused");
           setAlreadyImported(true);
         } else {
           setReconciliationData(reconResult.data);
         }
       } catch (err) {
         logger.error("[useReconciliationModal] Failed to load or reconcile PDF", { err });
+        soundService.play("refused");
         setError({ kind: "unexpected" });
       } finally {
         setIsLoading(false);
@@ -188,27 +193,33 @@ export function useReconciliationModal(filePath: string, onClose: () => void) {
           .map(([, correction]) => correction),
       });
       if (!createResult.success) {
+        soundService.play("refused");
         setValidationError({ kind: "typed", error: createResult.error });
         return;
       }
-      toastService.show("success", t("modal.footer.validate_success"));
       const dateRange = reconciliationData.pdf_date_range;
       if (dateRange) {
         setReportDateRange(dateRange);
+        // SND-013 — recorded, but its report not read: the refusal's sound is the only one.
+        toastService.showSilently("success", t("modal.footer.validate_success"));
         const proceduresResult = await getUnreconciledProceduresInRange(
           dateRange.start,
           dateRange.end,
         );
         if (!proceduresResult.success) {
+          soundService.play("refused");
           setValidationError({ kind: "typed", error: proceduresResult.error });
           return;
         }
+        soundService.play("saved");
         setUnreconciledReport(proceduresResult.data);
       } else {
+        toastService.show("success", t("modal.footer.validate_success"));
         onClose();
       }
     } catch (err) {
       logger.error("[useReconciliationModal] Validation failed", { err });
+      soundService.play("refused");
       setValidationError({ kind: "unexpected" });
     } finally {
       setIsValidating(false);

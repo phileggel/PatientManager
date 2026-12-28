@@ -6,6 +6,7 @@ import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { useRecordedPatientsStore } from "@/infra/patient/recordedPatientsStore";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import {
   formatPatientCreationError,
   isNameMissing,
@@ -77,8 +78,10 @@ export function useAddPatientPanel() {
         setErrors({});
         toastService.show("success", t("action.add_success", { name: result.data?.name }));
       } else if (isNameMissing(result.error)) {
+        soundService.play("refused");
         setErrors({ name: t("form.name_required") });
       } else if (ssnMessage) {
+        soundService.play("refused");
         setErrors({ ssn: t(ssnMessage.key, ssnMessage.params) });
       } else {
         const { key, params } = formatPatientCreationError(result.error);

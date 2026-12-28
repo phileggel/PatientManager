@@ -6,7 +6,7 @@ const mockToastShow = vi.hoisted(() => vi.fn());
 
 vi.mock("../gateway", () => ({ checkDistribution: vi.fn() }));
 vi.mock("@/ui/components/snackbar/toastService", () => ({
-  toastService: { show: mockToastShow },
+  toastService: { showSilently: mockToastShow },
 }));
 
 import * as gateway from "../gateway";

@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { soundService } from "@/ui/sound/soundService";
 import * as excelImportService from "../api/gateway";
 import { ImportExcelPage } from "./ImportExcelPage";
 
@@ -163,6 +164,7 @@ describe("ImportExcelPage", () => {
 
     render(<ImportExcelPage {...defaultProps} />);
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("EXI-S8 — says which sheet is too large and where it ends", async () => {
@@ -223,6 +225,7 @@ describe("ImportExcelPage", () => {
     render(<ImportExcelPage {...defaultProps} />);
     await waitFor(() => expect(mockExecuteExcelImport).toHaveBeenCalledOnce());
     expect(mockExecuteExcelImport).toHaveBeenCalledWith(parsedDataNoProcedures, {}, [], {});
+    expect(soundService.play).toHaveBeenCalledWith("saved");
   });
 
   it("says no month was imported for a file whose sheets were skipped whole (EXI-211)", async () => {
@@ -240,6 +243,7 @@ describe("ImportExcelPage", () => {
 
     expect(await screen.findByText("No month imported")).toBeInTheDocument();
     expect(screen.getByText("January refused: no row accepted")).toBeInTheDocument();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("shows the import's blocked months in its report (EXI-220)", async () => {
@@ -351,6 +355,7 @@ describe("ImportExcelPage", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(document.getElementById("sheet-selection-sheet-Fév")).toBeInTheDocument();
     expect(screen.queryByText("Map Procedure Types")).not.toBeInTheDocument();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("retries the reading of the amounts on the same sheets, without a new parse", async () => {
@@ -463,6 +468,7 @@ describe("ImportExcelPage — a failed import (#621)", () => {
       expect(document.getElementById("excel-import-mapping-failure")).not.toBeNull(),
     );
     expect(((await screen.findAllByRole("combobox"))[0] as HTMLSelectElement).value).toBe("type-2");
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("names a type deleted since the mapping (EXI-151)", async () => {
@@ -572,6 +578,21 @@ describe("ImportExcelPage — what the import deletes (EXI-168 to EXI-174)", () 
     expect(question()).toBeNull();
   });
 
+  it("snd_s3 one month refused: the refusal's sound alone", async () => {
+    mockExecuteExcelImport.mockResolvedValue({
+      success: true,
+      data: {
+        ...importExecutionResult,
+        months_imported: 1,
+        refused_sheets: [{ sheet: "Jan", reason: "NoAcceptedRow" }],
+      },
+    });
+    await mapped();
+
+    expect(await screen.findByText(/partially/i)).toBeInTheDocument();
+    expect(vi.mocked(soundService.play).mock.calls).toEqual([["refused"]]);
+  });
+
   it("exi_174 more to delete than confirmed: the numbers are read and asked again", async () => {
     monthsLose({ Fév: 14 });
     await mapped();
@@ -611,5 +632,6 @@ describe("ImportExcelPage — what the import deletes (EXI-168 to EXI-174)", () 
       expect(document.getElementById("excel-import-mapping-failure")).not.toBeNull(),
     );
     expect(mockExecuteExcelImport).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 });

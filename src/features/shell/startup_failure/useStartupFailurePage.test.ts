@@ -11,6 +11,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import { useStartupFailurePage } from "./useStartupFailurePage";
 
@@ -51,6 +52,7 @@ describe("useStartupFailurePage", () => {
     });
     expect(result.current.error).toBeNull();
     expect(result.current.isExporting).toBe(false);
+    expect(soundService.play).toHaveBeenCalledWith("saved");
   });
 
   it("test_dgr_023_a_refused_report_keeps_its_typed_error", async () => {
@@ -65,6 +67,7 @@ describe("useStartupFailurePage", () => {
 
     expect(result.current.error).toEqual({ code: "PathRejected" });
     expect(result.current.saved).toBeNull();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("test_dgr_043_an_unexpected_throw_is_shown_not_swallowed", async () => {
@@ -75,6 +78,7 @@ describe("useStartupFailurePage", () => {
 
     expect(result.current.error).toBe("unexpected");
     expect(result.current.isExporting).toBe(false);
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("closes_the_application", async () => {

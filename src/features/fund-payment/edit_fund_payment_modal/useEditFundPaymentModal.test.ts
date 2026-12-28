@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FundPaymentGroup, Patient, Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 
 vi.mock("../gateway");
@@ -256,7 +257,7 @@ describe("useEditFundPaymentModal", () => {
     vi.mocked(gateway.getFundPaymentGroupTotalWith)
       .mockResolvedValueOnce({ success: false, error: { code: "DatabaseError" } })
       .mockRejectedValueOnce(new Error("no answer"));
-    const show = vi.spyOn(toastService, "show");
+    const show = vi.spyOn(toastService, "showSilently");
     const { result } = renderHook(() => useEditFundPaymentModal(makePayment(), vi.fn()));
 
     await waitFor(() => expect(show).toHaveBeenCalledWith("error", expect.any(String)));
@@ -568,6 +569,7 @@ describe("useEditFundPaymentModal", () => {
     rerender({ payment: second });
 
     await waitFor(() => expect(result.current.errors).toEqual({}));
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("FPM-300Bb: a procedure unticked then ticked again is sent as it was", async () => {
@@ -607,6 +609,9 @@ describe("useEditFundPaymentModal", () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
 
-    expect(toastService.show).toHaveBeenCalledWith("error", expect.stringMatching(/database/i));
+    expect(toastService.showSilently).toHaveBeenCalledWith(
+      "error",
+      expect.stringMatching(/database/i),
+    );
   });
 });

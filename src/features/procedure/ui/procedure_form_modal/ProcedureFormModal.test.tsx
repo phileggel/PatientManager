@@ -21,7 +21,7 @@ vi.mock("../../overpayment/gateway", () => ({
 }));
 
 vi.mock("@/ui/components/snackbar", () => ({
-  toastService: { show: vi.fn() },
+  toastService: { show: vi.fn(), showSilently: vi.fn() },
 }));
 
 // The nested windows are other features' screens, tested by their own suites.

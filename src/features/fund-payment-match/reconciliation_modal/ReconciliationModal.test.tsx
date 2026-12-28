@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import en from "@/i18n/locales/en/fund-payment-match.json";
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import { NO_SOURCES } from "../shared/__fixtures__/refundSources";
 import { ReconciliationModal } from "./ReconciliationModal";
@@ -38,7 +39,7 @@ vi.mock("@/infra/cache/store", () => ({
 // success toast on validation; we mock the singleton so all calls land in one place.
 const mockToastShow = vi.hoisted(() => vi.fn());
 vi.mock("@/ui/components/snackbar", () => ({
-  toastService: { show: mockToastShow, subscribe: vi.fn(() => vi.fn()) },
+  toastService: { show: mockToastShow, showSilently: vi.fn(), subscribe: vi.fn(() => vi.fn()) },
 }));
 
 const mockParsedData = {
@@ -316,6 +317,7 @@ describe("ReconciliationModal", () => {
     // never calling create_fund_payment_with_auto_corrections on a duplicate.
     expect(gateway.createFundPaymentWithAutoCorrections).not.toHaveBeenCalled();
     expect(gateway.getUnreconciledProceduresInRange).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("calls getUnreconciledProceduresInRange with date range derived from PDF after validation", async () => {
@@ -407,6 +409,7 @@ describe("ReconciliationModal", () => {
     await waitFor(() => {
       expect(screen.getByText(/database/i)).toBeInTheDocument();
     });
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   // FPR-011 — Report button visible in report step, calls gateway.exportAndOpenReportPdf on click
@@ -506,6 +509,7 @@ describe("ReconciliationModal", () => {
     });
 
     expect(mockOnClose).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
   // FPA-078 — a group the fund takes back is named, and the rest stays reviewable.
   it("names the groups left out of the import", async () => {

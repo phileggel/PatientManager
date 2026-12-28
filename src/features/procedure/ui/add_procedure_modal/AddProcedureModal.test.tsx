@@ -19,6 +19,7 @@ vi.mock("@/ui/components/snackbar/toastService", () => ({
 }));
 
 import * as gateway from "@/features/procedure/api/gateway";
+import { soundService } from "@/ui/sound/soundService";
 import { AddProcedureModal } from "./AddProcedureModal";
 
 const FUNDS: Fund[] = [
@@ -202,6 +203,21 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
       }),
     );
     expect(field("Patient")).toHaveFocus();
+  });
+
+  it("snd_s1 the user types without looking at the screen", async () => {
+    open();
+    await choose("Claire");
+    await addAndContinue();
+    await screen.findByRole("status");
+    expect(vi.mocked(soundService.play).mock.calls).toEqual([["saved"]]);
+
+    refuse("PatientIdEmpty");
+    await addAndContinue();
+
+    expect(await screen.findByText("Choose a patient.")).toBeInTheDocument();
+    // The refusal's sound is the message's (toastService.test.ts).
+    expect(mockToastShow).toHaveBeenCalledWith("error", expect.any(String));
   });
 
   it("prc_s6 a refusal in the middle of a series keeps everything", async () => {
@@ -617,6 +633,8 @@ describe("AddProcedureModal — a second procedure on one day (PRO-350)", () => 
     expect(question()).toHaveTextContent(/Consultation, .*45.*Fund 931 · Caisse Nord.*Created/);
     expect(screen.getByRole("button", { name: "Back to the entry" })).toHaveFocus();
     expect(mockToastShow).not.toHaveBeenCalled();
+    // SND-012 — typing in the fields, then a question: no sound.
+    expect(soundService.play).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Back to the entry" }));
 

@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { soundService } from "@/ui/sound/soundService";
 import { useCreateProcedureTypeModal } from "./useCreateProcedureTypeModal";
 
 vi.mock("../gateway", () => ({
@@ -50,6 +51,7 @@ describe("useCreateProcedureTypeModal", () => {
     expect(result.current.errors.name).toBeTruthy();
     expect(mockToast).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("stops on an empty amount without calling the backend", async () => {
@@ -63,6 +65,7 @@ describe("useCreateProcedureTypeModal", () => {
 
     expect(result.current.errors.defaultAmount).toBeTruthy();
     expect(mockAddProcedureType).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("calls addProcedureType and closes modal on success", async () => {

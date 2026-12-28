@@ -51,7 +51,7 @@ export function useUnpaidProcedures(
       logger.error(TAG, "unpaid procedures not read", { code: result.error.code });
       setUnpaid([]);
       const { key, params } = formatProcedureOrchestrationError(result.error);
-      toastService.show("error", t(key, params));
+      toastService.showSilently("error", t(key, params));
     });
     return () => {
       cancelled = true;

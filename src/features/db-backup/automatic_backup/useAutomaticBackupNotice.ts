@@ -20,7 +20,7 @@ export function useAutomaticBackupNotice(openBackup: () => void) {
     const { is_on, folder, failure } = result.data;
     if (is_on && failure) {
       const reason = t(formatBackupFailure(failure.reason).reasonKey);
-      toastService.show("error", t("automatic.notice.failed", { reason }), {
+      toastService.showSilently("error", t("automatic.notice.failed", { reason }), {
         label: t("automatic.notice.open"),
         onClick: openBackup,
       });

@@ -11,7 +11,7 @@ const mockToastShow = vi.hoisted(() => vi.fn());
 
 vi.mock("../api/gateway");
 vi.mock("@/ui/components/snackbar/toastService", () => ({
-  toastService: { show: mockToastShow },
+  toastService: { showSilently: mockToastShow },
 }));
 
 const statistics = (overrides?: Partial<ProcedureStatistics>): ProcedureStatistics => ({

@@ -6,6 +6,8 @@
  * The useSnackbar hook subscribes at mount and drives rendering.
  */
 
+import { soundService } from "@/ui/sound/soundService";
+
 declare global {
   interface Window {
     /** `true` shows the snackbars in the E2E build, which hides them (docs/e2e-rules.md E11). */
@@ -32,12 +34,25 @@ type Listener = (type: SnackbarType, message: string, action?: SnackbarAction) =
 
 const listeners = new Set<Listener>();
 
+function tell(type: SnackbarType, message: string, action?: SnackbarAction) {
+  if (snackbarsHiddenForE2e()) return;
+  for (const fn of listeners) {
+    fn(type, message, action);
+  }
+}
+
 export const toastService = {
+  /** Shows the message, with its sound: that of a success, or of a refusal (SND-010, SND-011). */
   show(type: SnackbarType, message: string, action?: SnackbarAction) {
-    if (snackbarsHiddenForE2e()) return;
-    for (const fn of listeners) {
-      fn(type, message, action);
-    }
+    tell(type, message, action);
+    if (type === "success") soundService.play("saved");
+    if (type === "error") soundService.play("refused");
+  },
+
+  /** The message with no sound: what the application does or reads by itself (SND-012), or a
+   * success whose sound depends on what follows (SND-013). */
+  showSilently(type: SnackbarType, message: string, action?: SnackbarAction) {
+    tell(type, message, action);
   },
 
   subscribe(listener: Listener): () => void {

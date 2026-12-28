@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
+import { soundService } from "@/ui/sound/soundService";
 import { createFundPayment } from "../gateway";
 import {
   formatManualManagementError,
@@ -72,9 +73,8 @@ export function useAddFundPaymentPanel() {
       ...(paymentDate ? {} : { paymentDate: t("form.payment_date_required") }),
     };
     setErrors(missing);
-    if (Object.keys(missing).length === 0) {
-      setIsModalOpen(true);
-    }
+    if (Object.keys(missing).length === 0) setIsModalOpen(true);
+    else soundService.play("refused");
   };
 
   // Modal return - receives procedures directly
@@ -105,6 +105,7 @@ export function useAddFundPaymentPanel() {
       }
       const fieldKeys = paymentFieldErrorKeys(result.error);
       if (fieldKeys) {
+        soundService.play("refused");
         setErrors(
           Object.fromEntries(Object.entries(fieldKeys).map(([field, key]) => [field, t(key)])),
         );

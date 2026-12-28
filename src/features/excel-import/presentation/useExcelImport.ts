@@ -9,6 +9,7 @@ import type {
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import { useFormatters } from "@/ui/format/formatters";
+import { soundService } from "@/ui/sound/soundService";
 import { executeExcelImport, parseExcelFile, readExcelSheetsToImport } from "../api/gateway";
 import { formatExcelImportError, formatImportFailure } from "../shared/presenter";
 import { useAmountsToMap } from "./useAmountsToMap";
@@ -23,6 +24,10 @@ interface Deletion {
 }
 
 type Step = "parsing" | "sheet_selection" | "mapping_procedure_types" | "importing" | "complete";
+
+/** SND-013 — an import that left a selected month as it was is no success. */
+const soundOf = ({ refused_sheets }: ImportExecutionResult) =>
+  refused_sheets.length === 0 ? "saved" : "refused";
 
 /** The import of one workbook, from its parse at mount to its result: the step it is at,
  * what each step answered, and the actions that move it on. */
@@ -50,8 +55,12 @@ export function useExcelImport(filePath: string) {
   // Final import result
   const [importResult, setImportResult] = useState<ImportExecutionResult | null>(null);
 
-  const shown = useCallback(
-    (err: unknown) => (err instanceof RefusalShown ? err.message : t("common:error.unknown")),
+  /** Says a refusal or a failure: its sound, and the text to show. */
+  const refusal = useCallback(
+    (err: unknown) => {
+      soundService.play("refused");
+      return err instanceof RefusalShown ? err.message : t("common:error.unknown");
+    },
     [t],
   );
 
@@ -96,6 +105,7 @@ export function useExcelImport(filePath: string) {
           const { key, params } = formatExcelImportError(result.error);
           throw new RefusalShown(t(key, params));
         }
+        soundService.play(soundOf(result.data));
         setImportResult(result.data);
         setCurrentStep("complete");
         return;
@@ -113,14 +123,14 @@ export function useExcelImport(filePath: string) {
       setCurrentStep("sheet_selection");
       setIsLoading(false);
     } catch (err) {
-      setError(shown(err));
+      setError(refusal(err));
       logger.error("[useExcelImport] Import workflow failed", { error: err });
       setCurrentStep("parsing");
     } finally {
       setIsLoading(false);
       setLoadingStatus("");
     }
-  }, [filePath, t, shown]);
+  }, [filePath, t, refusal]);
 
   const hasParsedRef = useRef(false);
   useEffect(() => {
@@ -142,13 +152,13 @@ export function useExcelImport(filePath: string) {
         }
         setCurrentStep("mapping_procedure_types");
       } catch (err) {
-        setError(shown(err));
+        setError(refusal(err));
         logger.error("[useExcelImport] Reading the amounts failed", { error: err });
       } finally {
         setIsLoading(false);
       }
     },
-    [parsed, readAmounts, t, shown],
+    [parsed, readAmounts, t, refusal],
   );
 
   /** Reads what the import deletes and asks the user about it; false when it deletes nothing. */
@@ -202,13 +212,14 @@ export function useExcelImport(filePath: string) {
           throw new RefusalShown(t(message.key, message.params));
         }
 
+        soundService.play(soundOf(result.data));
         setImportResult(result.data);
         setCurrentStep("complete");
         logger.info("[useExcelImport] Import workflow completed successfully", {
           result: result.data,
         });
       } catch (err) {
-        setImportError(shown(err));
+        setImportError(refusal(err));
         logger.error("[useExcelImport] Import execution failed", { error: err });
         setCurrentStep("mapping_procedure_types");
       } finally {
@@ -216,7 +227,7 @@ export function useExcelImport(filePath: string) {
         setLoadingStatus("");
       }
     },
-    [parsed, askDeletion, t, shown, selectedSheets, amountsToMap, procedureTypes, formatCurrency],
+    [parsed, askDeletion, t, refusal, selectedSheets, amountsToMap, procedureTypes, formatCurrency],
   );
 
   /** Imports, once the user has agreed to what it deletes (EXI-174). */
@@ -228,7 +239,7 @@ export function useExcelImport(filePath: string) {
       try {
         if (await askDeletion(parsed, mapping)) return;
       } catch (err) {
-        setImportError(shown(err));
+        setImportError(refusal(err));
         logger.error("[useExcelImport] Reading what the import deletes failed", { error: err });
         return;
       } finally {
@@ -236,7 +247,7 @@ export function useExcelImport(filePath: string) {
       }
       await runImport(mapping, {});
     },
-    [parsed, askDeletion, runImport, shown],
+    [parsed, askDeletion, runImport, refusal],
   );
 
   const cancelDeletion = useCallback(() => setDeletion(null), []);

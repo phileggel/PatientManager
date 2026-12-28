@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import type { NormalizedPdfLine } from "@/bindings";
 import "@/i18n/config";
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../../gateway";
 import { SplitEditor } from "./SplitEditor";
 
@@ -45,4 +46,5 @@ it("NUM-015: an amount that cannot be read is sent as missing, and refused at it
   expect(await screen.findByRole("alert")).toHaveTextContent("Enter the amount.");
   expect(amount).toHaveValue("12abc");
   expect(onAccept).not.toHaveBeenCalled();
+  expect(soundService.play).toHaveBeenCalledWith("refused");
 });

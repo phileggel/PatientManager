@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankAccount, BankStatementParseResult } from "@/bindings";
 import { logger } from "@/infra/logger";
+import { soundService } from "@/ui/sound/soundService";
 import { createBankAccount, parseBankStatement, resolveBankAccountFromIban } from "../gateway";
 import { formatBankStatementError, formatCreateAccountError } from "../shared/errorPresenter";
 
@@ -74,6 +75,7 @@ export function useBankStatementGate(filePath: string): UseBankStatementGateRetu
       if (!parsedRes.success) {
         logger.error(TAG, "Failed to parse bank statement", { code: parsedRes.error.code });
         setErrorKey(formatBankStatementError(parsedRes.error).key);
+        soundService.play("refused");
         setPhase("error");
         return;
       }
@@ -82,6 +84,7 @@ export function useBankStatementGate(filePath: string): UseBankStatementGateRetu
 
       if (!parsed.iban) {
         setErrorKey("statement.modal.no_iban");
+        soundService.play("refused");
         setPhase("error");
         return;
       }
@@ -91,6 +94,7 @@ export function useBankStatementGate(filePath: string): UseBankStatementGateRetu
       if (!accountRes.success) {
         logger.error(TAG, "Failed to resolve bank account", { code: accountRes.error.code });
         setErrorKey(formatBankStatementError(accountRes.error).key);
+        soundService.play("refused");
         setPhase("error");
         return;
       }
@@ -123,6 +127,7 @@ export function useBankStatementGate(filePath: string): UseBankStatementGateRetu
 
     const trimmedName = createName.trim();
     if (trimmedName.length === 0) {
+      soundService.play("refused");
       setCreateError(t("statement.modal.create_account.name_required"));
       return;
     }
@@ -135,6 +140,7 @@ export function useBankStatementGate(filePath: string): UseBankStatementGateRetu
       if (currentFilePath.current !== submittedFilePath) return;
       if (!result.success) {
         // BAS-016 — the presenter picks the reason's key (F27).
+        soundService.play("refused");
         setCreateError(t(formatCreateAccountError(result.error).key));
         return;
       }

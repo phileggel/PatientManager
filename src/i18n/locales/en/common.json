@@ -90,6 +90,14 @@
     "window_days_unit": "days",
     "window_days_help": "Bank-reconciliation procedure lists only show procedures newer than this limit.",
     "window_days_invalid": "Enter a whole number of days greater than zero.",
+    "sounds": {
+      "label": "Sounds",
+      "help": "One sound confirms what is saved, another signals a refusal. The message always stays on screen.",
+      "saved": "Saved",
+      "refused": "Refused",
+      "listen_saved": "Play the sound: Saved",
+      "listen_refused": "Play the sound: Refused"
+    },
     "save": "Save",
     "cancel": "Close"
   },

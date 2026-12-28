@@ -4,6 +4,7 @@ import type { ProcedureType } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { toThousandths } from "@/ui/format/amount";
+import { soundService } from "@/ui/sound/soundService";
 import { updateProcedureType } from "../gateway";
 import {
   formatProcedureError,
@@ -65,6 +66,7 @@ export function useEditProcedureTypeModal(
 
     const defaultAmount = toThousandths(formData.defaultAmount);
     if (defaultAmount === null) {
+      soundService.play("refused");
       setErrors({ defaultAmount: tc("field.amount_invalid") });
       return;
     }
@@ -85,8 +87,10 @@ export function useEditProcedureTypeModal(
         toastService.show("success", t("action.update_success", { name: result.data?.name }));
         onSuccess?.();
       } else if (isNameMissing(result.error)) {
+        soundService.play("refused");
         setErrors({ name: t("form.name_required") });
       } else if (isAmountNegative(result.error)) {
+        soundService.play("refused");
         setErrors({ defaultAmount: t("errors.default_amount_negative") });
       } else {
         const { key, params } = formatProcedureError(result.error);

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { addFund } from "@/features/fund/gateway";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { formatFundError, fundFieldErrorKeys } from "../shared/presenter";
 import type { FormErrors, FundFormData } from "../shared/types";
 
@@ -49,6 +50,7 @@ export function useAddFundPanel() {
       } else {
         const fieldKeys = fundFieldErrorKeys(result.error);
         if (fieldKeys) {
+          soundService.play("refused");
           setErrors(
             Object.fromEntries(Object.entries(fieldKeys).map(([field, key]) => [field, t(key)])),
           );

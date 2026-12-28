@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { soundService } from "@/ui/sound/soundService";
 import { CreatePatientForm } from "./CreatePatientForm";
 
 describe("CreatePatientForm (#387)", () => {
@@ -22,5 +23,6 @@ describe("CreatePatientForm (#387)", () => {
     expect(document.getElementById("create-patient-error")).toHaveTextContent(
       "An unexpected database error occurred",
     );
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 });

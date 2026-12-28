@@ -12,6 +12,7 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../gateway";
 import { useDiagnosticReport } from "./useDiagnosticReport";
 
@@ -87,6 +88,7 @@ describe("useDiagnosticReport", () => {
     await act(() => result.current.generate());
 
     expect(result.current.saved?.fileName).toBe("report.txt");
+    expect(soundService.play).toHaveBeenCalledWith("saved");
   });
 
   it("test_dgr_014_a_new_attempt_replaces_the_previous_result", async () => {

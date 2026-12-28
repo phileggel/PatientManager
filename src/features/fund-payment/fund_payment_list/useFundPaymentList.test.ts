@@ -10,7 +10,7 @@ vi.mock("../gateway", () => ({
 }));
 
 vi.mock("@/ui/components/snackbar", () => ({
-  toastService: { show: vi.fn() },
+  toastService: { show: vi.fn(), showSilently: vi.fn() },
 }));
 
 import { toastService } from "@/ui/components/snackbar";
@@ -73,7 +73,9 @@ describe("useFundPaymentList", () => {
 
     const { result } = renderHook(() => useFundPaymentList());
 
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith("error", expect.any(String)));
+    await waitFor(() =>
+      expect(toastService.showSilently).toHaveBeenCalledWith("error", expect.any(String)),
+    );
     const row = result.current.fundPaymentRows[0];
     expect(row?.procedureStartDate).toBeUndefined();
     expect(row?.procedureEndDate).toBeUndefined();
@@ -119,7 +121,7 @@ describe("useFundPaymentList", () => {
       await changed();
 
       expect(careStart()).toBe("2026-01-15");
-      expect(mockToast).toHaveBeenCalledWith("error", expect.any(String));
+      expect(toastService.showSilently).toHaveBeenCalledWith("error", expect.any(String));
     });
   });
 

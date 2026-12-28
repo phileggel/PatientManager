@@ -89,12 +89,12 @@ export function useDistributionChecks(
           kind: "typed",
           error: result.error,
         });
-        toastService.show("error", t(key, params));
+        toastService.showSilently("error", t(key, params));
       } catch (err) {
         logger.error(`${TAG} Distribution check threw`, { err });
         if (isStale()) return;
         answer(false);
-        toastService.show("error", t("modal.error.unknown"));
+        toastService.showSilently("error", t("modal.error.unknown"));
       }
     },
     [t],

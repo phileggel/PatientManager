@@ -72,7 +72,7 @@ export function useEditBankTransferModal(transfer: BankEntry | null, onClose: ()
             error: idsResult.error,
           });
           // The window cannot show what the entry settles: say so rather than open empty.
-          toastService.show("error", t("transfer.error_unknown"));
+          toastService.showSilently("error", t("transfer.error_unknown"));
           return;
         }
         const ids = idsResult.data;
@@ -98,7 +98,7 @@ export function useEditBankTransferModal(transfer: BankEntry | null, onClose: ()
             error: idsResult.error,
           });
           // The window cannot show what the entry settles: say so rather than open empty.
-          toastService.show("error", t("transfer.error_unknown"));
+          toastService.showSilently("error", t("transfer.error_unknown"));
           return;
         }
         const ids = idsResult.data;

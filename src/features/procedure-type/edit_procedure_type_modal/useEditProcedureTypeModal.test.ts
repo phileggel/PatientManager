@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProcedureType } from "@/tests/procedure.factory";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { useEditProcedureTypeModal } from "./useEditProcedureTypeModal";
 
 vi.mock("../gateway", () => ({
@@ -70,6 +71,7 @@ describe("useEditProcedureTypeModal", () => {
     expect(result.current.errors.name).toBeTruthy();
     expect(mockToast).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("shows validation error when defaultAmount is empty", async () => {
@@ -85,6 +87,7 @@ describe("useEditProcedureTypeModal", () => {
 
     expect(result.current.errors.defaultAmount).toBeTruthy();
     expect(mockUpdate).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenCalledWith("refused");
   });
 
   it("converts amount from euros to thousandths (×1000) on submit", async () => {
