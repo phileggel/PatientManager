@@ -1,6 +1,7 @@
 import type {
   Fund,
   Patient,
+  PatientDuplicatesError,
   PatientError,
   ProcedureOrchestrationError,
   ProcedureType,
@@ -8,7 +9,7 @@ import type {
 import type { PatientFormData, PatientRow } from "./types";
 
 /** Rust's two ways of saying the name is missing: shown under the name field, not as a toast. */
-export function isNameMissing(err: PatientError): boolean {
+export function isNameMissing(err: PatientError | PatientDuplicatesError): boolean {
   return err.code === "NameEmpty" || err.code === "NonAnonymousRequiresName";
 }
 
@@ -18,14 +19,14 @@ export function isNameMissing(err: PatientError): boolean {
  * only: its name is found among `patients`.
  */
 export function ssnAlreadyUsedMessage(
-  err: PatientError,
+  err: PatientError | PatientDuplicatesError,
   patients: Patient[],
 ): { key: string; params?: Record<string, string | number> } | null {
   if (err.code !== "SsnAlreadyUsed") return null;
   const name = patients.find((patient) => patient.id === err.patient_id)?.name;
   return name
     ? { key: "patient:errors.ssn_already_used", params: { name } }
-    : formatPatientError(err);
+    : { key: "patient:errors.ssn_already_used_unnamed" };
 }
 
 /**
@@ -52,6 +53,24 @@ export function formatPatientError(err: PatientError): {
     case "PatientNotFound":
       return { key: "patient:errors.patient_not_found" };
     case "DatabaseError":
+      return { key: "patient:errors.database_error" };
+  }
+}
+
+/**
+ * A creation's refusal: the patient's own, or the generic failure. The use case's other codes
+ * are its merges'; the one that asks (PAT-021) is a question, answered before.
+ */
+export function formatPatientCreationError(
+  err: PatientDuplicatesError,
+): ReturnType<typeof formatPatientError> {
+  switch (err.code) {
+    case "NameEmpty":
+    case "NonAnonymousRequiresName":
+    case "InvalidSsn":
+    case "SsnAlreadyUsed":
+      return formatPatientError(err);
+    default:
       return { key: "patient:errors.database_error" };
   }
 }

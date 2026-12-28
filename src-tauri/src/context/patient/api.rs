@@ -7,20 +7,6 @@ use crate::context::patient::{Patient, PatientError, PatientService};
 
 // ============ Tauri Commands ============
 
-/// Tauri command: Add a new patient
-#[tauri::command]
-pub async fn add_patient(
-    name: Option<String>,
-    ssn: Option<String>,
-    service: State<'_, Arc<PatientService>>,
-) -> Result<Patient, PatientError> {
-    tracing::info!(target: BACKEND, has_name = name.is_some(), has_ssn = ssn.is_some(), "Processing add patient request");
-
-    service.create_patient(name, ssn).await.inspect(|patient| {
-        tracing::info!(target: BACKEND, patient_id = ?patient.id, "Patient added successfully");
-    })
-}
-
 /// Tauri command: Read all patients
 #[tauri::command]
 pub async fn read_all_patients(

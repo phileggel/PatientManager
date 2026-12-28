@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Fund, Patient, Procedure, ProcedureInvalidReason } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
+import { useRecordedPatientsStore } from "@/infra/patient/recordedPatientsStore";
 import { makePatient } from "@/tests/patient.factory";
 import { makeProcedure, makeProcedureType } from "@/tests/procedure.factory";
 
@@ -11,6 +12,7 @@ const mockToastShow = vi.hoisted(() => vi.fn());
 vi.mock("@/features/procedure/api/gateway", () => ({
   addProcedure: vi.fn(),
   createNewPatient: vi.fn(),
+  chooseRecordedPatient: vi.fn(),
 }));
 vi.mock("@/ui/components/snackbar/toastService", () => ({
   toastService: { show: mockToastShow },
@@ -508,6 +510,80 @@ describe("AddProcedureModal — a patient the backend refuses", () => {
     expect(await form.findByRole("alert")).toHaveTextContent(message);
     expect(mockToastShow).not.toHaveBeenCalled();
     expect(field("Patient")).toHaveValue("");
+  });
+});
+
+describe("AddProcedureModal — a patient maybe recorded already (PAT-021)", () => {
+  const claire = {
+    id: "claire",
+    name: "Claire",
+    ssn: null,
+    procedure_count: 3,
+    latest_procedure_date: "2026-12-01",
+  };
+  const form = () => document.getElementById("procedure-create-patient-dialog");
+  const question = () => useRecordedPatientsStore.getState().question;
+  // The application mounts the window that asks: here the test answers for the user.
+  const answer = (
+    given: Parameters<ReturnType<typeof useRecordedPatientsStore.getState>["answer"]>[0],
+  ) => act(async () => useRecordedPatientsStore.getState().answer(given));
+
+  async function createClare(ssn?: string) {
+    vi.mocked(gateway.createNewPatient).mockResolvedValueOnce({
+      success: false,
+      error: { code: "PatientMaybeRecorded", patients: [claire] },
+    });
+    open();
+    await userEvent.type(field("Patient"), "Clare");
+    await userEvent.click(await screen.findByRole("option", { name: "Create Patient" }));
+    if (ssn) await userEvent.type(document.getElementById("patient-ssn") as HTMLElement, ssn);
+    await userEvent.click(await screen.findByRole("button", { name: "Create Patient" }));
+    await waitFor(() => expect(question()).not.toBeNull());
+    expect(question()).toMatchObject({ name: "Clare", patients: [claire], use: "choose" });
+  }
+
+  it("pat_s8 the recorded patient is chosen instead", async () => {
+    vi.mocked(gateway.chooseRecordedPatient).mockResolvedValue({
+      success: true,
+      data: PATIENTS[0] as Patient,
+    });
+    await createClare("2850275123456");
+
+    await answer({ kind: "use", patientId: "claire" });
+
+    expect(gateway.chooseRecordedPatient).toHaveBeenCalledWith("claire", "2850275123456");
+    expect(gateway.createNewPatient).toHaveBeenCalledOnce();
+    expect(form()).toBeNull();
+    expect(shown()).toMatchObject({ patient: "Claire", type: "consultation" });
+
+    await addAndContinue();
+    await screen.findByRole("status");
+    expect(vi.mocked(gateway.addProcedure).mock.calls[0]?.[0]).toBe("claire");
+  });
+
+  it("pat_s10 a real namesake is created all the same", async () => {
+    await createClare();
+    vi.mocked(gateway.createNewPatient).mockResolvedValue({
+      success: true,
+      data: patient("Lucie"),
+    });
+
+    await answer({ kind: "create" });
+
+    expect(gateway.createNewPatient).toHaveBeenLastCalledWith("Clare", null, true);
+    expect(form()).toBeNull();
+    expect(field("Patient")).toHaveValue("Lucie");
+  });
+
+  it("back to the entry: the form keeps the name, with the focus on it", async () => {
+    await createClare();
+
+    await answer({ kind: "back" });
+
+    const name = document.getElementById("patient-name");
+    expect(name).toHaveValue("Clare");
+    expect(name).toHaveFocus();
+    expect(gateway.createNewPatient).toHaveBeenCalledOnce();
   });
 });
 

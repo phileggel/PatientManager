@@ -1,10 +1,10 @@
 import { Check, TriangleExclamationPoint } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import type { DuplicatePair, PatientSummary } from "@/bindings";
 import { Button, Dialog } from "@/ui/components";
 import { PatientActivity } from "../shared/PatientSummaryText";
-import { hasDifferentSsn } from "../shared/presenter";
+import { hasDifferentSsn, hasTwoNames } from "../shared/presenter";
 
 type Choice = "first" | "second";
 
@@ -18,12 +18,21 @@ interface MergePatientsModalProps {
 interface PatientChoiceProps {
   choice: Choice;
   patient: PatientSummary;
+  /** Shown with its name: the two of the pair differ. */
+  isNamed: boolean;
   selected: boolean;
   disabled: boolean;
   onSelect: (choice: Choice) => void;
 }
 
-function PatientChoice({ choice, patient, selected, disabled, onSelect }: PatientChoiceProps) {
+function PatientChoice({
+  choice,
+  patient,
+  isNamed,
+  selected,
+  disabled,
+  onSelect,
+}: PatientChoiceProps) {
   const { t } = useTranslation("patient");
   return (
     <label
@@ -56,6 +65,7 @@ function PatientChoice({ choice, patient, selected, disabled, onSelect }: Patien
       <span className="flex flex-col gap-0.5">
         <span className="text-sm font-medium text-m3-on-surface">
           {t(`duplicates.merge_dialog.${choice}`)}
+          {isNamed && ` · ${patient.name}`}
         </span>
         <span className="font-mono text-sm text-m3-on-surface">
           {t("list.ssn")} {patient.ssn || "—"}
@@ -84,6 +94,7 @@ export function MergePatientsModal({ pair, onMerge, onClose }: MergePatientsModa
 
   if (!pair) return null;
 
+  const isNamed = hasTwoNames(pair);
   const other: Choice = kept === "first" ? "second" : "first";
 
   const handleMerge = async () => {
@@ -98,7 +109,11 @@ export function MergePatientsModal({ pair, onMerge, onClose }: MergePatientsModa
       id="patient-duplicate-merge-modal"
       isOpen
       onClose={merging ? () => {} : onClose}
-      title={t("duplicates.merge_dialog.title", { name: pair.name })}
+      title={
+        isNamed
+          ? t("duplicates.merge_dialog.title_two_names")
+          : t("duplicates.merge_dialog.title", { name: pair.first.name })
+      }
       actions={
         <>
           <Button
@@ -129,6 +144,7 @@ export function MergePatientsModal({ pair, onMerge, onClose }: MergePatientsModa
         <PatientChoice
           choice="first"
           patient={pair.first}
+          isNamed={isNamed}
           selected={kept === "first"}
           disabled={merging}
           onSelect={setKept}
@@ -136,6 +152,7 @@ export function MergePatientsModal({ pair, onMerge, onClose }: MergePatientsModa
         <PatientChoice
           choice="second"
           patient={pair.second}
+          isNamed={isNamed}
           selected={kept === "second"}
           disabled={merging}
           onSelect={setKept}
@@ -150,6 +167,16 @@ export function MergePatientsModal({ pair, onMerge, onClose }: MergePatientsModa
               {t("duplicates.merge_dialog.different_ssn", { record: other === "first" ? 1 : 2 })}
             </span>
           </div>
+        )}
+        {isNamed && (
+          <p id="patient-duplicate-merge-kept-name" className="text-sm text-m3-on-surface">
+            <Trans
+              t={t}
+              i18nKey="duplicates.merge_dialog.kept_name"
+              values={{ kept: pair[kept].name, other: pair[other].name }}
+              components={{ strong: <strong /> }}
+            />
+          </p>
         )}
         <p id="patient-duplicate-merge-consequence" className="text-sm text-m3-on-surface-variant">
           {t(`duplicates.merge_dialog.consequence_${other}`, {

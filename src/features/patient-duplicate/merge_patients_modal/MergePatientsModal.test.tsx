@@ -5,7 +5,7 @@ import type { DuplicatePair } from "@/bindings";
 import { MergePatientsModal } from "./MergePatientsModal";
 
 const PAIR: DuplicatePair = {
-  name: "Martin Claire",
+  reason: "SameName",
   first: {
     id: "a",
     name: "Martin Claire",
@@ -113,6 +113,34 @@ describe("MergePatientsModal", () => {
     const same = { ...PAIR, second: { ...PAIR.second, ssn: PAIR.first.ssn } };
     render(<MergePatientsModal pair={same} onMerge={vi.fn()} onClose={vi.fn()} />);
     expect(document.getElementById("patient-duplicate-merge-ssn-warning")).toBeNull();
+  });
+
+  it("pdu_s1 two close names: each choice carries its own, and the one kept is said", async () => {
+    const close: DuplicatePair = {
+      ...PAIR,
+      reason: "CloseNames",
+      second: { ...PAIR.second, name: "Martin Clare" },
+    };
+    const user = userEvent.setup();
+    render(<MergePatientsModal pair={close} onMerge={vi.fn()} onClose={vi.fn()} />);
+
+    expect(byId("patient-duplicate-merge-choice-first")).toHaveTextContent("Martin Claire");
+    expect(byId("patient-duplicate-merge-choice-second")).toHaveTextContent("Martin Clare");
+    const keptName = () => byId("patient-duplicate-merge-kept-name").textContent;
+    expect(keptName()).toBe(
+      "The name kept is “Martin Claire”. “Martin Clare” will no longer be recorded.",
+    );
+
+    await user.click(byId("patient-duplicate-merge-choice-second"));
+
+    expect(keptName()).toBe(
+      "The name kept is “Martin Clare”. “Martin Claire” will no longer be recorded.",
+    );
+  });
+
+  it("says nothing of the name kept when both records have it", () => {
+    render(<MergePatientsModal pair={PAIR} onMerge={vi.fn()} onClose={vi.fn()} />);
+    expect(document.getElementById("patient-duplicate-merge-kept-name")).toBeNull();
   });
 
   it("says a patient without procedures is only deleted", async () => {

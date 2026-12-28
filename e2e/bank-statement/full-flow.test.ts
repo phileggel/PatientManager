@@ -66,6 +66,7 @@ describe("Bank statement reconciliation — full flow from a statement PDF", () 
     const patient = await invokeOk<{ id: string }>("add_patient", {
       name: "E2E Statement Patient",
       ssn: null,
+      isConfirmed: true,
     });
     const procedureType = await invokeOk<{ id: string }>("add_procedure_type", {
       name: "E2E Statement Type",
@@ -186,8 +187,7 @@ describe("Bank statement reconciliation — full flow from a statement PDF", () 
     await $("#reconciliation-done").waitForExist({ timeout: 15000 });
 
     await browser.waitUntil(
-      async () =>
-        (await invokeOk<unknown[]>("get_fund_wires", {})).length === transfersBefore + 1,
+      async () => (await invokeOk<unknown[]>("get_fund_wires", {})).length === transfersBefore + 1,
       { timeout: 15000, timeoutMsg: "validation should create exactly one fund wire" },
     );
 

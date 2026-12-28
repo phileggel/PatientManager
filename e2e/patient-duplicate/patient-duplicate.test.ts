@@ -1,14 +1,13 @@
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
-import { tauriInvoke } from "../helpers/tauri-invoke";
 import { openManagementPage, waitUntilGone } from "../helpers/navigation";
+import { tauriInvoke } from "../helpers/tauri-invoke";
 
 // Seeding goes through the real commands (no mock). Each scenario has its own pair
 // of same-name patients and opens the page itself.
 
 interface Pair {
-  name: string;
-  first: { id: string };
+  first: { id: string; name: string };
   second: { id: string };
 }
 
@@ -17,10 +16,11 @@ async function seedPair(name: string): Promise<Pair> {
     const added = await tauriInvoke<{ id: string }>("add_patient", {
       name: spelling,
       ssn: null,
+      isConfirmed: true,
     });
     assert.ok(added.ok, `add_patient failed: ${added.ok ? "" : added.error}`);
   }
-  const pair = (await listPairs()).find((p) => p.name.toLowerCase() === name.toLowerCase());
+  const pair = (await listPairs()).find((p) => p.first.name.toLowerCase() === name.toLowerCase());
   assert.ok(pair, "the two same-name patients should be proposed as a pair");
   return pair;
 }

@@ -11,7 +11,7 @@ import { ImportExcelPage } from "@/features/excel-import/presentation";
 import { FundsManager } from "@/features/fund";
 import { FundPaymentManager } from "@/features/fund-payment";
 import { ReconciliationPage } from "@/features/fund-payment-match";
-import { PatientsManager } from "@/features/patient";
+import { PatientsManager, RecordedPatientsDialog } from "@/features/patient";
 import { PatientDuplicateManager } from "@/features/patient-duplicate";
 import ProcedurePage from "@/features/procedure/ui/ProcedurePage";
 import { ProcedureTypeManager } from "@/features/procedure-type";
@@ -204,6 +204,7 @@ function AppContent() {
         onClose={() => setIsManagementOpen(false)}
         onNavigate={handleNavigate}
       />
+      <RecordedPatientsDialog />
       <ReportProblemDialog />
       {isSettingsOpen && (
         <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />

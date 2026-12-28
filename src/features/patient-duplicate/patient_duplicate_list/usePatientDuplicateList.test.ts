@@ -8,7 +8,7 @@ import { usePatientDuplicateList } from "./usePatientDuplicateList";
 vi.mock("../gateway");
 
 const PAIR: DuplicatePair = {
-  name: "Martin Claire",
+  reason: "SameName",
   first: {
     id: "a",
     name: "Martin Claire",

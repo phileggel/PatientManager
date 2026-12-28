@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use tauri::State;
 
+use crate::context::patient::Patient;
 use crate::shared::logger::BACKEND;
 
 use super::error::PatientDuplicatesError;
@@ -41,4 +42,30 @@ pub async fn dismiss_patient_duplicate(
     orchestrator
         .dismiss(&first_patient_id, &second_patient_id)
         .await
+}
+
+/// PAT-020, PAT-021 — record a patient typed by hand. `is_confirmed`: the user was shown those
+/// recorded under that name or a close one, and creates it all the same.
+#[tauri::command]
+pub async fn add_patient(
+    name: Option<String>,
+    ssn: Option<String>,
+    is_confirmed: bool,
+    orchestrator: State<'_, Arc<PatientDuplicatesOrchestrator>>,
+) -> Result<Patient, PatientDuplicatesError> {
+    tracing::info!(target: BACKEND, has_name = name.is_some(), has_ssn = ssn.is_some(), "add_patient command");
+    let patient = orchestrator.record_patient(name, ssn, is_confirmed).await?;
+    tracing::info!(target: BACKEND, patient_id = %patient.id, "Patient added");
+    Ok(patient)
+}
+
+/// PAT-026 — the recorded patient chosen for a procedure instead of a new one.
+#[tauri::command]
+pub async fn choose_recorded_patient(
+    patient_id: String,
+    typed_ssn: Option<String>,
+    orchestrator: State<'_, Arc<PatientDuplicatesOrchestrator>>,
+) -> Result<Patient, PatientDuplicatesError> {
+    tracing::info!(target: BACKEND, patient_id = %patient_id, has_ssn = typed_ssn.is_some(), "choose_recorded_patient command");
+    orchestrator.choose_recorded(&patient_id, typed_ssn).await
 }

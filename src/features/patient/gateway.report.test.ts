@@ -12,7 +12,7 @@ it("DGR-S2 — a failed creation is logged without the patient's name or number"
     throw { code: "DatabaseError" };
   });
 
-  const result = await addPatient("Nom Prenom", "1234567890123");
+  const result = await addPatient("Nom Prenom", "1234567890123", false);
 
   expect(result.success).toBe(false);
   expect(lines.join("\n")).toContain("Failed to add patient");

@@ -5,8 +5,9 @@ use thiserror::Error;
 use crate::context::patient::PatientError;
 use crate::context::procedure::ProcedureError;
 
-/// Guards and catch-all of the patient duplicates use case. Tagged with `code`;
-/// no variant carries a payload.
+use super::pairs::PatientSummary;
+
+/// Guards and catch-all of the patient duplicates use case. Tagged with `code`.
 #[derive(Debug, Clone, PartialEq, Error, Serialize, Type)]
 #[serde(tag = "code")]
 pub enum PatientDuplicatesTask {
@@ -18,9 +19,14 @@ pub enum PatientDuplicatesTask {
     #[error("A patient of the pair no longer exists")]
     PatientNotFound,
 
-    /// PDU-025 — a patient is anonymous, or the two do not carry the same name.
+    /// PDU-025 — a patient is anonymous, or the two names are neither the same nor close.
     #[error("The two patients are not a candidate pair")]
     NotACandidatePair,
+
+    /// PAT-021 — patients are recorded under that name or a close one: these. The user may
+    /// confirm. They are data the screen shows: never logged.
+    #[error("{} recorded patient(s) carry that name or a close one", patients.len())]
+    PatientMaybeRecorded { patients: Vec<PatientSummary> },
 
     /// PDU-024 — the merge's unit of work failed and wrote nothing; the detail
     /// is logged at the call site.
@@ -62,6 +68,16 @@ mod tests {
             let err: PatientDuplicatesError = task.into();
             assert_eq!(to_value(&err).expect("serialise"), json!({ "code": code }));
         }
+    }
+
+    #[test]
+    fn a_patient_maybe_recorded_carries_those_that_are() {
+        let task = PatientDuplicatesTask::PatientMaybeRecorded { patients: vec![] };
+        let sent = to_value(PatientDuplicatesError::from(task)).expect("serialise");
+        assert_eq!(
+            sent,
+            json!({ "code": "PatientMaybeRecorded", "patients": [] })
+        );
     }
 
     #[test]

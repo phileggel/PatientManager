@@ -39,7 +39,7 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
   const { t } = useTranslation("procedure");
   const { formatEuros, formatDate } = useFormatters();
   const add = useAddProcedureModal({ onAdded, onClose });
-  const { entry, added, loading, fieldErrors, newPatient } = add;
+  const { entry, added, loading, fieldErrors, creation } = add;
 
   const close = () => onClose(false);
 
@@ -109,7 +109,7 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
               value={entry.patientId}
               onChange={add.handlePatientChange}
               placeholder={t("form.select_patient")}
-              onCreateNew={add.openNewPatient}
+              onCreateNew={creation.open}
               createLabel={t("create_patient.submit")}
               noResultLabel={(query) => t("form.no_patient_found", { query })}
               error={fieldErrors.patientId && t(fieldErrors.patientId)}
@@ -164,10 +164,10 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
 
       {/* The patient created from the window (R9) */}
       <CreatePatientForm
-        isOpen={newPatient.open}
-        initialQuery={newPatient.query}
-        onClose={add.closeNewPatient}
-        onSubmit={add.createPatient}
+        isOpen={creation.form.open}
+        initialQuery={creation.form.query}
+        onClose={creation.close}
+        onSubmit={creation.create}
       />
 
       {add.second && (

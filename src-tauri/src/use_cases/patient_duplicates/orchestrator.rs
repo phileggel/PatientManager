@@ -7,12 +7,13 @@ use crate::context::patient::{Patient, PatientService};
 use crate::context::procedure::ProcedureService;
 use crate::shared::logger::BACKEND;
 
+use super::close_names::ComparedName;
 use super::error::{PatientDuplicatesError, PatientDuplicatesTask};
-use super::pairs::{candidate_pairs, fold_name, pair_key, DuplicatePair, PatientSummary};
+use super::pairs::{candidate_pairs, pair_key, pair_reason, DuplicatePair, PatientSummary};
 use super::uow::PatientMergeTransactionManager;
 
 pub struct PatientDuplicatesOrchestrator {
-    patient_service: Arc<PatientService>,
+    pub(super) patient_service: Arc<PatientService>,
     procedure_service: Arc<ProcedureService>,
     patient_merge: Arc<dyn PatientMergeTransactionManager>,
 }
@@ -30,10 +31,8 @@ impl PatientDuplicatesOrchestrator {
         }
     }
 
-    /// PDU-010 to PDU-013.
+    /// PDU-010 to PDU-013, PDU-018, PDU-019.
     pub async fn list_pairs(&self) -> Result<Vec<DuplicatePair>, PatientDuplicatesError> {
-        let patients = self.patient_service.get_all_patients().await?;
-        let procedures = self.procedure_service.read_all_procedures().await?;
         let dismissed: HashSet<(String, String)> = self
             .patient_service
             .read_duplicate_dismissals()
@@ -41,8 +40,16 @@ impl PatientDuplicatesOrchestrator {
             .iter()
             .map(|(a, b)| pair_key(a, b))
             .collect();
+        Ok(candidate_pairs(self.read_summaries().await?, &dismissed))
+    }
 
-        // PDU-012 — per patient: how many procedures, and the latest date.
+    /// The patients a name is compared with, each with how many procedures it has and the date of
+    /// the latest (PDU-012, PAT-025): not the anonymous ones, nor those without a name.
+    pub(super) async fn read_summaries(
+        &self,
+    ) -> Result<Vec<PatientSummary>, PatientDuplicatesError> {
+        let patients = self.patient_service.get_all_patients().await?;
+        let procedures = self.procedure_service.read_all_procedures().await?;
         let mut activity: HashMap<String, (u32, Option<NaiveDate>)> = HashMap::new();
         for procedure in procedures {
             let entry = activity.entry(procedure.patient_id).or_default();
@@ -50,7 +57,7 @@ impl PatientDuplicatesOrchestrator {
             entry.1 = entry.1.max(Some(procedure.procedure_date));
         }
 
-        let summaries = patients
+        Ok(patients
             .into_iter()
             .filter(|patient| !patient.is_anonymous)
             .filter_map(|patient| {
@@ -64,14 +71,13 @@ impl PatientDuplicatesOrchestrator {
                     latest_procedure_date,
                 })
             })
-            .collect();
-        Ok(candidate_pairs(summaries, &dismissed))
+            .collect())
     }
 
     /// PDU-021 to PDU-026 — merge `other_id` into `kept_id`.
     pub async fn merge(&self, kept_id: &str, other_id: &str) -> Result<(), PatientDuplicatesError> {
         let (kept, other) = self.read_pair(kept_id, other_id).await?;
-        if !same_name(&kept, &other) {
+        if !is_candidate_pair(&kept, &other) {
             return Err(PatientDuplicatesTask::NotACandidatePair.into());
         }
 
@@ -131,18 +137,19 @@ impl PatientDuplicatesOrchestrator {
     }
 }
 
-/// PDU-010's name rule, for two patients read on their own.
-fn same_name(a: &Patient, b: &Patient) -> bool {
+/// PDU-010 and PDU-018, for two patients read on their own.
+fn is_candidate_pair(a: &Patient, b: &Patient) -> bool {
     if a.is_anonymous || b.is_anonymous {
         return false;
     }
-    match (a.name.as_deref(), b.name.as_deref()) {
-        (Some(a), Some(b)) => {
-            let folded = fold_name(a);
-            !folded.is_empty() && folded == fold_name(b)
-        }
-        _ => false,
-    }
+    let (Some(a_name), Some(b_name)) = (a.name.as_deref(), b.name.as_deref()) else {
+        return false;
+    };
+    pair_reason(
+        (&ComparedName::new(a_name), a.ssn.as_deref()),
+        (&ComparedName::new(b_name), b.ssn.as_deref()),
+    )
+    .is_some()
 }
 
 #[cfg(test)]

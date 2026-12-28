@@ -14,6 +14,7 @@ vi.mock("@/bindings", () => ({
     updateProcedure: vi.fn(),
     deleteProcedure: vi.fn(),
     addPatient: vi.fn(),
+    chooseRecordedPatient: vi.fn(),
     writeOffProcedure: vi.fn(),
     undoProcedureWriteOff: vi.fn(),
     getWrittenOffProcedures: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock("@/bindings", () => ({
 import { commands } from "@/bindings";
 import {
   addProcedure,
+  chooseRecordedPatient,
   createNewPatient,
   deleteProcedure,
   getProcedureStatistics,
@@ -285,17 +287,42 @@ describe("createNewPatient", () => {
       status: "ok",
       data: SAMPLE_PATIENT,
     });
-    const result = await createNewPatient("Alice", "1234567890123");
-    expect(commands.addPatient).toHaveBeenCalledWith("Alice", "1234567890123");
+    const result = await createNewPatient("Alice", "1234567890123", true);
+    expect(commands.addPatient).toHaveBeenCalledWith("Alice", "1234567890123", true);
     expect(result).toEqual({ success: true, data: SAMPLE_PATIENT });
   });
 
-  it("passes typed PatientError through unchanged on command error", async () => {
+  it("passes the typed error through unchanged on command error", async () => {
     vi.mocked(commands.addPatient).mockResolvedValue({
       status: "error",
       error: { code: "InvalidSsn" },
     });
-    const result = await createNewPatient(null, null);
+    const result = await createNewPatient(null, null, false);
     expect(result).toEqual({ success: false, error: { code: "InvalidSsn" } });
+  });
+});
+
+describe("chooseRecordedPatient (PAT-026)", () => {
+  it("gives the patient chosen, with the SSN typed", async () => {
+    vi.mocked(commands.chooseRecordedPatient).mockResolvedValue({
+      status: "ok",
+      data: SAMPLE_PATIENT,
+    });
+    expect(await chooseRecordedPatient("p1", "1234567890123")).toEqual({
+      success: true,
+      data: SAMPLE_PATIENT,
+    });
+    expect(commands.chooseRecordedPatient).toHaveBeenCalledWith("p1", "1234567890123");
+  });
+
+  it("gives the typed error", async () => {
+    vi.mocked(commands.chooseRecordedPatient).mockResolvedValue({
+      status: "error",
+      error: { code: "PatientNotFound" },
+    });
+    expect(await chooseRecordedPatient("p1", null)).toEqual({
+      success: false,
+      error: { code: "PatientNotFound" },
+    });
   });
 });

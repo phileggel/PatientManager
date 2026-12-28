@@ -10,11 +10,18 @@ function fold(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
-/** PDU-014 — the pairs whose name contains the typed text. */
+/** PDU-019 — the two names are close or swapped, not the same: both are shown. */
+export function hasTwoNames(pair: DuplicatePair): boolean {
+  return pair.reason !== "SameName";
+}
+
+/** PDU-014 — the pairs with a name that contains the typed text. */
 export function filterPairs(pairs: DuplicatePair[], searchTerm: string): DuplicatePair[] {
   const term = fold(searchTerm.trim());
   if (!term) return pairs;
-  return pairs.filter((pair) => fold(pair.name).includes(term));
+  return pairs.filter(({ first, second }) =>
+    [first.name, second.name].some((name) => fold(name).includes(term)),
+  );
 }
 
 /** PDU-029 — both patients have an SSN and the two are not the same. */

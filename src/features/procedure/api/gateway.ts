@@ -15,7 +15,7 @@ import {
   commands,
   type ListedProcedure,
   type Patient,
-  type PatientError,
+  type PatientDuplicatesError,
   type Procedure,
   type ProcedureEdit,
   type ProcedureError,
@@ -146,10 +146,22 @@ export async function deleteProcedure(
 export async function createNewPatient(
   name: string | null,
   ssn: string | null,
-): Promise<ServiceResult<Patient, PatientError>> {
-  const result = await commands.addPatient(name, ssn);
+  /** The user was shown those recorded under that name or a close one (PAT-021). */
+  isConfirmed: boolean,
+): Promise<ServiceResult<Patient, PatientDuplicatesError>> {
+  const result = await commands.addPatient(name, ssn, isConfirmed);
   if (result.status === "ok") {
     return { success: true, data: result.data };
   }
+  return { success: false, error: result.error };
+}
+
+/** PAT-026 — the recorded patient chosen instead: the SSN typed is recorded if it has none. */
+export async function chooseRecordedPatient(
+  patientId: string,
+  typedSsn: string | null,
+): Promise<ServiceResult<Patient, PatientDuplicatesError>> {
+  const result = await commands.chooseRecordedPatient(patientId, typedSsn);
+  if (result.status === "ok") return { success: true, data: result.data };
   return { success: false, error: result.error };
 }

@@ -16,8 +16,8 @@ export interface CreatePatientFormData {
 interface CreatePatientFormProps {
   isOpen: boolean;
   onClose: () => void;
-  /** Returns the messages to show under the refused fields, none on success. */
-  onSubmit: (data: CreatePatientFormData) => Promise<Record<string, FormMessage>>;
+  /** Returns the messages to show under the refused fields, none on success, null to go on. */
+  onSubmit: (data: CreatePatientFormData) => Promise<Record<string, FormMessage> | null>;
   initialQuery?: string;
 }
 
@@ -61,6 +61,7 @@ export function CreatePatientForm({
       ssn: fields.ssn.trim() || undefined,
     }),
     onSubmit,
+    firstFieldId: "patient-name",
     onClose,
   });
 

@@ -5,7 +5,7 @@ import type { DuplicatePair } from "@/bindings";
 import { PatientDuplicateList } from "./PatientDuplicateList";
 
 const PAIR: DuplicatePair = {
-  name: "Martin Claire",
+  reason: "SameName",
   first: {
     id: "a",
     name: "Martin Claire",
@@ -46,6 +46,40 @@ describe("PatientDuplicateList", () => {
     expect(row?.textContent).toContain("1234567890123");
     expect(row?.textContent).toContain("1 procedure · last on");
     expect(row?.textContent).toContain("No procedure");
+  });
+
+  it("pdu_012_one_name_spelled_two_ways_shows_the_first_patients", () => {
+    renderList({ pairs: [{ ...PAIR, second: { ...PAIR.second, name: "MARTIN CLAIRE" } }] });
+    const row = document.getElementById("patient-duplicate-row-a-b");
+    expect(row).toHaveTextContent("Martin Claire");
+    expect(row).not.toHaveTextContent("MARTIN CLAIRE");
+  });
+
+  it("pdu_019_the_close_and_the_swapped_names_come_under_one_heading_with_both_names", () => {
+    const pairOf = (id: string, reason: DuplicatePair["reason"], name: string): DuplicatePair => ({
+      reason,
+      first: { ...PAIR.first, id: `${id}1` },
+      second: { ...PAIR.second, id: `${id}2`, name },
+    });
+    renderList({
+      pairs: [
+        PAIR,
+        pairOf("s", "SwappedNames", "Claire Martin"),
+        pairOf("c", "CloseNames", "Martin Clare"),
+      ],
+    });
+
+    const row = (id: string) => document.getElementById(`patient-duplicate-row-${id}`);
+    expect(screen.getAllByText("Close or swapped names")).toHaveLength(1);
+    expect(row("s1-s2")).toHaveTextContent("First and last names swapped");
+    expect(row("s1-s2")).toHaveTextContent(/Martin Claire.*Claire Martin/);
+    expect(row("c1-c2")).toHaveTextContent("Close names");
+    expect(row("a-b")).not.toHaveTextContent(/Close names|swapped/);
+  });
+
+  it("shows no heading when every pair has one name", () => {
+    renderList();
+    expect(document.getElementById("patient-duplicate-close-names")).toBeNull();
   });
 
   it("test_pdu_015_shows_one_message_while_loading_when_empty_and_on_failure", () => {
