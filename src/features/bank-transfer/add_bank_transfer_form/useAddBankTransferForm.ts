@@ -10,6 +10,7 @@ import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import type { ServiceResult } from "@/types/api";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import { createDirectTransfer, createFundTransfer, createFundWireFromProcedures } from "../gateway";
 import {
   type BankEntryFieldErrorKeys,
@@ -149,7 +150,12 @@ export function useAddBankTransferForm(kind: BankEntryKind, onSaved?: () => void
         resetForm();
         onSaved?.();
       } else {
-        setFieldErrors(bankEntryFieldErrorKeys(result.error) ?? {});
+        const fields = bankEntryFieldErrorKeys(result.error);
+        if (fields) {
+          setFieldErrors(fields);
+          soundService.play("refused");
+          return;
+        }
         const { key, params } = formatBankManualMatchError(result.error);
         toastService.show("error", t(key, params));
       }

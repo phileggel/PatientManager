@@ -32,7 +32,7 @@ export function formatBankManualMatchError(err: BankManualMatchError): {
       return { key: "bank:errors.amount_not_positive" };
     case "InvalidTransferDateFormat":
       return { key: "bank:errors.invalid_transfer_date_format" };
-    // BSM-020, BSM-030 — the snackbar's message; each field's comes from bankEntryFieldErrorKeys.
+    // BSM-020, BSM-030 — when it names no field: each field's comes from bankEntryFieldErrorKeys.
     case "BankEntryInvalid":
       return { key: "bank:errors.bank_entry_invalid" };
     case "RefundOnlyVariantRejected":
@@ -122,15 +122,14 @@ const FIELD_KEYS: Partial<Record<BankEntryInvalidReason, [keyof BankEntryFieldEr
 
 /**
  * The message keys of a refused bank entry form, one per refused field
- * (BSM-020, BSM-030); null when the refusal is not about the form's fields
- * (any other refusal shows no message at a field, BSM-023).
+ * (BSM-020, BSM-030); null when the refusal names no field, an empty selection
+ * included: it is then a snackbar's (BSM-023).
  */
 export function bankEntryFieldErrorKeys(err: BankManualMatchError): BankEntryFieldErrorKeys | null {
   if (err.code !== "BankEntryInvalid") return null;
-  return Object.fromEntries(
-    err.reasons.flatMap((reason) => {
-      const entry = FIELD_KEYS[reason];
-      return entry ? [entry] : [];
-    }),
-  );
+  const entries = err.reasons.flatMap((reason) => {
+    const entry = FIELD_KEYS[reason];
+    return entry ? [entry] : [];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : null;
 }

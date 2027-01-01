@@ -154,7 +154,6 @@
   },
   "error": {
     "loading": "Error loading data",
-    "invalid_fields": "Please correct the fields shown.",
     "delete_failed": "Failed to delete procedure"
   },
   "modal": {

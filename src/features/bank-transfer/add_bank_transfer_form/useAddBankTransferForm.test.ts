@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCacheStore } from "@/infra/cache/store";
 import { makeBankAccount } from "@/tests/bank.factory";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 
 vi.mock("../gateway", () => ({
   createFundTransfer: vi.fn(),
@@ -211,7 +212,7 @@ describe("useAddBankTransferForm — refusals at the field (BSM-023 to BSM-025)"
     expect(gateway.createFundTransfer).toHaveBeenCalledWith("", "", []);
   });
 
-  it("BSM-023, BSM-024: shows each reason at its field and an error snackbar", async () => {
+  it("BSM-023, BSM-024: shows each reason at its field, and no snackbar", async () => {
     vi.mocked(gateway.createFundTransfer).mockResolvedValue(refused);
     const { result } = renderHook(() => useAddBankTransferForm("fund"));
 
@@ -221,7 +222,21 @@ describe("useAddBankTransferForm — refusals at the field (BSM-023 to BSM-025)"
       transferDate: "transfer.validate.date_required",
       bankAccount: "transfer.validate.bank_account_required",
     });
-    expect(vi.mocked(toastService.show)).toHaveBeenCalledWith("error", expect.any(String));
+    expect(toastService.show).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenLastCalledWith("refused");
+  });
+
+  it("BSM-023: a refusal that names no field shows a snackbar", async () => {
+    vi.mocked(gateway.createFundTransfer).mockResolvedValue({
+      success: false,
+      error: { code: "BankEntryInvalid", reasons: ["NothingSelected"] },
+    });
+    const { result } = renderHook(() => useAddBankTransferForm("fund"));
+
+    await submit(result);
+
+    expect(result.current.fieldErrors).toEqual({});
+    expect(toastService.show).toHaveBeenCalledWith("error", expect.any(String));
   });
 
   it("BSM-024: a refused save keeps what the form holds", async () => {

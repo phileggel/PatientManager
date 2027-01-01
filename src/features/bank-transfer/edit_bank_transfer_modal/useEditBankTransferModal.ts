@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { BankEntry, DirectPaymentProcedureCandidate, FundGroupCandidate } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import {
   getFundGroupsByIds,
   getProceduresByIds,
@@ -153,7 +154,12 @@ export function useEditBankTransferModal(transfer: BankEntry | null, onClose: ()
         }
         onClose();
       } else {
-        setFieldErrors(bankEntryFieldErrorKeys(result.error) ?? {});
+        const fields = bankEntryFieldErrorKeys(result.error);
+        if (fields) {
+          setFieldErrors(fields);
+          soundService.play("refused");
+          return;
+        }
         const { key, params } = formatBankManualMatchError(result.error);
         toastService.show("error", t(key, params));
       }

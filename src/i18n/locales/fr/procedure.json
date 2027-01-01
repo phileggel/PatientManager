@@ -154,7 +154,6 @@
   },
   "error": {
     "loading": "Erreur de chargement des données",
-    "invalid_fields": "Veuillez corriger les champs indiqués.",
     "delete_failed": "Échec de la suppression de l'acte"
   },
   "modal": {

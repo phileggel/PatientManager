@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ProcedureOrchestrationError } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 import {
   formatProcedureOrchestrationError,
   type ProcedureFormField,
@@ -19,7 +20,7 @@ type Answer<T> =
 
 /**
  * Sends a procedure to the backend, which judges it (TODO-024), and shows a refusal: a
- * message under each refused field (PRO-120), and a toast that says why.
+ * message under each refused field (PRO-120), or a toast when it names none.
  */
 export function useProcedureRefusal() {
   const { t } = useTranslation("procedure");
@@ -52,7 +53,12 @@ export function useProcedureRefusal() {
         if (answer.success) return answer.data;
         if (isHandled?.(answer.error)) return null;
         logger.error(`${TAG} Refused`, { code: answer.error.code });
-        setFieldErrors(procedureFieldErrorKeys(answer.error) ?? {});
+        const fields = procedureFieldErrorKeys(answer.error);
+        if (fields) {
+          setFieldErrors(fields);
+          soundService.play("refused");
+          return null;
+        }
         const { key, params } = formatProcedureOrchestrationError(answer.error);
         toastService.show("error", t(key, params));
         return null;

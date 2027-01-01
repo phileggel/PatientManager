@@ -109,14 +109,14 @@ export function formatProcedureOrchestrationError(err: ProcedureOrchestrationErr
       return { key: "procedure:errors.refund_not_editable" };
     // The window that adds asks its question instead (PRO-350).
     case "DayAlreadyHasProcedure":
+    // Said under its fields (`procedureFieldErrorKeys`).
+    case "ProcedureInvalid":
     // Reached only by the deletions (R24, PRO-291, PRO-296).
     case "ProcedureTypeInUse":
     case "FundInUse":
     case "PatientInUse":
       return { key: "procedure:errors.database_error" };
     // --- ProcedureError (BC) ---
-    case "ProcedureInvalid":
-      return { key: "procedure:error.invalid_fields" };
     case "ProcedureNotFound":
       return { key: "procedure:errors.procedure_not_found", params: { id: err.procedure_id } };
     case "ProcedureTypeNameEmpty":
