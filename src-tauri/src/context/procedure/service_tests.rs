@@ -654,6 +654,20 @@ async fn procedure_read_procedures_by_patient_id_translates_repo_failure_to_data
 }
 
 #[tokio::test]
+async fn procedure_read_procedures_by_patient_ids_translates_repo_failure_to_database_error() {
+    let mut mock = MockProcedureRepository::new();
+    mock.expect_read_procedures_by_patient_ids()
+        .returning(|_| Err(anyhow!("conn refused")));
+    let service = ProcedureService::new(Arc::new(mock), Arc::new(EventBus::new()));
+    assert!(matches!(
+        service
+            .read_procedures_by_patient_ids(&["pat-1".to_string()])
+            .await,
+        Err(ProcedureError::DatabaseError)
+    ));
+}
+
+#[tokio::test]
 async fn pro_350_a_failed_read_of_the_day_is_a_database_error() {
     let mut mock = MockProcedureRepository::new();
     mock.expect_read_procedures_by_patient_id()
@@ -723,21 +737,6 @@ async fn procedure_find_created_by_fund_translates_repo_failure_to_database_erro
         service.find_created_by_fund("fund-1").await,
         Err(ProcedureError::DatabaseError)
     ));
-}
-
-#[tokio::test]
-async fn update_procedures_batch_repo_error_maps_to_database_error() {
-    let mut mock = MockProcedureRepository::new();
-    mock.expect_update_batch()
-        .returning(|_| Err(anyhow!("db down")));
-    let service = ProcedureService::new(Arc::new(mock), Arc::new(EventBus::new()));
-
-    let result = service.update_procedures_batch(vec![], true).await;
-
-    assert!(
-        matches!(result, Err(ProcedureError::DatabaseError)),
-        "got {result:?}"
-    );
 }
 
 /// PRO-030 — a deletion publishes `ProcedureUpdated`; one a record refuses, none.

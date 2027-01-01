@@ -431,78 +431,6 @@ async fn read_procedures_by_ids_returns_subset() {
 }
 
 #[tokio::test]
-async fn update_batch_updates_multiple_in_transaction() {
-    let repo = setup().await;
-    let c1 = repo
-        .create_procedure(
-            "p1".into(),
-            None,
-            "t1".into(),
-            d("2026-01-10"),
-            1000,
-            PaymentMethod::None,
-            None,
-            None,
-            None,
-            ProcedureStatus::Created,
-        )
-        .await
-        .unwrap();
-    let c2 = repo
-        .create_procedure(
-            "p2".into(),
-            None,
-            "t1".into(),
-            d("2026-01-11"),
-            2000,
-            PaymentMethod::None,
-            None,
-            None,
-            None,
-            ProcedureStatus::Created,
-        )
-        .await
-        .unwrap();
-
-    let u1 = Procedure::restore(
-        c1.id.clone(),
-        "p1".into(),
-        None,
-        "t1".into(),
-        c1.procedure_date,
-        9999,
-        PaymentMethod::Cash,
-        None,
-        None,
-        None,
-        ProcedureStatus::DirectlyPaid,
-    );
-    let u2 = Procedure::restore(
-        c2.id.clone(),
-        "p2".into(),
-        None,
-        "t1".into(),
-        c2.procedure_date,
-        8888,
-        PaymentMethod::Check,
-        None,
-        None,
-        None,
-        ProcedureStatus::FundPaid,
-    );
-
-    let updated = repo.update_batch(vec![u1, u2]).await.unwrap();
-    assert_eq!(updated.len(), 2);
-
-    let r1 = repo.read_procedure(&c1.id).await.unwrap().unwrap();
-    assert_eq!(r1.billed_amount, 9999);
-    assert_eq!(r1.payment_method, PaymentMethod::Cash);
-    let r2 = repo.read_procedure(&c2.id).await.unwrap().unwrap();
-    assert_eq!(r2.payment_status, ProcedureStatus::FundPaid);
-    assert_eq!(r2.payment_method, PaymentMethod::Check);
-}
-
-#[tokio::test]
 async fn pro_340_pro_341_the_write_off_is_stored_and_undone() {
     let repo = setup().await;
     let procedure = written_off(&repo, "2026-06-10").await;
@@ -538,7 +466,7 @@ async fn pro_343_343ba_343bb_an_update_keeps_the_write_off_while_it_holds_and_cl
     let mut partial = stored(&repo, &procedure.id).await;
     partial.payment_status = ProcedureStatus::PartiallyReconciled;
     partial.paid_amount = Some(60_000);
-    repo.update_batch(vec![partial.clone()]).await.unwrap();
+    repo.update_procedure(partial.clone()).await.unwrap();
     assert_eq!(
         stored(&repo, &procedure.id).await.written_off_on(),
         Some(d("2026-12-12"))

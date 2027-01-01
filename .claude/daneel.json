@@ -41,6 +41,7 @@
     "keep": {
       "create_procedure": "the tests' seeding and their in-memory unit of work write through it",
       "delete_procedure": "the tests' seeding and their in-memory unit of work write through it",
+      "update_procedure": "the tests' seeding and their in-memory unit of work write through it",
       "update_group_status": "the tests' seeding and their in-memory unit of work write through it",
       "new": "integration tests open the database with `Database::new`",
       "TOTAL_LINE_PREFIX": "the fixture generator emits it (IFC codec)",

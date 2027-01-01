@@ -52,6 +52,11 @@ pub trait ProcedureRepository: Send + Sync {
         &self,
         patient_id: &str,
     ) -> anyhow::Result<Vec<Procedure>>;
+    /// The procedures of these patients in one query (BE-28), in the order they were recorded.
+    async fn read_procedures_by_patient_ids(
+        &self,
+        patient_ids: &[String],
+    ) -> anyhow::Result<Vec<Procedure>>;
     async fn update_procedure(&self, procedure: Procedure) -> anyhow::Result<Procedure>;
     /// PRO-030 — false when a payment record still refers to it, or no row matched.
     async fn delete_procedure(&self, id: &str) -> anyhow::Result<bool>;
@@ -65,7 +70,6 @@ pub trait ProcedureRepository: Send + Sync {
         end_date: NaiveDate,
     ) -> anyhow::Result<Vec<(String, Procedure)>>;
 
-    async fn update_batch(&self, procedures: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>>;
     /// The fund's `Created` procedures, the latest first, whatever holds them.
     async fn find_created_by_fund(&self, fund_id: &str) -> anyhow::Result<Vec<Procedure>>;
 

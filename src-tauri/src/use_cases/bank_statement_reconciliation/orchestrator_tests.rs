@@ -111,7 +111,6 @@ fn proc_repo_noop() -> MockProcedureRepository {
     mock.expect_delete_procedure().returning(|_| Ok(true));
     mock.expect_find_procedures_by_ssns_and_date_range_with_ssn()
         .returning(|_, _, _| Ok(vec![]));
-    mock.expect_update_batch().returning(Ok);
     mock.expect_find_created_by_fund().returning(|_| Ok(vec![]));
     mock.expect_find_blocking_in_months()
         .returning(|_| Ok(vec![]));

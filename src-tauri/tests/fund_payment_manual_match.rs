@@ -1435,9 +1435,7 @@ async fn dsh_s3_an_announced_payment_is_not_a_payment_received() -> anyhow::Resu
         .await?
         .expect("the procedure is stored");
     let wired = held.settle_by_fund_group(NaiveDate::from_ymd_opt(2026, 3, 2).unwrap())?;
-    ctx.procedure_service
-        .update_procedures_batch(vec![wired], false)
-        .await?;
+    ctx.procedure_service.update_procedure(wired).await?;
     assert_eq!(payments_of(&ctx, 2026).await?, [(3, 30_000)]);
     Ok(())
 }

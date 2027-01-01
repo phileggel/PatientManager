@@ -330,6 +330,9 @@ fn validation_with_corrections() -> (
         .expect_read_procedures_by_ids()
         .returning(|_| Ok(vec![created_procedure("proc-1", 75_000)]));
     procedure_repo
+        .expect_read_procedures_by_patient_ids()
+        .returning(|_| Ok(vec![]));
+    procedure_repo
         .expect_read_procedure()
         .returning(|_| Ok(None));
     let corrections = vec![
@@ -591,6 +594,9 @@ async fn test_fpa_240_fpa_230_a_link_gives_the_ssn_and_a_date_correction_the_dat
     procedure_repo
         .expect_read_procedures_by_ids()
         .returning(|ids| Ok(ids.iter().map(|id| created_procedure(id, 50_000)).collect()));
+    procedure_repo
+        .expect_read_procedures_by_patient_ids()
+        .returning(|_| Ok(vec![]));
     procedure_repo
         .expect_read_procedure()
         .returning(|_| Ok(None));

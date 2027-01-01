@@ -291,6 +291,20 @@ impl ProcedureService {
             })
     }
 
+    /// The procedures of these patients, in the order they were recorded (PRO-270).
+    pub async fn read_procedures_by_patient_ids(
+        &self,
+        patient_ids: &[String],
+    ) -> Result<Vec<Procedure>, ProcedureError> {
+        self.repository
+            .read_procedures_by_patient_ids(patient_ids)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, err = ?e, "read_procedures_by_patient_ids: repository failed");
+                ProcedureError::DatabaseError
+            })
+    }
+
     /// PRO-350 — refuses a new procedure whose patient has one on its day already.
     pub async fn ensure_first_of_its_day(
         &self,
@@ -360,24 +374,6 @@ impl ProcedureService {
             })?;
 
         let _ = self.event_bus.publish::<ProcedureUpdated>(ProcedureUpdated);
-
-        Ok(result)
-    }
-
-    /// Update a batch of procedures in a single transaction
-    pub async fn update_procedures_batch(
-        &self,
-        procedures: Vec<Procedure>,
-        is_silent: bool,
-    ) -> Result<Vec<Procedure>, ProcedureError> {
-        let result = self.repository.update_batch(procedures).await.map_err(|e| {
-            tracing::error!(target: BACKEND, err = ?e, "update_procedures_batch: repository failed");
-            ProcedureError::DatabaseError
-        })?;
-
-        if !is_silent {
-            let _ = self.event_bus.publish::<ProcedureUpdated>(ProcedureUpdated);
-        }
 
         Ok(result)
     }

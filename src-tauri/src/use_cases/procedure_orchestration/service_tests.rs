@@ -41,6 +41,11 @@ impl ProcedureTrackingUnitOfWork for RepositoryTracking {
         Ok(())
     }
 
+    async fn update_procedure(&mut self, procedure: &Procedure) -> anyhow::Result<()> {
+        self.procedures.update_procedure(procedure.clone()).await?;
+        Ok(())
+    }
+
     async fn delete_procedure(&mut self, procedure_id: &str) -> anyhow::Result<bool> {
         Ok(self.procedures.delete_procedure(procedure_id).await?)
     }
@@ -133,8 +138,6 @@ fn mock_proc_repo_passthrough() -> MockProcedureRepository {
         .returning(|_| panic!("delete_procedure not expected in this test"));
     mock.expect_find_procedures_by_ssns_and_date_range_with_ssn()
         .returning(|_, _, _| panic!("not expected"));
-    mock.expect_update_batch()
-        .returning(|_| panic!("not expected"));
     mock.expect_find_created_by_fund()
         .returning(|_| panic!("not expected"));
     mock.expect_find_blocking_in_months()
@@ -160,6 +163,9 @@ fn mock_patient_repo(
     let mut mock = MockPatientRepository::new();
     mock.expect_read_patient()
         .returning(move |_| Ok(patient_for_read.clone()));
+    let patient_for_ids = patient.clone();
+    mock.expect_read_patients_by_ids()
+        .returning(move |_| Ok(patient_for_ids.clone().into_iter().collect()));
     mock.expect_read_all_patients()
         .returning(move || Ok(patient_for_all.clone().map(|p| vec![p]).unwrap_or_default()));
     mock.expect_update_patient().returning(move |p| {
@@ -802,6 +808,8 @@ fn make_edit_orchestrator(
     repo.expect_read_procedure()
         .returning(move |_| Ok(Some(stored.clone())));
     repo.expect_update_procedure().times(writes).returning(Ok);
+    repo.expect_read_procedures_by_patient_ids()
+        .returning(|_| Ok(vec![]));
     with_repository_tracking(
         Arc::new(ContextProcedureService::new(
             Arc::new(repo),
@@ -913,6 +921,8 @@ async fn pro_251_edit_keeping_a_since_deleted_fund_is_saved() {
     repo.expect_read_procedure()
         .returning(move |_| Ok(Some(for_read.clone())));
     repo.expect_update_procedure().times(1).returning(Ok);
+    repo.expect_read_procedures_by_patient_ids()
+        .returning(|_| Ok(vec![]));
     let orchestrator = with_repository_tracking(
         Arc::new(ContextProcedureService::new(
             Arc::new(repo),
@@ -995,20 +1005,13 @@ async fn pro_256_an_edit_of_a_paid_procedure_is_refused_before_its_references_ar
 // --- update_procedure ---
 
 #[tokio::test]
-async fn update_procedure_non_overpaid_status_succeeds() {
-    let proc = make_procedure_with_status(ProcedureStatus::Created);
-    let orchestrator = make_orchestrator_with_procedure(proc.clone());
-    let updated = orchestrator.update_procedure(proc).await.unwrap();
-    assert_eq!(updated.payment_status, ProcedureStatus::Created);
-}
-
-#[tokio::test]
-async fn update_procedure_overpaid_no_refund_record_succeeds() {
-    let proc = make_procedure_with_status(ProcedureStatus::Overpaid);
-    let orchestrator = make_orchestrator_with_procedure(proc.clone());
-    // refund_repo_noop returns None → no propagation path taken
-    let updated = orchestrator.update_procedure(proc).await.unwrap();
-    assert_eq!(updated.payment_status, ProcedureStatus::Overpaid);
+async fn ref_170_an_overpaid_procedure_with_no_refund_record_is_written_alone() {
+    let stored = make_procedure_with_status(ProcedureStatus::Overpaid);
+    let mut changed = stored.clone();
+    changed.procedure_type_id = "type-id-2".to_string();
+    let orchestrator = make_edit_orchestrator(stored, Some(make_valid_patient()), 1);
+    let edit = orchestrator.edit_procedure(changed.clone()).await.unwrap();
+    assert_eq!(edit, ProcedureEdit::Updated { procedure: changed });
 }
 
 // --- create_procedure error paths ---
@@ -1249,7 +1252,7 @@ async fn update_procedure_overpaid_refund_record_found_but_proc_not_in_db() {
         Arc::new(refund_repo_returning(refund_record)),
         silent_patient_service(),
     );
-    let result = orchestrator.update_procedure(source_proc).await;
+    let result = (orchestrator.update_procedure(&source_proc, &source_proc)).await;
     assert!(result.is_ok());
 }
 
@@ -1284,7 +1287,7 @@ async fn update_procedure_overpaid_refund_proc_same_type_no_propagation() {
         Arc::new(refund_repo_returning(refund_record)),
         silent_patient_service(),
     );
-    let result = orchestrator.update_procedure(source_proc).await;
+    let result = (orchestrator.update_procedure(&source_proc, &source_proc)).await;
     assert!(result.is_ok());
 }
 
@@ -1472,7 +1475,7 @@ async fn update_procedure_find_refund_db_error_returns_database_error() {
         Arc::new(refund_repo_find_err()),
         silent_patient_service(),
     );
-    let result = orchestrator.update_procedure(source_proc).await;
+    let result = (orchestrator.update_procedure(&source_proc, &source_proc)).await;
     assert!(matches!(
         result,
         Err(ProcedureOrchestrationError::Task(

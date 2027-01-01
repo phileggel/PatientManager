@@ -113,6 +113,10 @@ mod tracking {
             SqliteProcedureRepository::insert_in(&mut self.tx, procedure).await
         }
 
+        async fn update_procedure(&mut self, procedure: &Procedure) -> anyhow::Result<()> {
+            SqliteProcedureRepository::update_in(&mut self.tx, procedure).await
+        }
+
         async fn delete_procedure(&mut self, procedure_id: &str) -> anyhow::Result<bool> {
             SqliteProcedureRepository::delete_in(&mut self.tx, procedure_id).await
         }
@@ -289,7 +293,8 @@ mod tracking {
             use crate::context::fund::SqliteFundRepository;
             use crate::context::patient::PatientService;
             use crate::context::procedure::{
-                ProcedureService, SqliteProcedureRefundRepository, SqliteProcedureTypeRepository,
+                ProcedureRepository, ProcedureService, SqliteProcedureRefundRepository,
+                SqliteProcedureTypeRepository,
             };
             use crate::shared::event_bus::{EventBus, PatientUpdated, ProcedureUpdated};
             use crate::use_cases::procedure_orchestration::{
@@ -304,6 +309,9 @@ mod tracking {
             impl ProcedureTrackingUnitOfWork for PatientWriteFails<'_> {
                 async fn insert_procedure(&mut self, procedure: &Procedure) -> anyhow::Result<()> {
                     self.0.insert_procedure(procedure).await
+                }
+                async fn update_procedure(&mut self, procedure: &Procedure) -> anyhow::Result<()> {
+                    self.0.update_procedure(procedure).await
                 }
                 async fn delete_procedure(&mut self, procedure_id: &str) -> anyhow::Result<bool> {
                     self.0.delete_procedure(procedure_id).await
@@ -418,6 +426,32 @@ mod tracking {
 
                 assert!(is_database_error(result));
                 assert_eq!(procedure_ids(&pool).await, ["stored"]);
+                assert!(procedure_updates.try_recv().is_err(), "no ProcedureUpdated");
+                assert!(patient_updates.try_recv().is_err(), "no PatientUpdated");
+            }
+
+            #[tokio::test]
+            async fn pro_264a_a_failed_tracking_write_edits_no_procedure_and_raises_nothing() {
+                let pool = seeded_pool().await;
+                let stored = (SqliteProcedureRepository::new(pool.clone()))
+                    .read_procedure("stored")
+                    .await
+                    .expect("read")
+                    .expect("seeded");
+                let (service, bus) = service(&pool);
+                let mut procedure_updates = bus.subscribe::<ProcedureUpdated>().expect("subscribe");
+                let mut patient_updates = bus.subscribe::<PatientUpdated>().expect("subscribe");
+                let mut edited = stored.clone();
+                edited.billed_amount = 70_000;
+
+                let result = service.edit_procedure(edited).await;
+
+                assert!(is_database_error(result));
+                let after = SqliteProcedureRepository::new(pool)
+                    .read_procedure("stored")
+                    .await
+                    .expect("read");
+                assert_eq!(after, Some(stored));
                 assert!(procedure_updates.try_recv().is_err(), "no ProcedureUpdated");
                 assert!(patient_updates.try_recv().is_err(), "no PatientUpdated");
             }
