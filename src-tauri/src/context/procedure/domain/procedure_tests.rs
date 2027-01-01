@@ -145,7 +145,7 @@ fn payment_method_from_str_unknown_returns_err_with_input() {
     assert_eq!(err, "WAT");
 }
 
-fn make_new(patient_id: &str, procedure_type_id: &str) -> Result<Procedure> {
+fn make_new(patient_id: &str, procedure_type_id: &str) -> anyhow::Result<Procedure> {
     Procedure::new(
         patient_id.to_string(),
         None,
