@@ -5,8 +5,11 @@
 #[cfg(feature = "app")]
 mod api;
 mod candidates;
+mod direct_payment;
 mod error;
+mod fund_wire;
 mod orchestrator;
+mod queries;
 mod sqlx_uow;
 mod uow;
 
