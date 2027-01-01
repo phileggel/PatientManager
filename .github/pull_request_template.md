@@ -9,3 +9,5 @@ What changes for the user (or "Nothing changes for a user — internal").
 Reviewers (local): findings that changed something; issues filed.
 
 Screenshots: one per changed component, or "No visual impact" and the screen that consumes the change.
+
+Screens: screens/<name>.png, one per key screen changed on purpose (no line when none; `docs/workflow.md` § The harness)

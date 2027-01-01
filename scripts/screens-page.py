@@ -3,7 +3,7 @@
 
 Reads the comment CI's `Screens` check left on the pull request, downloads the captures of
 the two runs it compared, and shows each screen beyond the threshold: main's, the pull
-request's, and where they differ. The page holds its images: it opens anywhere, offline.
+request's, and where they differ; of a screen no longer captured, main's alone. The page holds its images: it opens anywhere, offline.
 
 Use:  python3 scripts/screens-page.py PR [--out FILE] [--no-open]
       FILE defaults to ~/Downloads/screens-PR.html (a snap browser cannot read /tmp)
@@ -27,7 +27,8 @@ from pathlib import Path
 import usage_log
 
 MARK = "<!-- tauri-ci:screens -->"
-ROW = re.compile(r"(?m)^\| ([\w-]+) \| `([^`]+\.png)` \| ([\d.]+ %) \| (?=\S)(?!\|)")
+# A screen that moved: its share beyond the threshold, or none when it is no longer captured.
+ROW = re.compile(r"(?m)^\| ([\w-]+) \| `([^`]+\.png)` \| ((?:[\d.]+ %)?) *\| (?!new )(?=\S)(?!\|)")
 
 STYLE = """
 body { font: 16px system-ui, sans-serif; margin: 24px; background: #fff; color: #1c1b1f }
@@ -47,7 +48,7 @@ class Refused(Exception):
 class Comparison:
     before: str  # main's run
     after: str  # the pull request's run
-    screens: list[tuple[str, str, str]]  # platform, file, share of the pixels that differ
+    screens: list[tuple[str, str, str]]  # platform, file, share of the pixels that differ, "" when no longer captured
     image_note: str  # the runner image moved: every screen may have
 
 
@@ -74,7 +75,14 @@ def _image(root: Path, side: str, platform: str, screen: str) -> str:
 def render(number: str, found: Comparison, root: Path) -> str:
     sections = []
     for platform, screen, share in found.screens:
-        before, after = (_image(root, side, platform, screen) for side in ("before", "after"))
+        before = _image(root, "before", platform, screen)
+        if not share:
+            sections.append(
+                f"<section><h2>{escape(screen)} ({escape(platform)}): no longer captured</h2>"
+                f'<div class="sides"><figure><figcaption>main</figcaption><img alt="main" src="{before}"></figure></div></section>'
+            )
+            continue
+        after = _image(root, "after", platform, screen)
         sections.append(
             f"<section><h2>{escape(screen)} ({escape(platform)}): {escape(share)} of the pixels differ</h2>"
             f'<div class="sides"><figure><figcaption>main</figcaption><img alt="main" src="{before}"></figure>'
