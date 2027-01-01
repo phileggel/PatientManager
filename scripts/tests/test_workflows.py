@@ -120,6 +120,15 @@ class Screens(unittest.TestCase):
         self.assertIn("if: github.event_name == 'pull_request' &&", quality.split("\n  screens:\n")[1])
         self.assertRegex(quality, r"(?m)^  screens:\n    needs: quality\n(?:    .*\n)*?    uses: phileggel/tauri-ci/\.github/workflows/screens\.yml@")
 
+    def test_1268_every_shared_workflow_is_pinned_to_one_release(self):
+        pins = {
+            pin
+            for workflow in WORKFLOWS.glob("*.yml")
+            for pin in re.findall(r"uses: phileggel/tauri-ci/\S+@(\S+)(?:\s*#\s*(\S+))?", workflow.read_text(encoding="utf-8"))
+        }
+        self.assertEqual(len(pins), 1, pins)
+        self.assertRegex(" ".join(pins.pop()), r"^[0-9a-f]{40} v\d+\.\d+\.\d+$")
+
 
 class RunnerImages(unittest.TestCase):
     def test_572_every_job_runs_on_the_image_of_the_shared_checks(self):

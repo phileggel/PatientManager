@@ -80,8 +80,8 @@ jobs:
           persist-credentials: false
       # The shared set-up (phileggel/tauri-ci, the version quality.yml calls): Linux
       # packages, then the toolchain of rust-toolchain.toml and its cache.
-      - uses: phileggel/tauri-ci/actions/setup-linux@d4e24aee4aa2877db7b14c2e4fec1143846d6241  # v0.7.1
-      - uses: phileggel/tauri-ci/actions/setup-rust@d4e24aee4aa2877db7b14c2e4fec1143846d6241  # v0.7.1
+      - uses: phileggel/tauri-ci/actions/setup-linux@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9  # v0.8.0
+      - uses: phileggel/tauri-ci/actions/setup-rust@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9  # v0.8.0
       - name: Regenerate fixtures (excel)
         working-directory: src-tauri
         run: cargo run --features dev-fixtures --bin generate_fixtures -- excel

@@ -22,13 +22,14 @@ The runner image changed since the baseline: linux: 1 → 2. Every screen may mo
 
 | Platform | Screen | Differing | |
 |---|---|---|---|
-| linux | `screens/funds.png` | 1.250 % | **regression** |
+| linux | `screens/funds.png` | 1.250 % | **differs, not announced** |
 | linux | `screens/patients.png` | 0.010 % | |
-| linux | `screens/new.png` | new | |
+| linux | `screens/new.png` | | new |
 
 The screens are in the `e2e-output-*` artifacts of [this run](https://github.com/o/r/actions/runs/222).
 """
-EXPECTED = "differs, expected: the frontend changed"
+MOVED = "| linux | `screens/funds.png` | 1.250 % | **differs, not announced** |"
+LOST = "| linux | `screens/funds.png` |  | **no longer captured, not announced** |"
 
 
 class ReadsTheComment(unittest.TestCase):
@@ -38,9 +39,13 @@ class ReadsTheComment(unittest.TestCase):
         self.assertEqual(found.screens, [("linux", "screens/funds.png", "1.250 %")])
         self.assertIn("runner image changed", found.image_note)
 
-    def test_842_a_difference_the_check_expected_is_kept_too(self):
-        found = page.read_comment(COMMENT.replace("**regression**", EXPECTED))
+    def test_1268_an_announced_difference_is_kept_too(self):
+        found = page.read_comment(COMMENT.replace("**differs, not announced**", "differs, announced"))
         self.assertEqual(len(found.screens), 1)
+
+    def test_1268_a_screen_no_longer_captured_is_kept(self):
+        found = page.read_comment(COMMENT.replace(MOVED, LOST))
+        self.assertEqual(found.screens, [("linux", "screens/funds.png", "")])
 
     def test_842_a_comment_with_no_baseline_is_refused(self):
         with self.assertRaises(page.Refused):
@@ -63,6 +68,12 @@ class WritesThePage(unittest.TestCase):
         self.assertEqual(html.count(page.data_uri(b"before")), 2)
         self.assertEqual(html.count(page.data_uri(b"after")), 2)
         self.assertNotIn("patients", html)
+
+    def test_1268_a_screen_no_longer_captured_shows_main_alone(self):
+        (self.root / "after/e2e-output-linux/screens/funds.png").unlink()
+        html = page.render("952", page.read_comment(COMMENT.replace(MOVED, LOST)), self.root)
+        self.assertEqual(html.count(page.data_uri(b"before")), 1)
+        self.assertIn("no longer captured", html)
 
     def test_842_a_missing_capture_is_refused_not_shown_empty(self):
         (self.root / "before/e2e-output-linux/screens/funds.png").unlink()
