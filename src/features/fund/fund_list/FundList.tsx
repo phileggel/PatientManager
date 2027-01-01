@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Fund } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { ConfirmationDialog, IconButton, SortIcon } from "@/ui/components";
+import { ConfirmationDialog, IconButton, SortableHeader } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
 import { EditFundModal } from "../edit_fund_modal/EditFundModal";
 import type { FundRow } from "../shared/types";
@@ -62,21 +62,22 @@ export function FundList({ searchTerm }: FundListProps) {
       <table className="w-full border-collapse">
         <thead className="sticky top-0 bg-m3-surface-container z-10">
           <tr>
-            <th className="m3-th" onClick={() => handleSort("fundIdentifier")}>
-              <div className="flex items-center">
-                {t("list.identifier")}{" "}
-                <SortIcon
-                  active={sortConfig.key === "fundIdentifier"}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
-            <th className="m3-th" onClick={() => handleSort("fundName")}>
-              <div className="flex items-center">
-                {t("list.name")}{" "}
-                <SortIcon active={sortConfig.key === "fundName"} direction={sortConfig.direction} />
-              </div>
-            </th>
+            <SortableHeader
+              id="fund-sort-fund-identifier"
+              column="fundIdentifier"
+              sort={sortConfig}
+              onSort={handleSort}
+            >
+              {t("list.identifier")}
+            </SortableHeader>
+            <SortableHeader
+              id="fund-sort-fund-name"
+              column="fundName"
+              sort={sortConfig}
+              onSort={handleSort}
+            >
+              {t("list.name")}
+            </SortableHeader>
             <th className="m3-th text-right">{tc("table.actions")}</th>
           </tr>
         </thead>

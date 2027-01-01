@@ -23,7 +23,7 @@ export {
   SelectionModal,
 } from "./modal";
 export { RecordList } from "./record_list/RecordList";
-export { SortIcon } from "./SortIcon";
 export { SegmentedControl, type SegmentedOption } from "./segmented/SegmentedControl";
 export { Switch } from "./switch/Switch";
+export { SortableHeader } from "./table/SortableHeader";
 export { Tag, type TagTone } from "./tag/Tag";

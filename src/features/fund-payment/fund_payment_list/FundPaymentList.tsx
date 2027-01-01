@@ -16,7 +16,7 @@ import {
   CompactSelectField,
   ConfirmationDialog,
   IconButton,
-  SortIcon,
+  SortableHeader,
   Tag,
   type TagTone,
 } from "@/ui/components";
@@ -120,42 +120,40 @@ export function FundPaymentList() {
         <table className="w-full border-collapse">
           <thead className="sticky top-0 bg-m3-surface-container z-10">
             <tr>
-              <th className="m3-th" onClick={() => handleSort("fundName")}>
-                <div className="flex items-center">
-                  {t("list.columns.fund")}{" "}
-                  <SortIcon
-                    active={sortConfig.key === "fundName"}
-                    direction={sortConfig.direction}
-                  />
-                </div>
-              </th>
-              <th className="m3-th" onClick={() => handleSort("paymentDate")}>
-                <div className="flex items-center">
-                  {t("list.columns.care_period")}{" "}
-                  <SortIcon
-                    active={sortConfig.key === "paymentDate"}
-                    direction={sortConfig.direction}
-                  />
-                </div>
-              </th>
-              <th className="m3-th text-right" onClick={() => handleSort("totalAmount")}>
-                <div className="flex items-center justify-end">
-                  {t("list.columns.amount")}{" "}
-                  <SortIcon
-                    active={sortConfig.key === "totalAmount"}
-                    direction={sortConfig.direction}
-                  />
-                </div>
-              </th>
-              <th className="m3-th text-right" onClick={() => handleSort("procedureCount")}>
-                <div className="flex items-center justify-end">
-                  {t("list.columns.procedures")}{" "}
-                  <SortIcon
-                    active={sortConfig.key === "procedureCount"}
-                    direction={sortConfig.direction}
-                  />
-                </div>
-              </th>
+              <SortableHeader
+                id="fund-payment-sort-fund-name"
+                column="fundName"
+                sort={sortConfig}
+                onSort={handleSort}
+              >
+                {t("list.columns.fund")}
+              </SortableHeader>
+              <SortableHeader
+                id="fund-payment-sort-payment-date"
+                column="paymentDate"
+                sort={sortConfig}
+                onSort={handleSort}
+              >
+                {t("list.columns.care_period")}
+              </SortableHeader>
+              <SortableHeader
+                id="fund-payment-sort-total-amount"
+                column="totalAmount"
+                sort={sortConfig}
+                onSort={handleSort}
+                align="end"
+              >
+                {t("list.columns.amount")}
+              </SortableHeader>
+              <SortableHeader
+                id="fund-payment-sort-procedure-count"
+                column="procedureCount"
+                sort={sortConfig}
+                onSort={handleSort}
+                align="end"
+              >
+                {t("list.columns.procedures")}
+              </SortableHeader>
               <th className="m3-th">{t("list.columns.wire")}</th>
               <th className="m3-th text-right">{t("list.columns.actions")}</th>
             </tr>
