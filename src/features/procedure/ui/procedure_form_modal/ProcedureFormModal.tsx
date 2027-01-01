@@ -27,7 +27,7 @@ import {
   TextField,
 } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
-import { formatPatientLabel } from "../../model";
+import { formatFundLabel, formatPatientLabel } from "../../model";
 import { LinkedRefundField } from "../../overpayment/procedure_refund/LinkedRefundField";
 import { ProcedureRefundWindows } from "../../overpayment/procedure_refund/ProcedureRefundWindows";
 import { useProcedureRefund } from "../../overpayment/procedure_refund/useProcedureRefund";
@@ -168,7 +168,7 @@ export function ProcedureFormModal({
               options={[
                 { label: t("form.select_fund"), value: "" },
                 ...sortedFunds.map((f) => ({
-                  label: `${f.fund_identifier} (${f.name})`,
+                  label: formatFundLabel(f),
                   value: f.id,
                 })),
               ]}

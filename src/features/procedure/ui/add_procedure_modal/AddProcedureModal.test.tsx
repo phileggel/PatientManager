@@ -168,7 +168,7 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
     await choose("Ines");
     await choose("Emma");
 
-    expect(shown()).toMatchObject({ fund: "931", type: "visite", amount: "52,50" });
+    expect(shown()).toMatchObject({ fund: "931 (Caisse Nord)", type: "visite", amount: "52,50" });
   });
 
   it("prc_s4 the type is changed after the patient", async () => {
@@ -225,13 +225,17 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
     await choose("Claire");
     await addAndContinue();
     await screen.findByRole("status");
-    await pick("Fund", "750");
+    await pick("Fund", "750 (Mutuelle)");
     await enterAmount("52,50");
     refuse("PatientIdEmpty");
     await addAndContinue();
 
     expect(await screen.findByText("Choose a patient.")).toBeInTheDocument();
-    expect(shown()).toMatchObject({ fund: "750", type: "consultation", amount: "52,50" });
+    expect(shown()).toMatchObject({
+      fund: "750 (Mutuelle)",
+      type: "consultation",
+      amount: "52,50",
+    });
     // PRC-036 — what was added before is still said.
     expect(screen.getByRole("status")).toHaveTextContent("Claire");
 
@@ -274,7 +278,7 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
     open();
     await choose("Lucie");
 
-    expect(shown()).toMatchObject({ fund: "750", type: "bilan", amount: "60,00" });
+    expect(shown()).toMatchObject({ fund: "750 (Mutuelle)", type: "bilan", amount: "60,00" });
   });
 
   it("PRC-011 — Enter in the list of types adds the procedure", async () => {
@@ -488,6 +492,23 @@ describe("AddProcedureModal — its search fields", () => {
     const offered = (await screen.findAllByRole("option")).map((option) => option.textContent);
     expect(offered.slice(0, 2)).toEqual(["Dupont (2000000000000)", "Dupont"]);
   });
+
+  it("#1272 — says that no fund matches the text typed", async () => {
+    open();
+    await userEvent.type(field("Fund"), "Mutuelle Inconnue");
+
+    expect(await screen.findByText("No fund matches “Mutuelle Inconnue”.")).toBeInTheDocument();
+  });
+
+  it.each(["750", "mutuelle"])(
+    "#1272 — lists a fund by its identifier and its name, when %s is typed",
+    async (typed) => {
+      open();
+      await userEvent.type(field("Fund"), typed);
+
+      expect(await screen.findByRole("option")).toHaveTextContent("750 (Mutuelle)");
+    },
+  );
 
   it("saves no fund once the fund is emptied (#1153)", async () => {
     open();
