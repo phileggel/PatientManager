@@ -19,12 +19,12 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
   return (
     <div
       id="procedure-summary"
-      className="flex flex-wrap items-center gap-x-8 gap-y-2 text-sm font-medium text-m3-on-surface"
+      className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-m3-on-surface"
     >
       <div
         id="procedure-summary-patients"
         title={t("summary.patients_tooltip")}
-        className="flex items-center gap-2 cursor-help"
+        className="flex items-center gap-1.5 cursor-help"
       >
         <Users className="w-4 h-4 text-m3-primary" />
         {statistics?.patient_count ?? "—"}
@@ -33,7 +33,7 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
       <div
         id="procedure-summary-procedures"
         title={t("summary.procedures_tooltip")}
-        className="flex items-center gap-2 cursor-help"
+        className="flex items-center gap-1.5 cursor-help"
       >
         <ClipboardList className="w-4 h-4 text-m3-primary" />
         {statistics?.procedure_count ?? "—"}
@@ -42,7 +42,7 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
       <div
         id="procedure-summary-billed"
         title={t("summary.effectue_tooltip")}
-        className="cursor-help flex items-center gap-2"
+        className="cursor-help flex items-center gap-1.5"
       >
         <span className="text-m3-primary">{t("summary.effectue")}</span>
         <span>{amount(statistics?.billed_total)}</span>
@@ -51,7 +51,7 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
       <div
         id="procedure-summary-received"
         title={t("summary.recu_tooltip")}
-        className="cursor-help flex items-center gap-2"
+        className="cursor-help flex items-center gap-1.5"
       >
         <span className="text-m3-primary">{t("summary.recu")}</span>
         <span>{amount(statistics?.received_total)}</span>
@@ -60,7 +60,7 @@ export function SummaryStats({ rows }: SummaryStatsProps) {
       <div
         id="procedure-summary-awaited"
         title={t("summary.en_attente_tooltip")}
-        className="cursor-help flex items-center gap-2"
+        className="cursor-help flex items-center gap-1.5"
       >
         <span className="text-m3-primary">{t("summary.en_attente")}</span>
         <span>{amount(statistics?.awaited_total)}</span>

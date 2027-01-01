@@ -5,9 +5,23 @@ import { useProcedurePeriod } from "./useProcedurePeriod";
 import { type MonthOfYear, useUnpaidProcedures } from "./useUnpaidProcedures";
 import { useWrittenOffProcedures } from "./useWrittenOffProcedures";
 
+/** #597 — the choice of the status list that shows the written-off procedures (PRO-344). */
+export const WRITTEN_OFF = "WRITTEN_OFF";
+
 type UnpaidPeriod = { from: MonthOfYear; to: MonthOfYear };
 
 const monthIndex = ({ month, year }: MonthOfYear) => year * 12 + month;
+
+/** The month `step` months away, if its year is one the page offers (PRC-017). */
+function monthAway(
+  shown: MonthOfYear,
+  step: number,
+  yearRange: { min: number; max: number },
+): MonthOfYear | null {
+  const index = monthIndex(shown) - 1 + step;
+  const year = Math.floor(index / 12);
+  return year < yearRange.min || year > yearRange.max ? null : { month: (index % 12) + 1, year };
+}
 
 /** The month of a date as the backend writes it, `YYYY-MM-DD`. */
 const monthOf = (date: string): MonthOfYear => ({
@@ -62,17 +76,19 @@ export function useShownProcedures(
     () => sessionStorage.getItem("procedureUnpaidOnly") === "true",
   );
   const [unpaidPeriod, setUnpaidPeriod] = useState<UnpaidPeriod>(readUnpaidPeriod);
-  // #597 — the written-off list, kept for the session too; one list at a time.
-  const [writtenOffOnly, setWrittenOffOnly] = useState(
-    () => sessionStorage.getItem("procedureWrittenOffOnly") === "true",
+  // #597 — the written-off list is kept for the session too; the other statuses are not.
+  const [selectedStatus, setSelectedStatus] = useState(() =>
+    sessionStorage.getItem("procedureWrittenOffOnly") === "true" ? WRITTEN_OFF : "",
   );
+  const writtenOffOnly = selectedStatus === WRITTEN_OFF;
+  // One list at a time: the written-off procedures, or the unpaid ones (PRC-015).
   const changeUnpaidOnly = useCallback((on: boolean) => {
     setUnpaidOnly(on);
-    if (on) setWrittenOffOnly(false);
+    if (on) setSelectedStatus((status) => (status === WRITTEN_OFF ? "" : status));
   }, []);
-  const changeWrittenOffOnly = useCallback((on: boolean) => {
-    setWrittenOffOnly(on);
-    if (on) setUnpaidOnly(false);
+  const changeStatus = useCallback((status: string) => {
+    setSelectedStatus(status);
+    if (status === WRITTEN_OFF) setUnpaidOnly(false);
   }, []);
   // A first month after the last moves the other one with it: the period stays valid (PRO-333).
   const changeUnpaidPeriod = useCallback((next: UnpaidPeriod) => {
@@ -84,7 +100,6 @@ export function useShownProcedures(
     });
   }, []);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("");
 
   // Persist selected month/year to session storage (PRO-010)
   useEffect(() => {
@@ -141,7 +156,7 @@ export function useShownProcedures(
       );
     }
 
-    if (selectedStatus) {
+    if (selectedStatus && !writtenOffOnly) {
       result = result.filter((row) => (row.status?.toUpperCase() ?? "NONE") === selectedStatus);
     }
 
@@ -166,10 +181,15 @@ export function useShownProcedures(
     setSelectedMonth(month);
     setSelectedYear(year);
     setUnpaidOnly(false);
-    setWrittenOffOnly(false);
     setSearchTerm("");
     setSelectedStatus("");
   }, []);
+
+  const showMonth = useCallback(({ month, year }: MonthOfYear) => {
+    setSelectedMonth(month);
+    setSelectedYear(year);
+  }, []);
+  const shownMonth = { month: selectedMonth, year: selectedYear };
 
   return {
     /** #1242 — whether the month chosen is no reason for a procedure of that date to be out. */
@@ -178,7 +198,7 @@ export function useShownProcedures(
     showMonthOf,
     shownRows,
     isLoading: (unpaidOnly && unpaidLoading) || (writtenOffOnly && writtenOffLoading),
-    isFiltered: searchTerm.trim().length > 0 || selectedStatus !== "",
+    isFiltered: searchTerm.trim().length > 0 || (selectedStatus !== "" && !writtenOffOnly),
     unpaidOnly,
     writtenOffOnly,
     /** What the header shows and changes. */
@@ -188,8 +208,11 @@ export function useShownProcedures(
       yearRange,
       onMonthChange: setSelectedMonth,
       onYearChange: setSelectedYear,
+      previousMonth: monthAway(shownMonth, -1, yearRange),
+      nextMonth: monthAway(shownMonth, 1, yearRange),
+      onMonthShown: showMonth,
       selectedStatus,
-      onStatusChange: setSelectedStatus,
+      onStatusChange: changeStatus,
       searchTerm,
       onSearchChange: setSearchTerm,
       unpaidOnly,
@@ -197,7 +220,6 @@ export function useShownProcedures(
       unpaidPeriod,
       onUnpaidPeriodChange: changeUnpaidPeriod,
       writtenOffOnly,
-      onWrittenOffOnlyChange: changeWrittenOffOnly,
     },
   };
 }

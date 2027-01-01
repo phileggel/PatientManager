@@ -19,8 +19,7 @@ const MONTHS = [
 ];
 
 describe("PeriodSelector", () => {
-  // #752 (owner, 2026-11-28): the previous / next month buttons were unused.
-  it("test_752_offers_the_month_and_the_year_fields_and_no_button", () => {
+  it("offers the month and the year, each named for a screen reader", () => {
     render(
       <PeriodSelector
         selectedMonth={11}
@@ -35,7 +34,8 @@ describe("PeriodSelector", () => {
       "month-selector",
       "year-selector",
     ]);
-    expect(screen.queryAllByRole("button")).toEqual([]);
+    expect(screen.getByLabelText("Month").id).toBe("month-selector");
+    expect(screen.getByLabelText("Year").id).toBe("year-selector");
   });
 
   it("names the twelve months", () => {

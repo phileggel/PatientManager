@@ -122,11 +122,13 @@
     "empty_search": "No results matching your search",
     "all_statuses": "All statuses",
     "unpaid_only": "Unpaid only",
-    "written_off_only": "Written off"
+    "written_off": "Written off"
   },
   "period": {
-    "month": "Month:",
-    "year": "Year:",
+    "previous": "Previous month",
+    "next": "Next month",
+    "month": "Month",
+    "year": "Year",
     "from": "From",
     "to": "to"
   },

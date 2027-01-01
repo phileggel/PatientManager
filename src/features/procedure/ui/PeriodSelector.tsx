@@ -32,12 +32,9 @@ export function PeriodSelector({
   );
 
   return (
-    <div className="flex items-center gap-4">
-      <div className="flex items-center gap-2">
-        <label
-          htmlFor={`${idPrefix}month-selector`}
-          className="text-sm font-medium text-m3-primary whitespace-nowrap"
-        >
+    <div className="flex items-center gap-1">
+      <div>
+        <label htmlFor={`${idPrefix}month-selector`} className="sr-only">
           {t("period.month")}
         </label>
         <CompactSelectField
@@ -53,11 +50,8 @@ export function PeriodSelector({
         </CompactSelectField>
       </div>
 
-      <div className="flex items-center gap-2">
-        <label
-          htmlFor={`${idPrefix}year-selector`}
-          className="text-sm font-medium text-m3-primary whitespace-nowrap"
-        >
+      <div>
+        <label htmlFor={`${idPrefix}year-selector`} className="sr-only">
           {t("period.year")}
         </label>
         <CompactSelectField
