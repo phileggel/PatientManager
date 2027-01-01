@@ -18,6 +18,11 @@ interface NativeDialogProps {
 const FIELD_TO_FILL =
   "input:not([type=hidden], [disabled], [readonly]), select:not([disabled]), textarea:not([disabled], [readonly])";
 
+function show(dialog: HTMLDialogElement) {
+  dialog.showModal();
+  dialog.querySelector<HTMLElement>(FIELD_TO_FILL)?.focus();
+}
+
 /**
  * Shared base for all modal primitives (ADR-008): a native `<dialog>` opened
  * via `showModal()`. The browser top layer paints above every z-index and
@@ -42,10 +47,7 @@ export function NativeDialog({
   const dialogRef = useRef<HTMLElement | null>(null);
   const ref = useCallback((node: HTMLDialogElement | null) => {
     dialogRef.current = node;
-    if (node && !node.open) {
-      node.showModal();
-      node.querySelector<HTMLElement>(FIELD_TO_FILL)?.focus();
-    }
+    if (node && !node.open) show(node);
   }, []);
 
   // The top layer makes the page inert but does not stop it from scrolling.
@@ -83,6 +85,11 @@ export function NativeDialog({
         if (!disableClose) {
           onClose();
         }
+      }}
+      onClose={(e) => {
+        // #1263 — Chromium closes the element on a second Escape in a row, which `cancel`
+        // cannot refuse: still mounted, the window shows again.
+        if (e.target === e.currentTarget) show(e.currentTarget);
       }}
     >
       {/* #807 — a Headless UI list (a combobox's options) renders inside the

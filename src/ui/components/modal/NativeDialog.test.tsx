@@ -42,6 +42,18 @@ describe("NativeDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  // #1263 — Chromium closes it on a second Escape in a row, whatever `cancel` answered.
+  it("#1263 — shows again when the browser closes it while it is still wanted", () => {
+    renderDialog({ disableClose: true, children: <input aria-label="name" /> });
+    const dialog = screen.getByRole<HTMLDialogElement>("dialog");
+    screen.getByLabelText("name").blur();
+
+    dialog.close();
+
+    expect(dialog.open).toBe(true);
+    expect(screen.getByLabelText("name")).toHaveFocus();
+  });
+
   // #1097 — React hands a dialog's `cancel` to the dialogs it is rendered in.
   it("#1097 — Escape closes the window on top only, then the one behind it", () => {
     const closeOuter = vi.fn();

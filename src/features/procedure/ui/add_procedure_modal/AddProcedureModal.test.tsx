@@ -665,6 +665,31 @@ describe("AddProcedureModal — a second procedure on one day (PRO-350)", () => 
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("prc_s8 the window closed too soon waits for its question (PRC-013)", async () => {
+    let answer!: () => void;
+    vi.mocked(gateway.addProcedure).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = () =>
+          resolve({
+            success: false,
+            error: { code: "DayAlreadyHasProcedure", recorded: [recorded] },
+          });
+      }),
+    );
+    const { onClose } = open();
+    await choose("Claire");
+    await addAndContinue();
+
+    fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+    for (const button of screen.getAllByRole("button", { name: "Close" })) {
+      await userEvent.click(button);
+    }
+    await act(async () => answer());
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(question()).toBeInTheDocument();
+  });
+
   it("closes the window once confirmed, when that is the button that was pressed", async () => {
     const { onClose } = open();
     await choose("Claire");
