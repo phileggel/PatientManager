@@ -1,7 +1,11 @@
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
 import { waitUntilGone } from "../helpers/navigation";
-import { openProcedureFromList } from "../helpers/procedure-form";
+import {
+  forgetProceduresMonth,
+  openProcedureFromList,
+  openProceduresOf,
+} from "../helpers/procedure-form";
 import {
   readPatientIdByName,
   readProcedureTypeIdByName,
@@ -9,7 +13,6 @@ import {
   seedProcedure,
   seedProcedureType,
   setReactInputValue,
-  setReactSelectValue,
 } from "../helpers/seed";
 
 // NUM-S1 to its last step: the amount goes through the window, the command and the
@@ -30,23 +33,10 @@ describe("an amount typed with a third decimal", () => {
     }
   });
 
-  after(async () => {
-    // The page keeps its month for the session: the next suites get the default one back.
-    await browser.execute(() => {
-      sessionStorage.removeItem("procedureSelectedMonth");
-      sessionStorage.removeItem("procedureSelectedYear");
-    });
-  });
+  after(forgetProceduresMonth);
 
   it("num_s1: the month's total grows by twice what the field shows", async () => {
-    await browser.keys(["Escape"]); // closes what an earlier suite left open
-    const nav = await $("#nav-procedures");
-    await nav.waitForClickable({ timeout: 10000 });
-    await nav.click();
-    await $("#procedure-search").waitForDisplayed({ timeout: 5000 });
-    await setReactSelectValue("year-selector", "2025");
-    await setReactSelectValue("month-selector", "3");
-    await setReactInputValue("procedure-search", run);
+    await openProceduresOf("2025", "3", run);
 
     for (const id of ids) {
       await openProcedureFromList(id);

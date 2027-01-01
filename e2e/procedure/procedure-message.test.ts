@@ -1,6 +1,11 @@
 import { $, $$, browser } from "@wdio/globals";
 import { waitUntilGone } from "../helpers/navigation";
-import { choosePatientByKeyboard, openProcedureFromList } from "../helpers/procedure-form";
+import {
+  choosePatientByKeyboard,
+  forgetProceduresMonth,
+  openProcedureFromList,
+  openProceduresOf,
+} from "../helpers/procedure-form";
 import {
   readPatientIdByName,
   readProcedureTypeIdByName,
@@ -29,14 +34,7 @@ describe("a procedure's window closes as it shows its message", () => {
       await readProcedureTypeIdByName(type),
       "2025-04-07",
     );
-    await browser.keys(["Escape"]);
-    const nav = await $("#nav-procedures");
-    await nav.waitForClickable({ timeout: 10000 });
-    await nav.click();
-    await $("#procedure-search").waitForDisplayed({ timeout: 5000 });
-    await setReactSelectValue("year-selector", "2025");
-    await setReactSelectValue("month-selector", "4");
-    await setReactInputValue("procedure-search", run);
+    await openProceduresOf("2025", "4", run);
     await $(`#procedure-more-${firstId}`).waitForClickable({ timeout: 10000 });
     await browser.execute(() => {
       window.__e2eSnackbars = true;
@@ -53,9 +51,8 @@ describe("a procedure's window closes as it shows its message", () => {
   after(async () => {
     await browser.execute(() => {
       window.__e2eSnackbars = undefined;
-      sessionStorage.removeItem("procedureSelectedMonth");
-      sessionStorage.removeItem("procedureSelectedYear");
     });
+    await forgetProceduresMonth();
   });
 
   it("#1238 — an added procedure is in the list, under its message", async () => {
