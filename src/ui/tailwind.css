@@ -585,6 +585,57 @@
     @apply px-6 py-2 text-sm text-m3-on-surface-variant align-middle;
   }
 
+  /* #1290 — one line of 40px a row. Its first columns can stay in view (`m3-td-fixed` and a
+     `left-*`): the tint of the row is then repeated on an opaque ground. */
+  .m3-table-dense {
+    @apply border-separate border-spacing-0 whitespace-nowrap;
+  }
+
+  .m3-table-dense .m3-th {
+    @apply px-2;
+  }
+
+  .m3-table-dense .m3-tr {
+    --row-tint: transparent;
+    height: 40px;
+    transition: none;
+  }
+
+  .m3-table-dense .m3-tr:hover {
+    --row-tint: color-mix(in srgb, var(--color-m3-on-surface) 6%, transparent);
+  }
+
+  .m3-table-dense .m3-tr-warning {
+    --row-tint: color-mix(in srgb, var(--color-m3-tertiary-container) 35%, transparent);
+  }
+
+  .m3-table-dense .m3-tr-warning:hover {
+    --row-tint: color-mix(in srgb, var(--color-m3-tertiary-container) 45%, transparent);
+  }
+
+  .m3-table-dense .m3-tr-selected,
+  .m3-table-dense .m3-tr-selected:hover {
+    --row-tint: var(--color-m3-secondary-container);
+  }
+
+  .m3-table-dense .m3-td {
+    @apply border-b border-m3-outline/5 px-2 py-0;
+  }
+
+  .m3-table-dense .m3-td-fixed {
+    @apply sticky z-10 bg-m3-surface-container-low;
+    background-image: linear-gradient(var(--row-tint), var(--row-tint));
+  }
+
+  .m3-table-dense .m3-th.m3-td-fixed {
+    @apply z-30;
+    background-image: none;
+  }
+
+  .m3-table-dense .m3-td-fixed-last {
+    @apply border-r border-r-m3-outline/40;
+  }
+
   .m3-icon-button-error {
     @apply p-2 text-m3-on-surface-variant hover:text-m3-error hover:bg-m3-error/10 rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
   }

@@ -1,6 +1,6 @@
 import { $, $$, browser } from "@wdio/globals";
 import { waitUntilGone } from "../helpers/navigation";
-import { choosePatientByKeyboard } from "../helpers/procedure-form";
+import { choosePatientByKeyboard, openProcedureFromList } from "../helpers/procedure-form";
 import {
   readPatientIdByName,
   readProcedureTypeIdByName,
@@ -19,7 +19,7 @@ describe("a procedure's window closes as it shows its message", () => {
   const patient = `Alice ${run}`;
   let firstId = "";
 
-  const rows = () => $$('[id^="procedure-edit-"]').length;
+  const rows = () => $$('[id^="procedure-row-"]').length;
 
   before(async () => {
     await seedProcedureType(type, "10,00");
@@ -37,7 +37,7 @@ describe("a procedure's window closes as it shows its message", () => {
     await setReactSelectValue("year-selector", "2025");
     await setReactSelectValue("month-selector", "4");
     await setReactInputValue("procedure-search", run);
-    await $(`#procedure-edit-${firstId}`).waitForClickable({ timeout: 10000 });
+    await $(`#procedure-more-${firstId}`).waitForClickable({ timeout: 10000 });
     await browser.execute(() => {
       window.__e2eSnackbars = true;
     });
@@ -78,13 +78,13 @@ describe("a procedure's window closes as it shows its message", () => {
   });
 
   it("#1238 — an edited procedure leaves the list there, under its message", async () => {
-    await $(`#procedure-edit-${firstId}`).click();
+    await openProcedureFromList(firstId);
     await $("#procedure-form-amount").waitForDisplayed({ timeout: 5000 });
     await setReactInputValue("procedure-form-amount", "52,50");
     await $("#procedure-form-modal-update").click();
     await waitUntilGone(() => $("#procedure-form-modal"), 8000, "the procedure window");
 
     await $('[id^="snackbar-"]').waitForDisplayed({ timeout: 5000 });
-    await $(`#procedure-edit-${firstId}`).waitForDisplayed({ timeout: 5000 });
+    await $(`#procedure-more-${firstId}`).waitForDisplayed({ timeout: 5000 });
   });
 });

@@ -1,7 +1,11 @@
+import { useTranslation } from "react-i18next";
+import { Tag } from "@/ui/components";
 import { StatusLabel } from "./StatusLabel";
 
 interface StatusBadgeProps {
   status: string | null | undefined;
+  /** PRO-340 */
+  isWrittenOff?: boolean;
 }
 
 function getBadgeColor(status: string | null | undefined): string {
@@ -28,12 +32,21 @@ function getBadgeColor(status: string | null | undefined): string {
   }
 }
 
-export function StatusBadge({ status }: StatusBadgeProps) {
+/** What a procedure is: a write-off stands in place of `CREATED`, beside any other status. */
+export function StatusBadge({ status, isWrittenOff = false }: StatusBadgeProps) {
+  const { t } = useTranslation("procedure");
+  const isStatusShown = !(isWrittenOff && status === "CREATED");
+
   return (
-    <span
-      className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getBadgeColor(status)}`}
-    >
-      <StatusLabel status={status} />
-    </span>
+    <>
+      {isStatusShown && (
+        <span
+          className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getBadgeColor(status)}`}
+        >
+          <StatusLabel status={status} />
+        </span>
+      )}
+      {isWrittenOff && <Tag tone="aside">{t("written_off.tag")}</Tag>}
+    </>
   );
 }

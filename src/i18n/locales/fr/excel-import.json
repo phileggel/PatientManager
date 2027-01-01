@@ -139,7 +139,7 @@
       "invalid_paid_amount": "Montant versé invalide : « {{value}} »",
       "column_not_read": "Colonne « {{title}} » introuvable : elle n'a pas été lue",
       "invalid_procedure_date": "Date d'acte invalide : « {{value}} »",
-      "invalid_confirmed_payment_date": "Date de paiement confirmée invalide : « {{value}} »",
+      "invalid_confirmed_payment_date": "Date de paiement invalide : « {{value}} »",
       "unknown_sheet_name": "Nom de feuille inconnu",
       "date_outside_sheet_month": "La date d'acte {{date}} ne correspond pas au mois de la feuille",
       "missing_date": "Date absente",

@@ -14,6 +14,7 @@ import { useShownProcedures } from "../hooks/useShownProcedures";
 import { isOverpaidStatus, isOverpaymentRefundStatus } from "../model";
 import { toProcedureRow } from "../model/procedure-row.presenter";
 import type { ProcedureRow } from "../model/procedure-row.types";
+import { ProcedureRefundWindows } from "../overpayment/procedure_refund/ProcedureRefundWindows";
 import { AddProcedureModal } from "./add_procedure_modal/AddProcedureModal";
 import { ProcedurePageHeader } from "./ProcedurePageHeader";
 import { ProcedureFormModal } from "./procedure_form_modal/ProcedureFormModal";
@@ -39,6 +40,10 @@ export default function ProcedurePage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProcedure, setEditingProcedure] = useState<ProcedureRow | null>(null);
 
+  const [refunding, setRefunding] = useState<{
+    row: ProcedureRow;
+    openWindow: "refund" | "link";
+  } | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   // Initialize rows from backend data
@@ -180,6 +185,7 @@ export default function ProcedurePage() {
           isLoading={shown.isLoading}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          onRefund={(row, openWindow) => setRefunding({ row, openWindow })}
           onWriteOff={writeOff.ask}
         />
       </PageContent>
@@ -188,7 +194,7 @@ export default function ProcedurePage() {
       <FAB id="fab-create-procedure" onClick={openAddModal} label={t("action.fab_aria_label")} />
       {isAdding && <AddProcedureModal onAdded={handleAdded} onClose={handleCloseAddModal} />}
 
-      {/* Edits or views a procedure (PRO-040, PRO-110) */}
+      {/* Edits or views a procedure (PRC-014, PRO-110) */}
       <ProcedureFormModal
         mode={modalMode}
         procedure={editingProcedure?.procedure}
@@ -198,6 +204,22 @@ export default function ProcedurePage() {
         onClose={handleCloseModal}
         onSuccess={reloadRows}
       />
+
+      {/* A refund asked from a row (REF-010, REF-250) */}
+      {refunding && (
+        <ProcedureRefundWindows
+          refund={{
+            openWindow: refunding.openWindow,
+            closeWindow: () => setRefunding(null),
+            handleDone: () => {
+              setRefunding(null);
+              void reloadRows();
+            },
+          }}
+          procedure={refunding.row.procedure}
+          patient={patients.find((patient) => patient.id === refunding.row.patientId)}
+        />
+      )}
 
       {/* Delete confirmation (PRO-030) */}
       <ConfirmationDialog

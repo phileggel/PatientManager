@@ -6,12 +6,13 @@ import { RecordOverpaymentModal } from "../record_overpayment_modal/RecordOverpa
 import type { ProcedureRefund } from "./useProcedureRefund";
 
 interface ProcedureRefundWindowsProps {
-  refund: ProcedureRefund;
+  refund: Pick<ProcedureRefund, "openWindow" | "closeWindow" | "handleDone"> &
+    Partial<Pick<ProcedureRefund, "linkedRefund">>;
   procedure: Procedure;
   patient: Patient | null | undefined;
 }
 
-/** The window a refund's action opens above the procedure's. */
+/** The window a refund's action opens, above the procedure's or above the list. */
 export function ProcedureRefundWindows({
   refund,
   procedure,

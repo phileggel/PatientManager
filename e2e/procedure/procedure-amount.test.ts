@@ -1,6 +1,7 @@
 import assert from "node:assert";
 import { $, browser } from "@wdio/globals";
 import { waitUntilGone } from "../helpers/navigation";
+import { openProcedureFromList } from "../helpers/procedure-form";
 import {
   readPatientIdByName,
   readProcedureTypeIdByName,
@@ -48,9 +49,7 @@ describe("an amount typed with a third decimal", () => {
     await setReactInputValue("procedure-search", run);
 
     for (const id of ids) {
-      const edit = await $(`#procedure-edit-${id}`);
-      await edit.waitForClickable({ timeout: 10000 });
-      await edit.click();
+      await openProcedureFromList(id);
       await $("#procedure-form-amount").waitForDisplayed({ timeout: 5000 });
       const amount = await $("#procedure-form-amount");
       await amount.click();

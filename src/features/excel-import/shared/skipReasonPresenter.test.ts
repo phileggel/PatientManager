@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SkipReason } from "@/bindings";
+import fr from "@/i18n/locales/fr/excel-import.json";
 import { formatSkipReason } from "./skipReasonPresenter";
 
 describe("formatSkipReason", () => {
@@ -40,6 +41,12 @@ describe("formatSkipReason", () => {
       key: "excel-import:parsing_report.reasons.date_outside_sheet_month",
       params: { date: "2026-02-15" },
     });
+  });
+
+  it("EXI-S14, EXI-S16: a payment's date that cannot be read is called as everywhere else", () => {
+    expect(fr.parsing_report.reasons.invalid_confirmed_payment_date).toBe(
+      "Date de paiement invalide : « {{value}} »",
+    );
   });
 
   it("maps the reasons #621 added (EXI-020, EXI-290)", () => {

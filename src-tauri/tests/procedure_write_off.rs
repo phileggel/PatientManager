@@ -158,7 +158,7 @@ async fn read(ctx: &Ctx, id: &str) -> patient_manager_app::context::procedure::P
 }
 
 /// PRO-340, PRO-330: written off, it is signalled and leaves the unpaid list;
-/// PRO-341: undone, it is back in it. Examples PRO-340a, PRO-330a, PRO-341a.
+/// PRO-341: undone, it is back in it. Examples PRO-330a, PRO-341a.
 #[tokio::test]
 async fn pro_340_341_330a_341a_a_write_off_leaves_the_unpaid_list_until_undone() {
     let ctx = setup().await;

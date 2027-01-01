@@ -79,7 +79,7 @@ describe("a procedure is added without the mouse", () => {
 
     await browser.keys(["Escape"]);
     await waitUntilGone(() => $("#procedure-form-modal"), 8000, "the window that adds");
-    await browser.waitUntil(async () => (await $$('[id^="procedure-edit-"]').length) === 3, {
+    await browser.waitUntil(async () => (await $$('[id^="procedure-row-"]').length) === 3, {
       timeout: 8000,
       timeoutMsg: "the two procedures are not in the list",
     });

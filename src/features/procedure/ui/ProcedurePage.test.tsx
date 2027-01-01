@@ -19,18 +19,21 @@ type ProcedureListProps = {
   rows: Array<{ rowId: string; isOverdue: boolean; patientName: string | null }>;
   onEdit: (row: ProcedureRow) => void;
   onDelete: (id: string) => void;
+  onRefund: (row: ProcedureRow, window: "refund" | "link") => void;
   onWriteOff: (row: ProcedureRow, action: "write_off" | "undo_write_off") => void;
 };
 
 let capturedOnEdit: ((row: ProcedureRow) => void) | null = null;
 let capturedOnDelete: ((id: string) => void) | null = null;
+let capturedOnRefund: ProcedureListProps["onRefund"] | null = null;
 let capturedOnWriteOff: ProcedureListProps["onWriteOff"] | null = null;
 
 vi.mock("../hooks/useProcedureData");
 vi.mock("./procedure_list/ProcedureList", () => ({
-  ProcedureList: ({ rows, onEdit, onDelete, onWriteOff }: ProcedureListProps) => {
+  ProcedureList: ({ rows, onEdit, onDelete, onRefund, onWriteOff }: ProcedureListProps) => {
     capturedOnEdit = onEdit;
     capturedOnDelete = onDelete;
+    capturedOnRefund = onRefund;
     capturedOnWriteOff = onWriteOff;
     return (
       <div data-testid="procedure-list">
@@ -41,6 +44,8 @@ vi.mock("./procedure_list/ProcedureList", () => ({
     );
   },
 }));
+
+const WINDOW_IDS = { refund: "record-overpayment-modal", link: "link-refund-modal" };
 
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -152,6 +157,21 @@ describe("ProcedurePage — R6: the window's mode follows what may be done", () 
     });
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  test.each([
+    ["REF-010", "refund"],
+    ["REF-250", "link"],
+  ] as const)("%s: a %s asked from a row opens its window alone", async (_rule, openWindow) => {
+    render(<ProcedurePage />);
+    await waitFor(() => expect(screen.getByTestId("procedure-list")).toBeInTheDocument());
+
+    act(() => {
+      capturedOnRefund?.(makeRow("OVERPAID"), openWindow);
+    });
+
+    const windows = screen.getAllByRole("dialog");
+    expect(windows.map((opened) => opened.id)).toEqual([WINDOW_IDS[openWindow]]);
   });
 
   test("PRO-190: a procedure the backend does not let edit opens in view mode", async () => {
@@ -378,7 +398,7 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
       );
     });
 
-    test("PRO-340a: asking to write a row off opens the dialog naming its amount and patient", async () => {
+    test("PRO-340: asking to write a row off opens the dialog naming its amount and patient", async () => {
       vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
       render(<ProcedurePage />);
       await waitFor(() => expect(capturedOnWriteOff).not.toBeNull());
