@@ -370,32 +370,89 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
   describe("#597 — write-off", () => {
     afterEach(() => sessionStorage.clear());
 
-    test("PRO-344a: the written-off switch lists the written-off procedures and turns the unpaid list off", async () => {
-      vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
+    const choose = (value: string) =>
+      fireEvent.change(screen.getByRole("combobox", { name: "Status" }), { target: { value } });
+    const monthShown = () =>
+      ["month-selector", "year-selector"].map(
+        (id) => (document.getElementById(id) as HTMLSelectElement | null)?.value,
+      );
+
+    test("PRC-S10, PRC-015: the losses are a choice of the status list, whatever their month; another choice shows the month again", async () => {
+      sessionStorage.setItem("procedureSelectedMonth", "12");
+      sessionStorage.setItem("procedureSelectedYear", "2025");
+      sessionStorage.setItem("procedureUnpaidOnly", "true");
+      vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
+        ...defaultHookValue,
+        initialRows: [
+          { ...makeRow("CREATED"), rowId: "a", procedureDate: "2025-12-03" },
+          {
+            ...makeRow("RECONCILED"),
+            rowId: "b",
+            patientName: "Bob",
+            procedureDate: "2025-12-04",
+          },
+        ],
+      });
       vi.mocked(gateway.getUnpaidProcedures).mockResolvedValue({ success: true, data: [] });
+      const loss = (id: string, procedure_date: string) =>
+        makeListedProcedure(makeProcedure({ id, procedure_date, written_off_on: "2025-12-12" }));
       vi.mocked(gateway.getWrittenOffProcedures).mockResolvedValue({
         success: true,
-        data: [
-          makeListedProcedure(
-            makeProcedure({
-              id: "june",
-              procedure_date: "2026-06-10",
-              written_off_on: "2026-12-12",
-            }),
-          ),
-        ],
+        data: [loss("june", "2025-06-10"), loss("september", "2025-09-10")],
       });
       render(<ProcedurePage />);
 
-      fireEvent.click(screen.getByRole("switch", { name: "Unpaid only" }));
-      fireEvent.click(screen.getByRole("switch", { name: "Written off" }));
+      choose("WRITTEN_OFF");
 
-      await waitFor(() => expect(gateway.getWrittenOffProcedures).toHaveBeenCalled());
-      await waitFor(() => expect(screen.getByTestId("row-count").textContent).toBe("1"));
+      await waitFor(() => expect(screen.getByTestId("row-count").textContent).toBe("2"));
+      expect(monthShown()).toEqual([undefined, undefined]);
       expect(screen.getByRole("switch", { name: "Unpaid only" })).toHaveAttribute(
         "aria-checked",
         "false",
       );
+
+      choose("RECONCILED");
+      expect(monthShown()).toEqual(["12", "2025"]);
+      expect(screen.getByTestId("patients").textContent).toBe("Bob");
+
+      choose("");
+      expect(screen.getByTestId("patients").textContent).toBe("Alice,Bob");
+    });
+
+    test("PRC-017: an arrow shows the month beside, none past the years offered", async () => {
+      sessionStorage.setItem("procedureSelectedMonth", "12");
+      sessionStorage.setItem("procedureSelectedYear", "2024");
+      vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
+        ...defaultHookValue,
+        initialRows: [{ ...makeRow("CREATED"), procedureDate: "2025-12-03" }],
+      });
+      render(<ProcedurePage />);
+      const arrow = (name: string) => screen.getByRole("button", { name });
+
+      fireEvent.click(arrow("Next month"));
+      expect(monthShown()).toEqual(["1", "2025"]);
+      fireEvent.click(arrow("Previous month"));
+      expect(monthShown()).toEqual(["12", "2024"]);
+
+      fireEvent.change(document.getElementById("month-selector") as HTMLElement, {
+        target: { value: "1" },
+      });
+      expect(arrow("Previous month")).toBeDisabled();
+    });
+
+    test("PRC-015: the unpaid list takes the place of the losses, with every status", async () => {
+      sessionStorage.setItem("procedureWrittenOffOnly", "true");
+      vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
+      vi.mocked(gateway.getUnpaidProcedures).mockResolvedValue({ success: true, data: [] });
+      vi.mocked(gateway.getWrittenOffProcedures).mockResolvedValue({ success: true, data: [] });
+      render(<ProcedurePage />);
+      const status = screen.getByRole<HTMLSelectElement>("combobox", { name: "Status" });
+      expect(status.value).toBe("WRITTEN_OFF");
+
+      fireEvent.click(screen.getByRole("switch", { name: "Unpaid only" }));
+
+      expect(status.value).toBe("");
+      await waitFor(() => expect(gateway.getUnpaidProcedures).toHaveBeenCalled());
     });
 
     test("PRO-340: asking to write a row off opens the dialog naming its amount and patient", async () => {
@@ -428,8 +485,8 @@ describe("ProcedurePage — a procedure of a later year (#1162)", () => {
     });
     render(<ProcedurePage />);
 
-    fireEvent.change(screen.getByLabelText("Year:"), { target: { value: "2028" } });
-    fireEvent.change(screen.getByLabelText("Month:"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2028" } });
+    fireEvent.change(screen.getByLabelText("Month"), { target: { value: "3" } });
 
     await waitFor(() => expect(screen.getByTestId("patients").textContent).toBe("Hugo"));
   });

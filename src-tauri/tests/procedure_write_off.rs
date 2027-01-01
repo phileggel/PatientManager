@@ -275,7 +275,7 @@ async fn pro_343_343aa_a_direct_payment_clears_the_write_off_for_good() {
     assert_eq!(unpaid_again.written_off_on(), None, "PRO-343A");
 }
 
-/// PRO-344: every written-off procedure, whatever its month, by date. Example PRO-344a.
+/// PRO-344: every written-off procedure, whatever its month, by date.
 #[tokio::test]
 async fn pro_344_the_written_off_procedures_are_listed_whatever_their_month() {
     let ctx = setup().await;
