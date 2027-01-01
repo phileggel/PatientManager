@@ -33,14 +33,14 @@ describe("the list of procedures", () => {
     const places = await browser.execute((rowId: string) => {
       const cells = [...document.querySelectorAll(`#${CSS.escape(rowId)} td`)];
       const box = cells[0].closest("table")?.parentElement as HTMLElement;
-      const width = box.style.width;
+      const width = box.style.maxWidth;
       const lefts = () => cells.slice(0, 3).map((cell) => cell.getBoundingClientRect().left);
-      box.style.width = "500px"; // narrower than the columns, whatever the window
+      box.style.maxWidth = "500px"; // narrower than the columns, whatever the window
       const before = lefts();
       box.scrollLeft = 120;
       const after = lefts();
       box.scrollLeft = 0;
-      box.style.width = width;
+      box.style.maxWidth = width;
       return { before, after };
     }, `procedure-row-${id}`);
 
