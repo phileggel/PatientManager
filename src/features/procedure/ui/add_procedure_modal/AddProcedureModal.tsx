@@ -41,7 +41,10 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
   const add = useAddProcedureModal({ onAdded, onClose });
   const { entry, added, loading, fieldErrors, creation } = add;
 
-  const close = () => onClose(false);
+  // PRC-013 — what is being saved may come back with a question: the window waits for it.
+  const close = () => {
+    if (!loading) onClose(false);
+  };
 
   return (
     <>
@@ -64,6 +67,7 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
             aria-label={t("modal.close_aria_label")}
             icon={<X size={18} />}
             onClick={close}
+            disabled={loading}
           />
         </div>
 
