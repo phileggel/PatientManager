@@ -122,13 +122,14 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
             <ComboboxField
               id="procedure-form-fund"
               label={t("form.fund")}
-              items={add.sortedFunds}
-              displayKey="fund_identifier"
+              items={add.fundItems}
+              displayKey="label"
               idKey="id"
-              searchKeys={["fund_identifier", "name"]}
+              searchKeys={["fund_identifier", "name", "label"]}
               value={entry.fundId}
               onChange={add.handleFundChange}
               placeholder={t("form.select_fund")}
+              noResultLabel={(query) => t("form.no_fund_found", { query })}
               isClearable
             />
 

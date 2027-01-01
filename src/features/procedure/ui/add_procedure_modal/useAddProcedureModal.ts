@@ -8,6 +8,7 @@ import { soundService } from "@/ui/sound/soundService";
 import * as gateway from "../../api/gateway";
 import { usePatientItems } from "../../hooks/usePatientItems";
 import { useProcedureRefusal } from "../../hooks/useProcedureRefusal";
+import { formatFundLabel } from "../../model";
 import { setLastTypeId } from "./lastTypeStore";
 import { useNewPatient } from "./useNewPatient";
 import { useProcedureEntry } from "./useProcedureEntry";
@@ -152,8 +153,11 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
   }, [second, add]);
 
   const patientItems = usePatientItems(patients);
-  const sortedFunds = useMemo(
-    () => funds.toSorted((a, b) => a.fund_identifier.localeCompare(b.fund_identifier)),
+  const fundItems = useMemo(
+    () =>
+      funds
+        .toSorted((a, b) => a.fund_identifier.localeCompare(b.fund_identifier))
+        .map((fund) => ({ ...fund, label: formatFundLabel(fund) })),
     [funds],
   );
   const nameOf = (patientId: string) => patients.find((p) => p.id === patientId)?.name ?? "—";
@@ -169,7 +173,7 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
 
   return {
     patientItems,
-    sortedFunds,
+    fundItems,
     procedureTypes,
     entry,
     /** What the last addition recorded, said until the next one (PRC-036). */
