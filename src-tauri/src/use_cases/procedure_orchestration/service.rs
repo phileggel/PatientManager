@@ -263,10 +263,11 @@ impl ProcedureOrchestrationService {
 
     /// Edit a procedure from the form, refusals in PRO-256's order: an unknown
     /// procedure (PRO-252), then a refund, or more than the type of a paid one
-    /// (REF-200, PRO-190), or the expected payment method of a paid one (PRO-253), then a changed patient, type or fund that does not
-    /// exist (PRO-251; a kept one stays valid); then a procedure identical to
-    /// the stored one is answered `Unchanged`, nothing written (PRO-255); any
-    /// other is updated as `update_procedure` does. The stored status decides.
+    /// (REF-200, PRO-190), or the expected payment method of a paid one (PRO-253),
+    /// then a changed patient, type or fund that does not exist (PRO-251; a kept one
+    /// stays valid); then a procedure identical to the stored one is answered
+    /// `Unchanged`, nothing written (PRO-255); any other is updated as
+    /// `update_procedure` does. The stored status decides.
     pub async fn edit_procedure(
         &self,
         procedure: Procedure,
