@@ -1,0 +1,170 @@
+use super::*;
+use crate::context::procedure::{ProcedureError, ProcedureStatus};
+
+fn day(day: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(2026, 12, day).expect("a real date")
+}
+
+fn recorded(
+    status: ProcedureStatus,
+    fund: Option<&str>,
+    method: PaymentMethod,
+    paid_on: Option<NaiveDate>,
+    paid: Option<i64>,
+) -> Procedure {
+    Procedure::restore(
+        "procedure-1".to_string(),
+        "patient-1".to_string(),
+        fund.map(str::to_string),
+        "type-1".to_string(),
+        day(14),
+        60_000,
+        method,
+        None,
+        paid_on,
+        paid,
+        status,
+    )
+}
+
+fn awaiting(status: ProcedureStatus, paid: Option<i64>) -> Procedure {
+    recorded(status, Some("fund-1"), PaymentMethod::None, None, paid)
+}
+
+#[test]
+fn pro_221_a_fund_is_expected_unless_told_otherwise_fund_or_not() {
+    let without_fund = recorded(
+        ProcedureStatus::Created,
+        None,
+        PaymentMethod::None,
+        None,
+        None,
+    );
+    assert_eq!(
+        without_fund.expected_payment_method(),
+        ExpectedPaymentMethod::Fund
+    );
+    let by_card = without_fund.expecting(ExpectedPaymentMethod::BankCard);
+    assert_eq!(
+        by_card.expected_payment_method(),
+        ExpectedPaymentMethod::BankCard
+    );
+}
+
+#[test]
+fn every_expected_payment_method_is_read_back_as_stored() {
+    use ExpectedPaymentMethod::{BankCard, Cash, Check, Fund};
+    for method in [Fund, Check, BankCard, Cash] {
+        assert_eq!(method.as_db_str().parse(), Ok(method));
+    }
+    let unknown: Result<ExpectedPaymentMethod, _> = "WIRE".parse();
+    assert_eq!(unknown, Err("WIRE".to_string()));
+}
+
+#[test]
+fn pro_253_pro_335_it_changes_while_nothing_is_recorded_or_an_import_awaits_an_amount() {
+    for status in ProcedureStatus::ALL {
+        for (paid, awaits) in [(None, true), (Some(40_000), true), (Some(60_000), false)] {
+            let procedure = awaiting(status, paid);
+            let expected = match status {
+                ProcedureStatus::None | ProcedureStatus::Created => true,
+                ProcedureStatus::ImportFundPaid | ProcedureStatus::ImportDirectlyPaid => awaits,
+                _ => false,
+            };
+            assert_eq!(
+                procedure.can_change_expected_payment_method(),
+                expected,
+                "{status:?}, {paid:?}"
+            );
+            assert_eq!(
+                procedure.actions().can_change_expected_payment_method,
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+fn pro_253_an_edit_that_changes_it_on_a_procedure_an_import_paid_is_refused() {
+    let paid = awaiting(ProcedureStatus::ImportFundPaid, Some(60_000));
+    let sent = paid.clone().expecting(ExpectedPaymentMethod::Check);
+
+    let refused = paid.edited_as(sent);
+
+    assert!(
+        matches!(
+            refused,
+            Err(ProcedureError::ExpectedPaymentMethodNotEditable)
+        ),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn pro_253_it_is_judged_on_what_is_recorded_not_on_the_edit() {
+    // Billed more by the same edit, it would await an amount.
+    let paid = awaiting(ProcedureStatus::ImportFundPaid, Some(60_000));
+    let mut sent = paid.clone().expecting(ExpectedPaymentMethod::Check);
+    sent.billed_amount = 80_000;
+
+    assert!(paid.edited_as(sent).is_err());
+}
+
+#[test]
+fn pro_334_a_recorded_payment_is_read_with_its_date_the_expected_one_without() {
+    use ReadPaymentMethod::{BankCard, BankTransfer, Cash, Check, Fund};
+    let paid = |fund, method| {
+        recorded(
+            ProcedureStatus::ImportDirectlyPaid,
+            fund,
+            method,
+            Some(day(20)),
+            Some(60_000),
+        )
+        .expecting(ExpectedPaymentMethod::Check)
+        .read_payment()
+    };
+    for (fund, method, read) in [
+        (Some("fund-1"), PaymentMethod::Cash, Cash),
+        (Some("fund-1"), PaymentMethod::Check, Check),
+        (None, PaymentMethod::BankCard, BankCard),
+        (Some("fund-1"), PaymentMethod::BankTransfer, Fund),
+        (None, PaymentMethod::BankTransfer, BankTransfer),
+    ] {
+        let date = Some(day(20));
+        assert_eq!(paid(fund, method), ReadPayment { method: read, date });
+    }
+
+    for (expected, read) in [
+        (ExpectedPaymentMethod::Fund, Fund),
+        (ExpectedPaymentMethod::Check, Check),
+        (ExpectedPaymentMethod::BankCard, BankCard),
+        (ExpectedPaymentMethod::Cash, Cash),
+    ] {
+        let to_be_paid = awaiting(ProcedureStatus::Created, None).expecting(expected);
+        let date = None;
+        assert_eq!(
+            to_be_paid.read_payment(),
+            ReadPayment { method: read, date }
+        );
+    }
+}
+
+#[test]
+fn pro_334_a_method_with_no_amount_received_or_an_amount_with_no_method_reads_the_expected_one() {
+    let nothing_received = recorded(
+        ProcedureStatus::Created,
+        Some("fund-1"),
+        PaymentMethod::Check,
+        Some(day(20)),
+        None,
+    );
+    let announced = awaiting(ProcedureStatus::Reconciled, Some(60_000));
+    for procedure in [nothing_received, announced] {
+        let expected = ReadPayment {
+            method: ReadPaymentMethod::Fund,
+            date: None,
+        };
+        assert_eq!(procedure.read_payment(), expected);
+    }
+}

@@ -117,6 +117,7 @@ async fn record_claire(ctx: &Ctx) -> anyhow::Result<(String, String)> {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         })
         .await?;
@@ -302,6 +303,7 @@ async fn record(
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: true,
         })
         .await?;

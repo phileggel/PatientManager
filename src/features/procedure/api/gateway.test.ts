@@ -56,6 +56,7 @@ const SAMPLE_PROCEDURE: Procedure = {
   paid_amount: null,
   payment_status: "CREATED",
   written_off_on: null,
+  expected_payment_method: "FUND",
 };
 
 const SAMPLE_PATIENT: Patient = {
@@ -76,11 +77,7 @@ const SAMPLE_RAW_PROCEDURE: RawProcedure = {
   procedure_type_id: "pt-1",
   procedure_date: "2026-05-01",
   billed_amount: 50000,
-  payment_method: "NONE",
-  fund_reconciliation_date: null,
-  confirmed_payment_date: null,
-  paid_amount: null,
-  payment_status: "CREATED",
+  expected_payment_method: "FUND",
 };
 
 // ---------------------------------------------------------------------------
@@ -145,20 +142,21 @@ describe("getProcedureStatistics", () => {
 // ---------------------------------------------------------------------------
 
 describe("addProcedure", () => {
-  it("forwards args positionally and returns success", async () => {
+  it("sends the fields and returns success", async () => {
     vi.mocked(commands.addProcedure).mockResolvedValue({
       status: "ok",
       data: SAMPLE_PROCEDURE,
     });
-    const result = await addProcedure("p-1", "f-1", "pt-1", "2026-05-01", 50000, true);
-    expect(commands.addProcedure).toHaveBeenCalledWith(
-      "p-1",
-      "f-1",
-      "pt-1",
-      "2026-05-01",
-      50000,
-      true,
-    );
+    const result = await addProcedure("p-1", "f-1", "pt-1", "2026-05-01", 50000, "CHECK", true);
+    expect(commands.addProcedure).toHaveBeenCalledWith({
+      patient_id: "p-1",
+      fund_id: "f-1",
+      procedure_type_id: "pt-1",
+      procedure_date: "2026-05-01",
+      billed_amount: 50000,
+      expected_payment_method: "CHECK",
+      is_confirmed: true,
+    });
     expect(result).toEqual({ success: true, data: SAMPLE_PROCEDURE });
   });
 
@@ -167,7 +165,7 @@ describe("addProcedure", () => {
       status: "error",
       error: { code: "ProcedureInvalid", reasons: ["PatientIdEmpty"] },
     });
-    const result = await addProcedure("p-1", null, "pt-1", "2026-05-01", 0, false);
+    const result = await addProcedure("p-1", null, "pt-1", "2026-05-01", 0, "FUND", false);
     expect(result).toEqual({
       success: false,
       error: { code: "ProcedureInvalid", reasons: ["PatientIdEmpty"] },

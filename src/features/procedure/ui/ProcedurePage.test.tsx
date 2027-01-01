@@ -59,17 +59,15 @@ const makeRow = (status: string, actions = makeActions()): ProcedureRow => ({
   procedureName: "Consultation",
   procedureDate: TODAY,
   billedAmount: 50,
-  paymentMethod: "NONE",
+  payment: { method: "FUND", date: null },
   fundReconciliationDate: null,
-
-  confirmedPaymentDate: null,
-  paidAmount: null,
   awaitedAmount: 50,
   awaitedFrom: { kind: "Patient" },
   actions,
   status,
   isOverdue: false,
   writtenOffOn: null,
+  procedure: makeProcedure(),
 });
 
 const defaultHookValue = {

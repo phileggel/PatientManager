@@ -26,6 +26,7 @@ struct ProcedureWithSSNRow {
     paid_amount: Option<i64>,
     payment_status: Option<String>,
     written_off_on: Option<NaiveDate>,
+    expected_payment_method: String,
     ssn: String,
 }
 
@@ -53,7 +54,8 @@ pub(super) async fn created_of_ssns(
         "SELECT hp.id, hp.patient_id, hp.fund_id, hp.procedure_type_id,
                 hp.procedure_date, hp.billed_amount, hp.payment_method,
                 hp.fund_reconciliation_date, hp.confirmed_payment_date, hp.paid_amount,
-                hp.payment_status, hp.written_off_on, p.ssn
+                hp.payment_status, hp.written_off_on,
+                hp.expected_payment_method, p.ssn
          FROM procedure hp
          JOIN patient p ON hp.patient_id = p.id
          WHERE p.ssn IN (",
@@ -105,6 +107,7 @@ pub(super) async fn created_of_ssns(
                 paid_amount: row.paid_amount,
                 payment_status: row.payment_status,
                 written_off_on: row.written_off_on,
+                expected_payment_method: row.expected_payment_method,
             };
             (ssn, Procedure::from(proc_row))
         })
@@ -122,7 +125,8 @@ pub(super) async fn created_by_fund(
         r#"
         SELECT hp.id, hp.patient_id, hp.fund_id, hp.procedure_type_id, hp.procedure_date AS "procedure_date: NaiveDate",
                hp.billed_amount, hp.payment_method, hp.fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", hp.confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
-               hp.paid_amount, hp.payment_status, hp.written_off_on AS "written_off_on?: NaiveDate"
+               hp.paid_amount, hp.payment_status, hp.written_off_on AS "written_off_on?: NaiveDate",
+               hp.expected_payment_method
         FROM procedure hp
         WHERE hp.fund_id = $1
           AND hp.payment_status = 'CREATED'
@@ -153,7 +157,7 @@ pub(super) async fn created_in_date_range(
         r#"
         SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate",
                billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
-               paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
+               paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate", expected_payment_method
         FROM "procedure"
         WHERE payment_status = 'CREATED'
           AND procedure_date BETWEEN $1 AND $2
@@ -185,7 +189,7 @@ pub(super) async fn created_by_fund_before_date(
         r#"
         SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate",
                billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
-               paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
+               paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate", expected_payment_method
         FROM "procedure"
         WHERE fund_id = $1
           AND payment_status = 'CREATED'

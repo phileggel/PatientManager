@@ -4,6 +4,7 @@ import { IconButton, SortableHeader, Tag } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
 import type { WriteOffAction } from "../../hooks/useProcedureWriteOff";
 import type { ProcedureRow } from "../../model";
+import { PAYMENT_METHOD_KEYS } from "../../shared/presenter";
 import { COL_WIDTHS } from "../ui.styles";
 import { StatusBadge } from "./StatusBadge";
 import { useSortProcedureList } from "./useSortProcedureList";
@@ -152,14 +153,12 @@ export function ProcedureList({
                   </>
                 ) : (
                   <>
-                    <td className="m3-td w-24">
-                      {row.paymentMethod ? formatPaymentMethod(row.paymentMethod, t) : "—"}
-                    </td>
+                    <td className="m3-td w-24">{t(PAYMENT_METHOD_KEYS[row.payment.method])}</td>
                     <td className="m3-td w-28">
                       {row.fundReconciliationDate ? formatDate(row.fundReconciliationDate) : "—"}
                     </td>
                     <td className="m3-td w-28">
-                      {row.confirmedPaymentDate ? formatDate(row.confirmedPaymentDate) : "—"}
+                      {row.payment.date ? formatDate(row.payment.date) : "—"}
                     </td>
                   </>
                 )}
@@ -232,15 +231,4 @@ export function ProcedureList({
 function rowClassName(row: ProcedureRow, highlightedIds: string[]): string {
   if (row.id && highlightedIds.includes(row.id)) return "m3-tr m3-tr-selected";
   return row.isOverdue ? "m3-tr m3-tr-warning" : "m3-tr";
-}
-
-function formatPaymentMethod(method: string, t: (key: string) => string): string {
-  const map: Record<string, string> = {
-    NONE: t("form.payment.none"),
-    CASH: t("form.payment.cash"),
-    CHECK: t("form.payment.check"),
-    BANK_CARD: t("form.payment.card"),
-    BANK_TRANSFER: t("form.payment.transfer"),
-  };
-  return map[method] ?? method;
 }

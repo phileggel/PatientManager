@@ -1,5 +1,6 @@
 use chrono::NaiveDate;
 
+use super::expected_payment::ExpectedPaymentMethod;
 use super::procedure_status::{PaymentMethod, ProcedureStatus};
 use super::unpaid::AwaitedFrom;
 use serde::{Deserialize, Serialize};
@@ -84,6 +85,10 @@ pub struct Procedure {
     #[specta(type = Option<String>)]
     pub(super) written_off_on: Option<NaiveDate>,
 
+    /// PRO-221, PRO-253 — how it is to be paid, as the user chose it: by a fund unless
+    /// `expecting` says otherwise. No payment changes it (PRO-254).
+    pub(super) expected_payment_method: ExpectedPaymentMethod,
+
     /// Metadata - not a domain property
     pub id: String,
 }
@@ -118,6 +123,7 @@ impl Procedure {
             paid_amount,
             payment_status,
             written_off_on: None,
+            expected_payment_method: ExpectedPaymentMethod::Fund,
         })
     }
 
@@ -153,6 +159,7 @@ impl Procedure {
             paid_amount,
             payment_status,
             written_off_on: None,
+            expected_payment_method: ExpectedPaymentMethod::Fund,
         })
     }
 
@@ -185,6 +192,7 @@ impl Procedure {
             paid_amount,
             payment_status,
             written_off_on: None,
+            expected_payment_method: ExpectedPaymentMethod::Fund,
         }
     }
 

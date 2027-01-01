@@ -23,6 +23,7 @@ pub struct ProcedureRow {
     pub paid_amount: Option<i64>,
     pub payment_status: Option<String>,
     pub written_off_on: Option<NaiveDate>,
+    pub expected_payment_method: String,
 }
 
 // Conversion function from row type to domain object
@@ -54,6 +55,7 @@ impl From<ProcedureRow> for Procedure {
             payment_status,
         )
         .with_stored_write_off(row.written_off_on)
+        .expecting(row.expected_payment_method.parse().unwrap_or_default())
     }
 }
 
@@ -76,6 +78,7 @@ impl SqliteProcedureRepository {
     ) -> anyhow::Result<()> {
         let payment_method_str = procedure.payment_method.as_db_str();
         let payment_status_str = procedure.payment_status.as_db_str();
+        let expected_payment_method = procedure.expected_payment_method().as_db_str();
 
         tracing::trace!(
             target: BACKEND, procedure_id = %procedure.id,
@@ -85,8 +88,8 @@ impl SqliteProcedureRepository {
 
         sqlx::query!(
             r#"
-                INSERT INTO procedure (id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount, payment_method, fund_reconciliation_date, confirmed_payment_date, paid_amount, payment_status)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                INSERT INTO procedure (id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount, payment_method, fund_reconciliation_date, confirmed_payment_date, paid_amount, payment_status, expected_payment_method)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
                 "#,
             procedure.id,
             procedure.patient_id,
@@ -99,6 +102,7 @@ impl SqliteProcedureRepository {
             procedure.confirmed_payment_date,
             procedure.paid_amount,
             payment_status_str,
+            expected_payment_method,
         )
         .execute(conn)
         .await
@@ -156,6 +160,7 @@ impl SqliteProcedureRepository {
     ) -> anyhow::Result<()> {
         let payment_method_str = procedure.payment_method.as_db_str();
         let payment_status_str = procedure.payment_status.as_db_str();
+        let expected_payment_method = procedure.expected_payment_method().as_db_str();
         // PRO-343, PRO-342B, REF-261: an update keeps the stored write-off while it
         // still holds, and clears it otherwise; it never sets one.
         let keeps_write_off = procedure.keeps_write_off();
@@ -169,7 +174,7 @@ impl SqliteProcedureRepository {
         let written = sqlx::query!(
             r#"
             UPDATE procedure
-            SET patient_id = $1, fund_id = $2, procedure_type_id = $3, procedure_date = $4, billed_amount = $5, payment_method = $6, fund_reconciliation_date = $7, confirmed_payment_date = $8, paid_amount = $9, payment_status = $10,
+            SET patient_id = $1, fund_id = $2, procedure_type_id = $3, procedure_date = $4, billed_amount = $5, payment_method = $6, fund_reconciliation_date = $7, confirmed_payment_date = $8, paid_amount = $9, payment_status = $10, expected_payment_method = $13,
                 written_off_on = CASE WHEN $12 THEN written_off_on ELSE NULL END
             WHERE id = $11
             "#,
@@ -185,6 +190,7 @@ impl SqliteProcedureRepository {
             payment_status_str,
             procedure.id,
             keeps_write_off,
+            expected_payment_method,
         )
         .execute(conn)
         .await
@@ -259,6 +265,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
 
         let payment_method_str = procedure.payment_method.as_db_str();
         let payment_status_str = procedure.payment_status.as_db_str();
+        let expected_payment_method = procedure.expected_payment_method().as_db_str();
 
         tracing::trace!(
             target: BACKEND, procedure_id = %procedure.id,
@@ -268,8 +275,8 @@ impl ProcedureRepository for SqliteProcedureRepository {
 
         sqlx::query!(
             r#"
-            INSERT INTO procedure (id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount, payment_method, fund_reconciliation_date, confirmed_payment_date, paid_amount, payment_status)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            INSERT INTO procedure (id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount, payment_method, fund_reconciliation_date, confirmed_payment_date, paid_amount, payment_status, expected_payment_method)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             "#,
             procedure.id,
             procedure.patient_id,
@@ -282,6 +289,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
             procedure.confirmed_payment_date,
             procedure.paid_amount,
             payment_status_str,
+            expected_payment_method,
         )
         .execute(&self.pool)
         .await?;
@@ -297,7 +305,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         let rows = sqlx::query_as!(
             ProcedureRow,
             r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate", expected_payment_method
             FROM procedure ORDER BY rowid
             "#,
         )
@@ -313,7 +321,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         let row = sqlx::query_as!(
             ProcedureRow,
             r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate", expected_payment_method
             FROM procedure
             WHERE id = $1
             "#,
@@ -333,7 +341,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         let rows = sqlx::query_as!(
             ProcedureRow,
             r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate", expected_payment_method
             FROM procedure
             WHERE id IN (SELECT value FROM json_each($1))
             "#,
@@ -419,7 +427,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
             r#"
             SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate",
                    billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate",
-                   paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
+                   paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate", expected_payment_method
             FROM "procedure"
             WHERE written_off_on IS NOT NULL
             ORDER BY procedure_date, rowid
@@ -452,7 +460,7 @@ impl ProcedureRepository for SqliteProcedureRepository {
         let rows = sqlx::query_as!(
             ProcedureRow,
             r#"
-            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate"
+            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS "procedure_date: NaiveDate", billed_amount, payment_method, fund_reconciliation_date AS "fund_reconciliation_date?: NaiveDate", confirmed_payment_date AS "confirmed_payment_date?: NaiveDate", paid_amount, payment_status, written_off_on AS "written_off_on?: NaiveDate", expected_payment_method
             FROM "procedure"
             WHERE substr(procedure_date, 1, 7) IN (SELECT value FROM json_each(?))
               AND (

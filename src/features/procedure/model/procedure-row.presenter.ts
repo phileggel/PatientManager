@@ -50,16 +50,15 @@ export const toProcedureRow = (
     procedureDate: procedure.procedure_date,
     billedAmount: toEuros(procedure.billed_amount),
     // Payment data (readonly from backend) — amounts converted from thousandths to euros
-    paymentMethod: procedure.payment_method,
+    payment: line.payment,
     fundReconciliationDate: procedure.fund_reconciliation_date,
-    confirmedPaymentDate: procedure.confirmed_payment_date,
-    paidAmount: toEuros(procedure.paid_amount),
     awaitedAmount: toEuros(line.awaited_amount),
     awaitedFrom: line.awaited_from,
     actions: line.actions,
     status: procedure.payment_status,
     isOverdue: line.is_overdue,
     writtenOffOn: procedure.written_off_on,
+    procedure,
     id: procedure.id,
   };
 };

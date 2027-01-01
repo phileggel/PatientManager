@@ -212,6 +212,7 @@ impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
                    p.confirmed_payment_date AS "confirmed_payment_date: NaiveDate",
                    p.paid_amount, p.payment_status,
                    p.written_off_on AS "written_off_on: NaiveDate",
+                   p.expected_payment_method,
                    pat.name AS patient_name, pat.ssn AS patient_ssn
             FROM "procedure" p
             JOIN patient pat ON p.patient_id = pat.id
@@ -244,6 +245,7 @@ impl ProcedureRefundRepository for SqliteProcedureRefundRepository {
                     paid_amount: row.paid_amount,
                     payment_status: Some(row.payment_status),
                     written_off_on: row.written_off_on,
+                    expected_payment_method: row.expected_payment_method,
                 }
                 .into(),
                 patient_name: row.patient_name,

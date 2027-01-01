@@ -45,6 +45,7 @@ export function formatOverpaymentError(err: OverpaymentError): {
     case "ProcedureAlreadyWrittenOff":
     case "ProcedureDeleteBlocked":
     case "ProcedureEditTypeOnly":
+    case "ExpectedPaymentMethodNotEditable":
     case "RefundProcedureNotEditable":
     case "ProcedureAwaitsNothing":
     case "ProcedureNotWrittenOff":

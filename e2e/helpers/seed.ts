@@ -173,12 +173,15 @@ export async function seedProcedure(
         args: unknown,
       ) => Promise<unknown>;
       return invoke("add_procedure", {
-        patientId: pId,
-        fundId: fId,
-        procedureTypeId: ptId,
-        procedureDate: date,
-        billedAmount: amount,
-        isConfirmed: true,
+        raw: {
+          patient_id: pId,
+          fund_id: fId,
+          procedure_type_id: ptId,
+          procedure_date: date,
+          billed_amount: amount,
+          expected_payment_method: "FUND",
+          is_confirmed: true,
+        },
       });
     },
     patientId,

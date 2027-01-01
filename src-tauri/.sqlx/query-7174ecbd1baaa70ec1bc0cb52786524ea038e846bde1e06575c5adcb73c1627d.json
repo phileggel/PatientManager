@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n        SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS \"procedure_date: NaiveDate\",\n               billed_amount, payment_method, fund_reconciliation_date AS \"fund_reconciliation_date?: NaiveDate\", confirmed_payment_date AS \"confirmed_payment_date?: NaiveDate\",\n               paid_amount, payment_status, written_off_on AS \"written_off_on?: NaiveDate\"\n        FROM \"procedure\"\n        WHERE payment_status = 'CREATED'\n          AND procedure_date BETWEEN $1 AND $2\n        ORDER BY procedure_date DESC\n        ",
+  "query": "\n            SELECT p.id, p.patient_id, p.fund_id, p.procedure_type_id,\n                   p.procedure_date AS \"procedure_date: NaiveDate\", p.billed_amount,\n                   p.payment_method,\n                   p.fund_reconciliation_date AS \"fund_reconciliation_date: NaiveDate\",\n                   p.confirmed_payment_date AS \"confirmed_payment_date: NaiveDate\",\n                   p.paid_amount, p.payment_status,\n                   p.written_off_on AS \"written_off_on: NaiveDate\",\n                   p.expected_payment_method,\n                   pat.name AS patient_name, pat.ssn AS patient_ssn\n            FROM \"procedure\" p\n            JOIN patient pat ON p.patient_id = pat.id\n            WHERE p.payment_status IN (SELECT value FROM json_each($1))\n              AND (p.patient_id = $2 OR p.procedure_date BETWEEN $3 AND $4)\n            ORDER BY p.procedure_date DESC, p.id\n            ",
   "describe": {
     "columns": [
       {
@@ -81,7 +81,7 @@
         }
       },
       {
-        "name": "fund_reconciliation_date?: NaiveDate",
+        "name": "fund_reconciliation_date: NaiveDate",
         "ordinal": 7,
         "type_info": "Text",
         "origin": {
@@ -92,7 +92,7 @@
         }
       },
       {
-        "name": "confirmed_payment_date?: NaiveDate",
+        "name": "confirmed_payment_date: NaiveDate",
         "ordinal": 8,
         "type_info": "Text",
         "origin": {
@@ -125,7 +125,7 @@
         }
       },
       {
-        "name": "written_off_on?: NaiveDate",
+        "name": "written_off_on: NaiveDate",
         "ordinal": 11,
         "type_info": "Text",
         "origin": {
@@ -134,10 +134,43 @@
             "name": "written_off_on"
           }
         }
+      },
+      {
+        "name": "expected_payment_method",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure",
+            "name": "expected_payment_method"
+          }
+        }
+      },
+      {
+        "name": "patient_name",
+        "ordinal": 13,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "patient",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "patient_ssn",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "patient",
+            "name": "ssn"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 4
     },
     "nullable": [
       false,
@@ -151,8 +184,11 @@
       true,
       true,
       false,
+      true,
+      false,
+      true,
       true
     ]
   },
-  "hash": "be30038a9dc61dd0f2bc587cbf4a27187f89e925ebf4e3e45301bf272c7a4b38"
+  "hash": "7174ecbd1baaa70ec1bc0cb52786524ea038e846bde1e06575c5adcb73c1627d"
 }

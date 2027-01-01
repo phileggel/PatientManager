@@ -14,6 +14,7 @@ interface SegmentedControlProps<T extends string> {
   options: readonly SegmentedOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  disabled?: boolean;
 }
 
 /**
@@ -26,10 +27,12 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  disabled,
 }: SegmentedControlProps<T>) {
   return (
     <fieldset
       id={id}
+      disabled={disabled}
       aria-label={label}
       className="m-0 flex min-w-0 shrink-0 gap-1 rounded-full border-0 bg-m3-surface-container-high p-1"
     >

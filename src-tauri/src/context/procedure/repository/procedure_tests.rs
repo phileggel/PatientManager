@@ -1,5 +1,6 @@
 use super::super::test_support::{created, d, setup, written_off};
 use super::*;
+use crate::context::procedure::ExpectedPaymentMethod;
 
 fn make_procedure(
     patient_id: &str,
@@ -570,5 +571,30 @@ async fn payment_method_roundtrip_all_variants() {
         let found = repo.read_procedure(&created.id).await.unwrap().unwrap();
         assert_eq!(found.payment_method, method);
         repo.delete_procedure(&created.id).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn pro_221_the_expected_payment_method_is_stored_and_changed() {
+    let repo = setup().await;
+    let created = created_procedure(&repo).await;
+    assert_eq!(
+        stored(&repo, &created.id).await.expected_payment_method(),
+        ExpectedPaymentMethod::Fund
+    );
+
+    for method in [
+        ExpectedPaymentMethod::Check,
+        ExpectedPaymentMethod::BankCard,
+        ExpectedPaymentMethod::Cash,
+        ExpectedPaymentMethod::Fund,
+    ] {
+        repo.update_procedure(created.clone().expecting(method))
+            .await
+            .unwrap();
+        assert_eq!(
+            stored(&repo, &created.id).await.expected_payment_method(),
+            method
+        );
     }
 }

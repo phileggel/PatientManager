@@ -13,6 +13,7 @@
 
 import {
   commands,
+  type ExpectedPaymentMethod,
   type ListedProcedure,
   type Patient,
   type PatientDuplicatesError,
@@ -97,17 +98,19 @@ export async function addProcedure(
   procedureTypeId: string,
   procedureDate: string,
   billedAmount: number | null,
+  expectedPaymentMethod: ExpectedPaymentMethod,
   /** The user adds a second procedure of the patient on that day knowingly (PRO-350). */
   isConfirmed: boolean,
 ): Promise<ServiceResult<Procedure, ProcedureOrchestrationError>> {
-  const result = await commands.addProcedure(
-    patientId,
-    fundId,
-    procedureTypeId,
-    procedureDate,
-    billedAmount,
-    isConfirmed,
-  );
+  const result = await commands.addProcedure({
+    patient_id: patientId,
+    fund_id: fundId,
+    procedure_type_id: procedureTypeId,
+    procedure_date: procedureDate,
+    billed_amount: billedAmount,
+    expected_payment_method: expectedPaymentMethod,
+    is_confirmed: isConfirmed,
+  });
   if (result.status === "ok") return { success: true, data: result.data };
   return { success: false, error: result.error };
 }

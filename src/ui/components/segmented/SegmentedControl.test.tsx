@@ -43,4 +43,22 @@ describe("SegmentedControl (#744)", () => {
     await user.click(screen.getByRole("button", { name: "Actes" }));
     expect(onChange).toHaveBeenCalledWith("procedures");
   });
+
+  it("takes no click while disabled", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl
+        id="demo-scope"
+        label="Choisir parmi"
+        options={options}
+        value="groups"
+        onChange={onChange}
+        disabled
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Actes" }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

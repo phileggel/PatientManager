@@ -3,7 +3,7 @@
  * adds one).
  *
  * mode="edit":    ComboboxField for Patient (no inline creation, R29/R32), SelectField
- *                 for Fund, payment fields absent (R30), calls updateProcedure.
+ *                 for Fund, calls updateProcedure.
  *                 Shows "Refund" button for ImportFundPaid status (REF-010).
  * mode="view":    procedure_type_id editable only (R26), all other fields read-only,
  *                 patient displayed as "NOM (INS)" (R28), calls updateProcedure.
@@ -16,7 +16,7 @@
 
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import type { Procedure, ProcedureActions } from "@/bindings";
+import type { Procedure, ProcedureActions, ReadPayment } from "@/bindings";
 import { logger } from "@/infra/logger";
 import {
   AmountField,
@@ -32,6 +32,7 @@ import { formatFundLabel, formatPatientLabel } from "../../model";
 import { LinkedRefundField } from "../../overpayment/procedure_refund/LinkedRefundField";
 import { ProcedureRefundWindows } from "../../overpayment/procedure_refund/ProcedureRefundWindows";
 import { useProcedureRefund } from "../../overpayment/procedure_refund/useProcedureRefund";
+import { PaymentMethodField, RecordedPaymentFields } from "../form";
 import { ProcedureFormFooter } from "./ProcedureFormFooter";
 import { ProcedureFormModalHeader, type ProcedureFormMode } from "./ProcedureFormModalHeader";
 import { useProcedureFormModal } from "./useProcedureFormModal";
@@ -39,6 +40,8 @@ import { useProcedureFormModal } from "./useProcedureFormModal";
 interface ProcedureFormModalProps {
   mode: ProcedureFormMode;
   procedure?: Procedure | null;
+  /** The payment the procedure is read with (PRO-334). */
+  payment?: ReadPayment;
   /** What may be done with the procedure, as the backend listed it. */
   actions?: ProcedureActions;
   isOpen: boolean;
@@ -49,6 +52,7 @@ interface ProcedureFormModalProps {
 export function ProcedureFormModal({
   mode,
   procedure,
+  payment,
   actions,
   isOpen,
   onClose,
@@ -87,6 +91,8 @@ export function ProcedureFormModal({
     setProcedureDate,
     billedAmount,
     setBilledAmount,
+    expectedPaymentMethod,
+    setExpectedPaymentMethod,
     loading,
     fieldErrors,
     handleSubmit,
@@ -233,6 +239,18 @@ export function ProcedureFormModal({
               required
               error={fieldErrors.billedAmount && t(fieldErrors.billedAmount)}
             />
+          )}
+
+          {/* Payment — PRO-253, PRO-334 */}
+          {actions?.can_change_expected_payment_method ? (
+            <PaymentMethodField
+              id="procedure-form-payment-method"
+              value={expectedPaymentMethod}
+              onChange={setExpectedPaymentMethod}
+              disabled={loading}
+            />
+          ) : (
+            payment && <RecordedPaymentFields payment={payment} />
           )}
 
           {refund.linkedRefund && (

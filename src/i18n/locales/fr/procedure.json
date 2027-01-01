@@ -4,6 +4,7 @@
     "fund_not_found": "Caisse introuvable : {{id}}",
     "delete_blocked": "Cet acte est lié à un paiement et ne peut pas être supprimé",
     "edit_type_only": "Cet acte est lié à un paiement : seul son type peut être modifié",
+    "expected_payment_method_not_editable": "Le mode de paiement d'un acte déjà réglé ne peut pas être modifié.",
     "refund_not_editable": "Un remboursement ne peut pas être modifié",
     "procedure_not_found": "Acte introuvable : {{id}}",
     "procedure_type_name_empty": "Le nom du type d'acte ne peut pas être vide",
@@ -31,9 +32,11 @@
     "no_fund": "Sans caisse",
     "no_patient_found": "Aucun patient ne correspond à « {{query}} ».",
     "no_fund_found": "Aucune caisse ne correspond à « {{query}} ».",
+    "payment_method": "Mode de paiement",
+    "payment_date": "Date de paiement",
     "payment": {
-      "none": "—",
-      "cash": "Espèce",
+      "fund": "Caisse",
+      "cash": "Espèces",
       "check": "Chèque",
       "card": "Carte",
       "transfer": "Virement"

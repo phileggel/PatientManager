@@ -118,6 +118,7 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
             sent.typeId,
             sent.date,
             toThousandths(sent.amount),
+            sent.expectedPaymentMethod,
             isConfirmed,
           ),
         (refusal) => {
@@ -185,6 +186,7 @@ export function useAddProcedureModal({ onAdded, onClose }: UseAddProcedureModalO
     handleTypeChange,
     handleDateChange,
     handleAmountChange,
+    handlePaymentMethodChange: typed.choosePaymentMethod,
     addAndContinue: () => add(entry, false, false),
     addAndClose: () => add(entry, true, false),
     /** The question asked before a second procedure on one day (PRO-350), or null. */

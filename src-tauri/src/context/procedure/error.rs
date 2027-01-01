@@ -50,6 +50,10 @@ pub enum ProcedureError {
     #[error("Procedure is linked to a payment: only its type can be changed")]
     ProcedureEditTypeOnly,
 
+    /// PRO-253 — an edit changes how a procedure is to be paid only while it awaits a payment.
+    #[error("The expected payment method of a paid procedure cannot be changed")]
+    ExpectedPaymentMethodNotEditable,
+
     /// PRO-030A, PRO-030B — a procedure linked to a payment is not deleted.
     #[error("Procedure is linked to a payment and cannot be deleted")]
     ProcedureDeleteBlocked,
@@ -164,6 +168,10 @@ mod tests {
             (
                 ProcedureError::RefundProcedureNotEditable,
                 "RefundProcedureNotEditable",
+            ),
+            (
+                ProcedureError::ExpectedPaymentMethodNotEditable,
+                "ExpectedPaymentMethodNotEditable",
             ),
         ] {
             let sent = to_value(refusal).expect("a serialisable error");

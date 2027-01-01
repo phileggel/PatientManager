@@ -394,6 +394,7 @@ mod tracking {
                     payment_method: None,
                     confirmed_payment_date: None,
                     paid_amount: None,
+                    expected_payment_method: Default::default(),
                     is_confirmed: false,
                 }
             }

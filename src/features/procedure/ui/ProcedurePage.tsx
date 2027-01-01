@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Procedure, ProcedureStatus } from "@/bindings";
 import { PageContent } from "@/features/shell";
 import { logger } from "@/infra/logger";
 import { ConfirmationDialog, ErrorNotice, FAB } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
-import { toThousandths } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
 import * as gateway from "../api/gateway";
 import { useAddedProcedures } from "../hooks/useAddedProcedures";
@@ -145,27 +143,6 @@ export default function ProcedurePage() {
     return () => window.removeEventListener("procedure_updated", handleProcedureUpdate);
   }, [handleProcedureUpdate]);
 
-  // Convert ProcedureRow to Procedure for the edit modal
-  const procedureForModal = useMemo<Procedure | null>(() => {
-    if (!editingProcedure?.id) return null;
-    return {
-      id: editingProcedure.id,
-      patient_id: editingProcedure.patientId || "",
-      fund_id: editingProcedure.fundId || null,
-      procedure_type_id: editingProcedure.procedureTypeId || "",
-      procedure_date: editingProcedure.procedureDate || "",
-      billed_amount: toThousandths(editingProcedure.billedAmount),
-      payment_method: (editingProcedure.paymentMethod ?? "NONE") as Procedure["payment_method"],
-      // confirmed_payment_date is typed string (non-null) in Procedure bindings but is actually
-      // optional — send empty string here; the hook converts "" || null before the gateway call.
-      fund_reconciliation_date: editingProcedure.fundReconciliationDate ?? "",
-      confirmed_payment_date: editingProcedure.confirmedPaymentDate ?? "",
-      payment_status: (editingProcedure.status || "NONE") as ProcedureStatus,
-      paid_amount: toThousandths(editingProcedure.paidAmount),
-      written_off_on: editingProcedure.writtenOffOn,
-    };
-  }, [editingProcedure]);
-
   if (isLoading) {
     return (
       <div className="flex flex-1 min-h-0 items-center justify-center bg-m3-surface">
@@ -214,7 +191,8 @@ export default function ProcedurePage() {
       {/* Edits or views a procedure (PRO-040, PRO-110) */}
       <ProcedureFormModal
         mode={modalMode}
-        procedure={procedureForModal}
+        procedure={editingProcedure?.procedure}
+        payment={editingProcedure?.payment}
         actions={editingProcedure?.actions}
         isOpen={isModalOpen}
         onClose={handleCloseModal}

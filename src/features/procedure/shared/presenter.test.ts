@@ -32,6 +32,11 @@ describe("formatProcedureOrchestrationError - F27 Layer 3 (pure code → key map
     expect(formatProcedureOrchestrationError({ code: "ProcedureEditTypeOnly" })).toEqual({
       key: "procedure:errors.edit_type_only",
     });
+    expect(formatProcedureOrchestrationError({ code: "ExpectedPaymentMethodNotEditable" })).toEqual(
+      {
+        key: "procedure:errors.expected_payment_method_not_editable",
+      },
+    );
     expect(formatProcedureOrchestrationError({ code: "RefundProcedureNotEditable" })).toEqual({
       key: "procedure:errors.refund_not_editable",
     });
