@@ -146,22 +146,24 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
               error={fieldErrors.procedureTypeId && t(fieldErrors.procedureTypeId)}
             />
 
-            <DateField
-              id="procedure-form-date"
-              label={t("form.procedure_date")}
-              value={entry.date}
-              onChange={(e) => add.handleDateChange(e.target.value)}
-              error={fieldErrors.procedureDate && t(fieldErrors.procedureDate)}
-            />
+            <div className="grid grid-cols-2 items-start gap-4">
+              <DateField
+                id="procedure-form-date"
+                label={t("form.procedure_date")}
+                value={entry.date}
+                onChange={(e) => add.handleDateChange(e.target.value)}
+                error={fieldErrors.procedureDate && t(fieldErrors.procedureDate)}
+              />
 
-            <AmountField
-              id="procedure-form-amount"
-              label={t("form.amount")}
-              value={entry.amount}
-              onChange={add.handleAmountChange}
-              required
-              error={fieldErrors.billedAmount && t(fieldErrors.billedAmount)}
-            />
+              <AmountField
+                id="procedure-form-amount"
+                label={t("form.amount")}
+                value={entry.amount}
+                onChange={add.handleAmountChange}
+                required
+                error={fieldErrors.billedAmount && t(fieldErrors.billedAmount)}
+              />
+            </div>
 
             <PaymentMethodField
               id="procedure-form-payment-method"
