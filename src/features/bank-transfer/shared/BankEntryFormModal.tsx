@@ -11,6 +11,7 @@ import {
   ConfirmationDialog,
   DateField,
   IconButton,
+  MessageRoom,
   ModalContainer,
   SegmentedControl,
   SelectField,
@@ -217,6 +218,7 @@ export function BankEntryFormModal(props: BankEntryFormModalProps) {
           )}
         </form>
 
+        <MessageRoom />
         <div className="flex gap-3 p-5 bg-m3-surface-container-low">
           <Button
             id={`${id}-cancel`}

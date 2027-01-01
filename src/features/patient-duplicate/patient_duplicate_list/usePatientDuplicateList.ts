@@ -33,8 +33,9 @@ export function usePatientDuplicateList() {
 
   const reportFailure = useCallback(
     async (error: PatientDuplicatesError) => {
-      toastService.show("error", t(formatDuplicateError(error).key));
+      // The reload closes the pair's dialog: said after it, the message stays on the page.
       if (isStalePair(error)) await load();
+      toastService.show("error", t(formatDuplicateError(error).key));
     },
     [load, t],
   );

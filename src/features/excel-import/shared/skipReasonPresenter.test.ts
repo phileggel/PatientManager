@@ -12,6 +12,10 @@ describe("formatSkipReason", () => {
       key: "excel-import:parsing_report.reasons.unrecognized_date_format",
       params: { value: "not-a-date" },
     });
+    expect(formatSkipReason({ code: "DayDoesNotExist", value: "31/11/2026" })).toEqual({
+      key: "excel-import:parsing_report.reasons.day_does_not_exist",
+      params: { value: "31/11/2026" },
+    });
     expect(formatSkipReason({ code: "PatientNotFound", name: "Alice" })).toEqual({
       key: "excel-import:parsing_report.reasons.patient_not_found",
       params: { name: "Alice" },

@@ -18,6 +18,7 @@ export {
   ConfirmationDialog,
   Dialog,
   FormModal,
+  MessageRoom,
   ModalContainer,
   SelectionModal,
 } from "./modal";

@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MessageRoom } from "@/ui/components";
 import { Button } from "@/ui/components/button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { ConfirmationDialog } from "@/ui/components/modal/Dialog";
@@ -121,44 +122,47 @@ export function BankStatementModal({ filePath, onClose }: BankStatementModalProp
 
       {/* Footer — the reconciliation phase renders its own actions inside ReconciliationView. */}
       {phase !== "ready" && (
-        <div className="flex justify-end gap-3 px-6 py-4 bg-m3-surface-container-low shrink-0 rounded-b-[28px]">
-          {phase === "create-account" && (
-            <>
-              <Button
-                id="bank-statement-create-account-submit"
-                type="submit"
-                form="create-account-form"
-                variant="primary"
-                disabled={isCreatingAccount}
-                loading={isCreatingAccount}
-              >
-                {isCreatingAccount
-                  ? t("statement.modal.create_account.submitting")
-                  : t("statement.modal.create_account.submit")}
-              </Button>
-              <Button
-                id="bank-statement-create-account-cancel"
-                onClick={onClose}
-                variant="secondary"
-                disabled={isCreatingAccount}
-              >
-                {t("statement.modal.create_account.cancel")}
-              </Button>
-            </>
-          )}
+        <>
+          <MessageRoom />
+          <div className="flex justify-end gap-3 px-6 py-4 bg-m3-surface-container-low shrink-0 rounded-b-[28px]">
+            {phase === "create-account" && (
+              <>
+                <Button
+                  id="bank-statement-create-account-submit"
+                  type="submit"
+                  form="create-account-form"
+                  variant="primary"
+                  disabled={isCreatingAccount}
+                  loading={isCreatingAccount}
+                >
+                  {isCreatingAccount
+                    ? t("statement.modal.create_account.submitting")
+                    : t("statement.modal.create_account.submit")}
+                </Button>
+                <Button
+                  id="bank-statement-create-account-cancel"
+                  onClick={onClose}
+                  variant="secondary"
+                  disabled={isCreatingAccount}
+                >
+                  {t("statement.modal.create_account.cancel")}
+                </Button>
+              </>
+            )}
 
-          {phase === "error" && (
-            <Button id="bank-statement-error-close" onClick={onClose} variant="secondary">
-              {t("statement.modal.close")}
-            </Button>
-          )}
+            {phase === "error" && (
+              <Button id="bank-statement-error-close" onClick={onClose} variant="secondary">
+                {t("statement.modal.close")}
+              </Button>
+            )}
 
-          {phase === "loading" && (
-            <Button id="bank-statement-loading-cancel" onClick={onClose} variant="secondary">
-              {t("statement.modal.cancel")}
-            </Button>
-          )}
-        </div>
+            {phase === "loading" && (
+              <Button id="bank-statement-loading-cancel" onClick={onClose} variant="secondary">
+                {t("statement.modal.cancel")}
+              </Button>
+            )}
+          </div>
+        </>
       )}
 
       <ConfirmationDialog

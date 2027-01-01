@@ -6,7 +6,8 @@ use crate::use_cases::excel_import::excel_codec::{
     SkippedRow,
 };
 use crate::use_cases::excel_import::monthly_row::{
-    is_excel_error, is_n_a, procedure_from_row, row_ssn, skip_row, valid_ssn, RowLookups,
+    is_excel_error, is_n_a, name_typed, procedure_from_row, row_ssn, skip_row, valid_ssn,
+    RowLookups,
 };
 use crate::use_cases::excel_import::monthly_sheets::{month_sheet, MonthSheet};
 use crate::use_cases::excel_import::one_line::one_line;
@@ -243,6 +244,7 @@ impl ExcelParserService {
                 parsing_issues.skipped_rows.push(SkippedRow {
                     sheet: sheet_name.to_string(),
                     row_number,
+                    patient_name: name_typed(row.first()),
                     reason: SkipReason::InsufficientColumns { needed: 4 },
                 });
                 continue;
@@ -259,6 +261,7 @@ impl ExcelParserService {
                     parsing_issues.skipped_rows.push(SkippedRow {
                         sheet: sheet_name.to_string(),
                         row_number,
+                        patient_name: None,
                         reason: SkipReason::MissingPatientName,
                     });
                 }
@@ -290,6 +293,7 @@ impl ExcelParserService {
                 parsing_issues.skipped_rows.push(SkippedRow {
                     sheet: sheet_name.to_string(),
                     row_number,
+                    patient_name: None,
                     reason: SkipReason::MissingPatientName,
                 });
             }
@@ -335,6 +339,7 @@ impl ExcelParserService {
                 parsing_issues.skipped_rows.push(SkippedRow {
                     sheet: sheet_name.to_string(),
                     row_number,
+                    patient_name: None,
                     reason: SkipReason::InsufficientColumns { needed: 2 },
                 });
                 continue;
@@ -374,6 +379,7 @@ impl ExcelParserService {
                 parsing_issues.skipped_rows.push(SkippedRow {
                     sheet: sheet_name.to_string(),
                     row_number,
+                    patient_name: None,
                     reason: if fund_identifier.trim().is_empty() {
                         SkipReason::MissingFundIdentifier
                     } else {
@@ -435,7 +441,7 @@ impl ExcelParserService {
             for title in columns.titles_not_read() {
                 let title = title.to_string();
                 let reason = SkipReason::ColumnNotRead { title };
-                skip_row(parsing_issues, month, sheet.header_number(), reason);
+                skip_row(parsing_issues, month, sheet.header_number(), None, reason);
             }
             for (row_number, row) in sheet.rows() {
                 row_ssns.extend(row_ssn(&row, month, row_number));

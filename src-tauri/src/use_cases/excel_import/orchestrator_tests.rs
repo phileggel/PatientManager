@@ -262,6 +262,7 @@ async fn exi_220_an_import_reports_what_the_parse_skipped_and_missed() {
     let skipped = SkippedRow {
         sheet: "Secu".to_string(),
         row_number: 4,
+        patient_name: None,
         reason: SkipReason::MissingFundName,
     };
     let mut parse_result = empty_parse_result();
@@ -486,6 +487,7 @@ async fn execute_import_skips_blocked_month() {
     // The row is refused with its blocked sheet: only refused_sheets is asserted here.
     let mut parse_result = empty_parse_result();
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-anchor".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-anchor".to_string(),
@@ -554,6 +556,7 @@ async fn debt_031_a_blocked_month_is_neither_deleted_nor_recreated() {
         latest_fund: None,
     }];
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -611,6 +614,7 @@ async fn execute_import_skips_procedure_for_unresolved_patient() {
 
     let mut parse_result = empty_parse_result();
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "unknown-patient-tmp".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -703,6 +707,7 @@ async fn execute_import_skips_procedure_for_unmapped_type() {
         latest_fund: None,
     }];
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "unmapped-type".to_string(),
@@ -739,6 +744,7 @@ async fn execute_import_skips_procedure_for_unmapped_type() {
         vec![SkippedRow {
             sheet: "Fév".to_string(),
             row_number: 3,
+            patient_name: Some("Claire Exemple".to_string()),
             reason: SkipReason::UnmappedAmount { amount: 5000 },
         }]
     );
@@ -761,6 +767,7 @@ async fn exi_270_row_excluded_when_sheet_not_selected() {
     let mut parse_result = empty_parse_result();
     // Row is from "Fév" but only "Jan" is selected — must be skipped.
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -815,6 +822,7 @@ async fn exi_270_row_included_when_sheet_selected_continues_to_gates() {
     // No patient in map → skipped and reported by patient resolution,
     // not by EXI-270.
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "unknown-tmp".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -851,6 +859,7 @@ async fn exi_270_row_included_when_sheet_selected_continues_to_gates() {
         vec![SkippedRow {
             sheet: "Jan".to_string(),
             row_number: 2,
+            patient_name: Some("Claire Exemple".to_string()),
             reason: SkipReason::PatientNotResolved,
         }]
     );
@@ -894,6 +903,7 @@ async fn exi_280_malformed_procedure_date_skips_row_with_raw_text_in_reason() {
     }];
     // Malformed: DD/MM/YYYY is not the expected YYYY-MM-DD codec format.
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -973,6 +983,7 @@ async fn exi_280_malformed_confirmed_payment_date_skips_row_with_raw_text_in_rea
         latest_fund: None,
     }];
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -1066,6 +1077,7 @@ async fn exi_280_absent_confirmed_payment_date_is_not_a_failure() {
         latest_fund: None,
     }];
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -1140,6 +1152,7 @@ async fn exi_281_procedure_date_in_wrong_month_skips_row_with_parsed_date_in_rea
     }];
     // February date in a January sheet → EXI-281 mismatch.
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -1233,6 +1246,7 @@ async fn exi_281_procedure_date_in_correct_month_is_accepted() {
     }];
     // January date in a January sheet → EXI-281 passes.
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -1303,6 +1317,7 @@ async fn test_621_exi_180_the_writes_follow_the_execution_order() {
         fund_address: None,
     }];
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: Some("tmp-fund".to_string()),
         procedure_type_tmp_id: "type-1".to_string(),
@@ -1389,6 +1404,7 @@ async fn exi_281_confirmed_payment_date_different_month_is_still_accepted() {
     // procedure_date is January (matches "Jan" sheet), confirmed_payment_date
     // is March — different month, but EXI-281 must NOT apply to it.
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -1462,6 +1478,7 @@ async fn exi_281_unknown_sheet_name_soft_skips_row_without_panic() {
     }];
     // Sheet name not in CANONICAL_SHEET_MONTH — must soft-skip, never panic.
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),
@@ -1565,6 +1582,7 @@ async fn exi_290_skipped_rows_count_covers_all_gate_failures() {
     // Two rows that both fail: one EXI-280 (bad date), one EXI-281 (wrong month).
     parse_result.procedures = vec![
         ExcelProcedure {
+            patient_name: "Claire Exemple".to_string(),
             patient_temp_id: "tmp-1".to_string(),
             fund_temp_id: None,
             procedure_type_tmp_id: "type-1".to_string(),
@@ -1578,6 +1596,7 @@ async fn exi_290_skipped_rows_count_covers_all_gate_failures() {
             source_row: 2,
         },
         ExcelProcedure {
+            patient_name: "Claire Exemple".to_string(),
             patient_temp_id: "tmp-1".to_string(),
             fund_temp_id: None,
             procedure_type_tmp_id: "type-1".to_string(),
@@ -1658,6 +1677,7 @@ async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_repo
     // Every procedure has a malformed date — workbook_year cannot be derived.
     parse_result.procedures = vec![
         ExcelProcedure {
+            patient_name: "Claire Exemple".to_string(),
             patient_temp_id: "tmp-1".to_string(),
             fund_temp_id: None,
             procedure_type_tmp_id: "type-1".to_string(),
@@ -1671,6 +1691,7 @@ async fn empty_workbook_all_dates_malformed_skips_block_delete_returns_skip_repo
             source_row: 2,
         },
         ExcelProcedure {
+            patient_name: "Claire Exemple".to_string(),
             patient_temp_id: "tmp-1".to_string(),
             fund_temp_id: None,
             procedure_type_tmp_id: "type-1".to_string(),
@@ -1889,6 +1910,7 @@ async fn exi_179_a_fund_that_fails_validation_fails_the_import() {
 fn parse_result_with_january_anchor() -> ParseExcelResponse {
     let mut parse_result = empty_parse_result();
     parse_result.procedures = vec![ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-anchor".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-anchor".to_string(),
@@ -1958,6 +1980,7 @@ async fn exi_211_a_sheet_skipped_whole_at_the_parse_is_refused() {
     let skipped = |sheet: &str, row_number: u32| SkippedRow {
         sheet: sheet.to_string(),
         row_number,
+        patient_name: None,
         reason: SkipReason::MissingDate,
     };
     let mut parse_result = empty_parse_result();

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { BankStatementRecap } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
-import { ErrorNotice } from "@/ui/components";
+import { ErrorNotice, MessageRoom } from "@/ui/components";
 import { Button } from "@/ui/components/button";
 import { Tag } from "@/ui/components/tag/Tag";
 import { useFormatters } from "@/ui/format/formatters";
@@ -139,6 +139,7 @@ export function RecapStep({
         </ErrorNotice>
       )}
 
+      <MessageRoom className="" />
       <div className="flex items-center justify-between gap-3 border-t border-m3-outline/20 pt-4">
         <Button id="recap-cancel" variant="outline" onClick={onCancel}>
           {t("label_association.cancel_all")}

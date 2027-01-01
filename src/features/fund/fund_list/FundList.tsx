@@ -71,8 +71,8 @@ export function FundList({ searchTerm }: FundListProps) {
                 />
               </div>
             </th>
-            <th className="m3-th text-right" onClick={() => handleSort("fundName")}>
-              <div className="flex items-center justify-end">
+            <th className="m3-th" onClick={() => handleSort("fundName")}>
+              <div className="flex items-center">
                 {t("list.name")}{" "}
                 <SortIcon active={sortConfig.key === "fundName"} direction={sortConfig.direction} />
               </div>

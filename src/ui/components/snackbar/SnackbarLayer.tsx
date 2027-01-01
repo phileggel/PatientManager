@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useTopDialog } from "../modal/openDialogs";
+import { useMessageRoom } from "../modal/openDialogs";
 import { Snackbar } from "./Snackbar";
 import type { Snackbar as SnackbarData } from "./useSnackbar";
 
@@ -8,19 +8,13 @@ interface SnackbarLayerProps {
   onDismiss: (id: string) => void;
 }
 
-/** A window that closes as it shows a message is already out of the page: `showPopover()`
- *  throws there, which emptied the screen (#1238). The next render places the message. */
-const showPopover = (node: HTMLDivElement | null) => {
-  if (node?.isConnected) node.showPopover?.();
-};
-
 /**
  * The messages at the bottom of the screen. While a window is open the browser makes
- * all that is outside it inert and paints it under: the messages then go inside the
- * top window, as a popover, which nothing clips (#349).
+ * all that is outside it inert and paints it under: the messages then go in the room the
+ * top window keeps for them, where they cover nothing (#349, #1273).
  */
 export function SnackbarLayer({ snackbars, onDismiss }: SnackbarLayerProps) {
-  const dialog = useTopDialog();
+  const room = useMessageRoom();
   const messages = snackbars.map((snackbar) => (
     <div key={snackbar.id} className="pointer-events-auto">
       <Snackbar
@@ -32,21 +26,11 @@ export function SnackbarLayer({ snackbars, onDismiss }: SnackbarLayerProps) {
       />
     </div>
   ));
-  const place =
-    "bottom-8 left-1/2 -translate-x-1/2 flex w-max max-w-md flex-col gap-3 pointer-events-none";
 
-  if (!dialog) {
-    return <div className={`absolute z-50 ${place}`}>{messages}</div>;
-  }
-  if (messages.length === 0) return null;
-  return createPortal(
-    <div
-      ref={showPopover}
-      popover="manual"
-      className={`fixed inset-auto m-0 overflow-visible border-0 bg-transparent p-0 ${place}`}
-    >
+  if (room) return createPortal(messages, room);
+  return (
+    <div className="absolute bottom-8 left-1/2 z-50 flex w-max max-w-md -translate-x-1/2 flex-col gap-3 pointer-events-none">
       {messages}
-    </div>,
-    dialog,
+    </div>
   );
 }

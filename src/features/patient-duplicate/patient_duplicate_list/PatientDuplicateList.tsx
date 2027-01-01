@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DuplicatePair, PatientSummary } from "@/bindings";
 import { Button, ErrorNotice, Tag } from "@/ui/components";
@@ -40,12 +40,8 @@ export function PatientDuplicateList({
   const [dismissing, setDismissing] = useState<string | null>(null);
   const visible = useMemo(() => filterPairs(pairs, searchTerm), [pairs, searchTerm]);
 
-  // PDU-027 — a reload that no longer holds the pair closes its dialog.
-  useEffect(() => {
-    setMerging((current) =>
-      current && !pairs.some((pair) => pairId(pair) === pairId(current)) ? null : current,
-    );
-  }, [pairs]);
+  // PDU-027 — a reload that no longer holds the pair closes its dialog, in the same render.
+  if (merging && !pairs.some((pair) => pairId(pair) === pairId(merging))) setMerging(null);
 
   const handleDismiss = async (pair: DuplicatePair) => {
     setDismissing(pairId(pair));

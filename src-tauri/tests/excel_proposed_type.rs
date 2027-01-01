@@ -12,6 +12,7 @@ use sqlx::sqlite::{SqlitePool, SqlitePoolOptions};
 /// A row of the sheet of May.
 fn row(amount: i64) -> ExcelProcedure {
     ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-patient".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: format!("tmp-{amount}"),

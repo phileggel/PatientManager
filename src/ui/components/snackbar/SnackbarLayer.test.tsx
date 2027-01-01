@@ -2,6 +2,7 @@ import { act, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reportProblem } from "../error";
+import { Dialog } from "../modal/Dialog";
 import { NativeDialog } from "../modal/NativeDialog";
 import { SnackbarLayer } from "./SnackbarLayer";
 import { toastService } from "./toastService";
@@ -55,6 +56,66 @@ function Host() {
   const { snackbars, dismissSnackbar } = useSnackbar();
   return <SnackbarLayer snackbars={snackbars} onDismiss={dismissSnackbar} />;
 }
+
+describe("a message in a window (#1273)", () => {
+  const layer = <Host key="host" />;
+  const form = (
+    <Dialog
+      key="form"
+      id="form"
+      isOpen
+      onClose={vi.fn()}
+      title="A form"
+      actions={<button type="button">Save</button>}
+    >
+      <p>the fields</p>
+    </Dialog>
+  );
+
+  it("is above the buttons of the window, which it pushes down", () => {
+    render(<>{[layer, form]}</>);
+
+    act(() => toastService.show("error", "Not saved."));
+
+    const message = screen.getByText("Not saved.");
+    const follows = (one: HTMLElement, other: HTMLElement) =>
+      Boolean(one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByText("the fields"), message)).toBe(true);
+    expect(follows(message, screen.getByRole("button", { name: "Save" }))).toBe(true);
+  });
+
+  it("goes with the window when it is an error, and stays on the page when it is not", () => {
+    const { rerender } = render(<>{[layer, form]}</>);
+    act(() => toastService.show("error", "Not saved."));
+    act(() => toastService.show("success", "Saved."));
+
+    rerender(<>{[layer]}</>);
+
+    expect(screen.queryByText("Not saved.")).not.toBeInTheDocument();
+    expect(screen.getByText("Saved.")).toBeInTheDocument();
+  });
+
+  it("stays when another window closes over it", () => {
+    const { rerender } = render(<>{[layer, form]}</>);
+    act(() => toastService.show("error", "Not saved."));
+
+    rerender(<>{[layer, form, windowNamed("help")]}</>);
+    rerender(<>{[layer, form]}</>);
+
+    expect(screen.getByText("Not saved.").closest("dialog")?.id).toBe("form");
+  });
+
+  it("stays on the page when it came as the window closed", () => {
+    const { rerender } = render(<>{[layer, form]}</>);
+
+    act(() => {
+      toastService.show("error", "Not saved.");
+      rerender(<>{[layer]}</>);
+    });
+
+    expect(screen.getByText("Not saved.")).toBeInTheDocument();
+  });
+});
 
 describe("a message that offers something (#1242)", () => {
   afterEach(() => {
@@ -121,20 +182,7 @@ describe("a message that offers something (#1242)", () => {
   });
 });
 
-// The test DOM has no popover: this one throws as the browser does on an element out of the page.
 describe("a window that closes as it shows a message (#1238)", () => {
-  const shown = vi.fn();
-  beforeEach(() => {
-    shown.mockClear();
-    HTMLElement.prototype.showPopover = function () {
-      if (!this.isConnected) throw new DOMException("not connected", "InvalidStateError");
-      shown(this.closest("dialog")?.id);
-    };
-  });
-  afterEach(() => {
-    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
-  });
-
   const page = (snackbars: Snackbar[], windows: string[]) => (
     <>
       <p>the page</p>
@@ -158,7 +206,6 @@ describe("a window that closes as it shows a message (#1238)", () => {
     rerender(page([DONE], ["list"]));
 
     expect(screen.getByText("Saved.").closest("dialog")?.id).toBe("list");
-    expect(shown).toHaveBeenLastCalledWith("list");
   });
 });
 

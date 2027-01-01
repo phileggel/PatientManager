@@ -7,6 +7,7 @@ import {
   ComboboxField,
   DateField,
   IconButton,
+  MessageRoom,
   ModalContainer,
   SelectField,
 } from "@/ui/components";
@@ -164,6 +165,7 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
           </Fragment>
         </form>
 
+        <MessageRoom />
         <AddProcedureFooter loading={loading} onAddAndClose={add.addAndClose} onClose={close} />
       </ModalContainer>
 

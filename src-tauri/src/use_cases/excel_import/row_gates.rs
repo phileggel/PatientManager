@@ -79,6 +79,7 @@ impl RowGates<'_> {
                     rows.skipped.push(SkippedRow {
                         sheet: row.sheet_month.clone(),
                         row_number: row.source_row,
+                        patient_name: Some(row.patient_name.clone()),
                         reason,
                     });
                 }

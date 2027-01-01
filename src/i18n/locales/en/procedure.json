@@ -28,6 +28,7 @@
     "no_selection": "—",
     "select_patient": "Enter patient name",
     "select_fund": "Enter fund identifier or name",
+    "no_fund": "No fund",
     "no_patient_found": "No patient matches “{{query}}”.",
     "no_fund_found": "No fund matches “{{query}}”.",
     "payment": {
@@ -46,7 +47,6 @@
     "intro_other": "{{count}} procedures of {{patient}} are already recorded on {{date}}:",
     "procedure": "{{type}}, {{amount}}",
     "fund": "Fund {{code}} · {{name}}",
-    "no_fund": "No fund",
     "back": "Back to the entry",
     "confirm": "Add anyway"
   },

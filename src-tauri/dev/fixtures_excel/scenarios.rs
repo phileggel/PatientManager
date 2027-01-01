@@ -76,6 +76,7 @@ pub fn happy_path_3_patients_2_funds() -> ParsedExcelData {
         ],
         procedures: vec![
             ExcelProcedure {
+                patient_name: "Bob Durand".into(),
                 patient_temp_id: "patient-2".into(),
                 fund_temp_id: Some("fund-1".into()),
                 procedure_type_tmp_id: "ptype-75".into(),
@@ -92,6 +93,7 @@ pub fn happy_path_3_patients_2_funds() -> ParsedExcelData {
                 source_row: 0,
             },
             ExcelProcedure {
+                patient_name: "Carol Bernard".into(),
                 patient_temp_id: "patient-3".into(),
                 fund_temp_id: Some("fund-2".into()),
                 procedure_type_tmp_id: "ptype-125".into(),
@@ -142,6 +144,7 @@ pub fn skipped_rows_invalid_dates() -> ParsedExcelData {
             skipped_rows: vec![SkippedRow {
                 sheet: "Mars".into(),
                 row_number: 2,
+                patient_name: Some("Alice Martin".into()),
                 reason: SkipReason::UnrecognizedDateFormat {
                     value: "not-a-date".into(),
                 },

@@ -11,8 +11,8 @@ import {
   setReactSelectValue,
 } from "../helpers/seed";
 
-// #1238 — only the real window has the popover the message is shown in: placed in a window
-// that closed at the same time, it threw, and the whole page went blank.
+// #1238 — a message shown as its window closes once emptied the whole page, in the real
+// window only.
 describe("a procedure's window closes as it shows its message", () => {
   const run = "E2E Message 1238";
   const type = `Acte ${run}`;

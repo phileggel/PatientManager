@@ -1261,6 +1261,8 @@ export type ExcelPatient = {
 /**  Parsed procedure data from Excel monthly sheets */
 export type ExcelProcedure = {
 	patient_temp_id: string,
+	/**  The name typed in the row, on one line: the report's (EXI-220). */
+	patient_name: string,
 	fund_temp_id: string | null,
 	procedure_type_tmp_id: string,
 	amount: number,
@@ -2671,6 +2673,8 @@ export type SkipReason =
 { code: "InsufficientColumns"; needed: number } | { code: "MissingPatientName" } | { code: "MissingFundIdentifier" } | { code: "MissingFundName" } | 
 /**  EXI-220 — the date cell matches no accepted format. */
 { code: "UnrecognizedDateFormat"; value: string } | 
+/**  EXI-023 — the text of the date cell has a date's format, and names no day. */
+{ code: "DayDoesNotExist"; value: string } | 
 /**  EXI-020 — the date cell is empty. */
 { code: "MissingDate" } | 
 /**  The row references a patient absent from the parsed patient sheet. */
@@ -2707,6 +2711,11 @@ export type SkipReason =
 export type SkippedRow = {
 	sheet: string,
 	row_number: number,
+	/**
+	 *  The name typed in the row, on one line; `None` for a missing one, for a fund's row and
+	 *  for a column not read (EXI-220).
+	 */
+	patient_name: string | null,
 	reason: SkipReason,
 };
 

@@ -67,8 +67,9 @@ export function useBankStatementLabelList() {
         await load();
         return;
       }
-      toastService.show("error", t(formatLabelError(result.error).key));
+      // The window closes once this is done: said last, the message stays on the page.
       if (result.error.code === "LabelMappingNotFound") await load();
+      toastService.show("error", t(formatLabelError(result.error).key));
     },
     [load, t],
   );

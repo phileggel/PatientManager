@@ -202,6 +202,7 @@ async fn exi_s14_a_payment_date_with_a_short_year_refuses_its_row() -> anyhow::R
         let refused = SkippedRow {
             sheet: "Jan".to_string(),
             row_number: 4,
+            patient_name: Some("CLAIRE EXEMPLE".to_string()),
             reason: SkipReason::InvalidConfirmedPaymentDate {
                 value: typed.to_string(),
             },
@@ -234,6 +235,7 @@ async fn exi_s15_a_month_of_short_years_is_refused_and_the_other_imported() -> a
         .map(|day| SkippedRow {
             sheet: "Jan".to_string(),
             row_number: day + 1,
+            patient_name: Some("CLAIRE EXEMPLE".to_string()),
             reason: SkipReason::UnrecognizedDateFormat {
                 value: format!("{day:02}/01/26"),
             },
@@ -265,6 +267,7 @@ async fn exi_s16_a_payment_date_of_digits_alone_refuses_its_row() -> anyhow::Res
         let refused = SkippedRow {
             sheet: "Jan".to_string(),
             row_number: 4,
+            patient_name: Some("CLAIRE EXEMPLE".to_string()),
             reason: SkipReason::InvalidConfirmedPaymentDate {
                 value: "240226".to_string(),
             },
@@ -290,6 +293,7 @@ async fn exi_s17_a_procedure_date_without_its_format_refuses_its_row() -> anyhow
     let refused = SkippedRow {
         sheet: "Jan".to_string(),
         row_number: 13,
+        patient_name: Some("CLAIRE EXEMPLE".to_string()),
         reason: SkipReason::UnrecognizedDateFormat {
             value: "46034".to_string(),
         },
@@ -350,5 +354,28 @@ async fn pat_s6_the_ssn_finds_the_patient_whatever_the_name() -> anyhow::Result<
     let recorded = ctx.patients.get_all_patients().await?;
     let names: Vec<_> = recorded.into_iter().map(|p| p.name).collect();
     assert_eq!(names, [Some("Claire".to_string())]);
+    Ok(())
+}
+
+/// EXI-S36 — a typed day that does not exist leaves its row out, under the patient's name.
+#[tokio::test]
+async fn exi_s36_a_day_that_does_not_exist_refuses_its_row() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let mut november = rows_dated(14, |day| format!("{day:02}/11/2026"));
+    november[13].date = "31/11/2026".to_string();
+
+    let parsed = workbook(&[], &[("Nov", &november)]).await?;
+    let result = import_sheets(&ctx, parsed, &["Nov"]).await?;
+
+    let refused = SkippedRow {
+        sheet: "Nov".to_string(),
+        row_number: 15,
+        patient_name: Some("CLAIRE EXEMPLE".to_string()),
+        reason: SkipReason::DayDoesNotExist {
+            value: "31/11/2026".to_string(),
+        },
+    };
+    assert_eq!(result.skipped_rows, [refused]);
+    assert_eq!(dates_of(&ctx, "2026-11").await?.len(), 13);
     Ok(())
 }

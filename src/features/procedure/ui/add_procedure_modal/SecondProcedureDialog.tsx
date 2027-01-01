@@ -62,7 +62,7 @@ export function SecondProcedureDialog({
             lines: [
               fund
                 ? t("second.fund", { code: fund.fund_identifier, name: fund.name })
-                : t("second.no_fund"),
+                : t("form.no_fund"),
               <StatusLabel key="status" status={status} />,
             ],
           }))}

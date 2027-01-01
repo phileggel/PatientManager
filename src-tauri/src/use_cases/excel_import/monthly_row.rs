@@ -7,8 +7,8 @@ use crate::shared::domain::folded_text::fold;
 use crate::shared::logger::BACKEND;
 use crate::use_cases::excel_import::excel_codec as codec;
 use crate::use_cases::excel_import::excel_codec::{
-    convert_excel_date_to_iso, parse_text_date_to_iso, ExcelFund, ExcelProcedure, ParsingIssues,
-    RowSsn, SkipReason, SkippedRow,
+    convert_excel_date_to_iso, has_date_format, parse_text_date_to_iso, ExcelFund, ExcelProcedure,
+    ParsingIssues, RowSsn, SkipReason, SkippedRow,
 };
 use crate::use_cases::excel_import::one_line::one_line;
 
@@ -86,6 +86,7 @@ struct DateCell {
     typed: String,
     /// `None` when the cell holds no valid date.
     iso: Option<String>,
+    is_text: bool,
 }
 
 impl DateCell {
@@ -103,7 +104,24 @@ impl DateCell {
             Data::String(_) => parse_text_date_to_iso(&typed),
             _ => None,
         };
-        Self { typed, iso }
+        let is_text = matches!(cell, Data::String(_));
+        Self {
+            typed,
+            iso,
+            is_text,
+        }
+    }
+
+    /// EXI-020, EXI-023 — why a cell with no valid date leaves its row out.
+    fn into_skip_reason(self) -> SkipReason {
+        let value = self.typed;
+        if value.is_empty() {
+            SkipReason::MissingDate
+        } else if self.is_text && has_date_format(&value) {
+            SkipReason::DayDoesNotExist { value }
+        } else {
+            SkipReason::UnrecognizedDateFormat { value }
+        }
     }
 }
 
@@ -212,13 +230,19 @@ pub(super) fn valid_ssn(cell: &str) -> Option<String> {
     (digits.len() == 13 && digits.chars().all(|c| c.is_ascii_digit())).then_some(digits)
 }
 
+/// EXI-220 — the patient's name a cell gives, on one line; `None` for a name counted as
+/// missing (EXI-020A, EXI-020B).
+pub(super) fn name_typed(cell: Option<&calamine::Data>) -> Option<String> {
+    let name = one_line(cell?.to_string().trim());
+    (!name.is_empty() && !is_excel_error(&name)).then_some(name)
+}
+
 /// EXI-034 — the valid SSN a monthly row holds, with its patient's name; `None` for a
 /// row that has not both.
 pub(super) fn row_ssn(row: &[calamine::Data], sheet: &str, row_number: u32) -> Option<RowSsn> {
     let ssn = valid_ssn(&row.first()?.to_string())?;
-    let name = row.get(codec::monthly_header::PATIENT_COL)?.to_string();
-    let name = one_line(name.trim());
-    (!name.is_empty() && !is_excel_error(&name)).then(|| RowSsn {
+    let name = name_typed(row.get(codec::monthly_header::PATIENT_COL))?;
+    Some(RowSsn {
         sheet: sheet.to_string(),
         row_number,
         name,
@@ -256,20 +280,19 @@ pub(super) fn skip_row(
     issues: &mut ParsingIssues,
     month: &str,
     row_number: u32,
+    patient_name: Option<String>,
     reason: SkipReason,
 ) {
     let reason_code = reason.code();
-    match reason {
-        SkipReason::MissingDate | SkipReason::UnrecognizedDateFormat { .. } => {
-            tracing::warn!(target: BACKEND, month, row = row_number, reason_code, "Skipping row")
-        }
-        _ => {
-            tracing::debug!(target: BACKEND, month, row = row_number, reason_code, "Skipping row")
-        }
+    if reason.is_about_the_date() {
+        tracing::warn!(target: BACKEND, month, row = row_number, reason_code, "Skipping row");
+    } else {
+        tracing::debug!(target: BACKEND, month, row = row_number, reason_code, "Skipping row");
     }
     issues.skipped_rows.push(SkippedRow {
         sheet: month.to_string(),
         row_number,
+        patient_name,
         reason,
     });
 }
@@ -287,7 +310,8 @@ fn skip_short_row(
     if !n_a && row.iter().any(|c| !c.to_string().trim().is_empty()) {
         let needed = (idx.date + 1) as u32;
         let reason = SkipReason::InsufficientColumns { needed };
-        skip_row(issues, month, row_number, reason);
+        let name = name_typed(row.get(idx.patient));
+        skip_row(issues, month, row_number, name, reason);
     }
 }
 
@@ -311,7 +335,7 @@ pub(super) fn procedure_from_row(
         patient_name,
         fund_identifier,
         amount_str,
-        date,
+        mut date,
         payment_method,
         confirmed_payment_date,
         paid_amount,
@@ -327,20 +351,18 @@ pub(super) fn procedure_from_row(
         return None;
     }
 
+    let name = name_typed(row.get(idx.patient));
+
     // EXI-020 — a missing or unparseable date skips the row, reported.
-    let Some(procedure_date) = date.iso else {
-        let reason = if date.typed.is_empty() {
-            SkipReason::MissingDate
-        } else {
-            SkipReason::UnrecognizedDateFormat { value: date.typed }
-        };
-        skip_row(parsing_issues, canonical_month, row_number, reason);
+    let Some(procedure_date) = date.iso.take() else {
+        let reason = date.into_skip_reason();
+        skip_row(parsing_issues, canonical_month, row_number, name, reason);
         return None;
     };
 
     // A confirmed payment date that cannot be read is kept verbatim, so that
     // the import's EXI-280 gate reports it.
-    let DateCell { typed, iso } = confirmed_payment_date;
+    let DateCell { typed, iso, .. } = confirmed_payment_date;
     let confirmed_payment_date = iso.or_else(|| (!typed.is_empty()).then_some(typed));
 
     let row_ssn = row.first().map(|c| c.to_string()).unwrap_or_default();
@@ -359,7 +381,7 @@ pub(super) fn procedure_from_row(
                 name: patient_name.clone(),
             }
         };
-        skip_row(parsing_issues, canonical_month, row_number, reason);
+        skip_row(parsing_issues, canonical_month, row_number, name, reason);
         return None;
     };
 
@@ -369,6 +391,7 @@ pub(super) fn procedure_from_row(
             parsing_issues,
             canonical_month,
             row_number,
+            name,
             SkipReason::FundNotFound {
                 identifier: fund_identifier.clone(),
             },
@@ -381,6 +404,7 @@ pub(super) fn procedure_from_row(
             parsing_issues,
             canonical_month,
             row_number,
+            name,
             SkipReason::InvalidAmount {
                 value: amount_str.clone(),
             },
@@ -392,7 +416,7 @@ pub(super) fn procedure_from_row(
     let paid = thousandths(&paid_amount);
     if paid.is_none() && !paid_amount.is_empty() {
         let reason = SkipReason::InvalidPaidAmount { value: paid_amount };
-        skip_row(parsing_issues, canonical_month, row_number, reason);
+        skip_row(parsing_issues, canonical_month, row_number, name, reason);
         return None;
     }
 
@@ -405,6 +429,7 @@ pub(super) fn procedure_from_row(
 
     Some(ExcelProcedure {
         patient_temp_id: patient_id,
+        patient_name,
         fund_temp_id,
         procedure_type_tmp_id: String::new(), // Will be set after parsing
         amount,

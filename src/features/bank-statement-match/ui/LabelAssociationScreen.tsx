@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankStatementCorrection, BankStatementReconciliation, LabelRow } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
-import { ErrorNotice } from "@/ui/components";
+import { ErrorNotice, MessageRoom } from "@/ui/components";
 import { Button } from "@/ui/components/button";
 import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { Switch } from "@/ui/components/switch/Switch";
@@ -207,6 +207,7 @@ export function LabelAssociationScreen({
         </ErrorNotice>
       )}
 
+      <MessageRoom className="" />
       <div className="flex items-center justify-between gap-3 border-t border-m3-outline/20 pt-4">
         <Button id="bank-statement-label-association-cancel" variant="outline" onClick={onCancel}>
           {t("label_association.cancel_all")}

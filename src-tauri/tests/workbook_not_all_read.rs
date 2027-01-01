@@ -217,6 +217,7 @@ async fn exi_s27_an_amount_paid_that_is_no_number_skips_its_row() -> anyhow::Res
         [SkippedRow {
             sheet: "Jan".to_string(),
             row_number: 15,
+            patient_name: Some("CLAIRE EXEMPLE".to_string()),
             reason: SkipReason::InvalidPaidAmount {
                 value: "45,50".to_string(),
             },
@@ -253,6 +254,7 @@ async fn exi_s28_a_column_with_another_title_is_not_read_and_the_report_says_it(
         [SkippedRow {
             sheet: "Mars".to_string(),
             row_number: 1,
+            patient_name: None,
             reason: SkipReason::ColumnNotRead {
                 title: "Versé".to_string(),
             },
@@ -366,6 +368,7 @@ async fn exi_034_a_sheet_not_read_still_says_who_a_name_can_be() -> anyhow::Resu
         [SkippedRow {
             sheet: "Jan".to_string(),
             row_number: 3,
+            patient_name: Some("LEA EXEMPLE".to_string()),
             reason: SkipReason::NameShared {
                 name: "LEA EXEMPLE".to_string(),
             },

@@ -7,6 +7,7 @@ pub(in crate::use_cases::excel_import) fn procedure(
     sheet: &str,
 ) -> ExcelProcedure {
     ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-patient".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: tmp_id.to_string(),

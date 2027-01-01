@@ -2,6 +2,7 @@ use super::*;
 
 fn dated(date: &str) -> ExcelProcedure {
     ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-1".to_string(),
         fund_temp_id: None,
         procedure_type_tmp_id: "type-1".to_string(),

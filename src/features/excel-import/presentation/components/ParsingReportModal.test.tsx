@@ -14,11 +14,13 @@ const skippedRows: SkippedRow[] = [
   {
     sheet: "Jan",
     row_number: 5,
+    patient_name: "Claire Exemple",
     reason: { code: "InvalidProcedureDate", value: "31/12/2026" },
   },
   {
     sheet: "Fév",
     row_number: 12,
+    patient_name: null,
     reason: { code: "DateOutsideSheetMonth", date: "2026-01-15" },
   },
 ];
@@ -55,6 +57,21 @@ describe("ParsingReportModal — unified skipped-rows table", () => {
     expect(
       screen.getByText("Procedure date 2026-01-15 does not match the sheet month"),
     ).toBeInTheDocument();
+  });
+
+  it("exi-220 gives the patient's name typed in the row, and a dash without one", () => {
+    render(
+      <ParsingReportModal
+        {...defaultProps}
+        report={{ ...emptyReport, skipped_rows: skippedRows }}
+      />,
+    );
+
+    expect(screen.getByRole("columnheader", { name: "Patient" })).toBeInTheDocument();
+    const named = screen.getByText("5").closest("tr") as HTMLElement;
+    expect(within(named).getByText("Claire Exemple")).toBeInTheDocument();
+    const unnamed = screen.getByText("12").closest("tr") as HTMLElement;
+    expect(within(unnamed).getByText("—")).toBeInTheDocument();
   });
 
   it("displays source row numbers as cell values", () => {
@@ -211,9 +228,24 @@ describe("ParsingReportModal — the sheets not read", () => {
         report={{
           ...emptyReport,
           skipped_rows: [
-            { sheet: "Mars", row_number: 1, reason: { code: "ColumnNotRead", title: "T" } },
-            { sheet: "Mars", row_number: 1, reason: { code: "ColumnNotRead", title: "Versé" } },
-            { sheet: "Mars", row_number: 9, reason: { code: "InvalidPaidAmount", value: "45,50" } },
+            {
+              sheet: "Mars",
+              row_number: 1,
+              patient_name: null,
+              reason: { code: "ColumnNotRead", title: "T" },
+            },
+            {
+              sheet: "Mars",
+              row_number: 1,
+              patient_name: null,
+              reason: { code: "ColumnNotRead", title: "Versé" },
+            },
+            {
+              sheet: "Mars",
+              row_number: 9,
+              patient_name: "Hugo Exemple",
+              reason: { code: "InvalidPaidAmount", value: "45,50" },
+            },
           ],
         }}
       />,

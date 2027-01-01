@@ -352,7 +352,10 @@ fn exi_020b_a_patiente_row_with_an_excel_error_name_is_reported_n_a_is_not() {
 
 #[test]
 fn exi_020b_a_short_patiente_row_is_reported_for_its_column_count() {
-    let rows = [vec![s("Patient A"), s(""), s("1234567890123")]];
+    let rows = [
+        vec![s("Patient A"), s(""), s("1234567890123")],
+        vec![s("#REF!"), s(""), s("1234567890123")],
+    ];
     let mut report = issues();
 
     let patients = ExcelParserService::patients_from_rows(numbered(&rows), &mut report);
@@ -360,8 +363,10 @@ fn exi_020b_a_short_patiente_row_is_reported_for_its_column_count() {
     assert!(patients.is_empty());
     assert_eq!(
         reasons(&report.skipped_rows),
-        vec![SkipReason::InsufficientColumns { needed: 4 }]
+        vec![SkipReason::InsufficientColumns { needed: 4 }; 2]
     );
+    let names = [0, 1].map(|row| report.skipped_rows[row].patient_name.as_deref());
+    assert_eq!(names, [Some("Patient A"), None]);
 }
 
 #[test]

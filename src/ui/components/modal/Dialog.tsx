@@ -3,6 +3,7 @@ import type React from "react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../button";
+import { MessageRoom } from "./MessageRoom";
 import { NativeDialog } from "./NativeDialog";
 
 interface DialogProps {
@@ -63,7 +64,10 @@ export function Dialog({
 
       {/* Footer Actions */}
       {actions && (
-        <div className="flex items-center justify-end gap-2 px-6 py-4 mt-2">{actions}</div>
+        <>
+          <MessageRoom />
+          <div className="flex items-center justify-end gap-2 px-6 py-4 mt-2">{actions}</div>
+        </>
       )}
     </NativeDialog>
   );

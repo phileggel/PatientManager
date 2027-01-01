@@ -51,6 +51,7 @@
   "procedures": [
     {
       "patient_temp_id": "patient-2",
+      "patient_name": "Bob Durand",
       "fund_temp_id": "fund-1",
       "procedure_type_tmp_id": "ptype-75",
       "amount": 75000,
@@ -64,6 +65,7 @@
     },
     {
       "patient_temp_id": "patient-3",
+      "patient_name": "Carol Bernard",
       "fund_temp_id": "fund-2",
       "procedure_type_tmp_id": "ptype-125",
       "amount": 125500,
