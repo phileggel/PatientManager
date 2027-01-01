@@ -4,18 +4,19 @@ The rules of how work moves are the method (`method.md` of the `flow` plugin: ow
 issues, the Project, the backlog, budget and stop rules, the batch end, the audit) and the
 loop (`loop.md` of the `app` plugin: one task to `main`, the gates before the code, reviewers, gold,
 pull request size). `CLAUDE.md` § Commands says where they are. This document holds only
-what is this project's; where it and they disagree on what they state, they are the rule. One exception: on a red `Screens` (§ The harness), this document wins over `method.md` § 1 and § 7 and `loop.md` § 1 and § 3. The plugins' newest version is read from the remote tags (`git ls-remote --tags https://github.com/phileggel/daneel.git`), never from the plugin cache.
+what is this project's; where it and they disagree on what they state, they are the rule. Two exceptions, where this document wins: a red `Screens` (§ The harness), over `method.md` § 1 and § 7 and `loop.md` § 1 and § 3; the milestone before the priority (§ Issues and the Project), over `method.md` § 2, What enters and Sized by its work. The plugins' newest version is read from the remote tags (`git ls-remote --tags https://github.com/phileggel/daneel.git`), never from the plugin cache.
 
 ## Issues and the Project
 
-- **This project board** — never "project 4"; "the PatientManager board" beside another board (owner, 2026-11-01, #578) — is github.com/users/phileggel/projects/4; `4` is only the `gh` identifier: `gh project item-add 4 --owner phileggel --url <url>`. An old `TODO-NNN`, `DEBT-NNN` or `FLOW-NNN` is found by searching
-  the issues for `Migrated from <id>`.
+- **This project board** — never "project 4"; "the PatientManager board" beside another board (owner, 2026-11-01, #578) — is github.com/users/phileggel/projects/4; `4` is only the `gh` identifier: `gh project item-add 4 --owner phileggel --url <url>`. An old `TODO-NNN`, `DEBT-NNN` or `FLOW-NNN` is found by `Migrated from <id>`.
 - **Its own labels**, beside a kind, never in its place (owner, 2026-10-18): `spec`, a `task` on a spec,
   glossary, ADR or `ARCHITECTURE.md` (drift met during a task gets no issue: that
   task settles it, `loop.md` § 6); `mock`, a Design needing a mock.
 - **Priority**, one label each, by gravity whatever the issue's kind (owner, 2026-12-27): `P1` data lost or
   wrong; `P2` work blocked; `P3` a nuisance or a risk; `P4` cleanup. The agent proposes it when it files or
-  refines the issue, the owner changes it at will. It decides what enters a batch, not its order (`method.md` § 2).
+  refines the issue, the owner changes it at will. The milestone, then the priority, decides what enters a batch; the priority does not set its order (`method.md` § 2).
+- **Milestone** (owner, 2027-01-01): the version the issue is for; GitHub alone lists them. The agent proposes it, the owner decides; a `task` has one only when shipping without it would be a mistake.
+  A batch takes the issues of the next version first. An issue with no milestone enters beside an issue on the same code; a batch also takes at most two others, `size:S` or `size:M`.
 - **No expiry** (owner, 2026-11-07, ticket #575): an open issue is never closed for its age.
 
 ## Spec and design
