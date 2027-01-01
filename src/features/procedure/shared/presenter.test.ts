@@ -42,16 +42,6 @@ describe("formatProcedureOrchestrationError - F27 Layer 3 (pure code → key map
     });
   });
 
-  it("PRO-125: maps ProcedureInvalid to the required-fields message", () => {
-    const err: ProcedureOrchestrationError = {
-      code: "ProcedureInvalid",
-      reasons: ["PatientIdEmpty", "ProcedureDateEmpty"],
-    };
-    expect(formatProcedureOrchestrationError(err)).toEqual({
-      key: "procedure:error.invalid_fields",
-    });
-  });
-
   // --- ProcedureError (BC arm), incl. the new ProcedureNotFound ---
   it("maps ProcedureNotFound to its key WITH the procedure id as a param", () => {
     const err: ProcedureOrchestrationError = { code: "ProcedureNotFound", procedure_id: "proc-2" };

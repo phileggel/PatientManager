@@ -216,8 +216,7 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
     await addAndContinue();
 
     expect(await screen.findByText("Choose a patient.")).toBeInTheDocument();
-    // The refusal's sound is the message's (toastService.test.ts).
-    expect(mockToastShow).toHaveBeenCalledWith("error", expect.any(String));
+    expect(vi.mocked(soundService.play)).toHaveBeenLastCalledWith("refused");
   });
 
   it("prc_s6 a refusal in the middle of a series keeps everything", async () => {
@@ -364,7 +363,8 @@ describe("AddProcedureModal — a refusal", () => {
     expect(await screen.findByText("Choose a patient.")).toBeInTheDocument();
     expect(screen.getByText("Choose a procedure type.")).toBeInTheDocument();
     expect(screen.getByText("Enter the procedure date.")).toBeInTheDocument();
-    expect(mockToastShow).toHaveBeenCalledWith("error", expect.any(String));
+    // The fields say it all: no message of the window's repeats them.
+    expect(mockToastShow).not.toHaveBeenCalled();
     expect(gateway.addProcedure).toHaveBeenCalledWith("", null, "", "", null, "FUND", false);
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -405,7 +405,7 @@ describe("AddProcedureModal — a refusal", () => {
 
     await addAndContinue();
 
-    await waitFor(() => expect(mockToastShow).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mockToastShow).toHaveBeenCalledTimes(1));
     expect(screen.queryAllByRole("alert")).toEqual([]);
   });
 

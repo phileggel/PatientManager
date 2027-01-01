@@ -4,7 +4,7 @@ import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { soundService } from "@/ui/sound/soundService";
 import { createBankAccount } from "../gateway";
-import { formatBankError } from "../shared/presenter";
+import { bankAccountFieldErrorKeys, formatBankError } from "../shared/presenter";
 import type { BankAccountFormData, FormErrors } from "../shared/types";
 
 interface UseAddBankAccountPanelReturn {
@@ -70,17 +70,19 @@ export function useAddBankAccountPanel(): UseAddBankAccountPanelReturn {
         toastService.show("success", t("account.add.success"));
         // Backend event will trigger useCacheSync to refresh data
       } else {
-        const { key, params } = formatBankError(result.error);
         logger.error("Failed to create bank account", { code: result.error.code });
-        const message = t(key, params);
-        setErrors({ name: message });
-        toastService.show("error", message);
+        const fields = bankAccountFieldErrorKeys(result.error);
+        if (fields) {
+          soundService.play("refused");
+          setErrors({ name: fields.name && t(fields.name), iban: fields.iban && t(fields.iban) });
+          return;
+        }
+        const { key, params } = formatBankError(result.error);
+        toastService.show("error", t(key, params));
       }
     } catch (err) {
       logger.error("Exception creating bank account", { error: err });
-      const message = t("account.add.error_unknown");
-      setErrors({ name: message });
-      toastService.show("error", message);
+      toastService.show("error", t("account.add.error_unknown"));
     } finally {
       setLoading(false);
     }

@@ -1,5 +1,5 @@
 import type { BankAccount, BankError } from "@/bindings";
-import type { BankAccountFormData, BankAccountRow } from "./types";
+import type { BankAccountFormData, BankAccountRow, FormErrors } from "./types";
 
 /**
  * Layer 3 of the F27 typed-error pipeline: pure code → i18n key mapping for
@@ -42,6 +42,19 @@ export function formatBankError(err: BankError): {
       };
     case "DatabaseError":
       return { key: "bank:errors.database_error" };
+  }
+}
+
+/** The keys to show under the fields a refusal names; null when it names none. */
+export function bankAccountFieldErrorKeys(err: BankError): FormErrors | null {
+  switch (err.code) {
+    case "BankAccountNameEmpty":
+    case "BankAccountNameAlreadyUsed":
+      return { name: formatBankError(err).key };
+    case "IbanAlreadyUsed":
+      return { iban: formatBankError(err).key };
+    default:
+      return null;
   }
 }
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BankEntry } from "@/bindings";
 import { makeBankEntry } from "@/tests/bank.factory";
 import { toastService } from "@/ui/components/snackbar";
+import { soundService } from "@/ui/sound/soundService";
 
 vi.mock("../gateway", () => ({
   getTransferFundGroupIds: vi.fn(),
@@ -375,6 +376,8 @@ describe("useEditBankTransferModal — refusals at the field (BSM-023 to BSM-025
       transferDate: "transfer.validate.date_required",
     });
     expect(onClose).not.toHaveBeenCalled();
+    expect(toastService.show).not.toHaveBeenCalled();
+    expect(soundService.play).toHaveBeenLastCalledWith("refused");
 
     act(() => result.current.setTransferDate("2026-03-10"));
     expect(result.current.fieldErrors).toEqual({});
