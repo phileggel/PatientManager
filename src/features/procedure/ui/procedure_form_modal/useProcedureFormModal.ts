@@ -1,8 +1,7 @@
 /**
  * useProcedureFormModal — the window that edits or views a procedure.
  *
- * Edit mode: every field starts from the procedure (R29); the payment fields pass through
- *            unchanged.
+ * Edit mode: every field starts from the procedure (R29).
  * View mode: procedure_type_id editable only (R26), the other fields as they are.
  *
  * A procedure is added by another window (`add_procedure_modal/`).
@@ -39,11 +38,22 @@ export function useProcedureFormModal({
   const [procedureDate, setProcedureDate] = useState(procedure?.procedure_date ?? "");
   const [billedAmount, setBilledAmount] = useState(toEuros(procedure?.billed_amount ?? null));
 
+  const [expectedPaymentMethod, setExpectedPaymentMethod] = useState(
+    procedure?.expected_payment_method ?? "FUND",
+  );
+
   const { loading, fieldErrors, setFieldErrors, clearFieldError, handleSubmit } =
     useProcedureFormSubmit({
       mode,
       procedure,
-      values: { patientId, fundId, procedureTypeId, procedureDate, billedAmount },
+      values: {
+        patientId,
+        fundId,
+        procedureTypeId,
+        procedureDate,
+        billedAmount,
+        expectedPaymentMethod,
+      },
       onSuccess,
       onClose,
     });
@@ -54,6 +64,7 @@ export function useProcedureFormModal({
   const initProcedureTypeId = procedure?.procedure_type_id ?? "";
   const initProcedureDate = procedure?.procedure_date ?? "";
   const initBilledAmount = procedure?.billed_amount ?? null;
+  const initExpectedPaymentMethod = procedure?.expected_payment_method ?? "FUND";
 
   // Reset form when procedure changes (edit/view modal re-opened with different row)
   useEffect(() => {
@@ -62,6 +73,7 @@ export function useProcedureFormModal({
     setProcedureTypeId(initProcedureTypeId);
     setProcedureDate(initProcedureDate);
     setBilledAmount(toEuros(initBilledAmount));
+    setExpectedPaymentMethod(initExpectedPaymentMethod);
     setFieldErrors({});
   }, [
     initPatientId,
@@ -69,6 +81,7 @@ export function useProcedureFormModal({
     initProcedureTypeId,
     initProcedureDate,
     initBilledAmount,
+    initExpectedPaymentMethod,
     setFieldErrors,
   ]);
 
@@ -132,6 +145,8 @@ export function useProcedureFormModal({
     setProcedureDate: changeProcedureDate,
     billedAmount,
     setBilledAmount: changeBilledAmount,
+    expectedPaymentMethod,
+    setExpectedPaymentMethod,
     loading,
     fieldErrors,
     handleSubmit,

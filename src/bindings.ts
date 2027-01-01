@@ -27,11 +27,8 @@ export const commands = {
 	 * procedures reference is refused.
 	 */
 	deletePatient: (id: string, options?: InvokeOptions) => typedError<null, ProcedureOrchestrationError>(__TAURI_INVOKE("delete_patient", { id }, options)),
-	/**
-	 * Tauri command: Add a new healthcare procedure. `is_confirmed`: the user was shown those the
-	 * patient has on that day, and adds it all the same (PRO-350).
-	 */
-	addProcedure: (patientId: string, fundId: string | null, procedureTypeId: string, procedureDate: string, billedAmount: number | null, isConfirmed: boolean, options?: InvokeOptions) => typedError<Procedure, ProcedureOrchestrationError>(__TAURI_INVOKE("add_procedure", { patientId, fundId, procedureTypeId, procedureDate, billedAmount, isConfirmed }, options)),
+	/** Tauri command: Add a new healthcare procedure */
+	addProcedure: (raw: RawNewProcedure, options?: InvokeOptions) => typedError<Procedure, ProcedureOrchestrationError>(__TAURI_INVOKE("add_procedure", { raw }, options)),
 	/** PRO-170, PRO-310 — every procedure as the list shows it. */
 	readAllProcedures: (options?: InvokeOptions) => typedError<ListedProcedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("read_all_procedures", undefined, options)),
 	/** PRO-060, PRO-342 — the statistics of the procedures the screen shows. */
@@ -1280,6 +1277,12 @@ export type ExcelProcedure = {
 	source_row: number,
 };
 
+/**
+ *  How a procedure is to be paid, as the user chose it. A procedure with no fund may still
+ *  be to be paid by one (PRO-221).
+ */
+export type ExpectedPaymentMethod = "FUND" | "CHECK" | "BANK_CARD" | "CASH";
+
 /**  DBB-025 — why a backup could not be made. The cause is logged where it happens. */
 export type ExportFailure = "FolderMissing" | "NotWritable" | "DiskFull" | 
 /**  The copy could not be made. */
@@ -1751,6 +1754,8 @@ export type ListedProcedure = {
 	awaited_amount: number,
 	/**  PRO-332 */
 	awaited_from: AwaitedFrom,
+	/**  PRO-334 */
+	payment: ReadPayment,
 	actions: ProcedureActions,
 };
 
@@ -2167,6 +2172,11 @@ export type Procedure = {
 	 *  keeps it only while it holds (PRO-343).
 	 */
 	written_off_on: string | null,
+	/**
+	 *  PRO-221, PRO-253 — how it is to be paid, as the user chose it: by a fund unless
+	 *  `expecting` says otherwise. No payment changes it (PRO-254).
+	 */
+	expected_payment_method: ExpectedPaymentMethod,
 	/**  Metadata - not a domain property */
 	id: string,
 };
@@ -2183,6 +2193,8 @@ export type ProcedureActions = {
 	can_link: boolean,
 	/**  PRO-340 */
 	can_write_off: boolean,
+	/**  PRO-335 */
+	can_change_expected_payment_method: boolean,
 };
 
 /**  What an edit from the form did (PRO-255). */
@@ -2228,6 +2240,8 @@ export type ProcedureError =
 { code: "DayAlreadyHasProcedure"; recorded: Procedure[] } | 
 /**  PRO-190 — an edit of a procedure linked to a payment changes its type only. */
 { code: "ProcedureEditTypeOnly" } | 
+/**  PRO-253 — an edit changes how a procedure is to be paid only while it awaits a payment. */
+{ code: "ExpectedPaymentMethodNotEditable" } | 
 /**  PRO-030A, PRO-030B — a procedure linked to a payment is not deleted. */
 { code: "ProcedureDeleteBlocked" } | 
 /**  REF-200 — a refund procedure is not edited. */
@@ -2399,9 +2413,24 @@ export type ProcedureType = {
 	id: string,
 };
 
+/**  A procedure to add, as the form sent it (unvalidated). */
+export type RawNewProcedure = {
+	patient_id: string,
+	fund_id: string | null,
+	procedure_type_id: string,
+	/**  As the form sent it (YYYY-MM-DD, or empty): `Procedure::read_form` judges it (PRO-125). */
+	procedure_date: string,
+	/**  As the form sent it: `None` when its field is empty or cannot be read (PRO-125). */
+	billed_amount: number | null,
+	/**  PRO-221 — a fund when none is given. */
+	expected_payment_method?: ExpectedPaymentMethod,
+	/**  The user was shown those the patient has on that day, and adds it all the same (PRO-350). */
+	is_confirmed: boolean,
+};
+
 /**
- *  Raw healthcare procedure data from frontend (unvalidated)
- *  Used for updating an existing procedure with data from an external source
+ *  What an edit changes of a procedure, as the form sent it (unvalidated): its status and
+ *  its payment stay as recorded (PRO-250).
  */
 export type RawProcedure = {
 	id: string,
@@ -2412,12 +2441,8 @@ export type RawProcedure = {
 	procedure_date: string,
 	/**  As the form sent it: `None` when its field is empty or cannot be read (PRO-125). */
 	billed_amount: number | null,
-	payment_method: string | null,
-	fund_reconciliation_date: string | null,
-	confirmed_payment_date: string | null,
-	paid_amount: number | null,
-	/**  Typed, so the wire spelling the screen read is the one it sends back (TODO-030). */
-	payment_status: ProcedureStatus,
+	/**  PRO-250, PRO-253 */
+	expected_payment_method: ExpectedPaymentMethod,
 };
 
 /**  Raw procedure type data from frontend (unvalidated) */
@@ -2427,6 +2452,19 @@ export type RawProcedureType = {
 	default_amount: number,
 	category: string | null,
 };
+
+/**  PRO-334 — the one payment a procedure is read with. */
+export type ReadPayment = {
+	method: ReadPaymentMethod,
+	/**  The day it was paid; `None` while the payment is expected. */
+	date: string | null,
+};
+
+/**
+ *  The method a procedure is read with, expected or recorded. `BankTransfer` is a wire of
+ *  no fund: a fund's reads `Fund`.
+ */
+export type ReadPaymentMethod = "FUND" | "CHECK" | "BANK_CARD" | "CASH" | "BANK_TRANSFER";
 
 /**  What a place of a copy still holds (ASC-034); never the value. */
 export type RealDataKind = "Name" | "Ssn";

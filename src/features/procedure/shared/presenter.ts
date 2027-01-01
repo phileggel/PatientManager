@@ -1,10 +1,29 @@
 import type {
+  ExpectedPaymentMethod,
   Patient,
   PatientDuplicatesError,
   ProcedureInvalidReason,
   ProcedureOrchestrationError,
+  ReadPaymentMethod,
 } from "@/bindings";
 import type { FormMessage } from "../hooks/useCreateEntityForm";
+
+/** What each payment method is called, in the namespace `procedure`. */
+export const PAYMENT_METHOD_KEYS: Record<ReadPaymentMethod, string> = {
+  FUND: "form.payment.fund",
+  CHECK: "form.payment.check",
+  BANK_CARD: "form.payment.card",
+  CASH: "form.payment.cash",
+  BANK_TRANSFER: "form.payment.transfer",
+};
+
+/** The methods a procedure can be expected to be paid by, in the order the user reads them. */
+export const EXPECTED_PAYMENT_METHODS: ExpectedPaymentMethod[] = [
+  "FUND",
+  "CHECK",
+  "BANK_CARD",
+  "CASH",
+];
 
 /** The procedure form's fields a refusal can name (PRO-120, PRO-125). */
 export type ProcedureFormField = "patientId" | "procedureTypeId" | "procedureDate" | "billedAmount";
@@ -84,6 +103,8 @@ export function formatProcedureOrchestrationError(err: ProcedureOrchestrationErr
       return { key: "procedure:errors.delete_blocked" };
     case "ProcedureEditTypeOnly":
       return { key: "procedure:errors.edit_type_only" };
+    case "ExpectedPaymentMethodNotEditable":
+      return { key: "procedure:errors.expected_payment_method_not_editable" };
     case "RefundProcedureNotEditable":
       return { key: "procedure:errors.refund_not_editable" };
     // The window that adds asks its question instead (PRO-350).

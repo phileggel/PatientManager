@@ -25,6 +25,7 @@ export function makeProcedure(overrides?: Partial<Procedure>): Procedure {
     confirmed_payment_date: "", // backend uses "" (not null) to represent "no confirmed date"
     paid_amount: null,
     written_off_on: null,
+    expected_payment_method: "FUND",
     ...overrides,
   };
 }
@@ -37,6 +38,7 @@ export function makeActions(overrides?: Partial<ProcedureActions>): ProcedureAct
     can_refund: false,
     can_link: false,
     can_write_off: true,
+    can_change_expected_payment_method: true,
     ...overrides,
   };
 }
@@ -50,6 +52,7 @@ export function makeListedProcedure(
     is_overdue: false,
     awaited_amount: 50000,
     awaited_from: { kind: "Fund", fund_id: "fund-1" },
+    payment: { method: "FUND", date: null },
     actions: makeActions(),
     ...overrides,
   };
@@ -70,16 +73,15 @@ export function makeProcedureRow(overrides?: Partial<ProcedureRow>): ProcedureRo
     procedureName: "Consultation",
     procedureDate: "2026-01-15",
     billedAmount: 50,
-    paymentMethod: "NONE",
+    payment: { method: "FUND", date: null },
     fundReconciliationDate: null,
-    confirmedPaymentDate: null,
-    paidAmount: null,
     awaitedAmount: 50,
     awaitedFrom: { kind: "Fund", fund_id: "fund-1" },
     actions: makeActions(),
     status: "CREATED",
     isOverdue: false,
     writtenOffOn: null,
+    procedure: makeProcedure(),
     id: "procedure-1",
     ...overrides,
   };

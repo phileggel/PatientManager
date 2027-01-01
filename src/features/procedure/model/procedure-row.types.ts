@@ -1,4 +1,12 @@
-import type { AwaitedFrom, Fund, Patient, ProcedureActions, ProcedureType } from "@/bindings";
+import type {
+  AwaitedFrom,
+  Fund,
+  Patient,
+  Procedure,
+  ProcedureActions,
+  ProcedureType,
+  ReadPayment,
+} from "@/bindings";
 
 export interface ProcedureRow {
   // Ui metadata
@@ -23,12 +31,10 @@ export interface ProcedureRow {
   billedAmount: number;
 
   // Payment data (readonly)
-  paymentMethod: string | null; // NONE | CASH | CHECK | BANK_CARD | BANK_TRANSFER
+  // PRO-334 — how it was paid and when, or how it is to be paid.
+  payment: ReadPayment;
   // Stage 1 — fund-document payment date (set by fund-payment-* reconciliation flows).
   fundReconciliationDate: string | null;
-  // Stage 2 — bank-side confirmed payment date.
-  confirmedPaymentDate: string | null;
-  paidAmount: number | null;
   // PRO-331 — what is still awaited, in euros.
   awaitedAmount: number;
   status: string | null;
@@ -44,6 +50,9 @@ export interface ProcedureRow {
 
   // What may be done with it, as the backend judged it.
   actions: ProcedureActions;
+
+  // The procedure as it is recorded, for the windows it opens.
+  procedure: Procedure;
 
   // Procedure database ID
   id?: string;

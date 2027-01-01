@@ -1,3 +1,4 @@
+mod expected_payment;
 pub mod linked_refund;
 pub mod listed_procedures;
 pub mod procedure;
@@ -13,6 +14,7 @@ mod same_day;
 pub mod unpaid;
 pub mod yearly_metrics;
 
+pub use expected_payment::{ExpectedPaymentMethod, ReadPayment, ReadPaymentMethod};
 pub use linked_refund::{NegativeLine, PaidProcedure, RefundSources};
 pub(crate) use listed_procedures::listed;
 pub use listed_procedures::{ListedProcedure, ProcedureActions};

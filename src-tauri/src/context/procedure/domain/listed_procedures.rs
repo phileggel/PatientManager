@@ -5,7 +5,7 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use super::{AwaitedFrom, Procedure, ProcedureStatus};
+use super::{AwaitedFrom, Procedure, ProcedureStatus, ReadPayment};
 
 /// A procedure of a list, with what the list says of it. Derived, never stored.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -17,6 +17,8 @@ pub struct ListedProcedure {
     pub awaited_amount: i64,
     /// PRO-332
     pub awaited_from: AwaitedFrom,
+    /// PRO-334
+    pub payment: ReadPayment,
     pub actions: ProcedureActions,
 }
 
@@ -33,6 +35,8 @@ pub struct ProcedureActions {
     pub can_link: bool,
     /// PRO-340
     pub can_write_off: bool,
+    /// PRO-335
+    pub can_change_expected_payment_method: bool,
 }
 
 impl Procedure {
@@ -47,6 +51,7 @@ impl Procedure {
             can_refund: status.is_paid_by_fund() && !is_negative,
             can_link: status.is_in_fund_payment() && is_negative,
             can_write_off: self.is_unpaid(),
+            can_change_expected_payment_method: self.can_change_expected_payment_method(),
         }
     }
 }
@@ -68,6 +73,7 @@ pub(crate) fn listed(mut procedures: Vec<Procedure>) -> Vec<ListedProcedure> {
             is_overdue: mark.is_some_and(|mark| is_overdue(&procedure, mark)),
             awaited_amount: procedure.awaited_amount(),
             awaited_from: procedure.awaited_from(),
+            payment: procedure.read_payment(),
             actions: procedure.actions(),
             procedure,
         })

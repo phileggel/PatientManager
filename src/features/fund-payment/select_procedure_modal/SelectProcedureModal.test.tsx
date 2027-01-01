@@ -23,6 +23,7 @@ const PRELOADED: Procedure[] = [
     confirmed_payment_date: "",
     payment_status: "CREATED",
     written_off_on: null,
+    expected_payment_method: "FUND",
     paid_amount: null,
   },
 ];

@@ -80,6 +80,7 @@ impl Ctx {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         }
     }
@@ -119,6 +120,7 @@ async fn pro_s13_two_real_procedures_on_one_day() -> anyhow::Result<()> {
         .form
         .create_procedure(CreateProcedureRequest {
             fund_id: None,
+            expected_payment_method: Default::default(),
             is_confirmed: true,
             ..ctx.typed(14, 38_000)
         })

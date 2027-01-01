@@ -62,6 +62,7 @@ export function formatProcedureError(err: ProcedureError): {
     case "ProcedureAlreadyWrittenOff":
     case "ProcedureDeleteBlocked":
     case "ProcedureEditTypeOnly":
+    case "ExpectedPaymentMethodNotEditable":
     case "RefundProcedureNotEditable":
     case "ProcedureAwaitsNothing":
     case "ProcedureNotWrittenOff":

@@ -67,6 +67,7 @@ export function formatBankManualMatchError(err: BankManualMatchError): {
     case "ProcedureAlreadyWrittenOff":
     case "ProcedureDeleteBlocked":
     case "ProcedureEditTypeOnly":
+    case "ExpectedPaymentMethodNotEditable":
     case "RefundProcedureNotEditable":
     case "ProcedureAwaitsNothing":
     case "ProcedureNotWrittenOff":

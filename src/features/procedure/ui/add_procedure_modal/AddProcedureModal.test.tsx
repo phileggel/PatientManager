@@ -143,8 +143,8 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
     expect(onClose).toHaveBeenCalledWith(true);
     expect(onAdded).toHaveBeenCalledTimes(2);
     expect(vi.mocked(gateway.addProcedure).mock.calls).toEqual([
-      ["claire", "f1", "consultation", "2026-12-27", 45000, false],
-      ["hugo", "f2", "bilan", "2026-12-27", 60000, false],
+      ["claire", "f1", "consultation", "2026-12-27", 45000, "FUND", false],
+      ["hugo", "f2", "bilan", "2026-12-27", 60000, "FUND", false],
     ]);
   });
 
@@ -249,8 +249,27 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
       "consultation",
       "2026-12-28",
       52500,
+      "FUND",
       false,
     );
+  });
+
+  it("prc_s9 one patient pays by cheque", async () => {
+    const { onClose } = open();
+    await choose("Claire");
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    await addAndContinue();
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Claire"));
+    expect(screen.getByRole("button", { name: "Fund" })).toHaveAttribute("aria-pressed", "true");
+    await choose("Hugo");
+    await addAndClose();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(gateway.addProcedure).mock.calls.map((call) => call[5])).toEqual([
+      "CHECK",
+      "FUND",
+    ]);
   });
 
   it("prc_s7 a procedure is added with the keyboard alone", async () => {
@@ -346,7 +365,7 @@ describe("AddProcedureModal — a refusal", () => {
     expect(screen.getByText("Choose a procedure type.")).toBeInTheDocument();
     expect(screen.getByText("Enter the procedure date.")).toBeInTheDocument();
     expect(mockToastShow).toHaveBeenCalledWith("error", expect.any(String));
-    expect(gateway.addProcedure).toHaveBeenCalledWith("", null, "", "", null, false);
+    expect(gateway.addProcedure).toHaveBeenCalledWith("", null, "", "", null, "FUND", false);
     expect(onClose).not.toHaveBeenCalled();
   });
 
@@ -419,6 +438,7 @@ describe("AddProcedureModal — the amount", () => {
       "consultation",
       "2026-12-28",
       42510,
+      "FUND",
       false,
     );
   });
@@ -641,7 +661,7 @@ describe("AddProcedureModal — a second procedure on one day (PRO-350)", () => 
     });
   const question = () =>
     screen.queryByRole("dialog", { name: "This procedure may already be recorded" });
-  const confirmed = () => vi.mocked(gateway.addProcedure).mock.calls.map((call) => call[5]);
+  const confirmed = () => vi.mocked(gateway.addProcedure).mock.calls.map((call) => call[6]);
 
   it("pro_s12 the same procedure typed twice", async () => {
     const { onAdded, onClose } = open();

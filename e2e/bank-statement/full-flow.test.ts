@@ -74,12 +74,15 @@ describe("Bank statement reconciliation — full flow from a statement PDF", () 
       category: null,
     });
     const procedure = await invokeOk<{ id: string }>("add_procedure", {
-      patientId: patient.id,
-      fundId,
-      procedureTypeId: procedureType.id,
-      procedureDate: PROCEDURE_DATE,
-      billedAmount: MATCHED_AMOUNT,
-      isConfirmed: true,
+      raw: {
+        patient_id: patient.id,
+        fund_id: fundId,
+        procedure_type_id: procedureType.id,
+        procedure_date: PROCEDURE_DATE,
+        billed_amount: MATCHED_AMOUNT,
+        expected_payment_method: "FUND",
+        is_confirmed: true,
+      },
     });
     await invokeOk("create_fund_payment_group", {
       fundId,

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { Patient, Procedure, ProcedureType } from "@/bindings";
+import type { ExpectedPaymentMethod, Patient, Procedure, ProcedureType } from "@/bindings";
 import { RESERVED_PROCEDURE_TYPE_ID } from "@/infra/cache/store";
 import { toEuros } from "@/ui/format/amount";
 import { todayIsoDate } from "@/ui/format/formatters";
@@ -20,6 +20,7 @@ interface ProcedureEntry {
   amountOrigin: "proposed" | "chosen_type" | "typed";
   /** NUM-012 — the text typed is no amount: the field is not empty, nothing is proposed over it. */
   isAmountUnread: boolean;
+  expectedPaymentMethod: ExpectedPaymentMethod;
 }
 
 function startingEntry(date: string, typeId: string): ProcedureEntry {
@@ -34,6 +35,7 @@ function startingEntry(date: string, typeId: string): ProcedureEntry {
     amount: null,
     amountOrigin: "proposed",
     isAmountUnread: false,
+    expectedPaymentMethod: "FUND",
   };
 }
 
@@ -132,7 +134,21 @@ export function useProcedureEntry(types: ProcedureType[]) {
       setEntry((prev) => withAmount(prev, amount, isUnread)),
     [],
   );
+  const choosePaymentMethod = useCallback(
+    (expectedPaymentMethod: ExpectedPaymentMethod) =>
+      setEntry((prev) => ({ ...prev, expectedPaymentMethod })),
+    [],
+  );
   const startNext = useCallback((added: Procedure) => setEntry(nextEntry(added)), []);
 
-  return { entry, choosePatient, chooseType, chooseFund, changeDate, changeAmount, startNext };
+  return {
+    entry,
+    choosePatient,
+    chooseType,
+    chooseFund,
+    changeDate,
+    changeAmount,
+    choosePaymentMethod,
+    startNext,
+  };
 }

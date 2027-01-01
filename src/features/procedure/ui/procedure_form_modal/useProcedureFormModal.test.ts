@@ -92,6 +92,7 @@ describe("view mode — error handling", () => {
       confirmed_payment_date: "2026-02-15",
       payment_status: "RECONCILED" as const,
       written_off_on: null,
+      expected_payment_method: "CHECK" as const,
       paid_amount: 50000,
     };
 
@@ -130,6 +131,7 @@ describe("edit mode — error handling", () => {
       confirmed_payment_date: "",
       payment_status: "CREATED" as const,
       written_off_on: null,
+      expected_payment_method: "CHECK" as const,
       paid_amount: null,
     };
 
@@ -163,6 +165,7 @@ describe("edit mode — initializes from procedure", () => {
       confirmed_payment_date: "2026-02-15",
       payment_status: "CREATED" as const,
       written_off_on: null,
+      expected_payment_method: "CHECK" as const,
       paid_amount: 50000,
     };
 
@@ -196,6 +199,7 @@ describe("view mode — calls updateProcedure with only procedure_type_id change
           confirmed_payment_date: "2026-02-15",
           payment_status: "RECONCILED",
           written_off_on: null,
+          expected_payment_method: "CHECK" as const,
           paid_amount: 50000,
         },
       },
@@ -214,6 +218,7 @@ describe("view mode — calls updateProcedure with only procedure_type_id change
       confirmed_payment_date: "2026-02-15",
       payment_status: "RECONCILED" as const,
       written_off_on: null,
+      expected_payment_method: "CHECK" as const,
       paid_amount: 50000,
     };
 
@@ -236,75 +241,8 @@ describe("view mode — calls updateProcedure with only procedure_type_id change
       procedure_type_id: "pt1",
       procedure_date: "2026-02-10",
       billed_amount: 50000,
-      payment_method: "CASH",
-      // Empty-string dates on the procedure are sent as null over the wire.
-      fund_reconciliation_date: null,
-      confirmed_payment_date: "2026-02-15",
-      paid_amount: 50000,
-      payment_status: "RECONCILED",
+      expected_payment_method: "CHECK",
     });
-  });
-});
-
-describe("view mode — confirmed_payment_date empty string is sent as null", () => {
-  it("converts empty confirmed_payment_date to null in view mode", async () => {
-    const { updateProcedure } = await import("@/features/procedure/api/gateway");
-    vi.mocked(updateProcedure).mockResolvedValueOnce({
-      success: true,
-      data: {
-        outcome: "Updated",
-        procedure: {
-          id: "proc-view-nodate",
-          patient_id: "p1",
-          fund_id: null,
-          procedure_type_id: "pt1",
-          procedure_date: "2026-02-10",
-          billed_amount: 50000,
-          payment_method: "NONE",
-          fund_reconciliation_date: "",
-
-          confirmed_payment_date: "",
-          payment_status: "CREATED",
-          written_off_on: null,
-          paid_amount: null,
-        },
-      },
-    });
-
-    const procedure = {
-      id: "proc-view-nodate",
-      patient_id: "p1",
-      fund_id: null,
-      procedure_type_id: "pt2",
-      procedure_date: "2026-02-10",
-      billed_amount: 50000,
-      payment_method: "NONE" as const,
-      fund_reconciliation_date: "",
-
-      confirmed_payment_date: "",
-      payment_status: "CREATED" as const,
-      written_off_on: null,
-      paid_amount: null,
-    };
-
-    const { result } = makeHook({ mode: "view", procedure, onClose: vi.fn() });
-
-    act(() => {
-      result.current.handleProcedureTypeChange("pt1");
-    });
-
-    await act(async () => {
-      await result.current.handleSubmit({
-        preventDefault: vi.fn(),
-      } as unknown as FormEvent);
-    });
-
-    expect(updateProcedure).toHaveBeenCalledWith(
-      expect.objectContaining({
-        fund_reconciliation_date: null,
-        confirmed_payment_date: null,
-      }),
-    );
   });
 });
 
@@ -343,6 +281,7 @@ describe("edit mode — calls updateProcedure on submit", () => {
           confirmed_payment_date: "",
           payment_status: "CREATED",
           written_off_on: null,
+          expected_payment_method: "CHECK" as const,
           paid_amount: null,
         },
       },
@@ -361,6 +300,7 @@ describe("edit mode — calls updateProcedure on submit", () => {
       confirmed_payment_date: "",
       payment_status: "CREATED" as const,
       written_off_on: null,
+      expected_payment_method: "CHECK" as const,
       paid_amount: null,
     };
 
@@ -372,23 +312,15 @@ describe("edit mode — calls updateProcedure on submit", () => {
       } as unknown as FormEvent);
     });
 
-    expect(updateProcedure).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "proc-edit",
-        patient_id: "p1",
-        fund_id: "f1",
-        procedure_type_id: "pt2",
-        procedure_date: "2026-02-10",
-        billed_amount: 50000,
-        // Payment fields passed through unchanged from original procedure (PRO-050).
-        // Empty-string dates on the procedure are sent as null over the wire.
-        payment_method: "NONE",
-        fund_reconciliation_date: null,
-        confirmed_payment_date: null,
-        paid_amount: null,
-        payment_status: "CREATED",
-      }),
-    );
+    expect(updateProcedure).toHaveBeenCalledWith({
+      id: "proc-edit",
+      patient_id: "p1",
+      fund_id: "f1",
+      procedure_type_id: "pt2",
+      procedure_date: "2026-02-10",
+      billed_amount: 50000,
+      expected_payment_method: "CHECK",
+    });
   });
 });
 
@@ -417,6 +349,7 @@ describe("PRO-255 — an edit that changes nothing", () => {
       payment_method: "NONE",
       payment_status: "CREATED",
       written_off_on: null,
+      expected_payment_method: "CHECK" as const,
       fund_reconciliation_date: "",
       confirmed_payment_date: "",
       paid_amount: null,

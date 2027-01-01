@@ -53,15 +53,13 @@ describe("ProcedureList", () => {
         procedureName: null,
         procedureDate: null,
         billedAmount: 0,
-        paymentMethod: null,
         fundReconciliationDate: null,
-        confirmedPaymentDate: null,
         status: "CREATED",
       }),
     ];
     render(<ProcedureList rows={rows} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />);
     // Each null cell renders an em-dash placeholder
-    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(8);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(7);
   });
 
   test("clicking edit button invokes onEdit with the row", () => {
@@ -170,7 +168,7 @@ describe("ProcedureList", () => {
       rowId: "r1",
       patientName: "Alice",
       fundReconciliationDate: "2026-03-15",
-      confirmedPaymentDate: "2026-04-01",
+      payment: { method: "FUND", date: "2026-04-01" },
       status: "FUND_PAID",
     });
     const { container } = render(
@@ -180,37 +178,23 @@ describe("ProcedureList", () => {
     // non-empty, non-placeholder cell content in the two date columns.
     const cells = container.querySelectorAll("tbody tr td");
     const cellTexts = Array.from(cells).map((c) => c.textContent ?? "");
-    // Find the two date cells (between paymentMethod col and status col) — they
+    // Find the two date cells (between the payment method col and status col) — they
     // should NOT be "—" since both dates are populated.
     expect(cellTexts.some((t) => t.includes("2026") || t.includes("15") || t.includes("01"))).toBe(
       true,
     );
   });
 
-  test("formats known payment methods via i18n; falls back to raw value for unknown", () => {
-    const cashRow = makeProcedureRow({
-      rowId: "r-cash",
-      patientName: "Cash User",
-      paymentMethod: "CASH",
-      status: "DIRECTLY_PAID",
-    });
-    const unknownRow = makeProcedureRow({
-      rowId: "r-unknown",
-      patientName: "Unknown Method",
-      paymentMethod: "WEIRD_METHOD",
-      status: "DIRECTLY_PAID",
-    });
-    render(
-      <ProcedureList
-        rows={[cashRow, unknownRow]}
-        onEdit={vi.fn()}
-        onDelete={vi.fn()}
-        onWriteOff={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("Cash")).toBeInTheDocument();
-    // Unknown method falls through the `??` to render the raw value
-    expect(screen.getByText("WEIRD_METHOD")).toBeInTheDocument();
+  test.each([
+    ["FUND", "Fund"],
+    ["CHECK", "Check"],
+    ["BANK_CARD", "Card"],
+    ["CASH", "Cash"],
+    ["BANK_TRANSFER", "Transfer"],
+  ] as const)("PRO-334 — a procedure read with %s says %s", (method, label) => {
+    const row = makeProcedureRow({ payment: { method, date: null } });
+    render(<ProcedureList rows={[row]} onEdit={vi.fn()} onDelete={vi.fn()} onWriteOff={vi.fn()} />);
+    expect(screen.getByRole("cell", { name: label })).toBeInTheDocument();
   });
 
   test("overdue row (PRO-320) carries the warning class, data marker, and translated title", () => {

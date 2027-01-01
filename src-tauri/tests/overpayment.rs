@@ -1414,6 +1414,7 @@ async fn pro_s9_the_last_procedure_left_is_a_refund() -> anyhow::Result<()> {
         payment_method: None,
         confirmed_payment_date: paid.then(|| on(day)),
         paid_amount: paid.then_some(billed_amount),
+        expected_payment_method: Default::default(),
         is_confirmed: false,
     };
     let form = &ctx.procedure_orchestration;

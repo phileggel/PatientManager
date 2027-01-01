@@ -50,6 +50,7 @@ const mockCurrentProcedure: Procedure = {
   paid_amount: null,
   payment_status: "RECONCILED" as const,
   written_off_on: null,
+  expected_payment_method: "FUND",
 };
 
 const mockAvailableProcedure: Procedure = {
@@ -66,6 +67,7 @@ const mockAvailableProcedure: Procedure = {
   paid_amount: null,
   payment_status: "CREATED" as const,
   written_off_on: null,
+  expected_payment_method: "FUND",
 };
 
 describe("useEditFundPaymentModal", () => {

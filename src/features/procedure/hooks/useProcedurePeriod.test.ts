@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 
 import { renderHook } from "@testing-library/react";
-import { makeActions } from "@/tests/procedure.factory";
+import { makeActions, makeProcedure } from "@/tests/procedure.factory";
 import type { ProcedureRow } from "../model";
 import { useProcedurePeriod } from "./useProcedurePeriod";
 
@@ -23,17 +23,15 @@ describe("useProcedurePeriod", () => {
         procedureTypeId: null,
         procedureName: null,
         billedAmount: 0,
-        paymentMethod: null,
+        payment: { method: "FUND", date: null },
         fundReconciliationDate: null,
-
-        confirmedPaymentDate: null,
         awaitedAmount: 0,
         awaitedFrom: { kind: "Patient" },
         actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
-        paidAmount: null,
+        procedure: makeProcedure(),
       },
       {
         rowId: "2",
@@ -50,17 +48,15 @@ describe("useProcedurePeriod", () => {
         procedureTypeId: null,
         procedureName: null,
         billedAmount: 0,
-        paymentMethod: null,
+        payment: { method: "FUND", date: null },
         fundReconciliationDate: null,
-
-        confirmedPaymentDate: null,
         awaitedAmount: 0,
         awaitedFrom: { kind: "Patient" },
         actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
-        paidAmount: null,
+        procedure: makeProcedure(),
       },
       {
         rowId: "3",
@@ -77,17 +73,15 @@ describe("useProcedurePeriod", () => {
         procedureTypeId: null,
         procedureName: null,
         billedAmount: 0,
-        paymentMethod: null,
+        payment: { method: "FUND", date: null },
         fundReconciliationDate: null,
-
-        confirmedPaymentDate: null,
         awaitedAmount: 0,
         awaitedFrom: { kind: "Patient" },
         actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
-        paidAmount: null,
+        procedure: makeProcedure(),
       },
     ];
 
@@ -115,17 +109,15 @@ describe("useProcedurePeriod", () => {
         procedureTypeId: null,
         procedureName: null,
         billedAmount: 0,
-        paymentMethod: null,
+        payment: { method: "FUND", date: null },
         fundReconciliationDate: null,
-
-        confirmedPaymentDate: null,
         awaitedAmount: 0,
         awaitedFrom: { kind: "Patient" },
         actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
-        paidAmount: null,
+        procedure: makeProcedure(),
       },
       {
         rowId: "draft2",
@@ -142,17 +134,15 @@ describe("useProcedurePeriod", () => {
         procedureTypeId: null,
         procedureName: null,
         billedAmount: 0,
-        paymentMethod: null,
+        payment: { method: "FUND", date: null },
         fundReconciliationDate: null,
-
-        confirmedPaymentDate: null,
         awaitedAmount: 0,
         awaitedFrom: { kind: "Patient" },
         actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
-        paidAmount: null,
+        procedure: makeProcedure(),
       },
       {
         rowId: "saved1",
@@ -169,17 +159,15 @@ describe("useProcedurePeriod", () => {
         procedureTypeId: null,
         procedureName: null,
         billedAmount: 0,
-        paymentMethod: null,
+        payment: { method: "FUND", date: null },
         fundReconciliationDate: null,
-
-        confirmedPaymentDate: null,
         awaitedAmount: 0,
         awaitedFrom: { kind: "Patient" },
         actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
-        paidAmount: null,
+        procedure: makeProcedure(),
       },
     ];
 
@@ -210,17 +198,15 @@ describe("useProcedurePeriod", () => {
         procedureTypeId: null,
         procedureName: null,
         billedAmount: 0,
-        paymentMethod: null,
+        payment: { method: "FUND", date: null },
         fundReconciliationDate: null,
-
-        confirmedPaymentDate: null,
         awaitedAmount: 0,
         awaitedFrom: { kind: "Patient" },
         actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
-        paidAmount: null,
+        procedure: makeProcedure(),
       },
       {
         rowId: "2",
@@ -237,17 +223,15 @@ describe("useProcedurePeriod", () => {
         procedureTypeId: null,
         procedureName: null,
         billedAmount: 0,
-        paymentMethod: null,
+        payment: { method: "FUND", date: null },
         fundReconciliationDate: null,
-
-        confirmedPaymentDate: null,
         awaitedAmount: 0,
         awaitedFrom: { kind: "Patient" },
         actions: makeActions(),
         status: "CREATED",
         isOverdue: false,
         writtenOffOn: null,
-        paidAmount: null,
+        procedure: makeProcedure(),
       },
     ];
 

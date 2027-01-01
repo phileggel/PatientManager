@@ -5,9 +5,9 @@ use std::sync::Arc;
 use crate::context::fund::FundRepository;
 use crate::context::patient::{LatestProcedure, Patient, PatientRepository, PatientService};
 use crate::context::procedure::{
-    ListedProcedure, PaymentMethod, Procedure, ProcedureError, ProcedureRefundRepository,
-    ProcedureService as ContextProcedureService, ProcedureStatistics, ProcedureStatus,
-    ProcedureTypeRepository,
+    ExpectedPaymentMethod, ListedProcedure, PaymentMethod, Procedure, ProcedureError,
+    ProcedureRefundRepository, ProcedureService as ContextProcedureService, ProcedureStatistics,
+    ProcedureStatus, ProcedureTypeRepository,
 };
 use crate::shared::logger::BACKEND;
 
@@ -104,6 +104,8 @@ pub struct CreateProcedureRequest {
     pub payment_method: Option<String>,
     pub confirmed_payment_date: Option<chrono::NaiveDate>,
     pub paid_amount: Option<i64>,
+    /// PRO-221 — a fund when the user chose nothing.
+    pub expected_payment_method: ExpectedPaymentMethod,
     /// The user confirmed a second procedure on that day (PRO-350).
     pub is_confirmed: bool,
 }
@@ -156,7 +158,8 @@ impl ProcedureOrchestrationService {
             req.confirmed_payment_date,
             req.paid_amount,
             status,
-        )?;
+        )?
+        .expecting(req.expected_payment_method);
         if !req.is_confirmed {
             self.context_procedure_service
                 .ensure_first_of_its_day(&procedure)
@@ -260,7 +263,7 @@ impl ProcedureOrchestrationService {
 
     /// Edit a procedure from the form, refusals in PRO-256's order: an unknown
     /// procedure (PRO-252), then a refund, or more than the type of a paid one
-    /// (REF-200, PRO-190), then a changed patient, type or fund that does not
+    /// (REF-200, PRO-190), or the expected payment method of a paid one (PRO-253), then a changed patient, type or fund that does not
     /// exist (PRO-251; a kept one stays valid); then a procedure identical to
     /// the stored one is answered `Unchanged`, nothing written (PRO-255); any
     /// other is updated as `update_procedure` does. The stored status decides.

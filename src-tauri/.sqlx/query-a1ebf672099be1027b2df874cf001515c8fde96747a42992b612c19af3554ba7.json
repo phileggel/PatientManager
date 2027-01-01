@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS \"procedure_date: NaiveDate\", billed_amount, payment_method, fund_reconciliation_date AS \"fund_reconciliation_date?: NaiveDate\", confirmed_payment_date AS \"confirmed_payment_date?: NaiveDate\", paid_amount, payment_status, written_off_on AS \"written_off_on?: NaiveDate\"\n            FROM \"procedure\"\n            WHERE substr(procedure_date, 1, 7) IN (SELECT value FROM json_each(?))\n              AND (\n                  payment_status IN (SELECT value FROM json_each(?)) OR written_off_on IS NOT NULL\n                  OR id IN (SELECT procedure_id FROM fund_payment_line)\n                  OR id IN (SELECT procedure_id FROM bank_transfer_procedure_link)\n                  OR id IN (SELECT source_procedure_id FROM procedure_refund)\n                  OR id IN (SELECT refund_procedure_id FROM procedure_refund)\n              )\n            ",
+  "query": "\n        SELECT id, patient_id, fund_id, procedure_type_id, procedure_date AS \"procedure_date: NaiveDate\", billed_amount, payment_method, fund_reconciliation_date AS \"fund_reconciliation_date?: NaiveDate\", confirmed_payment_date AS \"confirmed_payment_date?: NaiveDate\", paid_amount, payment_status, written_off_on AS \"written_off_on?: NaiveDate\", expected_payment_method\n        FROM procedure\n        WHERE patient_id IN (SELECT value FROM json_each($1))\n        ORDER BY rowid\n        ",
   "describe": {
     "columns": [
       {
@@ -134,10 +134,21 @@
             "name": "written_off_on"
           }
         }
+      },
+      {
+        "name": "expected_payment_method",
+        "ordinal": 12,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "procedure",
+            "name": "expected_payment_method"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 2
+      "Right": 1
     },
     "nullable": [
       false,
@@ -151,8 +162,9 @@
       true,
       true,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "0141600ee40b3e20c97f2b92278154fd8e2eb0e6b61f28e588dfecc7a90674ea"
+  "hash": "a1ebf672099be1027b2df874cf001515c8fde96747a42992b612c19af3554ba7"
 }

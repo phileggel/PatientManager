@@ -136,6 +136,7 @@ export function formatReconciliationError(err: FundPaymentReconciliationError): 
     case "ProcedureAlreadyWrittenOff":
     case "ProcedureDeleteBlocked":
     case "ProcedureEditTypeOnly":
+    case "ExpectedPaymentMethodNotEditable":
     case "RefundProcedureNotEditable":
     case "ProcedureAwaitsNothing":
     case "ProcedureNotWrittenOff":

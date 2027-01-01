@@ -184,6 +184,7 @@ describe("useAddFundPaymentPanel", () => {
         paid_amount: null,
         payment_status: "CREATED",
         written_off_on: null,
+        expected_payment_method: "FUND",
       },
     ];
 

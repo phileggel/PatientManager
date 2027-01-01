@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { BankAccount, Fund, Procedure, ProcedureType } from "@/bindings";
+import type { BankAccount, Fund, Procedure, ProcedureType, ReadPayment } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { makePatient } from "@/tests/patient.factory";
 import { makeActions, makeListedProcedure } from "@/tests/procedure.factory";
@@ -61,6 +61,7 @@ const MOCK_PROCEDURE: Procedure = {
   confirmed_payment_date: "",
   payment_status: "CREATED",
   written_off_on: null,
+  expected_payment_method: "FUND",
   paid_amount: null,
 };
 
@@ -456,5 +457,60 @@ describe("ProcedureFormModal — the search fields show what is saved (#1153)", 
     await leave();
 
     await waitFor(() => expect(patient).toHaveValue("Marie Dupont (1234567890123)"));
+  });
+});
+
+describe("ProcedureFormModal — how the procedure is paid (#1282)", () => {
+  function renderWith(
+    mode: "edit" | "view",
+    payment: ReadPayment,
+    can_change_expected_payment_method: boolean,
+  ) {
+    render(
+      <ProcedureFormModal
+        mode={mode}
+        procedure={{ ...MOCK_PROCEDURE, expected_payment_method: "CHECK" }}
+        payment={payment}
+        actions={makeActions({ can_change_expected_payment_method })}
+        isOpen
+        onClose={vi.fn()}
+      />,
+    );
+  }
+
+  it("PRO-253: another method chosen is sent, the one recorded shown first", async () => {
+    vi.mocked(procedureGateway.updateProcedure).mockResolvedValue({
+      success: true,
+      data: { outcome: "Unchanged" },
+    });
+    renderWith("edit", { method: "CHECK", date: null }, true);
+    expect(screen.getByRole("button", { name: "Check" })).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(screen.getByRole("button", { name: "Card" }));
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+
+    await waitFor(() =>
+      expect(procedureGateway.updateProcedure).toHaveBeenCalledWith(
+        expect.objectContaining({ expected_payment_method: "BANK_CARD" }),
+      ),
+    );
+  });
+
+  it.each(["edit", "view"] as const)(
+    "PRO-334, PRO-335: a paid procedure shows its payment, with no choice left (%s)",
+    (mode) => {
+      renderWith(mode, { method: "CASH", date: "2026-05-12" }, false);
+
+      expect(screen.queryByRole("group", { name: "Payment method" })).toBeNull();
+      expect(screen.getByLabelText("Payment method")).toHaveValue("Cash");
+      expect(screen.getByLabelText<HTMLInputElement>("Payment date").value).toMatch(/12.*2026/);
+    },
+  );
+
+  it("PRO-334: a payment still expected shows no date", () => {
+    renderWith("view", { method: "FUND", date: null }, false);
+
+    expect(screen.getByLabelText("Payment method")).toHaveValue("Fund");
+    expect(screen.queryByLabelText("Payment date")).toBeNull();
   });
 });

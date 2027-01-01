@@ -1,5 +1,6 @@
 use crate::context::procedure::{
-    ListedProcedure, PaymentMethod, Procedure, ProcedureError, ProcedureStatistics, ProcedureStatus,
+    ExpectedPaymentMethod, ListedProcedure, PaymentMethod, Procedure, ProcedureError,
+    ProcedureStatistics, ProcedureStatus,
 };
 use crate::shared::logger::BACKEND;
 use crate::use_cases::procedure_orchestration::{
@@ -13,8 +14,8 @@ use tauri::State;
 
 // ============ Domain-Relevant Types (Kept) ============
 
-/// Raw healthcare procedure data from frontend (unvalidated)
-/// Used for updating an existing procedure with data from an external source
+/// What an edit changes of a procedure, as the form sent it (unvalidated): its status and
+/// its payment stay as recorded (PRO-250).
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(deny_unknown_fields)]
 pub struct RawProcedure {
@@ -26,20 +27,13 @@ pub struct RawProcedure {
     pub procedure_date: String,
     /// As the form sent it: `None` when its field is empty or cannot be read (PRO-125).
     pub billed_amount: Option<i64>,
-    pub payment_method: Option<String>,
-    #[specta(type = Option<String>)]
-    pub fund_reconciliation_date: Option<chrono::NaiveDate>,
-    #[specta(type = Option<String>)]
-    pub confirmed_payment_date: Option<chrono::NaiveDate>,
-    pub paid_amount: Option<i64>,
-    /// Typed, so the wire spelling the screen read is the one it sends back (TODO-030).
-    pub payment_status: ProcedureStatus,
+    /// PRO-250, PRO-253
+    pub expected_payment_method: ExpectedPaymentMethod,
 }
 
 impl RawProcedure {
-    /// Converts raw procedure data into a validated domain Procedure, every
-    /// refused field at once (PRO-125). An unknown `payment_method` string falls
-    /// back to `None` (legacy behaviour); the status arrives typed.
+    /// The procedure as edited, every refused field at once (PRO-125). Its status and its
+    /// payment are placeholders: `edited_as` keeps the recorded ones.
     pub fn into_procedure(self) -> Result<Procedure, ProcedureError> {
         let (procedure_date, billed_amount) = Procedure::read_form(
             &self.patient_id,
@@ -47,12 +41,6 @@ impl RawProcedure {
             &self.procedure_date,
             self.billed_amount,
         )?;
-        let payment_method = self
-            .payment_method
-            .as_deref()
-            .and_then(|s| s.parse::<PaymentMethod>().ok())
-            .unwrap_or_default();
-
         Procedure::with_id(
             self.id,
             self.patient_id,
@@ -60,49 +48,63 @@ impl RawProcedure {
             self.procedure_type_id,
             procedure_date,
             billed_amount,
-            payment_method,
-            self.fund_reconciliation_date,
-            self.confirmed_payment_date,
-            self.paid_amount,
-            self.payment_status,
+            PaymentMethod::None,
+            None,
+            None,
+            None,
+            ProcedureStatus::Created,
         )
+        .map(|procedure| procedure.expecting(self.expected_payment_method))
     }
+}
+
+/// A procedure to add, as the form sent it (unvalidated).
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(deny_unknown_fields)]
+pub struct RawNewProcedure {
+    pub patient_id: String,
+    pub fund_id: Option<String>,
+    pub procedure_type_id: String,
+    /// As the form sent it (YYYY-MM-DD, or empty): `Procedure::read_form` judges it (PRO-125).
+    pub procedure_date: String,
+    /// As the form sent it: `None` when its field is empty or cannot be read (PRO-125).
+    pub billed_amount: Option<i64>,
+    /// PRO-221 — a fund when none is given.
+    #[serde(default)]
+    pub expected_payment_method: ExpectedPaymentMethod,
+    /// The user was shown those the patient has on that day, and adds it all the same (PRO-350).
+    pub is_confirmed: bool,
 }
 
 // ============ Tauri Commands ============
 
-/// Tauri command: Add a new healthcare procedure. `is_confirmed`: the user was shown those the
-/// patient has on that day, and adds it all the same (PRO-350).
+/// Tauri command: Add a new healthcare procedure
 #[tauri::command]
 pub async fn add_procedure(
-    patient_id: String,
-    fund_id: Option<String>,
-    procedure_type_id: String,
-    procedure_date: String,
-    billed_amount: Option<i64>,
-    is_confirmed: bool,
+    raw: RawNewProcedure,
     service: State<'_, Arc<ProcedureOrchestrationService>>,
 ) -> Result<Procedure, ProcedureOrchestrationError> {
-    tracing::info!(target: BACKEND, patient_id = %patient_id, "Processing add procedure");
+    tracing::info!(target: BACKEND, patient_id = %raw.patient_id, "Processing add procedure");
 
     let (procedure_date, billed_amount) = Procedure::read_form(
-        &patient_id,
-        &procedure_type_id,
-        &procedure_date,
-        billed_amount,
+        &raw.patient_id,
+        &raw.procedure_type_id,
+        &raw.procedure_date,
+        raw.billed_amount,
     )?;
 
     service
         .create_procedure(CreateProcedureRequest {
-            patient_id,
-            fund_id,
-            procedure_type_id,
+            patient_id: raw.patient_id,
+            fund_id: raw.fund_id,
+            procedure_type_id: raw.procedure_type_id,
             procedure_date,
             billed_amount,
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
-            is_confirmed,
+            expected_payment_method: raw.expected_payment_method,
+            is_confirmed: raw.is_confirmed,
         })
         .await
         .inspect(|procedure| {
@@ -244,7 +246,7 @@ pub async fn delete_patient(
 mod tests {
     use super::*;
 
-    fn raw_with(payment_method: Option<&str>, payment_status: ProcedureStatus) -> RawProcedure {
+    fn sent() -> RawProcedure {
         RawProcedure {
             id: "proc-1".to_string(),
             patient_id: "pat-1".to_string(),
@@ -252,17 +254,13 @@ mod tests {
             procedure_type_id: "type-1".to_string(),
             procedure_date: "2026-01-15".to_string(),
             billed_amount: Some(1000),
-            payment_method: payment_method.map(|s| s.to_string()),
-            fund_reconciliation_date: None,
-            confirmed_payment_date: None,
-            paid_amount: None,
-            payment_status,
+            expected_payment_method: ExpectedPaymentMethod::BankCard,
         }
     }
 
     #[test]
     fn pro_125_update_refuses_every_missing_field_at_once() {
-        let mut raw = raw_with(None, ProcedureStatus::Created);
+        let mut raw = sent();
         raw.patient_id = String::new();
         raw.procedure_date = String::new();
         raw.billed_amount = None;
@@ -279,92 +277,18 @@ mod tests {
     }
 
     #[test]
-    fn into_procedure_maps_known_payment_method_strings_to_enum() {
-        for (raw, expected) in [
-            ("CASH", PaymentMethod::Cash),
-            ("CHECK", PaymentMethod::Check),
-            ("BANK_CARD", PaymentMethod::BankCard),
-            ("BANK_TRANSFER", PaymentMethod::BankTransfer),
-        ] {
-            let procedure = raw_with(Some(raw), ProcedureStatus::Created)
-                .into_procedure()
-                .unwrap();
-            assert_eq!(
-                procedure.payment_method, expected,
-                "payment_method {raw} must map to {expected:?}"
-            );
-        }
-    }
+    fn pro_250_an_edit_gives_the_expected_payment_method_and_no_payment() {
+        let procedure = sent().into_procedure().unwrap();
+        assert_eq!(
+            procedure.expected_payment_method(),
+            ExpectedPaymentMethod::BankCard
+        );
 
-    #[test]
-    fn into_procedure_falls_back_to_payment_method_none_on_unknown_or_missing() {
-        let none_when_missing = raw_with(None, ProcedureStatus::Created)
-            .into_procedure()
-            .unwrap();
-        assert_eq!(none_when_missing.payment_method, PaymentMethod::None);
-
-        let none_when_unknown = raw_with(Some("WAT"), ProcedureStatus::Created)
-            .into_procedure()
-            .unwrap();
-        assert_eq!(none_when_unknown.payment_method, PaymentMethod::None);
-    }
-
-    /// TODO-030 — the status as the screen sends it back: the wire spelling of what it read.
-    #[test]
-    fn pro_250_update_keeps_every_status_the_screen_sends() {
-        for (wire, expected) in [
-            ("NONE", ProcedureStatus::None),
-            ("CREATED", ProcedureStatus::Created),
-            ("RECONCILED", ProcedureStatus::Reconciled),
-            ("PARTIALLY_RECONCILED", ProcedureStatus::PartiallyReconciled),
-            ("DIRECTLY_PAID", ProcedureStatus::DirectlyPaid),
-            ("FUND_PAID", ProcedureStatus::FundPaid),
-            ("PARTIALLY_FUND_PAID", ProcedureStatus::PartiallyFundPaid),
-            ("IMPORT_DIRECTLY_PAID", ProcedureStatus::ImportDirectlyPaid),
-            ("IMPORT_FUND_PAID", ProcedureStatus::ImportFundPaid),
-            ("OVERPAID", ProcedureStatus::Overpaid),
-            ("OVERPAYMENT_REFUND", ProcedureStatus::OverpaymentRefund),
-        ] {
-            let sent = serde_json::json!({
-                "id": "proc-1", "patient_id": "pat-1", "fund_id": null,
-                "procedure_type_id": "type-1", "procedure_date": "2026-01-15",
-                "billed_amount": 1000, "payment_method": "CASH",
-                "fund_reconciliation_date": null, "confirmed_payment_date": null,
-                "paid_amount": 1000, "payment_status": wire,
-            });
-            let raw: RawProcedure = serde_json::from_value(sent).unwrap();
-            let procedure = raw.into_procedure().unwrap();
-            assert_eq!(
-                procedure.payment_status, expected,
-                "status {wire} must be kept"
-            );
-        }
-    }
-
-    /// TODO-030, PRO-255 — a reconciled procedure sent back as the screen read it is the
-    /// stored one, so an edit that changes nothing is answered unchanged.
-    #[test]
-    fn pro_255_a_paid_procedure_sent_back_as_read_is_unchanged() {
-        let date = |d| chrono::NaiveDate::from_ymd_opt(2026, 1, d).unwrap();
-        let stored = Procedure::with_id(
-            "proc-1".to_string(),
-            "pat-1".to_string(),
-            Some("fund-1".to_string()),
-            "type-1".to_string(),
-            date(15),
-            45_000,
-            PaymentMethod::BankTransfer,
-            Some(date(20)),
-            Some(date(22)),
-            Some(45_000),
-            ProcedureStatus::Reconciled,
-        )
-        .unwrap();
-        let mut read = serde_json::to_value(&stored).unwrap();
-        // PRO-342B — an edit does not send the write-off; the command refuses it.
-        read.as_object_mut().unwrap().remove("written_off_on");
-        let sent: RawProcedure = serde_json::from_value(read).unwrap();
-        let rebuilt = sent.into_procedure().unwrap();
-        assert_eq!(rebuilt, stored);
+        let with_payment = serde_json::json!({
+            "id": "proc-1", "patient_id": "pat-1", "fund_id": null,
+            "procedure_type_id": "type-1", "procedure_date": "2026-01-15",
+            "billed_amount": 1000, "expected_payment_method": "CHECK", "paid_amount": 1000,
+        });
+        assert!(serde_json::from_value::<RawProcedure>(with_payment).is_err());
     }
 }

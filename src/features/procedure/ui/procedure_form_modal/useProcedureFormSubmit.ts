@@ -4,7 +4,7 @@
 
 import { type FormEvent, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import type { Procedure } from "@/bindings";
+import type { ExpectedPaymentMethod, Procedure } from "@/bindings";
 import { toastService } from "@/ui/components/snackbar";
 import { toThousandths } from "@/ui/format/amount";
 import * as gateway from "../../api/gateway";
@@ -17,6 +17,7 @@ interface ProcedureFormValues {
   procedureDate: string;
   /** In euros; null while the field holds no number, which the backend refuses (NUM-013). */
   billedAmount: number | null;
+  expectedPaymentMethod: ExpectedPaymentMethod;
 }
 
 interface UseProcedureFormSubmitOptions {
@@ -34,7 +35,8 @@ export function useProcedureFormSubmit({
   onSuccess,
   onClose,
 }: UseProcedureFormSubmitOptions) {
-  const { patientId, fundId, procedureTypeId, procedureDate, billedAmount } = values;
+  const { patientId, fundId, procedureTypeId, procedureDate, billedAmount, expectedPaymentMethod } =
+    values;
   const { t } = useTranslation("procedure");
   const { loading, fieldErrors, setFieldErrors, clearFieldError, send } = useProcedureRefusal();
 
@@ -63,12 +65,7 @@ export function useProcedureFormSubmit({
           ...edited,
           id: procedure.id,
           procedure_type_id: procedureTypeId,
-          // The payment's fields pass through unchanged (PRO-050).
-          payment_method: procedure.payment_method,
-          fund_reconciliation_date: procedure.fund_reconciliation_date || null,
-          confirmed_payment_date: procedure.confirmed_payment_date || null,
-          paid_amount: procedure.paid_amount,
-          payment_status: procedure.payment_status,
+          expected_payment_method: expectedPaymentMethod,
         }),
       );
       if (!edit) return;
@@ -87,6 +84,7 @@ export function useProcedureFormSubmit({
       fundId,
       procedureDate,
       billedAmount,
+      expectedPaymentMethod,
       t,
       onSuccess,
       onClose,

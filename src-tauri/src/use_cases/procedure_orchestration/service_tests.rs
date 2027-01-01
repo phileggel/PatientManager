@@ -705,6 +705,7 @@ async fn test_create_procedure_clears_latest_fund_when_no_fund() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         })
         .await
@@ -779,6 +780,7 @@ async fn test_606_an_older_creation_leaves_tracking_alone_and_raises_no_patient_
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         })
         .await
@@ -1033,6 +1035,7 @@ async fn create_procedure_patient_not_found_returns_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         })
         .await;
@@ -1061,6 +1064,7 @@ async fn create_procedure_type_not_found_returns_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         })
         .await;
@@ -1089,6 +1093,7 @@ async fn create_procedure_fund_not_found_returns_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         })
         .await;
@@ -1356,6 +1361,7 @@ async fn create_procedure_read_patient_db_error_returns_database_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         })
         .await;
@@ -1384,6 +1390,7 @@ async fn create_procedure_read_type_db_error_returns_database_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         })
         .await;
@@ -1412,6 +1419,7 @@ async fn create_procedure_read_fund_db_error_returns_database_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         })
         .await;
@@ -1448,6 +1456,7 @@ async fn create_procedure_update_tracking_db_error_returns_database_error() {
             payment_method: None,
             confirmed_payment_date: None,
             paid_amount: None,
+            expected_payment_method: Default::default(),
             is_confirmed: false,
         })
         .await;
