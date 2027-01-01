@@ -1,6 +1,6 @@
 //! What the next procedure's form proposes follows the patient's latest procedure
-//! (`docs/spec/core/procedure-orchestration.md`, PRO-260 to PRO-263), when a fund statement
-//! creates it.
+//! (`docs/spec/core/procedure-orchestration.md`, PRO-260 to PRO-265), when a fund statement
+//! creates or corrects it, and when the user edits it.
 
 use std::sync::Arc;
 
@@ -12,12 +12,12 @@ use patient_manager_app::{
         },
         patient::{Patient, PatientService, SqlitePatientRepository},
         procedure::{
-            ProcedureService, ProcedureTypeService, SqliteProcedureRefundRepository,
+            Procedure, ProcedureService, ProcedureTypeService, SqliteProcedureRefundRepository,
             SqliteProcedureRepository, SqliteProcedureTypeRepository,
         },
     },
     shared::{
-        event_bus::{EventBus, PatientUpdated},
+        event_bus::{EventBus, PatientUpdated, ProcedureUpdated},
         uow::SqlxTransactionManager,
     },
     use_cases::{
@@ -271,6 +271,245 @@ async fn pro_262_of_two_lines_on_one_date_the_first_of_the_statement_counts() ->
     assert_eq!(
         patient(&ctx, CLAIRE).await?.latest_procedure_amount,
         Some(60_000)
+    );
+    Ok(())
+}
+
+/// Records a procedure of September for the patient holding this SSN, recorded when unknown.
+async fn record(
+    ctx: &Ctx,
+    (name, ssn): (&str, &str),
+    day: u32,
+    amount: i64,
+    procedure_type: &str,
+    fund: Option<&str>,
+) -> anyhow::Result<Procedure> {
+    let patient = match ctx.patients.find_patient_by_ssn(ssn).await? {
+        Some(patient) => patient,
+        None => {
+            (ctx.patients)
+                .create_patient(Some(name.to_string()), Some(ssn.to_string()))
+                .await?
+        }
+    };
+    let created = (ctx.form)
+        .create_procedure(CreateProcedureRequest {
+            patient_id: patient.id,
+            fund_id: fund.map(str::to_string),
+            procedure_type_id: procedure_type.to_string(),
+            procedure_date: september(day),
+            billed_amount: amount,
+            payment_method: None,
+            confirmed_payment_date: None,
+            paid_amount: None,
+            is_confirmed: true,
+        })
+        .await?;
+    Ok(created)
+}
+
+async fn consultation(ctx: &Ctx) -> anyhow::Result<String> {
+    let created = (ctx.types)
+        .add_procedure_type("Consultation".to_string(), 0, None)
+        .await?;
+    Ok(created.id)
+}
+
+const HUGO: (&str, &str) = ("Hugo Exemple", "1000000000004");
+const INES: (&str, &str) = ("Inès Exemple", "2000000000005");
+
+#[tokio::test]
+async fn pro_s16_the_fund_given_after_the_procedure_is_added_is_proposed() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let kind = consultation(&ctx).await?;
+    let fund = (ctx.funds)
+        .create_fund("931".to_string(), "CPAM".to_string())
+        .await?;
+    let mut procedure = record(&ctx, HUGO, 14, 60_000, &kind, None).await?;
+    let patients_updated = ctx.bus.subscribe::<PatientUpdated>()?;
+    let procedures_updated = ctx.bus.subscribe::<ProcedureUpdated>()?;
+
+    procedure.fund_id = Some(fund.id.clone());
+    ctx.form.edit_procedure(procedure).await?;
+
+    assert_eq!(
+        proposed(&patient(&ctx, HUGO.1).await?),
+        (Some(kind.as_str()), Some(fund.id.as_str()), Some(60_000))
+    );
+    assert_eq!((patients_updated.len(), procedures_updated.len()), (1, 1));
+    Ok(())
+}
+
+#[tokio::test]
+async fn pro_s17_a_procedure_given_to_another_patient_moves_what_both_are_proposed(
+) -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let kind = consultation(&ctx).await?;
+    record(&ctx, INES, 1, 20_000, &kind, None).await?;
+    record(&ctx, HUGO, 2, 40_000, &kind, None).await?;
+    let mut procedure = record(&ctx, HUGO, 14, 60_000, &kind, None).await?;
+    let patients_updated = ctx.bus.subscribe::<PatientUpdated>()?;
+
+    procedure.patient_id = patient(&ctx, INES.1).await?.id;
+    ctx.form.edit_procedure(procedure).await?;
+
+    let (hugo, ines) = (patient(&ctx, HUGO.1).await?, patient(&ctx, INES.1).await?);
+    assert_eq!(hugo.latest_procedure_amount, Some(40_000));
+    assert_eq!(ines.latest_procedure_amount, Some(60_000));
+    assert_eq!(patients_updated.len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn pro_264_an_older_procedure_edited_and_left_older_changes_nothing_proposed(
+) -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let kind = consultation(&ctx).await?;
+    let mut older = record(&ctx, HUGO, 2, 40_000, &kind, None).await?;
+    record(&ctx, HUGO, 14, 60_000, &kind, None).await?;
+    let before = patient(&ctx, HUGO.1).await?;
+
+    older.billed_amount = 45_000;
+    older.procedure_date = september(10);
+    ctx.form.edit_procedure(older).await?;
+
+    let after = patient(&ctx, HUGO.1).await?;
+    assert_eq!(proposed(&after), proposed(&before));
+    assert_eq!(after.latest_date, before.latest_date);
+    Ok(())
+}
+
+/// PRO-270 — of two on one date, the first recorded counts, an edited one keeping its rank.
+#[tokio::test]
+async fn pro_264_an_edit_that_brings_two_to_one_date_keeps_the_first_recorded() -> anyhow::Result<()>
+{
+    let ctx = build_ctx().await?;
+    let kind = consultation(&ctx).await?;
+    let mut first = record(&ctx, HUGO, 2, 40_000, &kind, None).await?;
+    record(&ctx, HUGO, 14, 60_000, &kind, None).await?;
+
+    first.procedure_date = september(14);
+    ctx.form.edit_procedure(first).await?;
+
+    let hugo = patient(&ctx, HUGO.1).await?;
+    assert_eq!(hugo.latest_procedure_amount, Some(40_000));
+    Ok(())
+}
+
+/// Claire's statement line of 14/09/2026, of 60,00 €, validated with these corrections.
+async fn validate_claire_s_line(ctx: &Ctx, corrections: Vec<AutoCorrection>) -> anyhow::Result<()> {
+    let text = format!(
+        "25/09/2026 001 CPAM n° 931 CLAIRE EXEMPLE {CLAIRE} SF 14/09/2026 60,00 €\n\
+         Total réglé le 25/09/2026 par CPAM (n° 931) 60,00 €"
+    );
+    let read = ctx.reading.reconcile(parse_pdf_text(&text)).await?;
+    (ctx.validation)
+        .create_multiple_with_auto_corrections(read.candidates, corrections, ctx.patients.clone())
+        .await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn pro_s18_a_statement_that_corrects_the_last_procedure_changes_what_is_proposed(
+) -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let (kind, mutual) = record_claire(&ctx).await?;
+    let claire = ("Claire Exemple", CLAIRE);
+    let last = record(&ctx, claire, 14, 60_000, &kind, Some(&mutual)).await?;
+    let patients_updated = ctx.bus.subscribe::<PatientUpdated>()?;
+
+    validate_claire_s_line(
+        &ctx,
+        vec![AutoCorrection::FundMismatch {
+            procedure_id: last.id,
+            pdf_fund_label: "CPAM n° 931".to_string(),
+        }],
+    )
+    .await?;
+
+    let cpam = cpam_id(&ctx).await?;
+    assert_eq!(
+        proposed(&patient(&ctx, CLAIRE).await?),
+        (Some(kind.as_str()), Some(cpam.as_str()), Some(60_000))
+    );
+    assert_eq!(patients_updated.len(), 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn pro_265_an_amount_or_a_date_a_statement_corrects_moves_what_is_proposed(
+) -> anyhow::Result<()> {
+    for (day, amount) in [(14, 50_000), (13, 60_000)] {
+        let ctx = build_ctx().await?;
+        let cpam = (ctx.funds)
+            .create_fund("931".to_string(), "CPAM".to_string())
+            .await?;
+        let kind = consultation(&ctx).await?;
+        let claire = ("Claire Exemple", CLAIRE);
+        let procedure_id = (record(&ctx, claire, day, amount, &kind, Some(&cpam.id)).await?).id;
+        let correction = if day == 14 {
+            AutoCorrection::AmountMismatch {
+                procedure_id,
+                pdf_amount: 60_000,
+            }
+        } else {
+            AutoCorrection::DateMismatch {
+                procedure_id,
+                pdf_date: september(14),
+            }
+        };
+
+        validate_claire_s_line(&ctx, vec![correction]).await?;
+
+        let claire = patient(&ctx, CLAIRE).await?;
+        assert_eq!(claire.latest_procedure_amount, Some(60_000), "{day}");
+        assert_eq!(claire.latest_date, Some(september(14)), "{day}");
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn pro_265_a_procedure_created_with_a_correction_counts_too() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let cpam = (ctx.funds)
+        .create_fund("931".to_string(), "CPAM".to_string())
+        .await?;
+    let kind = consultation(&ctx).await?;
+    let claire = ("Claire Exemple", CLAIRE);
+    let corrected = record(&ctx, claire, 14, 50_000, &kind, Some(&cpam.id)).await?;
+    let text = format!(
+        "25/09/2026 001 CPAM n° 931 CLAIRE EXEMPLE {CLAIRE} SF 14/09/2026 60,00 €\n\
+         25/09/2026 001 CPAM n° 931 CLAIRE EXEMPLE {CLAIRE} SF 16/09/2026 70,00 €\n\
+         Total réglé le 25/09/2026 par CPAM (n° 931) 130,00 €"
+    );
+    let read = ctx.reading.reconcile(parse_pdf_text(&text)).await?;
+
+    (ctx.validation)
+        .create_multiple_with_auto_corrections(
+            read.candidates,
+            vec![
+                AutoCorrection::AmountMismatch {
+                    procedure_id: corrected.id,
+                    pdf_amount: 60_000,
+                },
+                AutoCorrection::CreateProcedure {
+                    line_index: 1,
+                    ssn: CLAIRE.to_string(),
+                    patient_name: "CLAIRE EXEMPLE".to_string(),
+                    procedure_date: september(16),
+                    billed_amount: 70_000,
+                    pdf_fund_label: "CPAM n° 931".to_string(),
+                },
+            ],
+            ctx.patients.clone(),
+        )
+        .await?;
+
+    let claire = patient(&ctx, CLAIRE).await?;
+    assert_eq!(claire.latest_date, Some(september(16)));
+    assert_eq!(
+        proposed(&claire),
+        (Some(kind.as_str()), Some(cpam.id.as_str()), Some(70_000))
     );
     Ok(())
 }

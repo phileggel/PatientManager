@@ -148,7 +148,7 @@ impl SqliteProcedureRepository {
     }
 
     /// Update one procedure on a connection the caller owns — the write
-    /// `update_batch` loops over, also used by a unit of work that spans
+    /// behind `update_procedure`, also used by a unit of work that spans
     /// aggregates (ADR-003).
     pub async fn update_in(
         conn: &mut sqlx::SqliteConnection,
@@ -350,7 +350,14 @@ impl ProcedureRepository for SqliteProcedureRepository {
         &self,
         patient_id: &str,
     ) -> anyhow::Result<Vec<Procedure>> {
-        patient_procedures::of_patient(&self.pool, patient_id).await
+        patient_procedures::of_patients(&self.pool, &[patient_id.to_string()]).await
+    }
+
+    async fn read_procedures_by_patient_ids(
+        &self,
+        patient_ids: &[String],
+    ) -> anyhow::Result<Vec<Procedure>> {
+        patient_procedures::of_patients(&self.pool, patient_ids).await
     }
 
     async fn update_procedure(&self, procedure: Procedure) -> anyhow::Result<Procedure> {
@@ -380,24 +387,6 @@ impl ProcedureRepository for SqliteProcedureRepository {
         end_date: NaiveDate,
     ) -> anyhow::Result<Vec<(String, Procedure)>> {
         awaiting_payment::created_of_ssns(&self.pool, ssns, start_date, end_date).await
-    }
-
-    async fn update_batch(&self, procedures: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>> {
-        let mut tx = self.pool.begin().await?;
-        let mut updated_procedures = Vec::with_capacity(procedures.len());
-
-        for procedure in procedures {
-            Self::update_in(&mut tx, &procedure).await?;
-            updated_procedures.push(procedure);
-        }
-
-        tx.commit().await?;
-        tracing::trace!(
-            target: BACKEND, count = updated_procedures.len(),
-            "Procedures batch updated successfully"
-        );
-
-        Ok(updated_procedures)
     }
 
     async fn find_created_by_fund(&self, fund_id: &str) -> anyhow::Result<Vec<Procedure>> {

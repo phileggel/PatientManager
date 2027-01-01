@@ -224,7 +224,8 @@ impl FundPaymentReconciliationOrchestrator {
     /// 3. Adds the created and linked procedures to their candidates
     /// 4. Plans the groups and the reconciliation of their procedures
     /// 5. Refuses a line its procedures do not settle (FPA-301, FPA-302)
-    /// 6. Moves the latest procedure of the patients of the created ones (PRO-262)
+    /// 6. Moves the latest procedure of the patients of the created ones and of the
+    ///    corrected ones (PRO-262, PRO-265)
     /// 7. Writes the plan on one unit of work — all of it, or none
     ///    (FPA-076) — then tells listeners
     pub async fn create_multiple_with_auto_corrections(
@@ -270,7 +271,7 @@ impl FundPaymentReconciliationOrchestrator {
         }
         plan.ensure_lines_settled(&candidates)?;
         plan.settle_refund_links(&groups)?;
-        plan.track_latest_procedures(&candidates, &patient_service)
+        plan.track_latest_procedures(&candidates, &patient_service, &self.procedure_service)
             .await?;
 
         self.write(plan, &groups, &patient_service).await?;
@@ -454,6 +455,7 @@ impl FundPaymentReconciliationOrchestrator {
                 } => {
                     if let Some(procedure) = procedures.get_mut(procedure_id) {
                         procedure.billed_amount = *pdf_amount;
+                        plan.corrected_procedures.insert(procedure_id.clone());
                         stats.amount_corrections += 1;
                     }
                 }
@@ -465,6 +467,7 @@ impl FundPaymentReconciliationOrchestrator {
                     let fund_id = plan.fund_id_of(pdf_fund_label)?;
                     if let Some(procedure) = procedures.get_mut(procedure_id) {
                         procedure.fund_id = Some(fund_id);
+                        plan.corrected_procedures.insert(procedure_id.clone());
                         stats.fund_corrections += 1;
                     }
                 }
@@ -475,6 +478,7 @@ impl FundPaymentReconciliationOrchestrator {
                 } => {
                     if let Some(procedure) = procedures.get_mut(procedure_id) {
                         procedure.procedure_date = *pdf_date;
+                        plan.corrected_procedures.insert(procedure_id.clone());
                         stats.date_corrections += 1;
                     }
                 }

@@ -168,7 +168,10 @@ mod tests {
         async fn read_procedures_by_patient_id(&self, _: &str) -> anyhow::Result<Vec<Procedure>> {
             unimplemented!()
         }
-        async fn update_batch(&self, _: Vec<Procedure>) -> anyhow::Result<Vec<Procedure>> {
+        async fn read_procedures_by_patient_ids(
+            &self,
+            _: &[String],
+        ) -> anyhow::Result<Vec<Procedure>> {
             unimplemented!()
         }
         async fn find_created_by_fund(&self, _: &str) -> anyhow::Result<Vec<Procedure>> {

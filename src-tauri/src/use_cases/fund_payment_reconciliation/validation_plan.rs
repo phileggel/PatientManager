@@ -24,6 +24,8 @@ pub(super) struct ValidationPlan {
     pub(super) patients_to_update: Vec<Patient>,
     pub(super) new_procedures: Vec<Procedure>,
     pub(super) procedures_to_update: HashMap<String, Procedure>,
+    /// Those whose amount, fund or date the statement corrects (PRO-265).
+    pub(super) corrected_procedures: HashSet<String>,
     /// The patient this validation gives an SSN no stored patient holds (FPA-242, FPA-246).
     pub(super) patient_of_ssn: HashMap<String, String>,
     /// The stored holders of each SSN read in one batch (BE-28), in the order read,

@@ -1,6 +1,6 @@
 //! Units of work of the procedure orchestration (ADR-003): deleting a procedure
-//! type, a fund or a patient (PRO-280, PRO-290, PRO-296), and creating or
-//! deleting a procedure with its patient's tracking (#705).
+//! type, a fund or a patient (PRO-280, PRO-290, PRO-296), and creating, editing
+//! or deleting a procedure with its patient's tracking (#705).
 //!
 //! A deletion writes two bounded contexts: the procedure type or the fund is
 //! deleted, and the patients whose latest-procedure defaults name it lose them.
@@ -50,12 +50,13 @@ pub trait DeletionTransactionManager: Send + Sync {
     async fn run(&self, operation: DeletionOperation) -> anyhow::Result<()>;
 }
 
-/// #705 — creating or deleting a procedure writes two bounded contexts: the
+/// #705 — creating, editing or deleting a procedure writes two bounded contexts: the
 /// procedure (procedure) and its patient's latest-procedure tracking (patient).
 /// Both happen, or neither (ADR-003).
 #[async_trait::async_trait]
 pub trait ProcedureTrackingUnitOfWork: Send {
     async fn insert_procedure(&mut self, procedure: &Procedure) -> anyhow::Result<()>;
+    async fn update_procedure(&mut self, procedure: &Procedure) -> anyhow::Result<()>;
     /// False when a payment record still refers to it, or no row matched (PRO-030).
     async fn delete_procedure(&mut self, procedure_id: &str) -> anyhow::Result<bool>;
     /// Whether the refused procedure is still stored: then a reference refused it.

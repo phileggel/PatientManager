@@ -293,36 +293,91 @@ impl ProcedureOrchestrationService {
         if stored == procedure {
             return Ok(ProcedureEdit::Unchanged);
         }
-        let procedure = self.update_procedure(procedure).await?;
+        self.update_procedure(&stored, &procedure).await?;
         Ok(ProcedureEdit::Updated { procedure })
     }
 
-    /// Update a procedure whose edit is accepted (delegates to context service).
-    ///
-    /// REF-170: an `Overpaid` procedure and its refund procedure, which takes its
-    /// type, are written in one transaction.
+    /// Write an accepted edit with the tracking of its patients, all of it or none
+    /// (PRO-264A). REF-170: the refund procedure of an `Overpaid` one takes its type with it.
     async fn update_procedure(
         &self,
-        procedure: Procedure,
-    ) -> Result<Procedure, ProcedureOrchestrationError> {
-        let Some(refund) = self.refund_to_retype(&procedure).await? else {
-            return Ok(self
-                .context_procedure_service
-                .update_procedure(procedure)
-                .await?);
-        };
-        tracing::info!(
-            target: BACKEND,
-            source_procedure_id = %procedure.id,
-            refund_procedure_id = %refund.id,
-            new_procedure_type_id = %procedure.procedure_type_id,
-            "REF-170: the refund procedure takes its source's type"
-        );
-        let refund = refund.take_type_of(&procedure);
-        self.context_procedure_service
-            .update_procedures_batch(vec![procedure.clone(), refund], false)
+        stored: &Procedure,
+        edited: &Procedure,
+    ) -> Result<(), ProcedureOrchestrationError> {
+        let mut to_update = vec![edited.clone()];
+        if let Some(refund) = self.refund_to_retype(edited).await? {
+            tracing::info!(
+                target: BACKEND,
+                source_procedure_id = %edited.id,
+                refund_procedure_id = %refund.id,
+                new_procedure_type_id = %edited.procedure_type_id,
+                "REF-170: the refund procedure takes its source's type"
+            );
+            to_update.push(refund.take_type_of(edited));
+        }
+        let to_track = self.track_edit(stored, edited).await?;
+        let is_tracking = !to_track.is_empty();
+
+        self.tracking
+            .run(Box::new(move |uow| {
+                Box::pin(async move {
+                    for procedure in &to_update {
+                        uow.update_procedure(procedure).await?;
+                    }
+                    for patient in &to_track {
+                        uow.update_patient(patient).await?;
+                    }
+                    Ok(())
+                })
+            }))
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, err = ?e, "update_procedure: unit of work failed");
+                ProcedureOrchestrationTask::DatabaseError
+            })?;
+
+        self.context_procedure_service.notify_procedures_updated();
+        if is_tracking {
+            self.patient_service.notify_patients_updated();
+        }
+        Ok(())
+    }
+
+    /// PRO-264 — the patients whose latest procedure an edit makes worth finding again, as
+    /// it is then: the procedure's, and the one it leaves. None when what they keep of it
+    /// does not change.
+    async fn track_edit(
+        &self,
+        stored: &Procedure,
+        edited: &Procedure,
+    ) -> Result<Vec<Patient>, ProcedureOrchestrationError> {
+        let mut patient_ids = vec![edited.patient_id.clone()];
+        if stored.patient_id != edited.patient_id {
+            patient_ids.push(stored.patient_id.clone());
+        } else if as_latest(stored) == as_latest(edited) {
+            return Ok(Vec::new());
+        }
+        let mut procedures = self
+            .context_procedure_service
+            .read_procedures_by_patient_ids(&patient_ids)
             .await?;
-        Ok(procedure)
+        for procedure in procedures.iter_mut().filter(|p| p.id == edited.id) {
+            *procedure = edited.clone();
+        }
+        let mut patients = self
+            .patient_repository
+            .read_patients_by_ids(&patient_ids)
+            .await
+            .map_err(|e| {
+                tracing::error!(target: BACKEND, err = ?e, "track_edit: read_patients_by_ids failed");
+                ProcedureOrchestrationTask::DatabaseError
+            })?;
+        for patient in &mut patients {
+            let own = (procedures.iter().filter(|p| p.patient_id == patient.id)).map(as_latest);
+            let own: Vec<LatestProcedure> = own.collect();
+            patient.recompute_latest_procedure(own);
+        }
+        Ok(patients)
     }
 
     /// REF-170 — the refund procedure of an `Overpaid` source whose type is no
