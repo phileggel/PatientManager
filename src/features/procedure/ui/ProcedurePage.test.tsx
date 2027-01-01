@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { act } from "react";
 import { vi } from "vitest";
 import type { Procedure } from "@/bindings";
+import { makePatient } from "@/tests/patient.factory";
 import { makeActions, makeListedProcedure, makeProcedure } from "@/tests/procedure.factory";
 import * as gateway from "../api/gateway";
 import * as useProcedureDataModule from "../hooks/useProcedureData";
@@ -75,9 +76,13 @@ const makeRow = (status: string, actions = makeActions()): ProcedureRow => ({
   procedure: makeProcedure(),
 });
 
+const named = (id: string, name: string) => ({ ...makePatient({ id }), name, ssn: null });
+const makeLine = (overrides?: Partial<Procedure>) =>
+  makeListedProcedure(makeProcedure({ patient_id: "p1", procedure_date: TODAY, ...overrides }));
+
 const defaultHookValue = {
-  initialRows: [makeRow("CREATED")],
-  patients: [],
+  initialLines: [makeLine()],
+  patients: [named("p1", "Alice"), named("p2", "Bob")],
   funds: [],
   procedureTypes: [],
   isLoading: false,
@@ -112,7 +117,7 @@ describe("ProcedurePage", () => {
 
   test("shows loading state while data is being fetched", () => {
     vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
-      initialRows: [],
+      initialLines: [],
       patients: [],
       funds: [],
       procedureTypes: [],
@@ -127,7 +132,7 @@ describe("ProcedurePage", () => {
 
   test("shows error state when data loading fails", () => {
     vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
-      initialRows: [],
+      initialLines: [],
       patients: [],
       funds: [],
       procedureTypes: [],
@@ -140,6 +145,22 @@ describe("ProcedurePage", () => {
     expect(screen.getByText("Error loading data")).toBeInTheDocument();
     expect(screen.getByText("Network error")).toBeInTheDocument();
   });
+});
+
+test("PRC-S12: a patient corrected is renamed in the list, no procedure read again", async () => {
+  vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
+  const { rerender } = render(<ProcedurePage />);
+  await waitFor(() => expect(screen.getByTestId("patients").textContent).toBe("Alice"));
+  vi.mocked(gateway.readAllProcedures).mockClear();
+
+  vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
+    ...defaultHookValue,
+    patients: [named("p1", "Alicia")],
+  });
+  rerender(<ProcedurePage />);
+
+  expect(screen.getByTestId("patients").textContent).toBe("Alicia");
+  expect(gateway.readAllProcedures).not.toHaveBeenCalled();
 });
 
 describe("ProcedurePage — R6: the window's mode follows what may be done", () => {
@@ -383,14 +404,14 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
       sessionStorage.setItem("procedureUnpaidOnly", "true");
       vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
         ...defaultHookValue,
-        initialRows: [
-          { ...makeRow("CREATED"), rowId: "a", procedureDate: "2025-12-03" },
-          {
-            ...makeRow("RECONCILED"),
-            rowId: "b",
-            patientName: "Bob",
-            procedureDate: "2025-12-04",
-          },
+        initialLines: [
+          makeLine({ id: "a", procedure_date: "2025-12-03" }),
+          makeLine({
+            id: "b",
+            patient_id: "p2",
+            procedure_date: "2025-12-04",
+            payment_status: "RECONCILED",
+          }),
         ],
       });
       vi.mocked(gateway.getUnpaidProcedures).mockResolvedValue({ success: true, data: [] });
@@ -424,7 +445,7 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
       sessionStorage.setItem("procedureSelectedYear", "2024");
       vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
         ...defaultHookValue,
-        initialRows: [{ ...makeRow("CREATED"), procedureDate: "2025-12-03" }],
+        initialLines: [makeLine({ procedure_date: "2025-12-03" })],
       });
       render(<ProcedurePage />);
       const arrow = (name: string) => screen.getByRole("button", { name });
@@ -481,14 +502,14 @@ describe("ProcedurePage — a procedure of a later year (#1162)", () => {
   test("its year is offered, and shows it", async () => {
     vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
       ...defaultHookValue,
-      initialRows: [{ ...makeRow("CREATED"), patientName: "Hugo", procedureDate: "2028-03-12" }],
+      initialLines: [makeLine({ procedure_date: "2028-03-12" })],
     });
     render(<ProcedurePage />);
 
     fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2028" } });
     fireEvent.change(screen.getByLabelText("Month"), { target: { value: "3" } });
 
-    await waitFor(() => expect(screen.getByTestId("patients").textContent).toBe("Hugo"));
+    await waitFor(() => expect(screen.getByTestId("patients").textContent).toBe("Alice"));
   });
 });
 
@@ -498,12 +519,13 @@ describe("ProcedurePage — the figures of the rows shown", () => {
   test("pro_s7 the figures follow the search and the filters", async () => {
     sessionStorage.setItem("procedureSelectedMonth", "12");
     sessionStorage.setItem("procedureSelectedYear", "2026");
-    const december = { ...makeRow("CREATED"), procedureDate: "2026-12-14" };
-    const claire = { ...december, rowId: "r1", id: "claire", patientName: "Claire" };
-    const emma = { ...december, rowId: "r2", id: "emma", patientName: "Emma" };
+    const december = { procedure_date: "2026-12-14" };
     vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
       ...defaultHookValue,
-      initialRows: [claire, emma],
+      initialLines: [
+        makeLine({ ...december, id: "claire", patient_id: "p1" }),
+        makeLine({ ...december, id: "emma", patient_id: "p2" }),
+      ],
     });
     const awaited: Record<string, number> = { claire: 40_000, emma: 60_000 };
     vi.mocked(gateway.getProcedureStatistics).mockImplementation(async (ids) => ({
@@ -519,7 +541,7 @@ describe("ProcedurePage — the figures of the rows shown", () => {
     render(<ProcedurePage />);
     await waitFor(() => expect(figure()).toHaveTextContent("100.00"));
 
-    fireEvent.change(control("procedure-search"), { target: { value: "Claire" } });
+    fireEvent.change(control("procedure-search"), { target: { value: "Alice" } });
     await waitFor(() => expect(figure()).toHaveTextContent("40.00"));
 
     fireEvent.change(control("status-filter"), { target: { value: "RECONCILED" } });

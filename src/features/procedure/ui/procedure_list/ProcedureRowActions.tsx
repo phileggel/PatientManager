@@ -1,6 +1,7 @@
 import { Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useCacheStore } from "@/infra/cache/store";
+import { useEditedPatientStore } from "@/infra/patient/editedPatientStore";
 import { ActionMenu, IconButton, type MenuAction } from "@/ui/components";
 import type { WriteOffAction } from "../../hooks/useProcedureWriteOff";
 import type { ProcedureRow } from "../../model";
@@ -30,10 +31,18 @@ export function ProcedureRowActions({
   const { t } = useTranslation("procedure");
   const { t: to } = useTranslation("overpayment");
   const hasNoAccount = useCacheStore((state) => state.bankAccounts.length === 0);
+  const editPatient = useEditedPatientStore((state) => state.open);
+  const { patientId } = row;
   const key = row.id ?? row.rowId;
 
   const actions: MenuAction[] = [
     { id: "edit", label: t("action.edit_title"), onSelect: () => onEdit(row) },
+    {
+      id: "edit-patient",
+      label: t("action.edit_patient"),
+      isDisabled: !patientId,
+      onSelect: () => patientId && editPatient(patientId),
+    },
   ];
   if (row.actions.can_refund) {
     actions.push({

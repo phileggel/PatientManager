@@ -20,7 +20,6 @@ import type { Procedure, ProcedureActions, ReadPayment } from "@/bindings";
 import { logger } from "@/infra/logger";
 import {
   AmountField,
-  ComboboxField,
   DateField,
   MessageRoom,
   ModalContainer,
@@ -28,13 +27,14 @@ import {
   TextField,
 } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
-import { formatFundLabel, formatPatientLabel } from "../../model";
+import { formatFundLabel } from "../../model";
 import { LinkedRefundField } from "../../overpayment/procedure_refund/LinkedRefundField";
 import { ProcedureRefundWindows } from "../../overpayment/procedure_refund/ProcedureRefundWindows";
 import { useProcedureRefund } from "../../overpayment/procedure_refund/useProcedureRefund";
 import { PaymentMethodField, RecordedPaymentFields } from "../form";
 import { ProcedureFormFooter } from "./ProcedureFormFooter";
 import { ProcedureFormModalHeader, type ProcedureFormMode } from "./ProcedureFormModalHeader";
+import { ProcedurePatientField } from "./ProcedurePatientField";
 import { useProcedureFormModal } from "./useProcedureFormModal";
 
 interface ProcedureFormModalProps {
@@ -132,30 +132,14 @@ export function ProcedureFormModal({
           onSubmit={handleSubmit}
           className="min-h-0 flex-auto overflow-y-auto p-5 flex flex-col gap-4"
         >
-          {/* Patient — R28, R29, R32 */}
-          {isReadOnlyMode ? (
-            <TextField
-              id="procedure-form-view-patient"
-              label={t("form.patient")}
-              value={selectedPatient ? formatPatientLabel(selectedPatient) : "—"}
-              readOnly
-            />
-          ) : (
-            <ComboboxField
-              id="procedure-form-update-patient"
-              label={t("form.patient")}
-              items={patientItems}
-              displayKey="label"
-              idKey="id"
-              searchKeys={["name", "label"]}
-              priorityKey="hasSsn"
-              value={patientId}
-              onChange={handlePatientChange}
-              placeholder={t("form.select_patient")}
-              noResultLabel={(query) => t("form.no_patient_found", { query })}
-              error={fieldErrors.patientId && t(fieldErrors.patientId)}
-            />
-          )}
+          <ProcedurePatientField
+            isReadOnly={isReadOnlyMode}
+            items={patientItems}
+            patient={selectedPatient}
+            patientId={patientId}
+            onChange={handlePatientChange}
+            error={fieldErrors.patientId && t(fieldErrors.patientId)}
+          />
 
           {/* Fund */}
           {isReadOnlyMode ? (

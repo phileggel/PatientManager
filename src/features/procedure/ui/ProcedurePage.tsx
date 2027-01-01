@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { ListedProcedure } from "@/bindings";
 import { PageContent } from "@/features/shell";
 import { logger } from "@/infra/logger";
 import { ConfirmationDialog, ErrorNotice, FAB } from "@/ui/components";
@@ -30,10 +31,10 @@ export default function ProcedurePage() {
     logger.info(`${TAG} Component mounted`);
   }, []);
 
-  const { patients, funds, procedureTypes, initialRows, isLoading, error, deleteRow } =
+  const { patients, funds, procedureTypes, initialLines, isLoading, error, deleteRow } =
     useProcedureData();
 
-  const [rows, setRows] = useState<ProcedureRow[]>([]);
+  const [lines, setLines] = useState<ListedProcedure[]>([]);
   const [rowsVersion, setRowsVersion] = useState(0);
   // Modal state
   const [modalMode, setModalMode] = useState<ProcedureFormMode>("edit");
@@ -46,16 +47,21 @@ export default function ProcedurePage() {
   } | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
-  // Initialize rows from backend data
+  // Initialize the lines from backend data
   useEffect(() => {
     if (!isLoading) {
-      setRows(initialRows);
+      setLines(initialLines);
     }
-  }, [isLoading, initialRows]);
+  }, [isLoading, initialLines]);
 
   const referenceData = useMemo(
     () => ({ patients, funds, procedureTypes }),
     [patients, funds, procedureTypes],
+  );
+  // A patient corrected from here is renamed in the list too (PRC-016).
+  const rows = useMemo(
+    () => lines.map((line) => toProcedureRow(line, referenceData)),
+    [lines, referenceData],
   );
   const shown = useShownProcedures(rows, rowsVersion, referenceData);
 
@@ -96,10 +102,10 @@ export default function ProcedurePage() {
       toastService.showSilently("error", t("state.reload_failed"));
       return false;
     }
-    setRows(result.data.map((line) => toProcedureRow(line, referenceData)));
+    setLines(result.data);
     setRowsVersion((version) => version + 1);
     return true;
-  }, [referenceData, t]);
+  }, [t]);
 
   const { highlightedIds, handleAdded, handleClosed } = useAddedProcedures(shown, reloadRows);
   const handleCloseAddModal = useCallback(

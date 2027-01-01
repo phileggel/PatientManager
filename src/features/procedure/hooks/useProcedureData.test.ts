@@ -33,7 +33,7 @@ vi.mock("@/infra/cache/store", () => ({
 }));
 
 describe("useProcedureData", () => {
-  test("loads and maps procedures, resolving patient name from store", async () => {
+  test("loads the procedures as the backend lists them", async () => {
     vi.mocked(gateway.readAllProcedures).mockResolvedValue({
       success: true,
       data: [
@@ -48,10 +48,8 @@ describe("useProcedureData", () => {
 
     await waitFor(() => expect(result.current.isLoading).toBe(false), { timeout: 1000 });
 
-    expect(result.current.initialRows).toHaveLength(1);
-    expect(result.current.initialRows[0]?.patientName).toBe("John");
-    expect(result.current.initialRows[0]?.billedAmount).toBe(50); // 50000 / 1000
-    expect(result.current.initialRows[0]?.isOverdue).toBe(true);
+    expect(result.current.initialLines.map((line) => line.procedure.id)).toEqual(["proc1"]);
+    expect(result.current.initialLines[0]?.is_overdue).toBe(true);
   });
 
   test("deleteRow calls gateway.deleteProcedure with the given id", async () => {
@@ -77,7 +75,7 @@ describe("useProcedureData", () => {
 
     // Error is the typed code translated at render (F27 Layer 4).
     expect(result.current.error).toBeTruthy();
-    expect(result.current.initialRows).toHaveLength(0);
+    expect(result.current.initialLines).toHaveLength(0);
   });
 
   test("deleteRow throws when gateway.deleteProcedure fails", async () => {

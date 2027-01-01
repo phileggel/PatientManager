@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, vi } from "vitest";
 import { useCacheStore } from "@/infra/cache/store";
+import { useEditedPatientStore } from "@/infra/patient/editedPatientStore";
 import { makeActions, makeProcedure, makeProcedureRow } from "@/tests/procedure.factory";
 import { ProcedureList } from "./ProcedureList";
 
@@ -86,6 +87,14 @@ describe("ProcedureList", () => {
     expect(handlers.onEdit).toHaveBeenCalledWith(row);
   });
 
+  test("the menu of a row opens its patient's window", async () => {
+    render(<ProcedureList rows={[makeProcedureRow({ patientId: "lea" })]} {...handlers} />);
+    await openMenu();
+    await userEvent.click(entry("Edit patient"));
+    expect(useEditedPatientStore.getState().patientId).toBe("lea");
+    expect(handlers.onEdit).not.toHaveBeenCalled();
+  });
+
   test.each([
     ["refund", "can_refund", "Refund"],
     ["link", "can_link", "Link to a procedure"],
@@ -96,7 +105,7 @@ describe("ProcedureList", () => {
       const row = makeProcedureRow({ actions: makeActions({ [can]: true }) });
       render(<ProcedureList rows={[row]} {...handlers} />);
       await openMenu();
-      expect(screen.getAllByRole("menuitem")).toHaveLength(3);
+      expect(screen.getAllByRole("menuitem")).toHaveLength(4);
       await userEvent.click(entry(name));
       expect(handlers.onRefund).toHaveBeenCalledWith(row, window);
     },

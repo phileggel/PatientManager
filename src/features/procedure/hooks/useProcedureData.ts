@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ProcedureOrchestrationError } from "@/bindings";
+import type { ListedProcedure, ProcedureOrchestrationError } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
 import * as gateway from "../api/gateway";
-import type { ProcedureRow } from "../model";
-import { toProcedureRow } from "../model/procedure-row.presenter";
 import { formatProcedureOrchestrationError } from "../shared/presenter";
 
 const TAG = "[useProcedureData]";
@@ -16,7 +14,7 @@ export function useProcedureData() {
   const funds = useCacheStore((state) => state.funds);
   const procedureTypes = useCacheStore((state) => state.procedureTypes);
 
-  const [initialRows, setInitialRows] = useState<ProcedureRow[]>([]);
+  const [initialLines, setInitialLines] = useState<ListedProcedure[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   // Store the typed error; the consumer translates at render (F27 Layer 4) so
   // the load effect stays independent of the i18n `t` identity.
@@ -42,9 +40,7 @@ export function useProcedureData() {
         return;
       }
 
-      const { patients: p, funds: f, procedureTypes: pt } = useCacheStore.getState();
-      const referenceData = { patients: p, funds: f, procedureTypes: pt };
-      setInitialRows(result.data.map((line) => toProcedureRow(line, referenceData)));
+      setInitialLines(result.data);
       setIsLoading(false);
     };
 
@@ -66,7 +62,7 @@ export function useProcedureData() {
     patients,
     funds,
     procedureTypes,
-    initialRows,
+    initialLines,
     isLoading,
     error: errorMessage,
     deleteRow,
