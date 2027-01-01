@@ -92,7 +92,7 @@ pub enum FundPaymentGroupInvalidReason {
     /// No procedure selected.
     NothingSelected,
     /// A procedure the group cannot hold: unknown, not `Created`, of another fund
-    /// or of none, or given twice (FPM-120).
+    /// or of none, not for the fund to pay, or given twice (FPM-120).
     ProcedureRefused,
 }
 

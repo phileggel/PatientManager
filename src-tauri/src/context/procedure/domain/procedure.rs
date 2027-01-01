@@ -86,7 +86,8 @@ pub struct Procedure {
     pub(super) written_off_on: Option<NaiveDate>,
 
     /// PRO-221, PRO-253 — how it is to be paid, as the user chose it: by a fund unless
-    /// `expecting` says otherwise. No payment changes it (PRO-254).
+    /// `expecting` says otherwise. No payment changes it (PRO-254), a line of a fund's
+    /// statement linked to it by hand aside (FPA-240C).
     pub(super) expected_payment_method: ExpectedPaymentMethod,
 
     /// Metadata - not a domain property
@@ -197,13 +198,13 @@ impl Procedure {
     }
 
     /// PRO-332 — whom the awaited amount is awaited from: the procedure's fund
-    /// when it has one, else its patient. Derived, never stored.
+    /// when it has one and a fund is to pay, else its patient. Derived, never stored.
     pub fn awaited_from(&self) -> AwaitedFrom {
         match &self.fund_id {
-            Some(fund_id) => AwaitedFrom::Fund {
+            Some(fund_id) if self.expected_payment_method.is_fund() => AwaitedFrom::Fund {
                 fund_id: fund_id.clone(),
             },
-            None => AwaitedFrom::Patient,
+            _ => AwaitedFrom::Patient,
         }
     }
 

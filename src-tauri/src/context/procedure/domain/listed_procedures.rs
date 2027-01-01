@@ -83,6 +83,7 @@ pub(crate) fn listed(mut procedures: Vec<Procedure>) -> Vec<ListedProcedure> {
 fn is_overdue(procedure: &Procedure, mark: NaiveDate) -> bool {
     procedure.payment_status == ProcedureStatus::Created
         && !procedure.is_written_off()
+        && procedure.expected_payment_method().is_fund()
         && procedure.procedure_date < mark
 }
 

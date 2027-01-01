@@ -425,6 +425,7 @@ impl ReconciliationService {
                     ssn: r.patient_ssn.unwrap_or_default(),
                     procedure_date: r.procedure_date,
                     fund_id: r.fund_id,
+                    expected_payment_method: r.expected_payment_method,
                     amount,
                     gap: amount - line.amount,
                     is_other_patients: false,
@@ -449,6 +450,7 @@ impl ReconciliationService {
             .into_iter()
             // FPA-500 — a written-off procedure is not reported (PRO-340, FPA-500a).
             .filter(|r| !r.written_off)
+            .filter(|r| r.expected_payment_method.is_fund())
             .map(|r| super::dto::UnreconciledProcedure {
                 procedure_id: r.procedure_id,
                 patient_name: r.patient_name.unwrap_or_default(),

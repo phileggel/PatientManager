@@ -1,6 +1,6 @@
 /**
  * NearbyProcedures - The procedures a line not found can be linked to (FPA-161), each with
- * its fund and what differs from the line.
+ * its fund, the payment expected when it is not the fund's, and what differs from the line.
  */
 
 import { Link } from "lucide-react";
@@ -10,6 +10,7 @@ import { useCacheStore } from "@/infra/cache/store";
 import { Button } from "@/ui/components/button";
 import { useFormatters } from "@/ui/format/formatters";
 import { anomalyLabelKey } from "../../shared/correctionPresenter";
+import { EXPECTED_PAYMENT_KEYS } from "../../shared/nearbyCandidatePresenter";
 import { sourceGapText } from "../../shared/refundSourcePresenter";
 import { CardDivider } from "./CardParts";
 
@@ -26,6 +27,10 @@ export function NearbyProcedures({ lineIndex, candidates, onLink }: NearbyProced
 
   const fundName = (fundId: string | null) =>
     fundId ? (funds.find((f) => f.id === fundId)?.name ?? fundId) : t("results.nearby.no_fund");
+  const expectedOf = ({ expected_payment_method }: NotFoundCandidate) => {
+    const key = EXPECTED_PAYMENT_KEYS[expected_payment_method];
+    return key && t(key);
+  };
   const differencesOf = ({ gap, differences }: NotFoundCandidate) =>
     differences.map((difference) => {
       const text = difference === "AmountMismatch" ? sourceGapText(gap) : null;
@@ -48,6 +53,12 @@ export function NearbyProcedures({ lineIndex, candidates, onLink }: NearbyProced
             <div className="text-xs text-m3-on-surface-variant mt-0.5">
               {formatDate(candidate.procedure_date)} · {formatCurrency(candidate.amount)} ·{" "}
               {fundName(candidate.fund_id)}
+              {expectedOf(candidate) && (
+                <>
+                  {" · "}
+                  <span className="font-medium text-m3-on-surface">{expectedOf(candidate)}</span>
+                </>
+              )}
               {candidate.differences.length > 0 && (
                 <>
                   {" · "}

@@ -69,6 +69,7 @@ function linkedLine(procedure_id: string, patient_name: string): ReconciliationM
           ssn: "",
           procedure_date: "2025-04-05",
           fund_id: "fund-line",
+          expected_payment_method: "FUND",
           amount: 50000,
           gap: 0,
           differences: [],

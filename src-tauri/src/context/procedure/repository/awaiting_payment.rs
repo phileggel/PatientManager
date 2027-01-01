@@ -7,7 +7,8 @@ use sqlx::SqlitePool;
 
 use super::procedure::ProcedureRow;
 use crate::context::procedure::domain::{
-    OpenProcedureCandidate, Procedure, ProcedureStatus, UnreconciledProcedure,
+    ExpectedPaymentMethod, OpenProcedureCandidate, Procedure, ProcedureStatus,
+    UnreconciledProcedure,
 };
 use crate::shared::logger::BACKEND;
 
@@ -67,8 +68,9 @@ pub(super) async fn created_of_ssns(
     // Confining the matcher to `Created` procedures — `Reconciled` /
     // `PartiallyReconciled` rows belong to an existing fund-payment
     // group and re-matching them would surface ghost anomalies on a
-    // PDF re-import. The DB code is sourced from `as_db_str` to avoid
-    // diverging from the domain serializer.
+    // PDF re-import. One the fund is not expected to pay is no line's (FPA-101).
+    // The DB code is sourced from `as_db_str` to avoid diverging from the domain
+    // serializer.
     separated
         .push_unseparated(")")
         .push_unseparated(" AND hp.procedure_date >= ")
@@ -77,6 +79,8 @@ pub(super) async fn created_of_ssns(
         .push_bind_unseparated(end_date)
         .push_unseparated(" AND hp.payment_status = ")
         .push_bind_unseparated(ProcedureStatus::Created.as_db_str())
+        .push_unseparated(" AND hp.expected_payment_method = ")
+        .push_bind_unseparated(ExpectedPaymentMethod::Fund.as_db_str())
         .push_unseparated(" ORDER BY p.ssn, hp.procedure_date ASC");
 
     let rows = builder
@@ -130,6 +134,7 @@ pub(super) async fn created_by_fund(
         FROM procedure hp
         WHERE hp.fund_id = $1
           AND hp.payment_status = 'CREATED'
+          AND hp.expected_payment_method = 'FUND'
         ORDER BY hp.procedure_date DESC
         "#,
         fund_id
@@ -193,6 +198,7 @@ pub(super) async fn created_by_fund_before_date(
         FROM "procedure"
         WHERE fund_id = $1
           AND payment_status = 'CREATED'
+          AND expected_payment_method = 'FUND'
           AND procedure_date <= $2
         ORDER BY procedure_date DESC
         "#,
@@ -214,6 +220,7 @@ struct UnheldRow {
     fund_id: Option<String>,
     billed_amount: i64,
     written_off: bool,
+    expected_payment_method: String,
     patient_name: Option<String>,
     patient_ssn: Option<String>,
 }
@@ -236,6 +243,7 @@ async fn created_and_unheld(
                p.fund_id,
                p.billed_amount,
                p.written_off_on IS NOT NULL AS "written_off!: bool",
+               p.expected_payment_method,
                pat.name AS patient_name, pat.ssn AS patient_ssn
         FROM "procedure" p
         JOIN patient pat ON p.patient_id = pat.id
@@ -272,12 +280,13 @@ pub(super) async fn unreconciled_in(
             fund_id: row.fund_id,
             amount: Some(row.billed_amount),
             written_off: row.written_off,
+            expected_payment_method: row.expected_payment_method.parse().unwrap_or_default(),
         })
         .collect())
 }
 
-/// BAS-112 — what a bank reconciliation offers for a fund: its open procedures billed above
-/// 0, the oldest first, then by id.
+/// BAS-112 — what a bank reconciliation offers for a fund: its open procedures, billed above
+/// 0 and for it to pay, the oldest first, then by id.
 pub(super) async fn candidates_of_fund(
     pool: &SqlitePool,
     fund_id: &str,
@@ -286,6 +295,7 @@ pub(super) async fn candidates_of_fund(
         .await?
         .into_iter()
         .filter(|row| row.billed_amount > 0)
+        .filter(|row| row.expected_payment_method == ExpectedPaymentMethod::Fund.as_db_str())
         .map(|row| OpenProcedureCandidate {
             procedure_id: row.procedure_id,
             procedure_date: row.procedure_date,

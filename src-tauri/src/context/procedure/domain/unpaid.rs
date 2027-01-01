@@ -63,7 +63,9 @@ pub(crate) fn unpaid_in(
 mod tests {
     use super::*;
     use crate::context::procedure::domain::listed;
-    use crate::context::procedure::{PaymentMethod, Procedure, ProcedureStatus};
+    use crate::context::procedure::{
+        ExpectedPaymentMethod, PaymentMethod, Procedure, ProcedureStatus,
+    };
 
     fn procedure(
         id: &str,
@@ -139,6 +141,25 @@ mod tests {
             }
         );
         assert_eq!(without.awaited_from(), AwaitedFrom::Patient);
+    }
+
+    #[test]
+    fn pro_332_one_to_be_paid_by_cheque_card_or_cash_is_awaited_from_the_patient() {
+        use ExpectedPaymentMethod::{BankCard, Cash, Check};
+        for method in [Check, BankCard, Cash] {
+            let with_fund = procedure(
+                "a",
+                "2026-03-01",
+                Some("fund-9"),
+                60_000,
+                None,
+                ProcedureStatus::Created,
+            );
+
+            let awaited_from = with_fund.expecting(method).awaited_from();
+
+            assert_eq!(awaited_from, AwaitedFrom::Patient, "{method:?}");
+        }
     }
 
     #[test]

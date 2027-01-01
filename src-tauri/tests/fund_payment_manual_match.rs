@@ -27,8 +27,8 @@ use patient_manager_app::{
         },
         patient::{PatientService, SqlitePatientRepository},
         procedure::{
-            PaymentMethod, ProcedureService, ProcedureStatus, ProcedureTypeService,
-            SqliteProcedureRepository, SqliteProcedureTypeRepository,
+            ExpectedPaymentMethod, PaymentMethod, ProcedureService, ProcedureStatus,
+            ProcedureTypeService, SqliteProcedureRepository, SqliteProcedureTypeRepository,
         },
     },
     shared::{
@@ -155,6 +155,16 @@ async fn procedure_of(
         .await
         .expect("seed procedure")
         .id
+}
+
+/// A `Created` procedure of the group's fund, to be paid by cheque all the same.
+async fn to_be_paid_by_cheque(ctx: &Ctx) -> anyhow::Result<String> {
+    let id = create_procedure(ctx, 60_000, ProcedureStatus::Created).await;
+    sqlx::query(r#"UPDATE "procedure" SET expected_payment_method = 'CHECK' WHERE id = ?"#)
+        .bind(&id)
+        .execute(&ctx.pool)
+        .await?;
+    Ok(id)
 }
 
 /// Promotes a procedure to `FUND_PAYED`, as a wire that settles its payment does
@@ -777,6 +787,7 @@ async fn fpm_550_edit_data_returns_current_and_available_for_fund() -> anyhow::R
     let of_another_fund = Some(ctx.other_fund_id.clone());
     procedure_of(&ctx, of_another_fund, 30_000, ProcedureStatus::Created).await;
     create_procedure(&ctx, 30_000, ProcedureStatus::Reconciled).await;
+    to_be_paid_by_cheque(&ctx).await?;
     let later = create_procedure(&ctx, 30_000, ProcedureStatus::Created).await;
     sqlx::query(r#"UPDATE "procedure" SET procedure_date = '2026-01-16' WHERE id = ?"#)
         .bind(&later)
@@ -797,6 +808,32 @@ async fn fpm_550_edit_data_returns_current_and_available_for_fund() -> anyhow::R
     assert_eq!(current[0].id, proc_in_group);
     let available: Vec<&str> = available.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(available, [proc_available.as_str()]);
+    Ok(())
+}
+
+/// FPM-S7 — one to be paid by cheque joins the fund's payment once the fund is to pay it.
+#[tokio::test]
+async fn fpm_s7_a_procedure_joins_the_payment_once_the_fund_is_to_pay_it() -> anyhow::Result<()> {
+    let ctx = build_ctx().await;
+    let id = to_be_paid_by_cheque(&ctx).await?;
+    let pay = || {
+        ctx.orchestrator.create_group(
+            ctx.fund_id.clone(),
+            "2026-01-15".to_string(),
+            vec![id.clone()],
+        )
+    };
+    assert!(pay().await.is_err());
+
+    let procedure = ctx.procedure_service.read_procedure(&id).await?;
+    let procedure = procedure.expect("the procedure is stored");
+    ctx.procedure_service
+        .update_procedure(procedure.expecting(ExpectedPaymentMethod::Fund))
+        .await?;
+    let group = pay().await?;
+
+    let (held, _) = ctx.orchestrator.get_group_edit_data(&group.id).await?;
+    assert_eq!(held.iter().map(|p| &p.id).collect::<Vec<_>>(), [&id]);
     Ok(())
 }
 
@@ -868,12 +905,14 @@ async fn fpm_120_a_creation_refuses_a_procedure_it_cannot_hold() -> anyhow::Resu
     )
     .await;
     let no_fund = procedure_of(&ctx, None, 60_000, ProcedureStatus::Created).await;
+    let by_cheque = to_be_paid_by_cheque(&ctx).await?;
 
     for (case, extra) in [
         ("unknown", "gone".to_string()),
         ("not Created", reconciled),
         ("another fund's", other_fund),
         ("no fund's", no_fund),
+        ("to be paid by cheque", by_cheque),
         ("given twice", good.clone()),
     ] {
         let answer = ctx
@@ -927,12 +966,14 @@ async fn fpm_120_an_edit_refuses_a_procedure_it_cannot_hold() -> anyhow::Result<
     .await;
 
     let no_fund = procedure_of(&ctx, None, 60_000, ProcedureStatus::Created).await;
+    let by_cheque = to_be_paid_by_cheque(&ctx).await?;
 
     for (case, extra) in [
         ("unknown", "gone".to_string()),
         ("not Created", reconciled),
         ("another fund's", other_fund),
         ("of no fund", no_fund),
+        ("to be paid by cheque", by_cheque),
         ("kept twice", proc_a.clone()),
     ] {
         let answer = ctx

@@ -1,7 +1,7 @@
 use chrono::NaiveDate;
 
 use super::*;
-use crate::context::procedure::{PaymentMethod, ProcedureStatus};
+use crate::context::procedure::{ExpectedPaymentMethod, PaymentMethod, ProcedureStatus};
 
 fn procedure(id: &str, date: &str, status: ProcedureStatus) -> Procedure {
     Procedure::restore(
@@ -55,6 +55,22 @@ fn pro_310_a_created_procedure_strictly_before_the_mark_is_overdue() {
     ]);
 
     assert_eq!(overdue, ["before"]);
+}
+
+#[test]
+fn pro_s22_one_to_be_paid_by_cheque_card_or_cash_is_never_overdue() {
+    let waiting =
+        |id, method| procedure(id, "2026-06-02", ProcedureStatus::Created).expecting(method);
+
+    let overdue = overdue_ids(vec![
+        waiting("cheque", ExpectedPaymentMethod::Check),
+        waiting("card", ExpectedPaymentMethod::BankCard),
+        waiting("cash", ExpectedPaymentMethod::Cash),
+        waiting("fund", ExpectedPaymentMethod::Fund),
+        procedure("mark", "2026-07-01", ProcedureStatus::FundPaid),
+    ]);
+
+    assert_eq!(overdue, ["fund"]);
 }
 
 #[test]

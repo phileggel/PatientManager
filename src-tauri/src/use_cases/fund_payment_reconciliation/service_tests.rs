@@ -2,7 +2,7 @@ use super::*;
 use crate::context::fund::{Fund, FundPaymentLine, MockFundPaymentRepository, MockFundRepository};
 use crate::context::patient::{test_helpers::make_patient_with_id, MockPatientRepository};
 use crate::context::procedure::{
-    MockProcedureRefundRepository, MockProcedureRepository,
+    ExpectedPaymentMethod, MockProcedureRefundRepository, MockProcedureRepository,
     UnreconciledProcedure as DomainUnreconciled,
 };
 use crate::use_cases::fund_payment_reconciliation::dto::{
@@ -136,6 +136,7 @@ async fn fpr_033_fpa_500a_a_written_off_procedure_is_neither_listed_nor_in_the_t
                 fund_id: None,
                 amount: Some(10000),
                 written_off,
+                expected_payment_method: ExpectedPaymentMethod::Fund,
             };
             Ok(vec![
                 row("proc-1", false),
@@ -177,6 +178,7 @@ async fn find_unreconciled_in_range_uses_defaults_for_none_fields() {
                 fund_id: None,
                 amount: None,
                 written_off: false,
+                expected_payment_method: ExpectedPaymentMethod::Fund,
             }])
         });
     let fund_repo = MockFundRepository::new();
@@ -418,6 +420,7 @@ async fn fpa_161_nearby_candidates_window_and_matched_exclusion() {
         fund_id: None,
         amount: Some(30000),
         written_off,
+        expected_payment_method: ExpectedPaymentMethod::Fund,
     };
 
     let mut proc_repo = MockProcedureRepository::new();
@@ -565,6 +568,7 @@ async fn read_a_line_beside(
                     fund_id: None,
                     amount: Some(30_000),
                     written_off: false,
+                    expected_payment_method: ExpectedPaymentMethod::Fund,
                 })
                 .collect())
         });

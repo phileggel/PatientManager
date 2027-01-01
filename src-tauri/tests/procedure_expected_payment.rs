@@ -171,6 +171,29 @@ async fn pro_s19_a_procedure_recorded_for_a_fund_becomes_one_to_be_paid_by_card(
 }
 
 #[tokio::test]
+async fn pro_s22_a_late_procedure_becomes_one_to_be_paid_by_cheque() -> anyhow::Result<()> {
+    let desk = open().await?;
+    let late = desk.add(ExpectedPaymentMethod::Fund).await?;
+    let paid = desk.add(ExpectedPaymentMethod::Fund).await?;
+    sqlx::query(
+        r#"UPDATE "procedure" SET payment_status = 'RECONCILIATED', procedure_date = '2026-12-20'
+           WHERE id = ?"#,
+    )
+    .bind(&paid.id)
+    .execute(&desk.db.pool)
+    .await?;
+    assert!(desk.listed(&late.id).await?.is_overdue);
+
+    let sent = late.clone().expecting(ExpectedPaymentMethod::Check);
+    desk.form.edit_procedure(sent).await?;
+
+    let after = desk.listed(&late.id).await?;
+    assert!(!after.is_overdue);
+    assert_eq!(after.payment, to_be_paid(ReadPaymentMethod::Check));
+    Ok(())
+}
+
+#[tokio::test]
 async fn pro_s20_a_cheque_recorded_by_mistake_then_deleted_gives_back_the_card(
 ) -> anyhow::Result<()> {
     let desk = open().await?;

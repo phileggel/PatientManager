@@ -279,7 +279,7 @@ impl FundPaymentManualManagementOrchestrator {
 
     /// Returns the data needed to edit a fund payment group:
     /// - `current_procedures`: procedures currently in the group (Reconciled/PartiallyReconciled)
-    /// - `available_procedures`: Created procedures for the same fund, not already in the group
+    /// - `available_procedures`: Created procedures the same fund is to pay, not already in the group
     ///
     /// Centralises the classification logic server-side so the frontend only handles display.
     pub async fn get_group_edit_data(

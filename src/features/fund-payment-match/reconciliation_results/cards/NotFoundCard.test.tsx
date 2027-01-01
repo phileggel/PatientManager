@@ -40,6 +40,7 @@ describe("NotFoundCard — split into procedures", () => {
       ssn: "",
       procedure_date: "2026-09-02",
       fund_id: "fund-line",
+      expected_payment_method: "FUND",
       amount: 135000,
       gap: 0,
       differences: [],
@@ -206,6 +207,7 @@ describe("NotFoundCard — link to another patient's procedure (FPA-247)", () =>
     ssn: "2850000000002",
     procedure_date: "2026-09-14",
     fund_id: "fund-line",
+    expected_payment_method: "FUND",
     amount: 60000,
     gap: 0,
     differences: [],
@@ -304,5 +306,40 @@ describe("NotFoundCard — link to another patient's procedure (FPA-247)", () =>
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(onAcceptCorrection.mock.calls).toEqual([linkOf(own)]);
+  });
+});
+
+describe("NotFoundCard — the payment a nearby procedure waits for (FPA-161)", () => {
+  const waiting: NotFoundCandidate = {
+    procedure_id: "p-hugo",
+    patient_name: "Hugo Exemple",
+    ssn: "1850000000003",
+    procedure_date: "2026-09-14",
+    fund_id: null,
+    expected_payment_method: "FUND",
+    amount: 135000,
+    gap: 0,
+    differences: [],
+    is_other_patients: false,
+  };
+
+  it.each([
+    ["CHECK", "Expected by check"],
+    ["BANK_CARD", "Expected by card"],
+    ["CASH", "Expected in cash"],
+  ] as const)("says %s as %s", (method, text) => {
+    render(
+      <NotFoundCard
+        {...baseProps}
+        nearbyCandidates={[{ ...waiting, expected_payment_method: method }]}
+      />,
+    );
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it("says nothing of one the fund is to pay", () => {
+    render(<NotFoundCard {...baseProps} nearbyCandidates={[waiting]} />);
+    expect(screen.getByText("Hugo Exemple")).toBeInTheDocument();
+    expect(screen.queryByText(/^Expected/)).not.toBeInTheDocument();
   });
 });

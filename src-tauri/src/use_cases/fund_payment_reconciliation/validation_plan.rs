@@ -6,7 +6,9 @@ use super::link_corrections::PlannedRefundLink;
 use super::{AutoCorrection, FundPaymentGroupCandidate};
 use crate::context::fund::Fund;
 use crate::context::patient::{other_ssn_holder, Patient, PatientError, PatientService};
-use crate::context::procedure::{Procedure, ProcedureError, ProcedureRefund};
+use crate::context::procedure::{
+    ExpectedPaymentMethod, Procedure, ProcedureError, ProcedureRefund,
+};
 use crate::shared::logger::BACKEND;
 
 /// Everything a validation will write, decided before the first write so that
@@ -124,6 +126,17 @@ impl ValidationPlan {
         let given_to_another =
             (self.patient_of_ssn.get(ssn)).is_some_and(|given| given != patient_id);
         !held_by_another && !given_to_another
+    }
+
+    /// FPA-240C — hold the linked procedures, those already corrected as they are, each a
+    /// fund's to pay.
+    pub(super) fn expect_from_fund(&mut self, linked: Vec<Procedure>) {
+        for procedure in linked {
+            let id = procedure.id.clone();
+            let held = self.procedures_to_update.remove(&id).unwrap_or(procedure);
+            self.procedures_to_update
+                .insert(id, held.expecting(ExpectedPaymentMethod::Fund));
+        }
     }
 
     /// The procedures of the groups the plan does not hold yet; the others carry their

@@ -6,6 +6,7 @@ import type {
   AutoCorrection,
   DbMatch,
   NormalizedPdfLine,
+  NotFoundCandidate,
   ReconciliationMatch,
   ReconciliationResult,
 } from "@/bindings";
@@ -201,12 +202,13 @@ describe("ReconciliationResults interactions", () => {
   it("PDM-056: with the link's confirmation open, Enter does not create a procedure", async () => {
     const user = userEvent.setup();
     const onAcceptCorrection = vi.fn();
-    const candidate = {
+    const candidate: NotFoundCandidate = {
       procedure_id: "proc-nearby",
       patient_name: "Julie Modèle",
       ssn: "2850000000002",
       procedure_date: "2025-02-06",
       fund_id: "fund-line",
+      expected_payment_method: "FUND",
       amount: 50000,
       gap: 0,
       differences: [],
@@ -255,6 +257,7 @@ describe("ReconciliationResults interactions", () => {
                 ssn: "9876543210000",
                 procedure_date: "2025-02-06",
                 fund_id: "fund-line",
+                expected_payment_method: "FUND",
                 amount: 50000,
                 gap: 0,
                 differences: [],
@@ -310,6 +313,7 @@ describe("ReconciliationResults interactions", () => {
                 ssn: "9876543210000",
                 procedure_date: "2025-02-06",
                 fund_id: "fund-line",
+                expected_payment_method: "FUND",
                 amount: 50000,
                 gap: 0,
                 differences: [],

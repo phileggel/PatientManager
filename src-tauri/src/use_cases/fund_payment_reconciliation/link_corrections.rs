@@ -55,9 +55,9 @@ impl<'a> ProcedureLink<'a> {
 impl FundPaymentReconciliationOrchestrator {
     /// Plan the link corrections, in the statement's order (FPA-246): the patient of a
     /// linked procedure takes the first SSN of its lines that they may (FPA-245), the
-    /// statement being right. The holders of these SSNs are read before. A procedure on
-    /// two lines is refused (FPA-248), as is one that still differs from its line once the
-    /// other corrections are planned (FPA-240B).
+    /// statement being right. The holders of these SSNs are read before. Each becomes a
+    /// fund's to pay (FPA-240C). A procedure on two lines is refused (FPA-248), as is one
+    /// that still differs from its line once the other corrections are planned (FPA-240B).
     ///
     /// Returns each linked procedure with its line.
     pub(super) async fn plan_link_corrections(
@@ -83,9 +83,10 @@ impl FundPaymentReconciliationOrchestrator {
             .await?;
         ensure_settled(plan, &links, &read, auto_corrections)?;
         let patient_of: HashMap<String, String> = read
-            .into_iter()
-            .map(|procedure| (procedure.id, procedure.patient_id))
+            .iter()
+            .map(|procedure| (procedure.id.clone(), procedure.patient_id.clone()))
             .collect();
+        plan.expect_from_fund(read);
         let patient_ids: Vec<String> = patient_of.values().cloned().collect();
         // The patients still to take an SSN: one who took theirs leaves.
         let mut patients: HashMap<String, Patient> = patient_service

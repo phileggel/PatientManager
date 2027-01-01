@@ -183,7 +183,10 @@
     },
     "nearby": {
       "title": "Nearby procedures (different SSN)",
-      "no_fund": "No fund"
+      "no_fund": "No fund",
+      "expected_check": "Expected by check",
+      "expected_bank_card": "Expected by card",
+      "expected_cash": "Expected in cash"
     },
     "distribution": {
       "total": "Current total",
