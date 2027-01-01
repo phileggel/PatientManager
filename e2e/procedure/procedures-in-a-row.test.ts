@@ -1,7 +1,11 @@
 import assert from "node:assert";
 import { $, $$, browser } from "@wdio/globals";
 import { focusedId, waitUntilGone } from "../helpers/navigation";
-import { choosePatientByKeyboard } from "../helpers/procedure-form";
+import {
+  choosePatientByKeyboard,
+  forgetProceduresMonth,
+  openProceduresOf,
+} from "../helpers/procedure-form";
 import {
   readPatientIdByName,
   readProcedureTypeIdByName,
@@ -9,7 +13,6 @@ import {
   seedProcedure,
   seedProcedureType,
   setReactInputValue,
-  setReactSelectValue,
 } from "../helpers/seed";
 
 // PRC-S7 — only a real browser sends a form on Enter, and gives the keys to what holds the focus.
@@ -26,22 +29,12 @@ describe("a procedure is added without the mouse", () => {
       await readProcedureTypeIdByName(type),
       "2025-05-07",
     );
-    await browser.keys(["Escape"]);
-    const nav = await $("#nav-procedures");
-    await nav.waitForClickable({ timeout: 10000 });
-    await nav.click();
-    await $("#procedure-search").waitForDisplayed({ timeout: 5000 });
-    await setReactSelectValue("year-selector", "2025");
-    await setReactSelectValue("month-selector", "5");
-    await setReactInputValue("procedure-search", run);
+    await openProceduresOf("2025", "5", run);
   });
 
   after(async () => {
     await browser.keys(["Escape"]);
-    await browser.execute(() => {
-      sessionStorage.removeItem("procedureSelectedMonth");
-      sessionStorage.removeItem("procedureSelectedYear");
-    });
+    await forgetProceduresMonth();
   });
 
   it("prc_s7 Ctrl+N, the name, Enter to choose, Enter to add, then the next one", async () => {
@@ -79,7 +72,7 @@ describe("a procedure is added without the mouse", () => {
 
     await browser.keys(["Escape"]);
     await waitUntilGone(() => $("#procedure-form-modal"), 8000, "the window that adds");
-    await browser.waitUntil(async () => (await $$('[id^="procedure-edit-"]').length) === 3, {
+    await browser.waitUntil(async () => (await $$('[id^="procedure-row-"]').length) === 3, {
       timeout: 8000,
       timeoutMsg: "the two procedures are not in the list",
     });

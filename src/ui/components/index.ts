@@ -14,6 +14,7 @@ export {
 } from "./field";
 // Layout components
 export { ManagerHeader, ManagerLayout } from "./layout";
+export { ActionMenu, type MenuAction } from "./menu/ActionMenu";
 export {
   ConfirmationDialog,
   Dialog,

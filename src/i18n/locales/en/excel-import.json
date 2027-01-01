@@ -139,7 +139,7 @@
       "invalid_paid_amount": "Invalid amount paid: '{{value}}'",
       "column_not_read": "Column '{{title}}' not found: it was not read",
       "invalid_procedure_date": "Invalid procedure date: '{{value}}'",
-      "invalid_confirmed_payment_date": "Invalid confirmed payment date: '{{value}}'",
+      "invalid_confirmed_payment_date": "Invalid payment date: '{{value}}'",
       "unknown_sheet_name": "Unknown sheet name",
       "date_outside_sheet_month": "Procedure date {{date}} does not match the sheet month",
       "missing_date": "Missing date",
