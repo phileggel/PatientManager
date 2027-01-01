@@ -1,7 +1,7 @@
 import { Pen, Trash } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ConfirmationDialog, ErrorNotice, IconButton, SortIcon } from "@/ui/components";
+import { ConfirmationDialog, ErrorNotice, IconButton, SortableHeader } from "@/ui/components";
 import { EditBankStatementLabelModal } from "../edit_bank_statement_label_modal/EditBankStatementLabelModal";
 import {
   assignmentText,
@@ -49,18 +49,6 @@ export function BankStatementLabelList({
       return prev.direction === "asc" ? { key, direction: "desc" } : null;
     });
 
-  const header = (key: SortKey) => (
-    <th className="m3-th" onClick={() => handleSort(key)}>
-      <div className="flex items-center">
-        {t(`statement_label.columns.${key}`)}{" "}
-        <SortIcon
-          active={sort?.key === key}
-          direction={sort?.key === key ? sort.direction : "asc"}
-        />
-      </div>
-    </th>
-  );
-
   const message = loading
     ? t("statement_label.loading")
     : loadFailed
@@ -74,9 +62,30 @@ export function BankStatementLabelList({
       <table className="w-full border-collapse">
         <thead className="sticky top-0 bg-m3-surface-container z-10">
           <tr>
-            {header("account")}
-            {header("label")}
-            {header("fund")}
+            <SortableHeader
+              id="bank-statement-label-sort-account"
+              column="account"
+              sort={sort}
+              onSort={handleSort}
+            >
+              {t("statement_label.columns.account")}
+            </SortableHeader>
+            <SortableHeader
+              id="bank-statement-label-sort-label"
+              column="label"
+              sort={sort}
+              onSort={handleSort}
+            >
+              {t("statement_label.columns.label")}
+            </SortableHeader>
+            <SortableHeader
+              id="bank-statement-label-sort-fund"
+              column="fund"
+              sort={sort}
+              onSort={handleSort}
+            >
+              {t("statement_label.columns.fund")}
+            </SortableHeader>
             <th className="m3-th text-right">{t("statement_label.columns.actions")}</th>
           </tr>
         </thead>

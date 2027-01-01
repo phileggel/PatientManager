@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Patient } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { ConfirmationDialog, IconButton, SortIcon } from "@/ui/components";
+import { ConfirmationDialog, IconButton, SortableHeader } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
 import { EditPatientModal } from "../edit_patient_modal/EditPatientModal";
 import type { PatientRow } from "../shared/types";
@@ -66,36 +66,41 @@ export function PatientList({ searchTerm }: PatientListProps) {
       <table className="w-full border-collapse">
         <thead className="sticky top-0 bg-m3-surface-container z-10">
           <tr>
-            <th className="m3-th" onClick={() => handleSort("name")}>
-              <div className="flex items-center">
-                {t("list.name")}{" "}
-                <SortIcon active={sortConfig.key === "name"} direction={sortConfig.direction} />
-              </div>
-            </th>
-            <th className="m3-th text-right" onClick={() => handleSort("ssn")}>
-              <div className="flex items-center justify-end">
-                {t("list.ssn")}{" "}
-                <SortIcon active={sortConfig.key === "ssn"} direction={sortConfig.direction} />
-              </div>
-            </th>
-            <th className="m3-th text-right" onClick={() => handleSort("latestFund")}>
-              <div className="flex items-center justify-end">
-                {t("list.latest_fund")}{" "}
-                <SortIcon
-                  active={sortConfig.key === "latestFund"}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
-            <th className="m3-th text-right" onClick={() => handleSort("latestDate")}>
-              <div className="flex items-center justify-end">
-                {t("list.latest_date")}{" "}
-                <SortIcon
-                  active={sortConfig.key === "latestDate"}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
+            <SortableHeader
+              id="patient-sort-name"
+              column="name"
+              sort={sortConfig}
+              onSort={handleSort}
+            >
+              {t("list.name")}
+            </SortableHeader>
+            <SortableHeader
+              id="patient-sort-ssn"
+              column="ssn"
+              sort={sortConfig}
+              onSort={handleSort}
+              align="end"
+            >
+              {t("list.ssn")}
+            </SortableHeader>
+            <SortableHeader
+              id="patient-sort-latest-fund"
+              column="latestFund"
+              sort={sortConfig}
+              onSort={handleSort}
+              align="end"
+            >
+              {t("list.latest_fund")}
+            </SortableHeader>
+            <SortableHeader
+              id="patient-sort-latest-date"
+              column="latestDate"
+              sort={sortConfig}
+              onSort={handleSort}
+              align="end"
+            >
+              {t("list.latest_date")}
+            </SortableHeader>
             <th className="m3-th text-right">{tc("table.actions")}</th>
           </tr>
         </thead>

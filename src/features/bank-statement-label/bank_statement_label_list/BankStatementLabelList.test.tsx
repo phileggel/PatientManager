@@ -86,3 +86,32 @@ it.each([
     await waitFor(() => expect(document.querySelector('[id^="snackbar-"]')).toBeInTheDocument());
   },
 );
+
+it("is sorted from the keyboard, and says so (#1213)", async () => {
+  const label = (id: string, bank_label: string) => ({
+    id,
+    bank_account_id: "acc-1",
+    bank_label,
+    fund_id: null,
+  });
+  vi.mocked(gateway.listBankStatementLabels).mockResolvedValue({
+    success: true,
+    data: [label("m1", "VIR CPAM"), label("m2", "VIR MGEN")],
+  });
+  const user = userEvent.setup();
+  render(<Page />);
+  await screen.findByText("VIR CPAM");
+  const shown = () => screen.getAllByText(/^VIR /).map((cell) => cell.textContent);
+
+  await user.tab();
+  await user.tab();
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("columnheader", { name: "Label" })).toHaveAttribute(
+    "aria-sort",
+    "ascending",
+  );
+  expect(shown()).toEqual(["VIR CPAM", "VIR MGEN"]);
+
+  await user.keyboard("{Enter}");
+  expect(shown()).toEqual(["VIR MGEN", "VIR CPAM"]);
+});

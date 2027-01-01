@@ -1,6 +1,6 @@
 import { Ban, SquarePen, Trash, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { IconButton, SortIcon, Tag } from "@/ui/components";
+import { IconButton, SortableHeader, Tag } from "@/ui/components";
 import { useFormatters } from "@/ui/format/formatters";
 import type { WriteOffAction } from "../../hooks/useProcedureWriteOff";
 import type { ProcedureRow } from "../../model";
@@ -47,40 +47,37 @@ export function ProcedureList({
       <table className="mb-24 w-full border-collapse min-w-[1100px]">
         <thead>
           <tr>
-            <th
-              className={`m3-th ${COL_WIDTHS.patientName}`}
-              onClick={() => handleSort("patientName")}
+            <SortableHeader
+              id="procedure-sort-patient-name"
+              column="patientName"
+              sort={sortConfig}
+              onSort={handleSort}
+              className={COL_WIDTHS.patientName}
             >
-              <div className="flex items-center gap-1">
-                {t("table.patient")}
-                <SortIcon
-                  active={sortConfig.key === "patientName"}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
+              {t("table.patient")}
+            </SortableHeader>
             <th className={`m3-th ${COL_WIDTHS.ssn}`}>{t("table.ssn")}</th>
             <th className={`m3-th ${COL_WIDTHS.fundId}`}>{t("table.fund_code")}</th>
             <th className={`m3-th ${COL_WIDTHS.fundName}`}>{t("table.fund_name")}</th>
             <th className={`m3-th ${COL_WIDTHS.procedureType}`}>{t("table.procedure_type")}</th>
-            <th className={`m3-th ${COL_WIDTHS.date}`} onClick={() => handleSort("procedureDate")}>
-              <div className="flex items-center gap-1">
-                {t("table.date")}
-                <SortIcon
-                  active={sortConfig.key === "procedureDate"}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
-            <th className={`m3-th ${COL_WIDTHS.amount}`} onClick={() => handleSort("billedAmount")}>
-              <div className="flex items-center gap-1">
-                {t("table.amount")}
-                <SortIcon
-                  active={sortConfig.key === "billedAmount"}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
+            <SortableHeader
+              id="procedure-sort-procedure-date"
+              column="procedureDate"
+              sort={sortConfig}
+              onSort={handleSort}
+              className={COL_WIDTHS.date}
+            >
+              {t("table.date")}
+            </SortableHeader>
+            <SortableHeader
+              id="procedure-sort-billed-amount"
+              column="billedAmount"
+              sort={sortConfig}
+              onSort={handleSort}
+              className={COL_WIDTHS.amount}
+            >
+              {t("table.amount")}
+            </SortableHeader>
             {unpaid ? (
               <>
                 <th className="m3-th w-28">{t("table.awaited")}</th>
@@ -93,12 +90,15 @@ export function ProcedureList({
                 <th className="m3-th w-28">{t("table.confirmed_date")}</th>
               </>
             )}
-            <th className="m3-th w-28" onClick={() => handleSort("status")}>
-              <div className="flex items-center gap-1">
-                {t("table.status")}
-                <SortIcon active={sortConfig.key === "status"} direction={sortConfig.direction} />
-              </div>
-            </th>
+            <SortableHeader
+              id="procedure-sort-status"
+              column="status"
+              sort={sortConfig}
+              onSort={handleSort}
+              className="w-28"
+            >
+              {t("table.status")}
+            </SortableHeader>
             <th className="m3-th">{tc("table.actions")}</th>
           </tr>
         </thead>

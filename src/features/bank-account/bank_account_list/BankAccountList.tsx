@@ -13,7 +13,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankAccount } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { ConfirmationDialog, IconButton, SortIcon } from "@/ui/components";
+import { ConfirmationDialog, IconButton, SortableHeader } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
 import { EditBankAccountModal } from "../edit_bank_account_modal/EditBankAccountModal";
 import type { BankAccountRow } from "../shared/types";
@@ -61,18 +61,22 @@ export function BankAccountList({ searchTerm }: BankAccountListProps) {
       <table className="w-full border-collapse">
         <thead className="sticky top-0 bg-m3-surface-container z-10">
           <tr>
-            <th className="m3-th" onClick={() => handleSort("name")}>
-              <div className="flex items-center">
-                {t("account.list.columns.name")}{" "}
-                <SortIcon active={sortConfig.key === "name"} direction={sortConfig.direction} />
-              </div>
-            </th>
-            <th className="m3-th" onClick={() => handleSort("iban")}>
-              <div className="flex items-center">
-                {t("account.list.columns.iban")}{" "}
-                <SortIcon active={sortConfig.key === "iban"} direction={sortConfig.direction} />
-              </div>
-            </th>
+            <SortableHeader
+              id="bank-account-sort-name"
+              column="name"
+              sort={sortConfig}
+              onSort={handleSort}
+            >
+              {t("account.list.columns.name")}
+            </SortableHeader>
+            <SortableHeader
+              id="bank-account-sort-iban"
+              column="iban"
+              sort={sortConfig}
+              onSort={handleSort}
+            >
+              {t("account.list.columns.iban")}
+            </SortableHeader>
             <th className="m3-th text-right">{tCommon("table.actions")}</th>
           </tr>
         </thead>

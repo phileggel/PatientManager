@@ -13,7 +13,13 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProcedureType } from "@/bindings";
 import { logger } from "@/infra/logger";
-import { Button, ConfirmationDialog, ErrorNotice, IconButton, SortIcon } from "@/ui/components";
+import {
+  Button,
+  ConfirmationDialog,
+  ErrorNotice,
+  IconButton,
+  SortableHeader,
+} from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
 import { useFormatters } from "@/ui/format/formatters";
 import { EditProcedureTypeModal } from "../edit_procedure_type_modal/EditProcedureTypeModal";
@@ -60,21 +66,23 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
       <table className="w-full border-collapse">
         <thead className="sticky top-0 bg-m3-surface-container z-10">
           <tr>
-            <th className="m3-th" onClick={() => handleSort("name")}>
-              <div className="flex items-center">
-                {t("list.name")}{" "}
-                <SortIcon active={sortConfig.key === "name"} direction={sortConfig.direction} />
-              </div>
-            </th>
-            <th className="m3-th text-right" onClick={() => handleSort("defaultAmount")}>
-              <div className="flex items-center justify-end">
-                {t("list.amount")}{" "}
-                <SortIcon
-                  active={sortConfig.key === "defaultAmount"}
-                  direction={sortConfig.direction}
-                />
-              </div>
-            </th>
+            <SortableHeader
+              id="procedure-type-sort-name"
+              column="name"
+              sort={sortConfig}
+              onSort={handleSort}
+            >
+              {t("list.name")}
+            </SortableHeader>
+            <SortableHeader
+              id="procedure-type-sort-default-amount"
+              column="defaultAmount"
+              sort={sortConfig}
+              onSort={handleSort}
+              align="end"
+            >
+              {t("list.amount")}
+            </SortableHeader>
             <th className="m3-th">{t("list.category")}</th>
             <th className="m3-th text-right">{tc("table.actions")}</th>
           </tr>
