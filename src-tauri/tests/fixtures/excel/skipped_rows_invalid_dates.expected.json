@@ -30,6 +30,7 @@
       {
         "sheet": "Mars",
         "row_number": 2,
+        "patient_name": "Alice Martin",
         "reason": {
           "code": "UnrecognizedDateFormat",
           "value": "not-a-date"

@@ -325,6 +325,7 @@ fn ifc_026_source_row_difference_does_not_break_round_trip_equality() {
         }],
         funds: vec![],
         procedures: vec![ExcelProcedure {
+            patient_name: "Claire Exemple".to_string(),
             patient_temp_id: "patient-tmp".to_string(),
             fund_temp_id: None,
             procedure_type_tmp_id: "type-uuid".to_string(),

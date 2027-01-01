@@ -105,6 +105,7 @@ fn orchestrator_on(pool: &SqlitePool, bus: Arc<EventBus>) -> ExcelImportOrchestr
 
 fn row(sheet: &str, date: &str) -> ExcelProcedure {
     ExcelProcedure {
+        patient_name: "Claire Exemple".to_string(),
         patient_temp_id: "tmp-new".to_string(),
         fund_temp_id: Some("tmp-fund".to_string()),
         procedure_type_tmp_id: "tmp-type".to_string(),
@@ -159,6 +160,7 @@ fn january_row_dated(date: &str) -> SkippedRow {
     SkippedRow {
         sheet: "Jan".to_string(),
         row_number: 2,
+        patient_name: Some("Claire Exemple".to_string()),
         reason: SkipReason::DateOutsideSheetMonth {
             date: date.to_string(),
         },
@@ -639,6 +641,7 @@ async fn test_621_exi_161_a_bank_entry_blocks_its_month_and_its_rows_are_reporte
         vec![SkippedRow {
             sheet: "Jan".to_string(),
             row_number: 2,
+            patient_name: Some("Claire Exemple".to_string()),
             reason: SkipReason::MonthBlocked {
                 month: "2026-01".to_string(),
             },
@@ -1024,6 +1027,7 @@ async fn exi_211_a_skipped_sheet_of_a_blocked_month_has_no_accepted_row() {
             .map(|sheet| SkippedRow {
                 sheet: sheet.to_string(),
                 row_number: 9,
+                patient_name: None,
                 reason: SkipReason::MissingDate,
             })
             .to_vec();

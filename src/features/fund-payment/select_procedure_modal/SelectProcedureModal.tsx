@@ -1,7 +1,7 @@
 import { Calendar, Check, ChevronDown, Plus, RotateCcw, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Procedure } from "@/bindings";
-import { Button } from "@/ui/components";
+import { Button, MessageRoom } from "@/ui/components";
 import { NativeDialog } from "@/ui/components/modal";
 import { useFormatters } from "@/ui/format/formatters";
 import { useProcedureSelectionModal } from "./useSelectProcedureModal";
@@ -178,6 +178,8 @@ export function ProcedureSelectionModal({
           )}
         </div>
       </div>
+
+      <MessageRoom />
 
       {/* Stats Footer */}
       <div className="bg-m3-surface-container-low p-4">

@@ -22,6 +22,7 @@ import {
   AmountField,
   ComboboxField,
   DateField,
+  MessageRoom,
   ModalContainer,
   SelectField,
   TextField,
@@ -166,7 +167,7 @@ export function ProcedureFormModal({
               onChange={(e) => setFundId(e.target.value)}
               disabled={loading}
               options={[
-                { label: t("form.select_fund"), value: "" },
+                { label: t("form.no_fund"), value: "" },
                 ...sortedFunds.map((f) => ({
                   label: formatFundLabel(f),
                   value: f.id,
@@ -239,6 +240,7 @@ export function ProcedureFormModal({
           )}
         </form>
 
+        <MessageRoom />
         <ProcedureFormFooter mode={mode} refund={refund} loading={loading} onClose={onClose} />
       </ModalContainer>
 

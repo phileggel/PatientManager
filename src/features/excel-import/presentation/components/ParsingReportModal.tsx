@@ -122,12 +122,15 @@ export function ParsingReportModal({ isOpen, onClose, report }: ParsingReportMod
                       {t("parsing_report.col_row")}
                     </th>
                     <th className="px-4 py-3 text-left font-semibold text-m3-on-surface">
+                      {t("parsing_report.col_patient")}
+                    </th>
+                    <th className="px-4 py-3 text-left font-semibold text-m3-on-surface">
                       {t("parsing_report.col_reason")}
                     </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {skippedRows.map(({ sheet, row_number, reason }) => {
+                  {skippedRows.map(({ sheet, row_number, patient_name, reason }) => {
                     const { key, params } = formatSkipReason(reason);
                     const reasonText = t(key, params);
                     return (
@@ -141,6 +144,9 @@ export function ParsingReportModal({ isOpen, onClose, report }: ParsingReportMod
                         </td>
                         <td className="px-4 py-3 text-center text-m3-on-surface-variant">
                           {row_number}
+                        </td>
+                        <td className="px-4 py-3 text-left text-m3-on-surface">
+                          {patient_name ?? "—"}
                         </td>
                         <td className="px-4 py-3 text-left text-m3-on-surface-variant">
                           {reasonText}

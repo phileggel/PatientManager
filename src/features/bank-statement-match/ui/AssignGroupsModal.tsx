@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { BankStatementCorrection, BankStatementLine } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
-import { Button, ErrorNotice, IconButton, ModalContainer } from "@/ui/components";
+import { Button, ErrorNotice, IconButton, MessageRoom, ModalContainer } from "@/ui/components";
 import { SegmentedControl } from "@/ui/components/segmented/SegmentedControl";
 import { useFormatters } from "@/ui/format/formatters";
 import { presentReconciliationError } from "../shared/reconciliationPresenter";
@@ -213,6 +213,8 @@ export function AssignGroupsModal({
           </ErrorNotice>
         )}
       </div>
+
+      <MessageRoom />
 
       {/* #692 — one filled action; every button one width. */}
       <div className="flex items-center justify-between gap-3 border-t border-m3-outline/20 bg-m3-surface-container-low px-6 py-4">

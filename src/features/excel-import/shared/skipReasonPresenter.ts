@@ -30,6 +30,11 @@ export function formatSkipReason(reason: SkipReason): {
         key: "excel-import:parsing_report.reasons.unrecognized_date_format",
         params: { value: reason.value },
       };
+    case "DayDoesNotExist":
+      return {
+        key: "excel-import:parsing_report.reasons.day_does_not_exist",
+        params: { value: reason.value },
+      };
     case "PatientNotFound":
       return {
         key: "excel-import:parsing_report.reasons.patient_not_found",

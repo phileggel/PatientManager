@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { logger } from "@/infra/logger";
+import { openDialogs } from "../modal/openDialogs";
 import { type SnackbarAction, type SnackbarType, toastService } from "./toastService";
 
 export interface Snackbar {
@@ -50,6 +51,27 @@ export function useSnackbar(): UseSnackbarReturn {
   useEffect(() => {
     return toastService.subscribe(addSnackbar);
   }, [addSnackbar]);
+
+  // #1273 — an error goes with the window it shows in, known once what it came with is on
+  // the screen: a window that closes as it says the error leaves it to the page.
+  const windowOf = useRef(new Map<string, HTMLElement | null>());
+  useLayoutEffect(() => {
+    const known = windowOf.current;
+    windowOf.current = new Map(
+      snackbars
+        .filter(({ type }) => type === "error")
+        .map(({ id }) => [id, known.has(id) ? (known.get(id) ?? null) : openDialogs.top()]),
+    );
+  }, [snackbars]);
+  useEffect(
+    () =>
+      openDialogs.subscribe(() => {
+        for (const [id, dialog] of windowOf.current) {
+          if (dialog && !openDialogs.has(dialog)) dismissSnackbar(id);
+        }
+      }),
+    [dismissSnackbar],
+  );
 
   // Auto-dismiss after timeout
   useEffect(() => {

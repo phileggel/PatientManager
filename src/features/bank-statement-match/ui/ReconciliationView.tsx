@@ -6,6 +6,7 @@ import type {
   BankStatementParseResult,
 } from "@/bindings";
 import { getProcedureWindowDays } from "@/infra/settings/store";
+import { MessageRoom } from "@/ui/components";
 import { Button } from "@/ui/components/button";
 import { soundService } from "@/ui/sound/soundService";
 import { isLineClosed, presentReconciliationError } from "../shared/reconciliationPresenter";
@@ -239,6 +240,7 @@ export function ReconciliationView({
       {correctionErrorText && <ErrorStep error={correctionErrorText} />}
 
       {/* The step's actions, as on every step. */}
+      <MessageRoom className="" />
       <div className="flex items-center justify-between gap-3 border-t border-m3-outline/20 pt-4">
         <Button id="reconciliation-cancel" variant="outline" onClick={onCancel}>
           {t("label_association.cancel_all")}

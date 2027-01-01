@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
+import { MessageRoom } from "./MessageRoom";
 import { ModalContainer } from "./ModalContainer";
 
 interface FormModalProps {
@@ -68,7 +69,12 @@ export function FormModal({
       <div className="min-h-0 flex-auto overflow-y-auto p-6 flex flex-col gap-4">{children}</div>
 
       {/* Footer */}
-      {footer && <div className="border-t border-m3-outline-variant p-4">{footer}</div>}
+      {footer && (
+        <>
+          <MessageRoom />
+          <div className="border-t border-m3-outline-variant p-4">{footer}</div>
+        </>
+      )}
     </ModalContainer>
   );
 }

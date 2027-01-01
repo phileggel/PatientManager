@@ -75,7 +75,7 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
                 />
               </div>
             </th>
-            <th className="m3-th text-right">{t("list.category")}</th>
+            <th className="m3-th">{t("list.category")}</th>
             <th className="m3-th text-right">{tc("table.actions")}</th>
           </tr>
         </thead>
@@ -127,7 +127,9 @@ export function ProcedureTypeList({ searchTerm }: ProcedureTypeListProps) {
                   title={tc("table.double_click_to_edit")}
                 >
                   <td className="m3-td font-medium text-m3-on-surface">{row.name}</td>
-                  <td className="m3-td text-m3-on-surface">{formatCurrency(row.defaultAmount)}</td>
+                  <td className="m3-td text-right text-m3-on-surface">
+                    {formatCurrency(row.defaultAmount)}
+                  </td>
                   <td className="m3-td text-m3-on-surface">{row.category || "-"}</td>
                   <td className="m3-td text-right">
                     <div className="flex items-center justify-end gap-1">

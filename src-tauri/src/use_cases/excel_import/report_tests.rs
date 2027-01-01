@@ -5,6 +5,7 @@ fn row(sheet: &str, row_number: u32) -> SkippedRow {
     SkippedRow {
         sheet: sheet.to_string(),
         row_number,
+        patient_name: None,
         reason: SkipReason::MissingDate,
     }
 }

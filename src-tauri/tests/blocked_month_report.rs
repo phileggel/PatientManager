@@ -216,6 +216,7 @@ async fn import_february(ctx: &Ctx) -> anyhow::Result<ImportExecutionResult> {
         }],
         funds: vec![],
         procedures: vec![ExcelProcedure {
+            patient_name: "Claire Exemple".to_string(),
             patient_temp_id: "tmp-patient".to_string(),
             fund_temp_id: None,
             procedure_type_tmp_id: "tmp-type".to_string(),

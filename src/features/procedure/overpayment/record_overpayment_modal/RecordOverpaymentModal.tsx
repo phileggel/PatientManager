@@ -23,6 +23,7 @@ import {
   Button,
   DateField,
   IconButton,
+  MessageRoom,
   ModalContainer,
   SelectField,
   TextField,
@@ -207,6 +208,8 @@ export function RecordOverpaymentModal({
           </>
         )}
       </div>
+
+      <MessageRoom />
 
       {/* Footer */}
       <div className="flex gap-3 p-5 bg-m3-surface-container-low">

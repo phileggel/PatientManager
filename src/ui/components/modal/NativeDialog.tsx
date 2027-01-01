@@ -1,5 +1,6 @@
 import { Portal } from "@headlessui/react";
 import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { MessageRoom } from "./MessageRoom";
 import { openDialogs } from "./openDialogs";
 
 interface NativeDialogProps {
@@ -96,6 +97,7 @@ export function NativeDialog({
           dialog: portaled to the page body, it sits under the top layer,
           hidden and unclickable. */}
       <Portal.Group target={dialogRef}>{children}</Portal.Group>
+      <MessageRoom />
     </dialog>
   );
 }

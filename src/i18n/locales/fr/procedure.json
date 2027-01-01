@@ -28,6 +28,7 @@
     "no_selection": "—",
     "select_patient": "Entrez le nom du patient",
     "select_fund": "Entrez l'identifiant ou le nom de la caisse",
+    "no_fund": "Sans caisse",
     "no_patient_found": "Aucun patient ne correspond à « {{query}} ».",
     "no_fund_found": "Aucune caisse ne correspond à « {{query}} ».",
     "payment": {
@@ -46,7 +47,6 @@
     "intro_other": "{{count}} actes de {{patient}} sont déjà enregistrés au {{date}} :",
     "procedure": "{{type}}, {{amount}}",
     "fund": "Caisse {{code}} · {{name}}",
-    "no_fund": "Sans caisse",
     "back": "Revenir à la saisie",
     "confirm": "Ajouter quand même"
   },

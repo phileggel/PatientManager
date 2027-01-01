@@ -138,6 +138,8 @@ pub struct ExcelFund {
 #[serde(deny_unknown_fields)]
 pub struct ExcelProcedure {
     pub patient_temp_id: String,
+    /// The name typed in the row, on one line: the report's (EXI-220).
+    pub patient_name: String,
     pub fund_temp_id: Option<String>,
     pub procedure_type_tmp_id: String,
     pub amount: i64,
@@ -174,6 +176,10 @@ pub enum SkipReason {
     MissingFundName,
     /// EXI-220 — the date cell matches no accepted format.
     UnrecognizedDateFormat {
+        value: String,
+    },
+    /// EXI-023 — the text of the date cell has a date's format, and names no day.
+    DayDoesNotExist {
         value: String,
     },
     /// EXI-020 — the date cell is empty.
@@ -238,6 +244,16 @@ impl SkipReason {
         !matches!(self, Self::ColumnNotRead { .. })
     }
 
+    /// EXI-020, EXI-023 — whether the row's date leaves it out.
+    pub fn is_about_the_date(&self) -> bool {
+        matches!(
+            self,
+            SkipReason::MissingDate
+                | SkipReason::DayDoesNotExist { .. }
+                | SkipReason::UnrecognizedDateFormat { .. }
+        )
+    }
+
     /// Stable variant code for `tracing` fields. Never includes payload
     /// values, so PII-bearing variants (the patient name in
     /// [`SkipReason::PatientNotFound`]) stay out of the logs.
@@ -248,6 +264,7 @@ impl SkipReason {
             SkipReason::MissingFundIdentifier => "MissingFundIdentifier",
             SkipReason::MissingFundName => "MissingFundName",
             SkipReason::UnrecognizedDateFormat { .. } => "UnrecognizedDateFormat",
+            SkipReason::DayDoesNotExist { .. } => "DayDoesNotExist",
             SkipReason::MissingDate => "MissingDate",
             SkipReason::PatientNotFound { .. } => "PatientNotFound",
             SkipReason::FundNotFound { .. } => "FundNotFound",
@@ -273,6 +290,9 @@ impl SkipReason {
 pub struct SkippedRow {
     pub sheet: String,
     pub row_number: u32,
+    /// The name typed in the row, on one line; `None` for a missing one, for a fund's row and
+    /// for a column not read (EXI-220).
+    pub patient_name: Option<String>,
     pub reason: SkipReason,
 }
 
@@ -357,6 +377,22 @@ pub fn parse_text_date_to_iso(text: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// EXI-023 — whether a text is written exactly in a format of EXI-020, its day existing or not.
+pub(crate) fn has_date_format(text: &str) -> bool {
+    let has_digits = |part: &&str, count: std::ops::RangeInclusive<usize>| {
+        count.contains(&part.len()) && part.bytes().all(|b| b.is_ascii_digit())
+    };
+    ['/', '-'].into_iter().any(|separator| {
+        let parts: Vec<&str> = text.split(separator).collect();
+        let [first, month, last] = parts.as_slice() else {
+            return false;
+        };
+        let is_day_first = has_digits(first, 1..=2) && has_digits(last, 4..=4);
+        let is_year_first = separator == '-' && has_digits(first, 4..=4) && has_digits(last, 1..=2);
+        has_digits(month, 1..=2) && (is_day_first || is_year_first)
+    })
 }
 
 /// The day of a cell Excel holds as a date, in ISO 8601 (YYYY-MM-DD), whether the

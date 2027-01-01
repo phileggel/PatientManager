@@ -11,7 +11,7 @@ import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCacheStore } from "@/infra/cache/store";
 import { logger } from "@/infra/logger";
-import { ErrorNotice } from "@/ui/components";
+import { ErrorNotice, MessageRoom } from "@/ui/components";
 import { Button } from "@/ui/components/button";
 import { IconButton } from "@/ui/components/button/IconButton";
 import { ModalContainer } from "@/ui/components/modal/ModalContainer";
@@ -213,6 +213,8 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
               </>
             ) : null}
           </div>
+
+          <MessageRoom />
 
           {/* Footer */}
           {!isLoading && !error && alreadyImported && (

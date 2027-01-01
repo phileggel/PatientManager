@@ -65,6 +65,7 @@ describe("A second workbook, chosen while the import page is open (#1154)", () =
     procedures: [
       {
         source_row: 5,
+        patient_name: "Claire Exemple",
         patient_temp_id: "patient-1",
         fund_temp_id: null,
         procedure_type_tmp_id: "type-1",

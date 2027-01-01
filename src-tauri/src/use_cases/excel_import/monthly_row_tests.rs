@@ -69,6 +69,7 @@ fn test_621_exi_020_a_row_with_an_empty_date_is_reported() {
         vec![SkippedRow {
             sheet: "Jan".to_string(),
             row_number: 4,
+            patient_name: Some("Marie Dupont".to_string()),
             reason: SkipReason::MissingDate,
         }]
     );
@@ -614,4 +615,59 @@ fn exi_080_patient_not_found_carries_the_trimmed_name() {
             name: "Paul Inconnu".to_string()
         }]
     );
+}
+
+#[test]
+fn exi_023_a_typed_day_that_does_not_exist_has_a_cause_of_its_own() {
+    for value in [
+        "31/11/2026",
+        "30-02-2026",
+        "2026-11-31",
+        "1/13/2026",
+        "00/11/2026",
+    ] {
+        let (procedure, skipped) = parse_row(&monthly_row("Marie Dupont", "50", value, ""));
+
+        assert!(procedure.is_none(), "{value}");
+        let value = value.to_string();
+        assert_eq!(reasons(&skipped), [SkipReason::DayDoesNotExist { value }]);
+    }
+}
+
+#[test]
+fn exi_023_a_text_without_a_date_s_format_is_not_recognised() {
+    for value in [
+        "31/11/26",
+        "2026/11/31",
+        "31/11-2026",
+        "31 nov 2026",
+        "311/1/2026",
+    ] {
+        let (_, skipped) = parse_row(&monthly_row("Marie Dupont", "50", value, ""));
+
+        let value = value.to_string();
+        assert_eq!(
+            reasons(&skipped),
+            [SkipReason::UnrecognizedDateFormat { value }]
+        );
+    }
+}
+
+#[test]
+fn exi_220_a_skipped_row_gives_the_name_typed_on_one_line_and_none_when_missing() {
+    let reported = |name: &str| {
+        let (_, skipped) = parse_row(&monthly_row(name, "50", "", ""));
+        skipped[0].patient_name.clone()
+    };
+
+    assert_eq!(
+        reported("  Marie\nDupont "),
+        Some("Marie Dupont".to_string())
+    );
+    assert_eq!(reported(""), None);
+    assert_eq!(reported("#REF!"), None);
+
+    let short = vec![s(""), s("Marie Dupont"), s("")];
+    let (_, skipped) = parse_row(&short);
+    assert_eq!(skipped[0].patient_name.as_deref(), Some("Marie Dupont"));
 }

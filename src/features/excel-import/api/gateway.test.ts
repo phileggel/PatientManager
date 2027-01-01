@@ -179,11 +179,13 @@ describe("excel-import gateway — executeExcelImport", () => {
       {
         sheet: "Jan",
         row_number: 5,
+        patient_name: "Claire Exemple",
         reason: { code: "InvalidProcedureDate", value: "32/01/2026" },
       },
       {
         sheet: "Fév",
         row_number: 12,
+        patient_name: "Claire Exemple",
         reason: { code: "DateOutsideSheetMonth", date: "2026-01-15" },
       },
     ];
