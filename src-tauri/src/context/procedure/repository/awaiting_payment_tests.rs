@@ -1,5 +1,7 @@
 use super::super::test_support::{created, d, setup, written_off};
-use crate::context::procedure::domain::{PaymentMethod, ProcedureRepository, ProcedureStatus};
+use crate::context::procedure::domain::{
+    ExpectedPaymentMethod, PaymentMethod, ProcedureRepository, ProcedureStatus,
+};
 
 async fn seed_patient(pool: &sqlx::SqlitePool, id: &str, ssn: &str) {
     sqlx::query!(
@@ -575,4 +577,48 @@ async fn find_open_by_fund_with_patient_orders_oldest_first_with_id_tiebreak() {
         ],
         "oldest procedure_date first; id ascending as the tiebreak (BAS-112)"
     );
+}
+
+/// FPM-100, BAS-112 — a procedure of the fund is offered for its payments and its wires
+/// once the fund is to pay it.
+#[tokio::test]
+async fn fpm_100_one_to_be_paid_by_cheque_is_offered_once_the_fund_is_to_pay_it() {
+    let repo = setup().await;
+    seed_named_patient(&repo.pool, "patient-1", "Lucie Exemple").await;
+    let procedure = repo
+        .create_procedure(
+            "patient-1".into(),
+            Some("fund-1".into()),
+            "t1".into(),
+            d("2026-09-14"),
+            60_000,
+            PaymentMethod::None,
+            None,
+            None,
+            None,
+            ProcedureStatus::Created,
+        )
+        .await
+        .unwrap();
+
+    for (method, offered) in [
+        (ExpectedPaymentMethod::Check, 0),
+        (ExpectedPaymentMethod::BankCard, 0),
+        (ExpectedPaymentMethod::Cash, 0),
+        (ExpectedPaymentMethod::Fund, 1),
+    ] {
+        repo.update_procedure(procedure.clone().expecting(method))
+            .await
+            .unwrap();
+
+        let for_a_payment = repo.find_created_by_fund("fund-1").await.unwrap();
+        let for_an_edit = repo
+            .find_created_by_fund_before_date("fund-1", d("2026-09-30"))
+            .await
+            .unwrap();
+        let for_a_wire = repo.find_open_by_fund_with_patient("fund-1").await.unwrap();
+        assert_eq!(for_a_payment.len(), offered, "{method:?}");
+        assert_eq!(for_an_edit.len(), offered, "{method:?}");
+        assert_eq!(for_a_wire.len(), offered, "{method:?}");
+    }
 }

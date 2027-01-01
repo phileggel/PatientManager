@@ -6,7 +6,7 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use super::{PaymentMethod, Procedure};
+use super::{PaymentMethod, Procedure, ProcedureStatus};
 
 /// How a procedure is to be paid, as the user chose it. A procedure with no fund may still
 /// be to be paid by one (PRO-221).
@@ -21,6 +21,11 @@ pub enum ExpectedPaymentMethod {
 }
 
 impl ExpectedPaymentMethod {
+    /// Whether a fund is to pay, and no check, card or cash of the patient's.
+    pub(crate) fn is_fund(self) -> bool {
+        matches!(self, ExpectedPaymentMethod::Fund)
+    }
+
     /// SQLite-stored representation.
     pub fn as_db_str(self) -> &'static str {
         match self {
@@ -75,6 +80,12 @@ impl Procedure {
 
     pub fn expected_payment_method(&self) -> ExpectedPaymentMethod {
         self.expected_payment_method
+    }
+
+    /// FPM-100 — whether a manual fund payment may take it: nothing has paid it, and a fund is
+    /// to.
+    pub(crate) fn may_join_fund_payment(&self) -> bool {
+        self.payment_status == ProcedureStatus::Created && self.expected_payment_method.is_fund()
     }
 
     /// PRO-253, PRO-335 — whether the user may say again how it is to be paid: nothing is

@@ -1,5 +1,6 @@
 use chrono::NaiveDate;
 
+use super::expected_payment::ExpectedPaymentMethod;
 use super::procedure::Procedure;
 use super::procedure_status::{PaymentMethod, ProcedureStatus};
 
@@ -14,10 +15,12 @@ pub struct UnreconciledProcedure {
     /// PRO-340 — its awaited amount was written off: the FPA-500 report
     /// leaves it out, FPA-161's candidates keep it (PRO-342A).
     pub written_off: bool,
+    /// FPA-500 leaves out the one no fund is to pay, FPA-161 gives it with this method.
+    pub expected_payment_method: ExpectedPaymentMethod,
 }
 
-/// Domain projection: an *open* procedure (BAS-112) — `Created`, positive
-/// billed amount, in no active fund-payment-group line — enriched with the
+/// Domain projection: an *open* procedure (BAS-112) — `Created`, to be paid by
+/// its fund, positive billed amount, in no active fund-payment-group line — enriched with the
 /// patient display name for the bank-reconciliation candidate list.
 #[derive(Debug, Clone)]
 pub struct OpenProcedureCandidate {
@@ -62,7 +65,8 @@ pub trait ProcedureRepository: Send + Sync {
     async fn delete_procedure(&self, id: &str) -> anyhow::Result<bool>;
 
     /// FPA-010 — the `Created` procedures of the patients holding these SSNs, dated in the
-    /// range, each with its patient's SSN: those a statement's lines may take.
+    /// range and that a fund is to pay (FPA-101), each with its patient's SSN: those a
+    /// statement's lines may take.
     async fn find_procedures_by_ssns_and_date_range_with_ssn(
         &self,
         ssns: &[String],
@@ -70,7 +74,8 @@ pub trait ProcedureRepository: Send + Sync {
         end_date: NaiveDate,
     ) -> anyhow::Result<Vec<(String, Procedure)>>;
 
-    /// The fund's `Created` procedures, the latest first, whatever holds them.
+    /// FPM-100 — the fund's `Created` procedures it is to pay, the latest first, whatever holds
+    /// them.
     async fn find_created_by_fund(&self, fund_id: &str) -> anyhow::Result<Vec<Procedure>>;
 
     /// PRO-340, PRO-341 — stores the procedure's write-off as it stands, and
@@ -103,7 +108,7 @@ pub trait ProcedureRepository: Send + Sync {
         date_max: NaiveDate,
     ) -> anyhow::Result<Vec<Procedure>>;
 
-    /// Find Created procedures for a given fund with procedure_date <= date (R19).
+    /// Find the Created procedures a given fund is to pay (FPM-100) with procedure_date <= date (R19).
     /// Used by the edit modal to populate the "add procedures" selector.
     async fn find_created_by_fund_before_date(
         &self,

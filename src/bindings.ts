@@ -1443,7 +1443,7 @@ export type FundPaymentGroupInvalidReason =
 "NothingSelected" | 
 /**
  *  A procedure the group cannot hold: unknown, not `Created`, of another fund
- *  or of none, or given twice (FPM-120).
+ *  or of none, not for the fund to pay, or given twice (FPM-120).
  */
 "ProcedureRefused";
 
@@ -1822,6 +1822,7 @@ export type NotFoundCandidate = {
 	ssn: string,
 	procedure_date: string,
 	fund_id: string | null,
+	expected_payment_method: ExpectedPaymentMethod,
 	amount: number,
 	/**  What it is billed beyond the line's amount; negative when less. */
 	gap: number,
@@ -2174,7 +2175,8 @@ export type Procedure = {
 	written_off_on: string | null,
 	/**
 	 *  PRO-221, PRO-253 — how it is to be paid, as the user chose it: by a fund unless
-	 *  `expecting` says otherwise. No payment changes it (PRO-254).
+	 *  `expecting` says otherwise. No payment changes it (PRO-254), a line of a fund's
+	 *  statement linked to it by hand aside (FPA-240C).
 	 */
 	expected_payment_method: ExpectedPaymentMethod,
 	/**  Metadata - not a domain property */

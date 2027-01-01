@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use super::split::SplitPart;
-use crate::context::procedure::ProcedureStatus;
+use crate::context::procedure::{ExpectedPaymentMethod, ProcedureStatus};
 
 // `NormalizedPdfLine`, `PdfProcedureGroup`, `PdfDateRange` and `PdfParseResult` are the
 // fund-PDF codec contract — moved to `fund_pdf_codec.rs` per IFC-060. This
@@ -47,6 +47,7 @@ pub struct NotFoundCandidate {
     #[specta(type = String)]
     pub procedure_date: NaiveDate,
     pub fund_id: Option<String>,
+    pub expected_payment_method: ExpectedPaymentMethod,
     pub amount: i64,
     /// What it is billed beyond the line's amount; negative when less.
     pub gap: i64,

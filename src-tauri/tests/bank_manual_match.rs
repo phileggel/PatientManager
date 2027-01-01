@@ -591,7 +591,7 @@ async fn test_640_bsm_028_a_repeated_selection_counts_once() {
 // ---- #712: a fund's wire with no bordereau (BSM-050 to BSM-055) ----
 
 /// A bank account, two funds, and three `Created` procedures of `fund-712`
-/// dated out of order, one of `fund-other`.
+/// dated out of order, one of `fund-other`; four of `fund-712` are not open.
 async fn seed_712(pool: &SqlitePool) {
     for statement in [
         "INSERT INTO bank_account (id, name) VALUES ('bank-acc', 'Bank')",
@@ -607,6 +607,8 @@ async fn seed_712(pool: &SqlitePool) {
                   ('p-paid', 'patient-712', 'fund-712', 'type-712', '2026-02-04', 46000, 'DIRECTLY_PAYED'),
                   ('p-free', 'patient-712', 'fund-712', 'type-712', '2026-02-05', 0, 'CREATED'),
                   ('p-in-group', 'patient-712', 'fund-712', 'type-712', '2026-02-06', 46000, 'CREATED')"#,
+        r#"INSERT INTO "procedure" (id, patient_id, fund_id, procedure_type_id, procedure_date, billed_amount, payment_status, expected_payment_method)
+           VALUES ('p-by-cheque', 'patient-712', 'fund-712', 'type-712', '2026-02-07', 46000, 'CREATED', 'CHECK')"#,
         "INSERT INTO fund_payment_group (id, fund_id, payment_date, total_amount, status)
          VALUES ('group-712', 'fund-712', '2026-02-10', 46000, 'ACTIVE')",
         "INSERT INTO fund_payment_line (id, fund_payment_group_id, procedure_id)
@@ -644,7 +646,8 @@ async fn count(pool: &SqlitePool, table: &str) -> i64 {
 }
 
 /// BSM-050: the fund's open procedures (BAS-112), oldest first, whatever their
-/// date; another fund's, a paid one and one with no amount are not open.
+/// date; another fund's, a paid one, one with no amount and one to be paid by cheque are not
+/// open.
 #[tokio::test]
 async fn test_712_bsm_050_the_open_procedures_of_a_fund_come_oldest_first() {
     let (orchestrator, pool) = setup().await;
@@ -850,6 +853,7 @@ async fn test_712_bsm_053_054_a_procedure_not_open_refuses_the_wire_and_writes_n
         (vec!["p-january", "p-other-fund", "p-paid"], "p-other-fund"),
         (vec!["p-paid", "p-january"], "p-paid"),
         (vec!["p-free"], "p-free"),
+        (vec!["p-by-cheque"], "p-by-cheque"),
         (vec!["p-in-group"], "p-in-group"),
         (vec!["p-january", "no-such-procedure"], "no-such-procedure"),
     ] {

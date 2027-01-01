@@ -168,3 +168,19 @@ fn pro_334_a_method_with_no_amount_received_or_an_amount_with_no_method_reads_th
         assert_eq!(procedure.read_payment(), expected);
     }
 }
+
+#[test]
+fn fpm_100_a_manual_fund_payment_takes_a_created_procedure_a_fund_is_to_pay() {
+    use ExpectedPaymentMethod::{BankCard, Cash, Check, Fund};
+    for status in ProcedureStatus::ALL {
+        for method in [Fund, Check, BankCard, Cash] {
+            assert_eq!(
+                awaiting(status, None)
+                    .expecting(method)
+                    .may_join_fund_payment(),
+                status == ProcedureStatus::Created && method == Fund,
+                "{status:?}, {method:?}"
+            );
+        }
+    }
+}

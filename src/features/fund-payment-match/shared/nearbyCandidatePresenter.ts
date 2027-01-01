@@ -1,6 +1,11 @@
 /** What the card of a line not found offers of the nearby procedures (FPA-161). */
 
-import type { AutoCorrection, NotFoundCandidate, ReconciliationMatch } from "@/bindings";
+import type {
+  AutoCorrection,
+  ExpectedPaymentMethod,
+  NotFoundCandidate,
+  ReconciliationMatch,
+} from "@/bindings";
 
 type NotFoundData = Extract<ReconciliationMatch, { type: "NotFoundIssue" }>["data"];
 
@@ -15,3 +20,11 @@ export function offeredNearbyCandidates(
   }
   return nearby_candidates.filter((candidate) => !taken.has(candidate.procedure_id));
 }
+
+/** FPA-161 — the text of the payment a nearby procedure waits for; none for a fund's. */
+export const EXPECTED_PAYMENT_KEYS: Record<ExpectedPaymentMethod, string | null> = {
+  FUND: null,
+  CHECK: "results.nearby.expected_check",
+  BANK_CARD: "results.nearby.expected_bank_card",
+  CASH: "results.nearby.expected_cash",
+};

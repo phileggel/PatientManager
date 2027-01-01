@@ -12,8 +12,8 @@ use patient_manager_app::{
         },
         patient::{PatientService, SqlitePatientRepository},
         procedure::{
-            PaymentMethod, ProcedureService, ProcedureStatus, ProcedureTypeService,
-            SqliteProcedureRefundRepository, SqliteProcedureRepository,
+            ExpectedPaymentMethod, PaymentMethod, Procedure, ProcedureService, ProcedureStatus,
+            ProcedureTypeService, SqliteProcedureRefundRepository, SqliteProcedureRepository,
             SqliteProcedureTypeRepository,
         },
     },
@@ -188,6 +188,25 @@ fn link(line: &NormalizedPdfLine, procedure: &str) -> AutoCorrection {
         payment_date: line.payment_date,
     }
 }
+
+async fn stored(ctx: &Ctx, id: &str) -> anyhow::Result<Procedure> {
+    let procedure = ctx.procedures.read_procedure(id).await?;
+    Ok(procedure.expect("the procedure is stored"))
+}
+
+/// The procedure is to be paid by this method, as its window records it.
+async fn expect(ctx: &Ctx, id: &str, method: ExpectedPaymentMethod) -> anyhow::Result<()> {
+    let procedure = stored(ctx, id).await?.expecting(method);
+    ctx.procedures.update_procedure(procedure).await?;
+    Ok(())
+}
+
+/// The methods by which no fund pays.
+const NOT_A_FUND: [ExpectedPaymentMethod; 3] = [
+    ExpectedPaymentMethod::Check,
+    ExpectedPaymentMethod::BankCard,
+    ExpectedPaymentMethod::Cash,
+];
 
 async fn statuses(ctx: &Ctx, ids: &[String]) -> anyhow::Result<Vec<ProcedureStatus>> {
     let mut found = Vec::new();
@@ -635,5 +654,153 @@ async fn fpa_240a_a_procedure_like_its_line_differs_in_nothing() -> anyhow::Resu
         statuses(&ctx, &[procedure_id]).await?,
         [ProcedureStatus::Reconciled]
     );
+    Ok(())
+}
+
+/// FPA-S37 — of two procedures of one day, the fund's is matched; the other stays, and is not
+/// reported.
+#[tokio::test]
+async fn fpa_s37_a_procedure_to_be_paid_by_cheque_is_left_to_it() -> anyhow::Result<()> {
+    for method in NOT_A_FUND {
+        let ctx = build_ctx().await?;
+        let ids = sessions(&ctx, None, &[LINKED, LINKED]).await?;
+        sqlx::query(r#"UPDATE "procedure" SET procedure_date = '2026-09-01'"#)
+            .execute(&ctx.pool)
+            .await?;
+        expect(&ctx, &ids[0], method).await?;
+
+        let read = read_statement(&ctx, vec![pdf_line(0, 1, 1, LINKED)]).await?;
+        assert!(
+            matches!(
+                read.reconciliation.matches.as_slice(),
+                [ReconciliationMatch::PerfectSingleMatch { db_match, .. }]
+                    if db_match.procedure_id == ids[1]
+            ),
+            "{method:?}"
+        );
+        validate(&ctx, read, vec![]).await?;
+
+        assert_eq!(
+            statuses(&ctx, &ids).await?,
+            [ProcedureStatus::Created, ProcedureStatus::Reconciled],
+            "{method:?}"
+        );
+        assert_eq!(
+            stored(&ctx, &ids[0]).await?.expected_payment_method(),
+            method
+        );
+        let report = ctx
+            .reading
+            .find_unreconciled_in_range(day(1), day(30))
+            .await?;
+        assert!(report.procedures.is_empty(), "{method:?}");
+    }
+    Ok(())
+}
+
+/// FPA-S38 — the fund pays what was expected by cheque: it is offered with its method, and
+/// linking it makes it the fund's.
+#[tokio::test]
+async fn fpa_s38_linking_a_procedure_expected_by_cheque_makes_it_the_funds() -> anyhow::Result<()> {
+    for method in NOT_A_FUND {
+        let ctx = build_ctx().await?;
+        let (id, mut line, _) = one_to_link(&ctx, LINKED, true).await?;
+        line.ssn = CLAIRE_SSN.to_string();
+        expect(&ctx, &id, method).await?;
+
+        let read = read_statement(&ctx, vec![line.clone()]).await?;
+        assert_eq!(offered(&read).expected_payment_method, method);
+        validate(&ctx, read, vec![link(&line, &id)]).await?;
+
+        let linked = stored(&ctx, &id).await?;
+        assert_eq!(linked.payment_status, ProcedureStatus::Reconciled);
+        assert_eq!(
+            linked.expected_payment_method(),
+            ExpectedPaymentMethod::Fund
+        );
+    }
+    Ok(())
+}
+
+/// FPA-240C — one the statement also corrects keeps its correction.
+#[tokio::test]
+async fn fpa_240c_a_linked_procedure_keeps_what_the_statement_corrects() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let (id, line, paris) = one_to_link(&ctx, LINKED, false).await?;
+    expect(&ctx, &id, ExpectedPaymentMethod::Cash).await?;
+    let corrected = AutoCorrection::FundMismatch {
+        procedure_id: id.clone(),
+        pdf_fund_label: FUND.to_string(),
+    };
+
+    let read = read_statement(&ctx, vec![line.clone()]).await?;
+    validate(&ctx, read, vec![corrected, link(&line, &id)]).await?;
+
+    let linked = stored(&ctx, &id).await?;
+    assert_eq!(linked.fund_id, Some(paris));
+    assert_eq!(
+        linked.expected_payment_method(),
+        ExpectedPaymentMethod::Fund
+    );
+    Ok(())
+}
+
+/// FPA-101 — a negative line does not take one either.
+#[tokio::test]
+async fn fpa_101_a_negative_line_leaves_a_procedure_to_be_paid_by_cheque() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let (id, _, _) = one_to_link(&ctx, -LINKED, true).await?;
+    // A payment below 0 is set aside: another line keeps it above.
+    let lines = || vec![pdf_line(0, 1, 1, -LINKED), pdf_line(1, 20, 20, 2 * LINKED)];
+    let is_taken = |read: &ReconcileAndCandidatesResponse| {
+        read.reconciliation.matches.iter().any(|found| {
+            matches!(found, ReconciliationMatch::PerfectSingleMatch { db_match, .. }
+                if db_match.procedure_id == id)
+        })
+    };
+    assert!(is_taken(&read_statement(&ctx, lines()).await?));
+
+    expect(&ctx, &id, ExpectedPaymentMethod::Check).await?;
+
+    assert!(!is_taken(&read_statement(&ctx, lines()).await?));
+    Ok(())
+}
+
+/// FPA-101, FPA-150 — nor does it count among those that block a line.
+#[tokio::test]
+async fn fpa_101_one_to_be_paid_by_cheque_does_not_make_a_line_too_many() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let ids = sessions(&ctx, None, &[SESSION; 9]).await?;
+    expect(&ctx, &ids[0], ExpectedPaymentMethod::Check).await?;
+
+    let read = read_statement(&ctx, vec![pdf_line(0, 1, 30, SESSION)]).await?;
+
+    assert!(!matches!(
+        read.reconciliation.matches.as_slice(),
+        [ReconciliationMatch::TooManyMatchIssue { .. }]
+    ));
+    Ok(())
+}
+
+/// FPA-076, FPA-240C — a validation whose last write fails leaves the linked procedure to its
+/// cheque.
+#[tokio::test]
+async fn fpa_076_a_validation_that_fails_leaves_the_method_expected() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let (id, line, _) = one_to_link(&ctx, LINKED, true).await?;
+    expect(&ctx, &id, ExpectedPaymentMethod::Check).await?;
+    sqlx::query(
+        "CREATE TRIGGER refuse_lines BEFORE INSERT ON fund_payment_line
+         BEGIN SELECT RAISE(ABORT, 'refused by the test'); END",
+    )
+    .execute(&ctx.pool)
+    .await?;
+    let read = read_statement(&ctx, vec![line.clone()]).await?;
+
+    assert!(validate(&ctx, read, vec![link(&line, &id)]).await.is_err());
+
+    let kept = stored(&ctx, &id).await?;
+    assert_eq!(kept.payment_status, ProcedureStatus::Created);
+    assert_eq!(kept.expected_payment_method(), ExpectedPaymentMethod::Check);
     Ok(())
 }

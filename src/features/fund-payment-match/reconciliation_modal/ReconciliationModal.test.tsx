@@ -701,6 +701,7 @@ describe("ReconciliationModal", () => {
                     ssn: "2222222222222",
                     procedure_date: "2025-04-28",
                     fund_id: "fund-line",
+                    expected_payment_method: "FUND",
                     amount: 38.4,
                     gap: 0,
                     differences: [],

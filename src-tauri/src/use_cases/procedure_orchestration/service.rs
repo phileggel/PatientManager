@@ -506,7 +506,7 @@ impl ProcedureOrchestrationService {
         Ok(())
     }
 
-    /// Get the `Created` procedures of a fund (delegates to context service)
+    /// Get the `Created` procedures a fund is to pay (delegates to context service)
     pub async fn get_created_by_fund(
         &self,
         fund_id: &str,

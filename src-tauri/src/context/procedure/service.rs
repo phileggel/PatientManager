@@ -399,7 +399,7 @@ impl ProcedureService {
         Ok(deleted)
     }
 
-    /// Get the `Created` procedures of a fund
+    /// Get the `Created` procedures a fund is to pay (FPM-100)
     pub async fn find_created_by_fund(
         &self,
         fund_id: &str,
@@ -422,7 +422,7 @@ impl ProcedureService {
             .await
     }
 
-    /// Find Created procedures for a given fund with procedure_date <= date (R19).
+    /// Find the Created procedures a given fund is to pay with procedure_date <= date (R19).
     /// Used by the edit modal to populate the "add procedures" selector.
     pub async fn find_created_by_fund_before_date(
         &self,

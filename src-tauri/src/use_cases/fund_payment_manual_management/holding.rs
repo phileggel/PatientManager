@@ -7,7 +7,7 @@ use crate::context::fund::FundPaymentGroup;
 use crate::context::procedure::{Procedure, ProcedureStatus};
 
 /// FPM-120 — whether the group refuses what it is given: a procedure given twice
-/// or not found, or one it adds that is not `Created` or of a fund other than `fund`.
+/// or not found, or one it adds that may not join (FPM-100) or of a fund other than `fund`.
 /// Without a fund to compare (FPM-121), `fund` is `None` and no fund is judged.
 pub(super) fn refuses(
     given: &[String],
@@ -27,7 +27,7 @@ pub(super) fn refuses(
             return false;
         }
         let other_fund = fund.is_some_and(|fund| procedure.fund_id.as_deref() != Some(fund));
-        procedure.payment_status != ProcedureStatus::Created || other_fund
+        !procedure.may_join_fund_payment() || other_fund
     })
 }
 

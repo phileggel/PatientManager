@@ -183,7 +183,10 @@
     },
     "nearby": {
       "title": "Actes proches (INS différent)",
-      "no_fund": "Sans caisse"
+      "no_fund": "Sans caisse",
+      "expected_check": "Attendu par chèque",
+      "expected_bank_card": "Attendu par carte",
+      "expected_cash": "Attendu en espèces"
     },
     "distribution": {
       "total": "Total saisi",

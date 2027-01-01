@@ -49,6 +49,7 @@ const claires: NotFoundCandidate = {
   ssn: "",
   procedure_date: "2026-09-14",
   fund_id: "fund-line",
+  expected_payment_method: "FUND",
   amount: 60000,
   gap: 0,
   differences: [],

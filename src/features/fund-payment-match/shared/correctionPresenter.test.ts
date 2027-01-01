@@ -163,6 +163,7 @@ describe("correctionKeysForMatch", () => {
             ssn: "1",
             procedure_date: "2025-05-01",
             fund_id: "fund-line",
+            expected_payment_method: "FUND",
             amount: 1,
             gap: 0,
             differences: [],
