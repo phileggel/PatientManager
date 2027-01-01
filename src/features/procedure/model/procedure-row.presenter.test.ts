@@ -74,16 +74,6 @@ describe("toProcedureRow - Complete Conversions", () => {
     expect(result.awaitedFrom).toEqual({ kind: "Patient" });
     expect(result.actions).toEqual(line.actions);
   });
-
-  test("generates unique rowId for each conversion", () => {
-    const procedure = makeProcedure();
-    const referenceData = createMockReferenceData();
-
-    const result1 = toProcedureRow(makeListedProcedure(procedure), referenceData);
-    const result2 = toProcedureRow(makeListedProcedure(procedure), referenceData);
-
-    expect(result1.rowId).not.toBe(result2.rowId);
-  });
 });
 
 // ============================================================================

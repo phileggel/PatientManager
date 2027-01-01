@@ -77,7 +77,7 @@ beforeEach(() => {
     },
   });
   vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
-    initialRows: [],
+    initialLines: [],
     patients: [],
     funds: [],
     procedureTypes: [],

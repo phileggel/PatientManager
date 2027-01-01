@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BankAccount, Fund, Procedure, ProcedureType, ReadPayment } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
+import { useEditedPatientStore } from "@/infra/patient/editedPatientStore";
 import { makePatient } from "@/tests/patient.factory";
 import { makeActions, makeListedProcedure } from "@/tests/procedure.factory";
 import { toastService } from "@/ui/components/snackbar";
@@ -512,5 +513,80 @@ describe("ProcedureFormModal — how the procedure is paid (#1282)", () => {
 
     expect(screen.getByLabelText("Payment method")).toHaveValue("Fund");
     expect(screen.queryByLabelText("Payment date")).toBeNull();
+  });
+});
+
+describe("PRC-016 — the patient corrected from the procedure", () => {
+  const patientAsked = () => useEditedPatientStore.getState().patientId;
+  const askPatient = () => userEvent.click(screen.getByRole("button", { name: "Edit patient" }));
+  /** What a save does: the event of the backend reads the patients again, then it closes. */
+  const savePatient = () =>
+    act(() => {
+      useCacheStore.setState({
+        patients: [{ ...PATIENT, name: "Marie Exemple", ssn: "2000000000001" }],
+      });
+      useEditedPatientStore.getState().close();
+    });
+
+  beforeEach(() => {
+    useEditedPatientStore.setState({ patientId: null });
+  });
+
+  it("PRC-S11: what was typed stays, and the new name and SSN are shown", async () => {
+    vi.mocked(procedureGateway.updateProcedure).mockResolvedValue({
+      success: true,
+      data: makeListedProcedure(MOCK_PROCEDURE),
+    } as never);
+    render(<ProcedureFormModal mode="edit" procedure={MOCK_PROCEDURE} isOpen onClose={vi.fn()} />);
+    const amount = screen.getByLabelText<HTMLInputElement>("Amount");
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "52,50");
+
+    await askPatient();
+    expect(patientAsked()).toBe("p1");
+    savePatient();
+
+    expect(screen.getByDisplayValue("Marie Exemple (2000000000001)")).toBeInTheDocument();
+    expect(amount.value).toBe("52,50");
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+    expect(procedureGateway.updateProcedure).toHaveBeenCalledWith(
+      expect.objectContaining({ patient_id: "p1", billed_amount: 52500 }),
+    );
+  });
+
+  it("what was typed stays after a cancel too", async () => {
+    render(<ProcedureFormModal mode="edit" procedure={MOCK_PROCEDURE} isOpen onClose={vi.fn()} />);
+    const amount = screen.getByLabelText<HTMLInputElement>("Amount");
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "52,50");
+
+    await askPatient();
+    act(() => useEditedPatientStore.getState().close());
+
+    expect(amount.value).toBe("52,50");
+  });
+
+  it("PRC-S12: it is there on a paid procedure, closed then without a change", async () => {
+    const paid: Procedure = { ...MOCK_PROCEDURE, payment_status: "FUND_PAID", paid_amount: 5000 };
+    const onClose = vi.fn();
+    render(
+      <ProcedureFormModal
+        mode="view"
+        procedure={paid}
+        payment={{ method: "FUND", date: "2026-05-20" }}
+        actions={makeActions({ can_edit: false, can_change_expected_payment_method: false })}
+        isOpen
+        onClose={onClose}
+      />,
+    );
+
+    await askPatient();
+    expect(patientAsked()).toBe("p1");
+    savePatient();
+
+    expect(screen.getByDisplayValue("Marie Exemple (2000000000001)")).toBeInTheDocument();
+    await userEvent.click(document.getElementById("procedure-form-modal-close") as HTMLElement);
+    expect(onClose).toHaveBeenCalled();
+    expect(procedureGateway.updateProcedure).not.toHaveBeenCalled();
   });
 });

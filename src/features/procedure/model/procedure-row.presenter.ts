@@ -32,7 +32,7 @@ export const toProcedureRow = (
     : null;
 
   return {
-    rowId: crypto.randomUUID(),
+    rowId: procedure.id,
     isDraft: false,
     draftPeriod: null, // Saved procedures are not drafts
     // Patient data (populated from reference)
