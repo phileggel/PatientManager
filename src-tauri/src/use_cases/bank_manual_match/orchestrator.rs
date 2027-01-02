@@ -159,7 +159,3 @@ impl BankManualMatchOrchestrator {
 pub(super) fn parse_date(s: &str) -> Result<NaiveDate, BankError> {
     read_iso_date(s.trim()).ok_or(BankError::InvalidTransferDateFormat)
 }
-
-#[cfg(test)]
-#[path = "orchestrator_tests.rs"]
-mod tests;

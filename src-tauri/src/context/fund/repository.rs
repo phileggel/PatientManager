@@ -414,45 +414,52 @@ impl SqliteFundPaymentRepository {
 
         crate::shared::uow::ensure_row_reached(&written, "fund payment group", group_id)
     }
+
+    /// These groups, each with its lines, read in one query.
+    async fn with_their_lines(
+        &self,
+        group_rows: Vec<FundPaymentGroupRow>,
+    ) -> anyhow::Result<Vec<FundPaymentGroup>> {
+        let mut groups: Vec<_> = (group_rows.into_iter())
+            .map(FundPaymentGroup::from)
+            .collect();
+        let ids: Vec<String> = groups.iter().map(|group| group.id.clone()).collect();
+        let mut lines: HashMap<String, Vec<FundPaymentLine>> = HashMap::new();
+        for line in self.read_lines_of_groups(&ids).await? {
+            let of_group = lines.entry(line.fund_payment_group_id.clone());
+            of_group.or_default().push(line);
+        }
+        for group in &mut groups {
+            group.lines = lines.remove(&group.id).unwrap_or_default();
+        }
+
+        Ok(groups)
+    }
 }
 
 #[async_trait::async_trait]
 impl FundPaymentRepository for SqliteFundPaymentRepository {
     async fn read_group(&self, id: &str) -> anyhow::Result<Option<FundPaymentGroup>> {
-        tracing::trace!(target: BACKEND, group_id = %id, "Fetching fund payment group from database");
+        Ok(self.read_groups(&[id.to_string()]).await?.pop())
+    }
 
-        let group_row = sqlx::query_as!(
+    async fn read_groups(&self, ids: &[String]) -> anyhow::Result<Vec<FundPaymentGroup>> {
+        tracing::trace!(target: BACKEND, count = ids.len(), "Fetching fund payment groups by id");
+
+        let ids = serde_json::to_string(ids)?;
+        let group_rows = sqlx::query_as!(
             FundPaymentGroupRow,
             r#"
             SELECT id, fund_id, payment_date AS "payment_date: chrono::NaiveDate", total_amount, status, origin
             FROM fund_payment_group
-            WHERE id = $1
+            WHERE id IN (SELECT value FROM json_each($1))
             "#,
-            id,
+            ids,
         )
-        .fetch_optional(&self.pool)
+        .fetch_all(&self.pool)
         .await?;
 
-        if let Some(row) = group_row {
-            let lines = sqlx::query_as!(
-                FundPaymentLineRow,
-                r#"
-                SELECT id, fund_payment_group_id, procedure_id
-                FROM fund_payment_line
-                WHERE fund_payment_group_id = $1
-                "#,
-                id,
-            )
-            .fetch_all(&self.pool)
-            .await?;
-
-            let mut group = FundPaymentGroup::from(row);
-            group.lines = lines.into_iter().map(FundPaymentLine::from).collect();
-
-            Ok(Some(group))
-        } else {
-            Ok(None)
-        }
+        self.with_their_lines(group_rows).await
     }
 
     async fn find_group_id_by_procedure(
@@ -486,20 +493,7 @@ impl FundPaymentRepository for SqliteFundPaymentRepository {
         .fetch_all(&self.pool)
         .await?;
 
-        let mut groups: Vec<_> = (group_rows.into_iter())
-            .map(FundPaymentGroup::from)
-            .collect();
-        let ids: Vec<String> = groups.iter().map(|group| group.id.clone()).collect();
-        let mut lines: HashMap<String, Vec<FundPaymentLine>> = HashMap::new();
-        for line in self.read_lines_of_groups(&ids).await? {
-            let of_group = lines.entry(line.fund_payment_group_id.clone());
-            of_group.or_default().push(line);
-        }
-        for group in &mut groups {
-            group.lines = lines.remove(&group.id).unwrap_or_default();
-        }
-
-        Ok(groups)
+        self.with_their_lines(group_rows).await
     }
 
     async fn update_group_status(

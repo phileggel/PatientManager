@@ -367,6 +367,18 @@ async fn fund_payment_service_read_all_groups_repository_error_translates() {
 }
 
 #[tokio::test]
+async fn fund_payment_service_read_groups_repository_error_translates() {
+    let mut mock = MockFundPaymentRepository::new();
+    mock.expect_read_groups()
+        .returning(|_| Err(anyhow!("Mock repository error")));
+    let service = FundPaymentService::new(Arc::new(mock), Arc::new(EventBus::new()));
+
+    let result = service.read_groups(&["group-1".to_string()]).await;
+
+    assert!(matches!(result, Err(FundError::DatabaseError)));
+}
+
+#[tokio::test]
 async fn find_equal_group_ids_repo_error_maps_to_database_error() {
     let mut mock = MockFundPaymentRepository::new();
     mock.expect_find_equal_group_ids()

@@ -102,8 +102,8 @@ impl BankManualMatchOrchestrator {
         let total_amount = self.compute_procedures_amount(&new_procedure_ids).await?;
         let transfer_type = transfer.transfer_type;
         let payment_method = transfer_type_to_payment_method(transfer_type);
-        let updated = crate::context::bank::BankEntry::with_id(
-            transfer.id.clone(),
+        let updated = BankEntry::with_id(
+            transfer.id,
             new_transfer_date,
             total_amount,
             transfer_type,
@@ -260,11 +260,7 @@ impl BankManualMatchOrchestrator {
             }
             .into());
         }
-        let total: i64 = procedures.iter().map(|p| p.billed_amount).sum();
-        if total <= 0 {
-            return Err(BankError::AmountNotPositive.into());
-        }
-        Ok(total)
+        Ok(procedures.iter().map(|p| p.billed_amount).sum())
     }
 }
 
