@@ -186,44 +186,46 @@ export function ProcedureFormModal({
             />
           )}
 
-          {/* Date */}
-          {isReadOnlyMode ? (
-            <TextField
-              id="procedure-form-view-date"
-              label={t("form.procedure_date")}
-              value={procedureDate ? formatDate(procedureDate) : "—"}
-              readOnly
-            />
-          ) : (
-            <DateField
-              id="procedure-form-date"
-              label={t("form.procedure_date")}
-              value={procedureDate}
-              onChange={(e) => setProcedureDate(e.target.value)}
-              disabled={loading}
-              error={fieldErrors.procedureDate && t(fieldErrors.procedureDate)}
-            />
-          )}
+          <div className="grid grid-cols-2 items-start gap-4">
+            {/* Date */}
+            {isReadOnlyMode ? (
+              <TextField
+                id="procedure-form-view-date"
+                label={t("form.procedure_date")}
+                value={procedureDate ? formatDate(procedureDate) : "—"}
+                readOnly
+              />
+            ) : (
+              <DateField
+                id="procedure-form-date"
+                label={t("form.procedure_date")}
+                value={procedureDate}
+                onChange={(e) => setProcedureDate(e.target.value)}
+                disabled={loading}
+                error={fieldErrors.procedureDate && t(fieldErrors.procedureDate)}
+              />
+            )}
 
-          {/* Amount */}
-          {isReadOnlyMode ? (
-            <TextField
-              id="procedure-form-view-amount"
-              label={t("form.amount")}
-              value={billedAmount != null ? formatEuros(billedAmount) : "—"}
-              readOnly
-            />
-          ) : (
-            <AmountField
-              id="procedure-form-amount"
-              label={t("form.amount")}
-              value={billedAmount}
-              onChange={setBilledAmount}
-              disabled={loading}
-              required
-              error={fieldErrors.billedAmount && t(fieldErrors.billedAmount)}
-            />
-          )}
+            {/* Amount */}
+            {isReadOnlyMode ? (
+              <TextField
+                id="procedure-form-view-amount"
+                label={t("form.amount")}
+                value={billedAmount != null ? formatEuros(billedAmount) : "—"}
+                readOnly
+              />
+            ) : (
+              <AmountField
+                id="procedure-form-amount"
+                label={t("form.amount")}
+                value={billedAmount}
+                onChange={setBilledAmount}
+                disabled={loading}
+                required
+                error={fieldErrors.billedAmount && t(fieldErrors.billedAmount)}
+              />
+            )}
+          </div>
 
           {/* Payment — PRO-253, PRO-334 */}
           {actions?.can_change_expected_payment_method ? (

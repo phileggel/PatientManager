@@ -1,7 +1,9 @@
 """Guards on src-tauri/tauri.e2e.conf.json — run with `just test-scripts`.
 
 The E2E overlay repeats the window of tauri.conf.json (a config overlay replaces
-a list whole) to add the browser arguments WebDriver needs on Windows (wdio.conf.ts says why).
+a list whole) to add the browser arguments WebDriver needs on Windows (wdio.conf.ts says why),
+and to open smaller: what shows whole there does in the shipped window, and in one the
+application remembers from before.
 """
 
 import json
@@ -10,6 +12,8 @@ from pathlib import Path
 
 TAURI = Path(__file__).resolve().parents[2] / "src-tauri"
 DEBUG_PORT = "--remote-debugging-port"
+# The opening size, and what places it on the screen: a small screen would shrink the E2E's.
+OPENING = ("width", "height", "center", "preventOverflow")
 
 
 def load(name):
@@ -17,12 +21,22 @@ def load(name):
 
 
 class E2eConf(unittest.TestCase):
-    def test_the_e2e_window_is_the_shipped_window_plus_browser_arguments(self):
-        shipped = load("tauri.conf.json")["app"]["windows"]
-        e2e = [dict(window) for window in load("tauri.e2e.conf.json")["app"]["windows"]]
-        for window in e2e:
-            window.pop("additionalBrowserArgs")
-        self.assertEqual(e2e, shipped)
+    def test_the_e2e_window_is_the_shipped_window_its_opening_and_browser_arguments_aside(self):
+        (shipped,) = load("tauri.conf.json")["app"]["windows"]
+        (e2e,) = load("tauri.e2e.conf.json")["app"]["windows"]
+        aside = (*OPENING, "additionalBrowserArgs")
+
+        def rest(window):
+            return {key: value for key, value in window.items() if key not in aside}
+
+        self.assertEqual(rest(e2e), rest(shipped))
+
+    def test_the_e2e_window_is_no_larger_than_the_shipped_one(self):
+        (shipped,) = load("tauri.conf.json")["app"]["windows"]
+        (e2e,) = load("tauri.e2e.conf.json")["app"]["windows"]
+        self.assertEqual((e2e["width"], e2e["height"]), (1200, 800))
+        self.assertLessEqual(e2e["width"], shipped["width"])
+        self.assertLessEqual(e2e["height"], shipped["height"])
 
     def test_the_e2e_window_keeps_the_webview_defaults_and_opens_the_debugging_port(self):
         (window,) = load("tauri.e2e.conf.json")["app"]["windows"]
