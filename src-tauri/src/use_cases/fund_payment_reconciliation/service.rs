@@ -1,6 +1,8 @@
 use crate::context::fund::{FundPaymentGroup, FundPaymentRepository, FundRepository};
 use crate::context::patient::PatientRepository;
-use crate::context::procedure::{ProcedureRefundRepository, ProcedureRepository};
+use crate::context::procedure::{
+    ProcedureRefundRepository, ProcedureRepository, UnreconciledProcedure,
+};
 use crate::shared::logger::BACKEND;
 use chrono::NaiveDate;
 /// Main reconciliation service - orchestration layer
@@ -448,9 +450,7 @@ impl ReconciliationService {
 
         Ok(rows
             .into_iter()
-            // FPA-500 — a written-off procedure is not reported (PRO-340, FPA-500a).
-            .filter(|r| !r.written_off)
-            .filter(|r| r.expected_payment_method.is_fund())
+            .filter(UnreconciledProcedure::is_reported)
             .map(|r| super::dto::UnreconciledProcedure {
                 procedure_id: r.procedure_id,
                 patient_name: r.patient_name.unwrap_or_default(),

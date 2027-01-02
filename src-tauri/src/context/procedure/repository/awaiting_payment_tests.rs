@@ -579,12 +579,12 @@ async fn find_open_by_fund_with_patient_orders_oldest_first_with_id_tiebreak() {
     );
 }
 
-/// FPM-100, BAS-112 — a procedure of the fund is offered for its payments and its wires
-/// once the fund is to pay it.
+/// FPM-100, BAS-112, FPA-101 — every read of the procedures a fund is to pay answers as the
+/// domain does, whatever the method.
 #[tokio::test]
-async fn fpm_100_one_to_be_paid_by_cheque_is_offered_once_the_fund_is_to_pay_it() {
+async fn fpm_100_each_read_gives_the_procedures_the_domain_says_a_fund_is_to_pay() {
     let repo = setup().await;
-    seed_named_patient(&repo.pool, "patient-1", "Lucie Exemple").await;
+    seed_patient(&repo.pool, "patient-1", "333333333333").await;
     let procedure = repo
         .create_procedure(
             "patient-1".into(),
@@ -601,24 +601,27 @@ async fn fpm_100_one_to_be_paid_by_cheque_is_offered_once_the_fund_is_to_pay_it(
         .await
         .unwrap();
 
-    for (method, offered) in [
-        (ExpectedPaymentMethod::Check, 0),
-        (ExpectedPaymentMethod::BankCard, 0),
-        (ExpectedPaymentMethod::Cash, 0),
-        (ExpectedPaymentMethod::Fund, 1),
-    ] {
-        repo.update_procedure(procedure.clone().expecting(method))
-            .await
-            .unwrap();
+    for method in ExpectedPaymentMethod::ALL {
+        let procedure = procedure.clone().expecting(method);
+        repo.update_procedure(procedure.clone()).await.unwrap();
+        let ssns = ["333333333333".to_string()];
+        let (from, to) = (d("2026-09-01"), d("2026-09-30"));
 
         let for_a_payment = repo.find_created_by_fund("fund-1").await.unwrap();
         let for_an_edit = repo
-            .find_created_by_fund_before_date("fund-1", d("2026-09-30"))
+            .find_created_by_fund_before_date("fund-1", to)
             .await
             .unwrap();
         let for_a_wire = repo.find_open_by_fund_with_patient("fund-1").await.unwrap();
-        assert_eq!(for_a_payment.len(), offered, "{method:?}");
-        assert_eq!(for_an_edit.len(), offered, "{method:?}");
-        assert_eq!(for_a_wire.len(), offered, "{method:?}");
+        let for_a_statement = repo
+            .find_procedures_by_ssns_and_date_range_with_ssn(&ssns, from, to)
+            .await
+            .unwrap();
+
+        let expected = usize::from(procedure.may_join_fund_payment());
+        assert_eq!(for_a_payment.len(), expected, "{method:?}");
+        assert_eq!(for_an_edit.len(), expected, "{method:?}");
+        assert_eq!(for_a_wire.len(), expected, "{method:?}");
+        assert_eq!(for_a_statement.len(), expected, "{method:?}");
     }
 }
