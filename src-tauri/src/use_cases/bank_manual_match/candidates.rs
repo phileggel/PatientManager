@@ -154,8 +154,12 @@ pub(super) fn group_to_candidate(g: FundPaymentGroup) -> FundGroupCandidate {
 
 pub(super) fn procedure_to_candidate(p: Procedure) -> DirectPaymentProcedureCandidate {
     DirectPaymentProcedureCandidate {
+        payment_method: p.read_payment().method,
+        awaits_direct_payment: p.awaits_direct_payment(),
         procedure_id: p.id,
         patient_id: p.patient_id,
+        fund_id: p.fund_id,
+        procedure_type_id: p.procedure_type_id,
         procedure_date: p.procedure_date.format("%Y-%m-%d").to_string(),
         billed_amount: p.billed_amount,
     }

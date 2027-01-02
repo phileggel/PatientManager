@@ -162,6 +162,7 @@
       "empty": "No procedures available within 7 days. Click \"Expand\" to see all procedures.",
       "load_error": "The procedures could not be loaded.",
       "empty_all": "No procedures with status Created found.",
+      "no_match": "No procedure matches “{{query}}”.",
       "expand": "Expand search",
       "current": "Currently linked procedures",
       "filter_placeholder": "Search by patient, SSN or date…",
@@ -198,9 +199,8 @@
     "direct": {
       "title": "Direct payments",
       "search_placeholder": "Search payments…",
-      "empty": "No direct payments yet. Add one with the + button.",
+      "empty": "No direct payment recorded.",
       "load_error": "The direct payments could not be loaded.",
-      "add_title": "Record a payment",
       "edit_title": "Edit payment",
       "save": "Record payment",
       "save_amount": "Record payment of {{amount}}",
@@ -214,7 +214,42 @@
       "delete_title": "Delete payment?",
       "delete_message": "Are you sure you want to delete this payment? This action cannot be undone.",
       "abandon_title": "Discard this payment?",
-      "abandon_message": "The payment you entered will not be saved."
+      "date_required": "Enter the payment date.",
+      "view": {
+        "label": "Payments",
+        "awaited": "Awaited",
+        "recorded": "Recorded"
+      },
+      "awaited": {
+        "search_placeholder": "Search a patient…",
+        "columns": {
+          "tick": "Choice",
+          "patient": "Patient",
+          "procedure": "Procedure",
+          "date": "Date",
+          "payment": "Payment",
+          "amount": "Amount"
+        },
+        "empty": "No check and no card payment awaited.",
+        "from_fund": "Expected from a fund: tick one if the patient paid it.",
+        "hint": "Tick a procedure that was paid, or several of the same payment method.",
+        "ticked_one": "{{count}} procedure ticked",
+        "ticked_other": "{{count}} procedures ticked"
+      },
+      "record": {
+        "one": "{{payment}} of {{amount}} from {{patient}}, for the procedure of {{date}}.",
+        "several": "{{payment}} of {{amount}} in total, for {{count}} procedures.",
+        "payment": {
+          "any_one": "Payment",
+          "any_other": "Payment",
+          "check_one": "Check",
+          "check_other": "Checks",
+          "bank_card_one": "Card payment",
+          "bank_card_other": "Card payments",
+          "cash_one": "Cash payment",
+          "cash_other": "Cash payments"
+        }
+      }
     },
     "fund": {
       "title": "Fund wires",
@@ -331,6 +366,7 @@
     "payment_group_not_found": "Announced fund payment not found (id: {{id}})",
     "payment_group_already_settled": "This announced fund payment is already received by a bank transfer (id: {{id}})",
     "procedure_not_created": "This procedure is no longer in the created state (id: {{id}})",
+    "procedure_not_found": "This procedure no longer exists (id: {{id}})",
     "procedure_not_open": "This procedure is no longer an open procedure of this fund (id: {{id}})",
     "procedure_not_reconciled": "An announced payment holds a procedure that is not reconciled: the wire cannot settle it (id: {{id}})",
     "unexpected": "An unexpected error occurred",

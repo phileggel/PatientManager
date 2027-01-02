@@ -5,13 +5,11 @@ import { logger } from "@/infra/logger";
 import { toastService } from "@/ui/components/snackbar";
 import { soundService } from "@/ui/sound/soundService";
 import {
-  getFundGroupsByIds,
   getProceduresByIds,
-  getTransferFundGroupIds,
   getTransferProcedureIds,
   updateDirectTransfer,
-  updateFundTransfer,
-} from "../gateway";
+} from "../direct_payment/gateway";
+import { getFundGroupsByIds, getTransferFundGroupIds, updateFundTransfer } from "../gateway";
 import {
   type BankEntryFieldErrorKeys,
   bankEntryFieldErrorKeys,
@@ -154,7 +152,7 @@ export function useEditBankTransferModal(transfer: BankEntry | null, onClose: ()
         }
         onClose();
       } else {
-        const fields = bankEntryFieldErrorKeys(result.error);
+        const fields = bankEntryFieldErrorKeys(result.error, kind);
         if (fields) {
           setFieldErrors(fields);
           soundService.play("refused");

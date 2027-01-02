@@ -21,7 +21,7 @@ import { SelectFundGroupsPanel } from "../select_items_panel/SelectFundGroupsPan
 import { SelectOpenProceduresPanel } from "../select_items_panel/SelectOpenProceduresPanel";
 import { SelectProceduresPanel } from "../select_items_panel/SelectProceduresPanel";
 import type { BankEntryFieldErrorKeys } from "./errorPresenter";
-import type { BankEntryKind, FundWireScope } from "./presenter";
+import type { FundWireScope } from "./presenter";
 
 const PAYMENT_METHODS: { value: BankEntryType; labelKey: string }[] = [
   { value: "PATIENT_CHECK", labelKey: "transfer.type_check" },
@@ -29,20 +29,17 @@ const PAYMENT_METHODS: { value: BankEntryType; labelKey: string }[] = [
   { value: "PATIENT_CASH", labelKey: "transfer.type_cash" },
 ];
 
-interface BankEntryFormModalProps {
+type BankEntryFormModalProps = {
   /** Prefix of every id in the window (`direct-payment-add`); F25. */
   id: string;
-  kind: BankEntryKind;
-  mode: "add" | "edit";
   isOpen: boolean;
   /** Closes the window, once confirmed when something was entered. */
   onClose: () => void;
   isDirty: boolean;
   transferDate: string;
   onDateChange: (value: string) => void;
+  /** Shown for a direct payment, never changed (R4). */
   transferType: BankEntryType;
-  /** Absent when editing: a payment's method is fixed (R4). */
-  onTypeChange?: (type: BankEntryType) => void;
   bankAccount: string;
   bankAccountOptions: { value: string; label: string }[];
   /** Absent when editing: a wire's account is shown, not changed (BSM-033). */
@@ -64,10 +61,11 @@ interface BankEntryFormModalProps {
   fieldErrors: BankEntryFieldErrorKeys;
   submitting: boolean;
   onSubmit: (e: React.FormEvent) => void;
-}
+  // A direct payment is recorded from `direct_payment/`, and edited here.
+} & ({ kind: "fund"; mode: "add" | "edit" } | { kind: "direct"; mode: "edit" });
 
 /**
- * #642 — the window that records or edits a direct payment or a fund wire, in the
+ * #642 — the window that records or edits a fund wire, or edits a direct payment, in the
  * procedure window's frame. Its button names the amount once something is ticked and
  * is off with nothing ticked; closing after an entry asks first, as #696.
  */
@@ -112,7 +110,7 @@ export function BankEntryFormModal(props: BankEntryFormModalProps) {
       >
         <div className="flex items-center justify-between p-5">
           <h2 id={titleId} className="text-xl font-semibold text-m3-on-surface">
-            {t(`transfer.${kind}.${mode === "add" ? "add_title" : "edit_title"}`)}
+            {mode === "add" ? t("transfer.fund.add_title") : t(`transfer.${kind}.edit_title`)}
           </h2>
           <IconButton
             id={`${id}-close`}
@@ -163,8 +161,7 @@ export function BankEntryFormModal(props: BankEntryFormModalProps) {
               className="disabled:opacity-60 disabled:cursor-default"
               label={t("transfer.payment_method")}
               value={props.transferType}
-              disabled={!props.onTypeChange}
-              onChange={(e) => props.onTypeChange?.(e.target.value as BankEntryType)}
+              disabled
               options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: t(m.labelKey) }))}
             />
           )}
@@ -248,9 +245,7 @@ export function BankEntryFormModal(props: BankEntryFormModalProps) {
         isOpen={isConfirmingAbandon}
         title={t(`transfer.${kind}.abandon_title`)}
         message={
-          mode === "add"
-            ? t(`transfer.${kind}.abandon_message`)
-            : t("transfer.abandon.message_edit")
+          mode === "add" ? t("transfer.fund.abandon_message") : t("transfer.abandon.message_edit")
         }
         confirmLabel={t("transfer.abandon.confirm")}
         cancelLabel={t("transfer.abandon.cancel")}

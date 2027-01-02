@@ -2,7 +2,9 @@ import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { formatBankError } from "@/features/bank-account/shared/presenter";
 import { logger } from "@/infra/logger";
-import { deleteTransferByType, readDirectPayments } from "./gateway";
+import { deleteDirectTransfer, readDirectPayments } from "./direct_payment/gateway";
+import { deleteFundTransfer } from "./gateway";
+import type { BankEntryKind } from "./shared/presenter";
 import { useBankTransferStore } from "./store";
 import { useBankTransferController } from "./useBankTransferController";
 
@@ -19,7 +21,7 @@ import { useBankTransferController } from "./useBankTransferController";
  * 3. useEffect listener catches window event
  * 4. Refetch data from API and update store
  */
-export function useBankTransferOperations() {
+export function useBankTransferOperations(kind: BankEntryKind) {
   const { t } = useTranslation("bank");
   const { transfers, isLoading, error } = useBankTransferController();
 
@@ -78,6 +80,6 @@ export function useBankTransferOperations() {
     transfers,
     isLoading,
     error: errorMessage,
-    deleteTransfer: deleteTransferByType,
+    deleteTransfer: kind === "fund" ? deleteFundTransfer : deleteDirectTransfer,
   };
 }

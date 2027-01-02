@@ -7,7 +7,7 @@ use specta::Type;
 
 use crate::context::bank::{BankEntry, BankEntryLinkRepository, BankEntryService, BankError};
 use crate::context::fund::FundPaymentService;
-use crate::context::procedure::ProcedureService;
+use crate::context::procedure::{ProcedureService, ReadPaymentMethod};
 
 use super::error::BankManualMatchError;
 use super::uow::{
@@ -33,13 +33,19 @@ pub struct FundWireSettlement {
     pub settled_group_count: u32,
 }
 
-/// A procedure candidate for a direct payment (R14)
+/// A procedure candidate for a direct payment (R14, R20)
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct DirectPaymentProcedureCandidate {
     pub procedure_id: String,
     pub patient_id: String,
+    pub fund_id: Option<String>,
+    pub procedure_type_id: String,
     pub procedure_date: String,
     pub billed_amount: i64,
+    /// The method it is read with (PRO-334).
+    pub payment_method: ReadPaymentMethod,
+    /// It waits for a check, a card payment or cash (BSM-074).
+    pub awaits_direct_payment: bool,
 }
 
 /// An open procedure of a fund, for a wire with no payment statement (BSM-050)

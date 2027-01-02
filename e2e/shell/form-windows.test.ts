@@ -25,13 +25,13 @@ describe("form windows show their fields (#738)", () => {
 
   it("a bank entry window's form is as tall as its content", async () => {
     await browser.keys(["Escape"]);
-    await openManagementPage("#mgmt-card-direct-payments", "#direct-payment-list");
-    const fab = await $("#fab-create-direct-payment");
+    await openManagementPage("#mgmt-card-fund-wires", "#fund-wire-list");
+    const fab = await $("#fab-create-fund-wire");
     await fab.waitForClickable({ timeout: 5000 });
     await fab.click();
-    await $("#direct-payment-add-modal").waitForDisplayed({ timeout: 5000 });
+    await $("#fund-wire-add-modal").waitForDisplayed({ timeout: 5000 });
 
-    const area = await formArea("direct-payment-add-form");
+    const area = await formArea("fund-wire-add-form");
 
     assert.ok(area.content > 100, `the form has content (${area.content} px)`);
     assert.strictEqual(area.shown, area.content, "the whole form shows");
@@ -66,14 +66,14 @@ describe("form windows open ready to be filled (#1239)", () => {
 
   it("a bank entry window opens in its date, the calendar closed", async () => {
     await browser.keys(["Escape"]);
-    await openManagementPage("#mgmt-card-direct-payments", "#direct-payment-list");
-    const fab = await $("#fab-create-direct-payment");
+    await openManagementPage("#mgmt-card-fund-wires", "#fund-wire-list");
+    const fab = await $("#fab-create-fund-wire");
     await fab.waitForClickable({ timeout: 5000 });
     await fab.click();
-    await $("#direct-payment-add-modal").waitForDisplayed({ timeout: 5000 });
+    await $("#fund-wire-add-modal").waitForDisplayed({ timeout: 5000 });
 
-    assert.strictEqual(await focusedId(), "direct-payment-add-date");
-    assert.ok(!(await $("#direct-payment-add-date-day-1").isExisting()), "no calendar");
+    assert.strictEqual(await focusedId(), "fund-wire-add-date");
+    assert.ok(!(await $("#fund-wire-add-date-day-1").isExisting()), "no calendar");
     await browser.keys(["Escape"]);
   });
 });

@@ -7,18 +7,10 @@ import { useSelectFundGroupsPanel } from "./useSelectFundGroupsPanel";
 vi.mock("../gateway", () => ({
   getUnsettledFundGroups: vi.fn(),
   getAllUnsettledFundGroups: vi.fn(),
-  readDirectPayments: vi.fn(),
-  deleteTransferByType: vi.fn(),
   getFundGroupsByIds: vi.fn(),
   createFundTransfer: vi.fn(),
   updateFundTransfer: vi.fn(),
   getTransferFundGroupIds: vi.fn(),
-  getEligibleProceduresForDirectPayment: vi.fn(),
-  getAllEligibleProceduresForDirectPayment: vi.fn(),
-  getProceduresByIds: vi.fn(),
-  createDirectTransfer: vi.fn(),
-  updateDirectTransfer: vi.fn(),
-  getTransferProcedureIds: vi.fn(),
 }));
 
 import * as gateway from "../gateway";

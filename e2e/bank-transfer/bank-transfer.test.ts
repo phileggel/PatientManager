@@ -27,11 +27,11 @@ const BILLED_AMOUNT_MILLIS = 25000; // €25.00
 async function navigateToDirectPayments(): Promise<void> {
   // Selectors target stable `id` attributes — locale-invariant (E4).
   await browser.keys(["Escape"]);
-  await openManagementPage("#mgmt-card-direct-payments", "#direct-payment-list");
+  await openManagementPage("#mgmt-card-direct-payments", "#direct-payment-awaited");
 }
 
-// #642 — direct payments have their own page; a (+) opens the window that records one.
-describe("direct payments — PATIENT_CASH smoke", () => {
+// The page opens on the procedures that wait for a payment: one is ticked, then paid.
+describe("direct payments — PATIENT_CHECK smoke", () => {
   let procedureId = "";
 
   before(async () => {
@@ -47,6 +47,7 @@ describe("direct payments — PATIENT_CASH smoke", () => {
       PROCEDURE_DATE,
       null,
       BILLED_AMOUNT_MILLIS,
+      "CHECK",
     );
   });
 
@@ -54,36 +55,29 @@ describe("direct payments — PATIENT_CASH smoke", () => {
     await navigateToDirectPayments();
   });
 
-  it("the direct payments page renders with its list", async () => {
-    const table = await $("#direct-payment-list");
-    assert.ok(await table.isExisting(), "Direct payments page should render with a table");
-  });
+  it("records the check of a ticked procedure, and it appears among those recorded", async () => {
+    // 1. Tick the seeded procedure, by its id: the list is redrawn while it loads (EE-1)
+    await clickWhenSettled(`#direct-payment-awaited-check-${procedureId}`);
 
-  it("records a cash payment from the (+) window and it appears in the list", async () => {
-    // 1. Open the add window
-    const fab = await $("#fab-create-direct-payment");
-    await fab.waitForClickable({ timeout: 5000 });
-    await fab.click();
-    await $("#direct-payment-add-modal").waitForDisplayed({ timeout: 5000 });
+    // 2. Record its payment: the method is the procedure's, the date alone is asked
+    const recordBtn = await $("#direct-payment-awaited-record");
+    await recordBtn.waitForEnabled({ timeout: 5000 });
+    await recordBtn.click();
+    await $("#direct-payment-record-modal").waitForDisplayed({ timeout: 5000 });
+    await setReactInputValue("direct-payment-record-date", PROCEDURE_DATE_DISPLAY);
+    await $("#direct-payment-record-submit").click();
+    await waitUntilGone(() => $("#direct-payment-record-modal"), 10000, "the payment's window");
 
-    // 2. Pick cash, then the date — triggers the 7-day procedure fetch
-    await setReactSelectValue("direct-payment-add-method", "PATIENT_CASH");
-    await setReactInputValue("direct-payment-add-date", PROCEDURE_DATE_DISPLAY);
-
-    // 3. Tick the seeded procedure, by its id: the list is redrawn while it loads, and
-    // a row looked up by its text inside it went stale (E4).
-    await clickWhenSettled(`#bank-transfer-procedure-candidate-check-${procedureId}`);
-
-    // 4. The button turns on once something is ticked; it saves and closes the window
-    const submitBtn = await $("#direct-payment-add-submit");
-    await submitBtn.waitForEnabled({ timeout: 5000 });
-    await submitBtn.click();
-    await waitUntilGone(() => $("#direct-payment-add-modal"), 10000, "the direct payment modal");
-
-    // 5. The new row appears in the list
+    // 3. The procedure no longer waits, and the payment is recorded
+    await waitUntilGone(
+      () => $(`#direct-payment-awaited-row-${procedureId}`),
+      10000,
+      "the procedure paid",
+    );
+    await $("#direct-payment-view-recorded").click();
     const newRow = await $("#direct-payment-list").$(`td=${PROCEDURE_DATE_DISPLAY}`);
     await newRow.waitForExist({ timeout: 10000 });
-    assert.ok(await newRow.isExisting(), "Payment row should appear in the list");
+    assert.ok(await newRow.isExisting(), "the payment is in the list");
   });
 });
 

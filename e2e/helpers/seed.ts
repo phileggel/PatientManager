@@ -164,9 +164,10 @@ export async function seedProcedure(
   procedureDate: string,
   fundId: string | null = null,
   billedAmount = 0,
+  expectedPaymentMethod: "FUND" | "CHECK" | "BANK_CARD" | "CASH" = "FUND",
 ): Promise<string> {
   const procedure = await browser.execute(
-    async (pId, ptId, date, fId, amount) => {
+    async (pId, ptId, date, fId, amount, method) => {
       // biome-ignore lint/suspicious/noExplicitAny: window.__TAURI_INTERNALS__ is not typed
       const invoke = (window as any).__TAURI_INTERNALS__.invoke as (
         cmd: string,
@@ -179,7 +180,7 @@ export async function seedProcedure(
           procedure_type_id: ptId,
           procedure_date: date,
           billed_amount: amount,
-          expected_payment_method: "FUND",
+          expected_payment_method: method,
           is_confirmed: true,
         },
       });
@@ -189,6 +190,7 @@ export async function seedProcedure(
     procedureDate,
     fundId,
     billedAmount,
+    expectedPaymentMethod,
   );
   return (procedure as { id: string }).id;
 }

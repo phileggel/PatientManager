@@ -1,22 +1,25 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BankEntry } from "@/bindings";
-import { makeBankEntry } from "@/tests/bank.factory";
+import { makeBankEntry, makeDirectPaymentCandidate } from "@/tests/bank.factory";
 import { toastService } from "@/ui/components/snackbar";
 import { soundService } from "@/ui/sound/soundService";
 
 vi.mock("../gateway", () => ({
   getTransferFundGroupIds: vi.fn(),
-  getTransferProcedureIds: vi.fn(),
   getFundGroupsByIds: vi.fn(),
-  getProceduresByIds: vi.fn(),
   updateFundTransfer: vi.fn(),
-  updateDirectTransfer: vi.fn(),
   // BSM-072 — the backend's total: 10 000 per id, so a test reads which were sent.
   getFundGroupsTotal: vi.fn(async (ids: string[]) => ({ success: true, data: ids.length * 10000 })),
+}));
+vi.mock("../direct_payment/gateway", () => ({
+  getTransferProcedureIds: vi.fn(),
+  getProceduresByIds: vi.fn(),
+  updateDirectTransfer: vi.fn(),
   getProceduresTotal: vi.fn(async (ids: string[]) => ({ success: true, data: ids.length * 10000 })),
 }));
 
+import * as directGateway from "../direct_payment/gateway";
 import * as gateway from "../gateway";
 import { useEditBankTransferModal } from "./useEditBankTransferModal";
 
@@ -47,20 +50,15 @@ const mockGroup = {
   total_amount: 150000,
 };
 
-const mockProcedure = {
-  procedure_id: "proc-1",
-  patient_id: "pat-1",
-  procedure_date: "2026-03-10",
-  billed_amount: 120000,
-};
+const mockProcedure = makeDirectPaymentCandidate({ billed_amount: 120000 });
 
 describe("useEditBankTransferModal", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(gateway.getTransferFundGroupIds).mockResolvedValue({ success: true, data: [] });
-    vi.mocked(gateway.getTransferProcedureIds).mockResolvedValue({ success: true, data: [] });
+    vi.mocked(directGateway.getTransferProcedureIds).mockResolvedValue({ success: true, data: [] });
     vi.mocked(gateway.getFundGroupsByIds).mockResolvedValue({ success: true, data: [] });
-    vi.mocked(gateway.getProceduresByIds).mockResolvedValue({ success: true, data: [] });
+    vi.mocked(directGateway.getProceduresByIds).mockResolvedValue({ success: true, data: [] });
   });
 
   // ===== A late answer (#742) =====
@@ -107,7 +105,7 @@ describe("useEditBankTransferModal", () => {
     const transfer = makeDirectTransfer();
     const { result } = renderHook(() => useEditBankTransferModal(transfer, vi.fn()));
 
-    await waitFor(() => expect(gateway.getTransferProcedureIds).toHaveBeenCalled());
+    await waitFor(() => expect(directGateway.getTransferProcedureIds).toHaveBeenCalled());
 
     expect(result.current.transferDate).toBe("2026-03-12");
   });
@@ -149,7 +147,7 @@ describe("useEditBankTransferModal", () => {
 
     await waitFor(() => expect(result.current.totalAmountMillis).toBe(20000));
     expect(gateway.getFundGroupsTotal).toHaveBeenLastCalledWith(["group-1", "group-2"]);
-    expect(gateway.getProceduresTotal).not.toHaveBeenCalled();
+    expect(directGateway.getProceduresTotal).not.toHaveBeenCalled();
   });
 
   it("does not call getFundGroupsByIds when FUND transfer has no linked groups", async () => {
@@ -165,11 +163,11 @@ describe("useEditBankTransferModal", () => {
   // ===== Direct type loading =====
 
   it("R21 — loads selectedProcedureIds and currentProcedures for direct transfer", async () => {
-    vi.mocked(gateway.getTransferProcedureIds).mockResolvedValue({
+    vi.mocked(directGateway.getTransferProcedureIds).mockResolvedValue({
       success: true,
       data: ["proc-1"],
     });
-    vi.mocked(gateway.getProceduresByIds).mockResolvedValue({
+    vi.mocked(directGateway.getProceduresByIds).mockResolvedValue({
       success: true,
       data: [mockProcedure],
     });
@@ -181,7 +179,7 @@ describe("useEditBankTransferModal", () => {
 
     expect(result.current.selectedProcedureIds).toEqual(["proc-1"]);
     expect(result.current.currentProcedures[0]?.procedure_id).toBe("proc-1");
-    expect(gateway.getProceduresByIds).toHaveBeenCalledWith(["proc-1"]);
+    expect(directGateway.getProceduresByIds).toHaveBeenCalledWith(["proc-1"]);
   });
 
   // ===== handleSubmit — FUND =====
@@ -210,20 +208,20 @@ describe("useEditBankTransferModal", () => {
     expect(gateway.updateFundTransfer).toHaveBeenCalledWith("transfer-fund-1", "2026-03-10", [
       "group-1",
     ]);
-    expect(gateway.updateDirectTransfer).not.toHaveBeenCalled();
+    expect(directGateway.updateDirectTransfer).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
 
   it("calls updateDirectTransfer with correct args on direct submit", async () => {
-    vi.mocked(gateway.getTransferProcedureIds).mockResolvedValue({
+    vi.mocked(directGateway.getTransferProcedureIds).mockResolvedValue({
       success: true,
       data: ["proc-1"],
     });
-    vi.mocked(gateway.getProceduresByIds).mockResolvedValue({
+    vi.mocked(directGateway.getProceduresByIds).mockResolvedValue({
       success: true,
       data: [mockProcedure],
     });
-    vi.mocked(gateway.updateDirectTransfer).mockResolvedValue({
+    vi.mocked(directGateway.updateDirectTransfer).mockResolvedValue({
       success: true,
       data: { outcome: "Updated", result: { transfer_id: "transfer-check-1", linked_count: 1 } },
     });
@@ -238,9 +236,11 @@ describe("useEditBankTransferModal", () => {
       await result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as React.FormEvent);
     });
 
-    expect(gateway.updateDirectTransfer).toHaveBeenCalledWith("transfer-check-1", "2026-03-12", [
-      "proc-1",
-    ]);
+    expect(directGateway.updateDirectTransfer).toHaveBeenCalledWith(
+      "transfer-check-1",
+      "2026-03-12",
+      ["proc-1"],
+    );
     expect(gateway.updateFundTransfer).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
@@ -286,11 +286,11 @@ describe("useEditBankTransferModal", () => {
   });
 
   it("keeps currentProcedures empty when getProceduresByIds returns failure", async () => {
-    vi.mocked(gateway.getTransferProcedureIds).mockResolvedValue({
+    vi.mocked(directGateway.getTransferProcedureIds).mockResolvedValue({
       success: true,
       data: ["proc-1"],
     });
-    vi.mocked(gateway.getProceduresByIds).mockResolvedValue({
+    vi.mocked(directGateway.getProceduresByIds).mockResolvedValue({
       success: false,
       error: { code: "DatabaseError" },
     });
@@ -298,7 +298,7 @@ describe("useEditBankTransferModal", () => {
     const transfer = makeDirectTransfer();
     const { result } = renderHook(() => useEditBankTransferModal(transfer, vi.fn()));
 
-    await waitFor(() => expect(gateway.getProceduresByIds).toHaveBeenCalled());
+    await waitFor(() => expect(directGateway.getProceduresByIds).toHaveBeenCalled());
 
     expect(result.current.currentProcedures).toEqual([]);
   });
@@ -388,8 +388,8 @@ describe("useEditBankTransferModal — refusals at the field (BSM-023 to BSM-025
 
 describe("useEditBankTransferModal — a new save and other refusals (BSM-023, BSM-025)", () => {
   it("clears every message on a new save; a refusal not about the fields shows none", async () => {
-    vi.mocked(gateway.getTransferProcedureIds).mockResolvedValue({ success: true, data: [] });
-    vi.mocked(gateway.updateDirectTransfer)
+    vi.mocked(directGateway.getTransferProcedureIds).mockResolvedValue({ success: true, data: [] });
+    vi.mocked(directGateway.updateDirectTransfer)
       .mockResolvedValueOnce({
         success: false,
         error: { code: "BankEntryInvalid", reasons: ["NothingSelected"] },
@@ -400,7 +400,7 @@ describe("useEditBankTransferModal — a new save and other refusals (BSM-023, B
       });
     const transfer = makeDirectTransfer();
     const { result } = renderHook(() => useEditBankTransferModal(transfer, vi.fn()));
-    await waitFor(() => expect(gateway.getTransferProcedureIds).toHaveBeenCalled());
+    await waitFor(() => expect(directGateway.getTransferProcedureIds).toHaveBeenCalled());
     const save = () =>
       act(async () => {
         await result.current.handleSubmit({
@@ -422,11 +422,11 @@ describe("useEditBankTransferModal — a new save and other refusals (BSM-023, B
 describe("useEditBankTransferModal — an edited window (#642)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(gateway.getTransferProcedureIds).mockResolvedValue({
+    vi.mocked(directGateway.getTransferProcedureIds).mockResolvedValue({
       success: true,
       data: ["proc-1"],
     });
-    vi.mocked(gateway.getProceduresByIds).mockResolvedValue({ success: true, data: [] });
+    vi.mocked(directGateway.getProceduresByIds).mockResolvedValue({ success: true, data: [] });
   });
 
   it("is untouched as loaded, edited once its date or selection changes", async () => {
@@ -446,7 +446,7 @@ describe("useEditBankTransferModal — an edited window (#642)", () => {
   });
 
   it("says a direct payment was updated in the payment's words", async () => {
-    vi.mocked(gateway.updateDirectTransfer).mockResolvedValue({
+    vi.mocked(directGateway.updateDirectTransfer).mockResolvedValue({
       success: true,
       data: { outcome: "Updated", result: { transfer_id: "transfer-check-1", linked_count: 1 } },
     });
@@ -466,7 +466,7 @@ describe("useEditBankTransferModal — an edited window (#642)", () => {
 describe("useEditBankTransferModal — links that do not load (#642)", () => {
   it("says so instead of opening an empty window", async () => {
     vi.clearAllMocks();
-    vi.mocked(gateway.getTransferProcedureIds).mockResolvedValue({
+    vi.mocked(directGateway.getTransferProcedureIds).mockResolvedValue({
       success: false,
       error: { code: "DatabaseError" },
     });

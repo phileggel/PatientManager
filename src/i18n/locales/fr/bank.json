@@ -162,6 +162,7 @@
       "empty": "Aucun acte disponible dans les 7 jours. Cliquez sur « Élargir » pour voir tous les actes.",
       "load_error": "Impossible de charger les actes.",
       "empty_all": "Aucun acte en statut Créé trouvé.",
+      "no_match": "Aucun acte ne correspond à « {{query}} ».",
       "expand": "Élargir la recherche",
       "current": "Actes actuellement liés",
       "filter_placeholder": "Rechercher par patient, NIR ou date…",
@@ -198,9 +199,8 @@
     "direct": {
       "title": "Paiements directs",
       "search_placeholder": "Rechercher un paiement…",
-      "empty": "Aucun paiement direct. Ajoutez-en un avec le bouton +.",
+      "empty": "Aucun paiement direct enregistré.",
       "load_error": "Impossible de charger les paiements directs.",
-      "add_title": "Enregistrer un paiement",
       "edit_title": "Modifier le paiement",
       "save": "Enregistrer le paiement",
       "save_amount": "Enregistrer le paiement de {{amount}}",
@@ -214,7 +214,42 @@
       "delete_title": "Supprimer le paiement ?",
       "delete_message": "Êtes-vous sûr de vouloir supprimer ce paiement ? Cette action est irréversible.",
       "abandon_title": "Abandonner ce paiement ?",
-      "abandon_message": "Le paiement saisi ne sera pas enregistré."
+      "date_required": "Indiquez la date du paiement.",
+      "view": {
+        "label": "Paiements",
+        "awaited": "En attente",
+        "recorded": "Enregistrés"
+      },
+      "awaited": {
+        "search_placeholder": "Rechercher un patient…",
+        "columns": {
+          "tick": "Choix",
+          "patient": "Patient",
+          "procedure": "Acte",
+          "date": "Date",
+          "payment": "Paiement",
+          "amount": "Montant"
+        },
+        "empty": "Aucun chèque, aucune carte en attente.",
+        "from_fund": "Attendus d'une caisse : cochez-en un si le patient l'a payé lui-même.",
+        "hint": "Cochez un acte payé, ou plusieurs du même mode de paiement.",
+        "ticked_one": "{{count}} acte coché",
+        "ticked_other": "{{count}} actes cochés"
+      },
+      "record": {
+        "one": "{{payment}} de {{amount}} de {{patient}}, pour l'acte du {{date}}.",
+        "several": "{{payment}} de {{amount}} au total, pour {{count}} actes.",
+        "payment": {
+          "any_one": "Paiement",
+          "any_other": "Paiement",
+          "check_one": "Chèque",
+          "check_other": "Chèques",
+          "bank_card_one": "Carte",
+          "bank_card_other": "Cartes",
+          "cash_one": "Paiement en espèces",
+          "cash_other": "Paiements en espèces"
+        }
+      }
     },
     "fund": {
       "title": "Virements de caisse",
@@ -331,6 +366,7 @@
     "payment_group_not_found": "Paiement de caisse annoncé introuvable (id : {{id}})",
     "payment_group_already_settled": "Ce paiement de caisse annoncé est déjà reçu par un virement (id : {{id}})",
     "procedure_not_created": "Cet acte n'est plus à l'état créé (id : {{id}})",
+    "procedure_not_found": "Cet acte n'existe plus (id : {{id}})",
     "procedure_not_open": "Cet acte n'est plus un acte ouvert de cette caisse (id : {{id}})",
     "procedure_not_reconciled": "Un paiement annoncé contient un acte qui n'est pas rapproché : le virement ne peut pas le régler (id : {{id}})",
     "unexpected": "Une erreur inattendue est survenue",

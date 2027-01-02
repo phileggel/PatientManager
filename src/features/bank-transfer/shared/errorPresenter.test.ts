@@ -71,10 +71,11 @@ describe("formatBankManualMatchError", () => {
     );
   });
 
-  it("BSM-036: a refused procedure shows the generic message", () => {
-    expect(formatBankManualMatchError({ code: "ProcedureNotFound", procedure_id: "p-1" }).key).toBe(
-      "bank:errors.unexpected",
-    );
+  it("BSM-036: a procedure that no longer exists has its own message", () => {
+    expect(formatBankManualMatchError({ code: "ProcedureNotFound", procedure_id: "p-1" })).toEqual({
+      key: "bank:errors.procedure_not_found",
+      params: { id: "p-1" },
+    });
   });
 
   it("maps unreachable BC domain invariants to the generic unexpected key", () => {
@@ -92,10 +93,13 @@ describe("formatBankManualMatchError", () => {
 describe("bankEntryFieldErrorKeys (BSM-023)", () => {
   it("gives one key per refused field, the date's missing and invalid apart", () => {
     expect(
-      bankEntryFieldErrorKeys({
-        code: "BankEntryInvalid",
-        reasons: ["AccountMissing", "DateInvalid", "NothingSelected"],
-      }),
+      bankEntryFieldErrorKeys(
+        {
+          code: "BankEntryInvalid",
+          reasons: ["AccountMissing", "DateInvalid", "NothingSelected"],
+        },
+        "fund",
+      ),
     ).toEqual({
       bankAccount: "transfer.validate.bank_account_required",
       transferDate: "transfer.validate.date_invalid",
@@ -104,7 +108,7 @@ describe("bankEntryFieldErrorKeys (BSM-023)", () => {
 
   it("is null for a refusal that is not about the form's fields", () => {
     expect(
-      bankEntryFieldErrorKeys({ code: "TransferNotFound", bank_transfer_id: "bt-1" }),
+      bankEntryFieldErrorKeys({ code: "TransferNotFound", bank_transfer_id: "bt-1" }, "fund"),
     ).toBeNull();
   });
 });

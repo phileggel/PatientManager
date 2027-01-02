@@ -5,7 +5,7 @@ import { logger } from "@/infra/logger";
 import {
   getAllEligibleProceduresForDirectPayment,
   getEligibleProceduresForDirectPayment,
-} from "../gateway";
+} from "../direct_payment/gateway";
 import { keptOutBy, useKeptTicked } from "./useKeptTicked";
 
 interface UseSelectProceduresPanelProps {

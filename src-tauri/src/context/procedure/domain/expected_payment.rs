@@ -85,6 +85,14 @@ pub struct ReadPayment {
 }
 
 impl Procedure {
+    /// BSM-074 — waits for a check, a card payment or cash, whatever its date.
+    pub(crate) fn awaits_direct_payment(&self) -> bool {
+        self.payment_status == ProcedureStatus::Created
+            && !self.expected_payment_method.is_fund()
+            && self.awaited_amount() > 0
+            && self.written_off_on().is_none()
+    }
+
     /// PRO-221 — to be paid by `method`, in place of a fund.
     pub fn expecting(mut self, method: ExpectedPaymentMethod) -> Self {
         self.expected_payment_method = method;

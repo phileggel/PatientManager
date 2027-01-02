@@ -39,10 +39,14 @@ describe("BankEntryManager (#642)", () => {
     useBankTransferStore.setState({ transfers: [check], loading: false, error: null });
   });
 
-  it("opens the add window from its (+)", async () => {
-    render(<BankEntryManager kind="direct" />);
+  it("opens the add window of a fund wire from its (+); a direct payment has none", async () => {
+    getFundWires.mockResolvedValue({ success: true, data: [] });
+    const { unmount } = render(<BankEntryManager kind="direct" />);
+    expect(document.querySelector("[id^=fab-]")).toBeNull();
+    unmount();
 
-    await userEvent.click(document.getElementById("fab-create-direct-payment") as HTMLElement);
+    render(<BankEntryManager kind="fund" />);
+    await userEvent.click(document.getElementById("fab-create-fund-wire") as HTMLElement);
 
     expect(screen.getByTestId("add-window")).toBeInTheDocument();
   });
@@ -55,7 +59,7 @@ describe("BankEntryManager (#642)", () => {
     expect(deleteTransfer).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-    await waitFor(() => expect(deleteTransfer).toHaveBeenCalledWith(check));
+    await waitFor(() => expect(deleteTransfer).toHaveBeenCalledWith("check"));
     expect(toastService.show).toHaveBeenCalledWith("success", "Payment deleted");
   });
 

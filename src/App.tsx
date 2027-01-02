@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { BankAccountManager } from "@/features/bank-account";
 import { BankStatementLabelManager } from "@/features/bank-statement-label";
 import { BankStatementPage } from "@/features/bank-statement-match";
-import { BankEntryManager } from "@/features/bank-transfer";
+import { BankEntryManager, DirectPaymentPage } from "@/features/bank-transfer";
 import DashboardPage from "@/features/dashboard/presentation/DashboardPage";
 import { DbBackupModal, useAutomaticBackupNotice } from "@/features/db-backup";
 import { DiagnosticReportSection, ReportProblemDialog } from "@/features/diagnostic-report";
@@ -168,8 +168,8 @@ function AppContent() {
           {currentPage === "fund-payment-match" && pendingFilePath && (
             <ReconciliationPage filePath={pendingFilePath} onClose={handleCloseImportPage} />
           )}
-          {currentPage === "direct-payments" && <BankEntryManager key="direct" kind="direct" />}
-          {currentPage === "fund-wires" && <BankEntryManager key="fund" kind="fund" />}
+          {currentPage === "direct-payments" && <DirectPaymentPage />}
+          {currentPage === "fund-wires" && <BankEntryManager kind="fund" />}
           {currentPage === "bank-account" && <BankAccountManager />}
           {currentPage === "bank-statement-label" && <BankStatementLabelManager />}
           {currentPage === "bank-statement-match" && pendingFilePath && (
