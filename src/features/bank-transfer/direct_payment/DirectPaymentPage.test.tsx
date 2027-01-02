@@ -253,6 +253,22 @@ describe("DirectPaymentPage — what waits for a payment", () => {
     expect(byId("direct-payment-record-method-CASH")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("ticket #1344 the window is not closed while the payment is being saved", async () => {
+    await open();
+    await tick("claire");
+    await record();
+    vi.mocked(gateway.createDirectTransfer).mockReturnValueOnce(new Promise(() => {}));
+    await save();
+    const dialog = screen.getByRole("dialog");
+    // What the browser sends on Escape.
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Close" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(byId("direct-payment-record-date")).toBeDisabled();
+  });
+
   it("dpy_031a the payment takes the method of what is ticked", async () => {
     await open();
     await tick("emma");
@@ -295,7 +311,7 @@ describe("DirectPaymentPage — what waits for a payment", () => {
   it("says that nothing waits, and that a search finds nothing", async () => {
     offer([procedure("ines-fund", "FUND")]);
     render(<DirectPaymentPage />);
-    expect(await screen.findByText("No check and no card payment awaited.")).toBeInTheDocument();
+    expect(await screen.findByText("No payment awaited.")).toBeInTheDocument();
     search("zoe");
     expect(screen.getByText("No procedure matches “zoe”.")).toBeInTheDocument();
   });

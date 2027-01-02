@@ -231,7 +231,7 @@
           "payment": "Payment",
           "amount": "Amount"
         },
-        "empty": "No check and no card payment awaited.",
+        "empty": "No payment awaited.",
         "from_fund": "Expected from a fund: tick one if the patient paid it.",
         "hint": "Tick a procedure that was paid, or several of the same payment method.",
         "ticked_one": "{{count}} procedure ticked",

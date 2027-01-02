@@ -180,7 +180,8 @@ describe("a payment recorded from the window of its procedure", () => {
     const asked = await dateWindow();
     pay.mockReturnValueOnce(new Promise(() => {}));
     await userEvent.click(within(asked).getByRole("button", { name: "Save" }));
-    await userEvent.keyboard("{Escape}");
+    // What the browser sends on Escape.
+    fireEvent(asked, new Event("cancel", { cancelable: true }));
 
     expect(asked).toBeInTheDocument();
     expect(within(asked).getByRole("button", { name: "Close" })).toBeDisabled();
