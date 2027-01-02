@@ -82,7 +82,7 @@ Each context exposes its public surface via `mod.rs` (daneel's BE-1, BE-2). Code
 
 Use cases may import from contexts; never from another use case. Today only `app.rs` subscribes to the events, to refresh the window; ADR-011 says what may cross contexts.
 
-- **`procedure_orchestration`** — Procedure CRUD + patient tracking + the procedure's own cash payment (`direct_payment.rs`), written as one (#705) + FK validation; the deletion of a procedure type, a fund or a patient, refused while procedures use it. (spec: `docs/spec/core/procedure-orchestration.md`)
+- **`procedure_orchestration`** — Procedure CRUD + patient tracking + the direct payment recorded with the procedure (`direct_payment.rs`), written as one (#705) + FK validation; the deletion of a procedure type, a fund or a patient, refused while procedures use it. (spec: `docs/spec/core/procedure-orchestration.md`)
 - **`excel_import`** — Procedure + Patient + Fund + ProcedureType from `.xlsx`. A refused month names what blocks it, read across Fund, Bank and Procedure (`blocked_months.rs`). (spec: `docs/spec/core/excel-import.md`)
 - **`fund_payment_reconciliation`** — PDF-driven auto-reconciliation: parse PDF → match procedures → create groups. `statement_copy/` makes the anonymised copy of a statement for support, read by the same parser. (specs: `docs/spec/core/fund-payment-auto-match.md`, `docs/spec/core/statement-copy.md`)
 - **`fund_payment_manual_management`** — Manual CRUD on fund payment groups from the FundPaymentManager page (list delete, Add panel create, Edit modal update). Coordinates group lifecycle + linked procedure statuses. (spec: `docs/spec/core/fund-payment-manual-match.md`)

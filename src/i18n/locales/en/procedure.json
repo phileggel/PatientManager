@@ -18,7 +18,10 @@
     "unpaid_period_invalid": "The period is invalid: its first month comes after its last.",
     "already_written_off": "This procedure is already written off",
     "awaits_nothing": "This procedure awaits nothing: it cannot be written off",
-    "not_written_off": "This procedure is not written off"
+    "not_written_off": "This procedure is not written off",
+    "payment_method_not_recordable": "Only a payment by check or by card is recorded from the procedure.",
+    "payment_amount_not_positive": "A payment of €0 cannot be recorded.",
+    "already_paid": "This procedure is already paid."
   },
   "form": {
     "patient": "Patient",
@@ -69,6 +72,12 @@
     "edit_title": "Edit procedure",
     "edit_patient": "Edit patient",
     "more": "More actions",
+    "record_payment": {
+      "title": "Record payment",
+      "check": "Check of {{amount}} from {{patient}}, for the procedure of {{date}}.",
+      "bank_card": "Card payment of {{amount}} from {{patient}}, for the procedure of {{date}}.",
+      "done": "Payment recorded"
+    },
     "delete_title": "Delete procedure",
     "delete": {
       "confirm": "Are you sure you want to delete this procedure?",
@@ -180,8 +189,9 @@
     "patient_missing": "Choose a patient.",
     "procedure_type_missing": "Choose a procedure type.",
     "procedure_date_missing": "Enter the procedure date.",
-    "procedure_date_invalid": "Enter a valid date.",
-    "patient_name_missing": "Enter the patient's name."
+    "date_invalid": "Enter a valid date.",
+    "patient_name_missing": "Enter the patient's name.",
+    "payment_date_missing": "Enter the payment date."
   },
   "written_off": {
     "tag": "Written off",

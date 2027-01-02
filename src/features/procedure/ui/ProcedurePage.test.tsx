@@ -1,6 +1,6 @@
 /// <reference types="vitest/globals" />
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { act } from "react";
 import { vi } from "vitest";
 import type { Procedure } from "@/bindings";
@@ -20,20 +20,30 @@ type ProcedureListProps = {
   rows: Array<{ rowId: string; isOverdue: boolean; patientName: string | null }>;
   onEdit: (row: ProcedureRow) => void;
   onDelete: (id: string) => void;
+  onRecordPayment: (row: ProcedureRow) => void;
   onRefund: (row: ProcedureRow, window: "refund" | "link") => void;
   onWriteOff: (row: ProcedureRow, action: "write_off" | "undo_write_off") => void;
 };
 
 let capturedOnEdit: ((row: ProcedureRow) => void) | null = null;
 let capturedOnDelete: ((id: string) => void) | null = null;
+let capturedOnRecordPayment: ProcedureListProps["onRecordPayment"] | null = null;
 let capturedOnRefund: ProcedureListProps["onRefund"] | null = null;
 let capturedOnWriteOff: ProcedureListProps["onWriteOff"] | null = null;
 
 vi.mock("../hooks/useProcedureData");
 vi.mock("./procedure_list/ProcedureList", () => ({
-  ProcedureList: ({ rows, onEdit, onDelete, onRefund, onWriteOff }: ProcedureListProps) => {
+  ProcedureList: ({
+    rows,
+    onEdit,
+    onDelete,
+    onRecordPayment,
+    onRefund,
+    onWriteOff,
+  }: ProcedureListProps) => {
     capturedOnEdit = onEdit;
     capturedOnDelete = onDelete;
+    capturedOnRecordPayment = onRecordPayment;
     capturedOnRefund = onRefund;
     capturedOnWriteOff = onWriteOff;
     return (
@@ -509,6 +519,49 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
       const message = screen.getByText(/awaited for Alice's procedure/);
       expect(message.textContent).toMatch(/^The .*50.00.* awaited for Alice's procedure of /);
     });
+  });
+});
+
+describe("ProcedurePage — PRC-019: a payment recorded from a row", () => {
+  test("the payment is that of the procedure as recorded, then the list is read again", async () => {
+    vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
+    vi.mocked(gateway.readAllProcedures).mockResolvedValue({ success: true, data: [makeLine()] });
+    vi.mocked(gateway.updateAndPayProcedure).mockResolvedValue({ success: true, data: true });
+    render(<ProcedurePage />);
+    const procedure = makeProcedure({ expected_payment_method: "CHECK" });
+    act(() => capturedOnRecordPayment?.({ ...makeRow("CREATED"), procedure }));
+
+    const asked = screen.getByRole("dialog", { name: "Record payment" });
+    fireEvent.click(within(asked).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(gateway.readAllProcedures).toHaveBeenCalledOnce());
+    expect(asked).not.toBeInTheDocument();
+    expect(gateway.updateAndPayProcedure).toHaveBeenCalledWith(
+      {
+        id: "procedure-1",
+        patient_id: "patient-1",
+        fund_id: "fund-1",
+        procedure_type_id: "procedure-type-1",
+        procedure_date: "2026-01-15",
+        billed_amount: 50000,
+        expected_payment_method: "CHECK",
+      },
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    );
+  });
+
+  test("a cancel leaves the list, nothing sent", () => {
+    vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue(defaultHookValue);
+    vi.mocked(gateway.updateAndPayProcedure).mockClear();
+    render(<ProcedurePage />);
+    const procedure = makeProcedure({ expected_payment_method: "CHECK" });
+    act(() => capturedOnRecordPayment?.({ ...makeRow("CREATED"), procedure }));
+
+    const asked = screen.getByRole("dialog", { name: "Record payment" });
+    fireEvent.click(within(asked).getByRole("button", { name: "Cancel" }));
+
+    expect(asked).not.toBeInTheDocument();
+    expect(gateway.updateAndPayProcedure).not.toHaveBeenCalled();
   });
 });
 

@@ -126,6 +126,16 @@ export async function updateProcedure(
   return { success: false, error: result.error };
 }
 
+/** PRO-257 — an edit saved with the payment of its procedure, by check or by card. */
+export async function updateAndPayProcedure(
+  procedure: RawProcedure,
+  paymentDate: string,
+): Promise<ServiceResult<true, ProcedureOrchestrationError>> {
+  const result = await commands.updateAndPayProcedure(procedure, paymentDate);
+  if (result.status === "ok") return { success: true, data: true };
+  return { success: false, error: result.error };
+}
+
 /**
  * Delete a procedure
  */

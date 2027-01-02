@@ -176,6 +176,28 @@ pub async fn update_procedure(
         })
 }
 
+/// PRO-257 — an edit saved with the payment of its procedure, by check or by card.
+/// `payment_date` is as the form sent it: every refused field is given at once (PRO-257A), so
+/// an edit sent with no date is refused for its date alone when nothing else is.
+#[tauri::command]
+pub async fn update_and_pay_procedure(
+    raw: RawProcedure,
+    payment_date: String,
+    service: State<'_, Arc<ProcedureOrchestrationService>>,
+) -> Result<(), ProcedureOrchestrationError> {
+    let procedure_id = raw.id.clone();
+    tracing::info!(target: BACKEND, %procedure_id, "Processing update and pay procedure");
+
+    let (procedure, paid_on) = Procedure::read_payment_date(&payment_date, raw.into_procedure())?;
+
+    service
+        .edit_and_pay_procedure(procedure, paid_on)
+        .await
+        .inspect(|()| {
+            tracing::info!(target: BACKEND, %procedure_id, "Procedure updated and paid");
+        })
+}
+
 /// Tauri command: Delete a procedure
 #[tauri::command]
 pub async fn delete_procedure(

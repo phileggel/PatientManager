@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ListedProcedure } from "@/bindings";
+import type { ListedProcedure, Procedure } from "@/bindings";
 import { PageContent } from "@/features/shell";
 import { logger } from "@/infra/logger";
 import { ConfirmationDialog, ErrorNotice, FAB } from "@/ui/components";
@@ -16,11 +16,13 @@ import { isOverpaidStatus, isOverpaymentRefundStatus } from "../model";
 import { toProcedureRow } from "../model/procedure-row.presenter";
 import type { ProcedureRow } from "../model/procedure-row.types";
 import { ProcedureRefundWindows } from "../overpayment/procedure_refund/ProcedureRefundWindows";
+import { type RecordedMethod, recordablePayment, toRawProcedure } from "../shared/presenter";
 import { AddProcedureModal } from "./add_procedure_modal/AddProcedureModal";
 import { ProcedurePageHeader } from "./ProcedurePageHeader";
 import { ProcedureFormModal } from "./procedure_form_modal/ProcedureFormModal";
 import type { ProcedureFormMode } from "./procedure_form_modal/ProcedureFormModalHeader";
 import { ProcedureList } from "./procedure_list/ProcedureList";
+import { RecordPaymentModal } from "./record_payment_modal/RecordPaymentModal";
 
 const TAG = "[ProcedurePage]";
 
@@ -46,6 +48,9 @@ export default function ProcedurePage() {
     openWindow: "refund" | "link";
   } | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [paying, setPaying] = useState<{ procedure: Procedure; method: RecordedMethod } | null>(
+    null,
+  );
 
   // Initialize the lines from backend data
   useEffect(() => {
@@ -88,6 +93,13 @@ export default function ProcedurePage() {
 
   const handleDelete = useCallback((id: string) => {
     setPendingDeleteId(id);
+  }, []);
+
+  // PRC-019 — as it is recorded.
+  const handleRecordPayment = useCallback(({ procedure }: ProcedureRow) => {
+    const { payment_status, expected_payment_method, billed_amount } = procedure;
+    const method = recordablePayment(payment_status, expected_payment_method, billed_amount);
+    if (method) setPaying({ procedure, method });
   }, []);
 
   const handleCancelDelete = useCallback(() => {
@@ -197,6 +209,7 @@ export default function ProcedurePage() {
           isLoading={shown.isLoading}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          onRecordPayment={handleRecordPayment}
           onRefund={(row, openWindow) => setRefunding({ row, openWindow })}
           onWriteOff={writeOff.ask}
         />
@@ -217,6 +230,19 @@ export default function ProcedurePage() {
         onClose={handleCloseModal}
         onSuccess={reloadRows}
       />
+
+      {/* A payment asked from a row (PRC-019) */}
+      {paying && (
+        <RecordPaymentModal
+          procedure={toRawProcedure(paying.procedure)}
+          method={paying.method}
+          onCancel={() => setPaying(null)}
+          onRecorded={() => {
+            setPaying(null);
+            void reloadRows();
+          }}
+        />
+      )}
 
       {/* A refund asked from a row (REF-010, REF-250) */}
       {refunding && (

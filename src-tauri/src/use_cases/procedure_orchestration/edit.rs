@@ -1,6 +1,7 @@
 //! Edits a procedure from the form: the refusals, then one write with its patients'
-//! tracking and its own cash payment.
+//! tracking and its own cash payment, or the payment the edit is saved with (PRO-257).
 
+use chrono::NaiveDate;
 use serde::Serialize;
 use specta::Type;
 
@@ -8,7 +9,7 @@ use crate::context::patient::{LatestProcedure, Patient};
 use crate::context::procedure::{Procedure, ProcedureError, ProcedureStatus};
 use crate::shared::logger::BACKEND;
 
-use super::direct_payment::PaymentWrite;
+use super::direct_payment::{payment_of_edit, PaymentWrite};
 use super::error::{ProcedureOrchestrationError, ProcedureOrchestrationTask};
 use super::service::{as_latest, ProcedureOrchestrationService};
 
@@ -34,19 +35,63 @@ impl ProcedureOrchestrationService {
         &self,
         procedure: Procedure,
     ) -> Result<ProcedureEdit, ProcedureOrchestrationError> {
-        let stored = self
-            .context_procedure_service
-            .read_procedure(&procedure.id)
-            .await?;
-        let Some(stored) = stored else {
-            return Err(ProcedureError::ProcedureNotFound {
-                procedure_id: procedure.id,
-            }
-            .into());
-        };
+        let stored = self.read_edited(&procedure.id).await?;
         let payment_id = self.own_cash_payment_id(&stored.id).await?;
         let edit = stored.edited_as(procedure, payment_id.is_some())?;
         let procedure = edit.procedure;
+        self.ensure_references_exist(&stored, &procedure).await?;
+        if edit.is_unchanged {
+            return Ok(ProcedureEdit::Unchanged);
+        }
+        let payment = self
+            .plan_payment(edit.cash_payment, &procedure, payment_id)
+            .await?;
+        self.update_procedure(&stored, &procedure, payment).await?;
+        Ok(ProcedureEdit::Updated { procedure })
+    }
+
+    /// PRO-257 — an edit saved with the direct payment of the procedure, dated `paid_on`.
+    /// Refusals in PRO-257A's order, its fields read before; written together (PRO-257B),
+    /// even when the edit changes nothing.
+    pub async fn edit_and_pay_procedure(
+        &self,
+        procedure: Procedure,
+        paid_on: NaiveDate,
+    ) -> Result<(), ProcedureOrchestrationError> {
+        let (method, entry_type) = payment_of_edit(procedure.expected_payment_method())?;
+        let stored = self.read_edited(&procedure.id).await?;
+        let is_paid_by_own_cash = self.own_cash_payment_id(&stored.id).await?.is_some();
+        let edited = stored.edited_as(procedure, is_paid_by_own_cash)?.procedure;
+        self.ensure_references_exist(&stored, &edited).await?;
+        // BSM-039 — its edit reads it as `Created` (PRO-362), and it is paid all the same.
+        if is_paid_by_own_cash {
+            return Err(ProcedureError::ProcedureStatusNotCreated {
+                procedure_id: stored.id,
+            }
+            .into());
+        }
+        let paid = edited.pay_directly(method, paid_on)?;
+        let payment = self.plan_payment_of_edit(&paid, entry_type).await?;
+        self.update_procedure(&stored, &paid, Some(payment)).await
+    }
+
+    /// PRO-252 — the recorded procedure an edit is for.
+    async fn read_edited(&self, id: &str) -> Result<Procedure, ProcedureOrchestrationError> {
+        let stored = self.context_procedure_service.read_procedure(id).await?;
+        stored.ok_or_else(|| {
+            ProcedureError::ProcedureNotFound {
+                procedure_id: id.to_string(),
+            }
+            .into()
+        })
+    }
+
+    /// PRO-251 — what the edit changes exists; a patient, type or fund kept stays valid.
+    async fn ensure_references_exist(
+        &self,
+        stored: &Procedure,
+        procedure: &Procedure,
+    ) -> Result<(), ProcedureOrchestrationError> {
         if procedure.patient_id != stored.patient_id {
             self.ensure_patient_exists(&procedure.patient_id).await?;
         }
@@ -58,14 +103,7 @@ impl ProcedureOrchestrationService {
             self.ensure_fund_exists(procedure.fund_id.as_deref())
                 .await?;
         }
-        if edit.is_unchanged {
-            return Ok(ProcedureEdit::Unchanged);
-        }
-        let payment = self
-            .plan_payment(edit.cash_payment, &procedure, payment_id)
-            .await?;
-        self.update_procedure(&stored, &procedure, payment).await?;
-        Ok(ProcedureEdit::Updated { procedure })
+        Ok(())
     }
 
     /// Write an accepted edit with the tracking of its patients, all of it or none

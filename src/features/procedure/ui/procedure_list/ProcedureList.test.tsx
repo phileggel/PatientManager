@@ -8,7 +8,13 @@ import { useEditedPatientStore } from "@/infra/patient/editedPatientStore";
 import { makeActions, makeProcedure, makeProcedureRow } from "@/tests/procedure.factory";
 import { ProcedureList } from "./ProcedureList";
 
-const handlers = { onEdit: vi.fn(), onDelete: vi.fn(), onRefund: vi.fn(), onWriteOff: vi.fn() };
+const handlers = {
+  onEdit: vi.fn(),
+  onDelete: vi.fn(),
+  onRecordPayment: vi.fn(),
+  onRefund: vi.fn(),
+  onWriteOff: vi.fn(),
+};
 
 const patientNames = () => screen.getAllByTitle(/^(Alice|Bob)$/).map((name) => name.textContent);
 const openMenu = () => userEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -118,6 +124,27 @@ describe("ProcedureList", () => {
     expect(entry("Refund")).toHaveAttribute("aria-disabled", "true");
     expect(entry("Refund").title).toMatch(/bank account/);
   });
+
+  test.each([
+    ["a check awaited", {}, true],
+    ["a card awaited", { expected_payment_method: "BANK_CARD" }, true],
+    ["a written-off one", { written_off_on: "2026-12-20" }, true],
+    ["a fund awaited", { expected_payment_method: "FUND" }, false],
+    ["cash awaited", { expected_payment_method: "CASH" }, false],
+    ["nothing billed", { billed_amount: 0 }, false],
+    ["a paid one", { payment_status: "DIRECTLY_PAID" }, false],
+  ] as const)(
+    "PRC-038: the payment of a row is recorded or greyed: %s",
+    (_, recorded, isOffered) => {
+      const procedure = makeProcedure({ expected_payment_method: "CHECK", ...recorded });
+      const row = makeProcedureRow({ procedure });
+      render(<ProcedureList rows={[row]} {...handlers} />);
+      const button = screen.getByRole("button", { name: "Record payment" });
+      expect(button.hasAttribute("disabled")).toBe(!isOffered);
+      fireEvent.click(button);
+      expect(handlers.onRecordPayment.mock.calls).toEqual(isOffered ? [[row]] : []);
+    },
+  );
 
   test("clicking delete button invokes onDelete with the row id when non-blocking", () => {
     const onDelete = vi.fn();

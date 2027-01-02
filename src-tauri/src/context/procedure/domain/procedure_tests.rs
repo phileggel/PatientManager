@@ -435,6 +435,30 @@ fn pro_125_read_form_answers_every_missing_field_at_once() {
 }
 
 #[test]
+fn pro_257a_the_fields_of_an_edit_and_its_payment_date_are_refused_at_once() {
+    use ProcedureInvalidReason::{PaymentDateEmpty, PaymentDateInvalid, ProcedureDateEmpty};
+    let complete = || Procedure::read_form("patient-1", "type-1", "2026-12-14", Some(45_000));
+    let undated = || Procedure::read_form("patient-1", "type-1", "", Some(45_000));
+    let reasons = |read: Result<((NaiveDate, i64), NaiveDate), ProcedureError>| match read {
+        Err(ProcedureError::ProcedureInvalid { reasons }) => reasons,
+        _ => Vec::new(),
+    };
+
+    for (edit, sent, expected) in [
+        (complete(), " ", vec![PaymentDateEmpty]),
+        (undated(), "", vec![ProcedureDateEmpty, PaymentDateEmpty]),
+        (
+            undated(),
+            "2026-02-30",
+            vec![ProcedureDateEmpty, PaymentDateInvalid],
+        ),
+        (undated(), "2026-12-20", vec![ProcedureDateEmpty]),
+    ] {
+        assert_eq!(reasons(Procedure::read_payment_date(sent, edit)), expected);
+    }
+}
+
+#[test]
 fn pro_125_read_form_refuses_a_malformed_date_beside_a_missing_type() {
     let err = Procedure::read_form("patient-1", "", "18/10/2026", Some(40_000)).unwrap_err();
     assert_eq!(

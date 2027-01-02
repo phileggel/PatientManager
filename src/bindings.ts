@@ -37,6 +37,12 @@ export const commands = {
 	getUnpaidProcedures: (fromMonth: string, toMonth: string, options?: InvokeOptions) => typedError<ListedProcedure[], ProcedureOrchestrationError>(__TAURI_INVOKE("get_unpaid_procedures", { fromMonth, toMonth }, options)),
 	/** Tauri command: Update an existing procedure */
 	updateProcedure: (raw: RawProcedure, options?: InvokeOptions) => typedError<ProcedureEdit, ProcedureOrchestrationError>(__TAURI_INVOKE("update_procedure", { raw }, options)),
+	/**
+	 * PRO-257 — an edit saved with the payment of its procedure, by check or by card.
+	 * `payment_date` is as the form sent it: every refused field is given at once (PRO-257A), so
+	 * an edit sent with no date is refused for its date alone when nothing else is.
+	 */
+	updateAndPayProcedure: (raw: RawProcedure, paymentDate: string, options?: InvokeOptions) => typedError<null, ProcedureOrchestrationError>(__TAURI_INVOKE("update_and_pay_procedure", { raw, paymentDate }, options)),
 	/** Tauri command: Delete a procedure */
 	deleteProcedure: (id: string, options?: InvokeOptions) => typedError<null, ProcedureOrchestrationError>(__TAURI_INVOKE("delete_procedure", { id }, options)),
 	/**
@@ -2321,7 +2327,11 @@ export type ProcedureInvalidReason =
 /**  A date that is not a valid YYYY-MM-DD date. */
 "ProcedureDateInvalid" | 
 /**  No billed amount: the form's field is empty or cannot be read (NUM-013). */
-"BilledAmountEmpty";
+"BilledAmountEmpty" | 
+/**  PRO-257A — no date for the payment saved with the edit, or a blank one. */
+"PaymentDateEmpty" | 
+/**  PRO-257A — a payment date that is not a valid YYYY-MM-DD date. */
+"PaymentDateInvalid";
 
 /**
  *  Composite error for the procedure-orchestration use case.
@@ -2354,6 +2364,10 @@ export type ProcedureOrchestrationTask =
 { code: "FundInUse"; procedure_count: number; payment_group_count: number } | 
 /**  PRO-296 — a patient that procedures still reference is not deleted. */
 { code: "PatientInUse"; procedure_count: number } | 
+/**  PRO-257A — an edit is saved with a payment by check or by card only. */
+{ code: "PaymentMethodNotRecordable" } | 
+/**  PRO-257A — the payment of a procedure billed at 0 or less (BSM-029). */
+{ code: "PaymentAmountNotPositive" } | 
 /**
  *  Failure from a repository the orchestrator holds directly (patient /
  *  fund / procedure-type / refund). Logged at the call site via
