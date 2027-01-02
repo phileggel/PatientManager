@@ -34,6 +34,12 @@ export async function setReactInputValue(elementId: string, value: string): Prom
 }
 
 export async function setReactSelectValue(elementId: string, value: string): Promise<void> {
+  // A choice can come with data still being read: set before it is offered, it leaves the
+  // select empty, and the page takes that for the choice.
+  await $(`#${elementId} option[value="${value}"]`).waitForExist({
+    timeout: 10000,
+    timeoutMsg: `${elementId} does not offer ${value}`,
+  });
   await browser.execute(
     (id, val) => {
       const el = document.getElementById(id) as HTMLSelectElement | null;
