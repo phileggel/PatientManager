@@ -357,6 +357,40 @@ async fn pat_s6_the_ssn_finds_the_patient_whatever_the_name() -> anyhow::Result<
     Ok(())
 }
 
+/// EXI-S37 — a fund whose identifier is a broken formula is reported, with its rows; an
+/// `#N/A` one is not, and the other procedures are recorded.
+#[tokio::test]
+async fn exi_s37_a_broken_formula_in_the_funds_sheet_is_reported() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let mut funds = ["75"; 14];
+    funds[3] = "931";
+    funds[9] = "931";
+    let parsed = workbook_of_funds(&["75", "#REF!", "#N/A"], &funds).await?;
+
+    let result = import_sheets(&ctx, parsed, &["Jan"]).await?;
+
+    let of_931 = |row_number| SkippedRow {
+        sheet: "Jan".to_string(),
+        row_number,
+        patient_name: Some("CLAIRE EXEMPLE".to_string()),
+        reason: SkipReason::FundNotFound {
+            identifier: "931".to_string(),
+        },
+    };
+    let broken = SkippedRow {
+        sheet: "Secu".to_string(),
+        row_number: 2,
+        patient_name: None,
+        reason: SkipReason::MissingFundIdentifier,
+    };
+    assert_eq!(result.skipped_rows.len(), 3);
+    for expected in [of_931(5), of_931(11), broken] {
+        assert!(result.skipped_rows.contains(&expected), "{expected:?}");
+    }
+    assert_eq!(dates_of(&ctx, "2026-01").await?.len(), 12);
+    Ok(())
+}
+
 /// EXI-S36 — a typed day that does not exist leaves its row out, under the patient's name.
 #[tokio::test]
 async fn exi_s36_a_day_that_does_not_exist_refuses_its_row() -> anyhow::Result<()> {

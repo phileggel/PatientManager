@@ -144,6 +144,67 @@ fn exi_040_a_blank_secu_cell_is_a_reported_skip() {
 }
 
 #[test]
+fn exi_040_an_excel_error_in_a_secu_cell_is_reported_as_missing_with_its_row() {
+    let rows = [
+        vec![s("#REF!"), s("Fund 75")],
+        vec![s("93"), s(" #DIV/0! ")],
+        vec![s("#REF!"), s("#REF!")],
+        vec![s("94"), s("Fund 94")],
+    ];
+    let mut issues = issues();
+
+    let funds = ExcelParserService::funds_from_rows(numbered(&rows), &mut issues);
+
+    let kept: Vec<&str> = funds.iter().map(|f| f.fund_identifier.as_str()).collect();
+    assert_eq!(kept, vec!["94"]);
+    let reported: Vec<_> = (issues.skipped_rows.iter())
+        .map(|r| (r.sheet.as_str(), r.row_number, r.reason.clone()))
+        .collect();
+    let numbers: Vec<u32> = numbered(&rows).map(|(number, _)| number).collect();
+    assert_eq!(
+        reported,
+        vec![
+            ("Secu", numbers[0], SkipReason::MissingFundIdentifier),
+            ("Secu", numbers[1], SkipReason::MissingFundName),
+            ("Secu", numbers[2], SkipReason::MissingFundIdentifier),
+        ]
+    );
+}
+
+#[test]
+fn exi_040_a_secu_row_of_one_column_is_reported_for_it_whatever_it_holds() {
+    let rows = [vec![s("93")], vec![s("#REF!")], vec![s("#N/A")]];
+    let mut issues = issues();
+
+    let funds = ExcelParserService::funds_from_rows(numbered(&rows), &mut issues);
+
+    assert!(funds.is_empty());
+    let reasons: Vec<_> = (issues.skipped_rows.into_iter())
+        .map(|r| r.reason)
+        .collect();
+    assert_eq!(
+        reasons,
+        vec![SkipReason::InsufficientColumns { needed: 2 }; 3]
+    );
+}
+
+#[test]
+fn exi_040a_an_n_a_secu_cell_is_never_reported_whatever_the_other_holds() {
+    let rows = [
+        vec![s("#N/A"), s("Fund 75")],
+        vec![s("93"), s(" #N/A ")],
+        vec![s("#N/A"), s("#REF!")],
+        vec![s(""), s("#N/A")],
+    ];
+    let mut issues = issues();
+
+    let funds = ExcelParserService::funds_from_rows(numbered(&rows), &mut issues);
+
+    assert!(funds.is_empty());
+    assert!(issues.skipped_rows.is_empty());
+}
+
+#[test]
 fn exi_090_two_secu_rows_with_the_same_identifier_are_one_fund() {
     let rows = [
         vec![s("75"), s("Fund 75")],

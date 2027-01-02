@@ -349,8 +349,8 @@ impl ExcelParserService {
             let fund_name = (row.get(1)).map_or_else(String::new, |c| one_line(&c.to_string()));
             let fund_address_str = row.get(2).map(|c| c.to_string()).unwrap_or_default();
 
-            // Skip rows with Excel error values silently
-            if is_excel_error(&fund_identifier) || is_excel_error(&fund_name) {
+            // EXI-040A — never reported, whatever the other cell holds.
+            if is_n_a(&fund_identifier) || is_n_a(&fund_name) {
                 continue;
             }
 
@@ -360,9 +360,10 @@ impl ExcelParserService {
                 None
             };
 
-            // EXI-040 — a blank cell is a reported skip, not a fund the import
-            // then refuses.
-            if !fund_identifier.trim().is_empty() && !fund_name.trim().is_empty() {
+            // EXI-040 — a blank cell or an Excel error is a reported skip, not a fund
+            // the import then refuses.
+            let is_missing = |cell: &str| cell.trim().is_empty() || is_excel_error(cell);
+            if !is_missing(&fund_identifier) && !is_missing(&fund_name) {
                 // EXI-090 — a very same identifier is the first row's fund; another
                 // spelling is resolved when the import runs.
                 if !seen.insert(fund_identifier.clone()) {
@@ -380,7 +381,7 @@ impl ExcelParserService {
                     sheet: sheet_name.to_string(),
                     row_number,
                     patient_name: None,
-                    reason: if fund_identifier.trim().is_empty() {
+                    reason: if is_missing(&fund_identifier) {
                         SkipReason::MissingFundIdentifier
                     } else {
                         SkipReason::MissingFundName
