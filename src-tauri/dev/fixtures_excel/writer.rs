@@ -301,7 +301,8 @@ fn write_skipped_rows_for_month(
             // EXI-020 (date format): non-empty patient + amount, but the date
             // cell is non-empty and unparseable. Drift between parser and
             // writer is caught by the round-trip test (IFC-021).
-            SkipReason::UnrecognizedDateFormat { value } => {
+            SkipReason::UnrecognizedDateFormat { value }
+            | SkipReason::DayDoesNotExist { value } => {
                 sheet.write_string(target_row_idx, 0, "1234567890123")?;
                 sheet.write_string(
                     target_row_idx,

@@ -93,3 +93,34 @@ fn bank_pdf_iban_period_only_no_credits_round_trips() {
          (IFC-101 — no carve-outs)"
     );
 }
+
+/// #1258 — the bank statement of the usage review.
+#[test]
+fn ifc_101_bank_pdf_wires_of_a_fund_statement_round_trips() {
+    let (pdf_path, expected) = common::fixtures::bank_pdf::wires_of_a_fund_statement();
+
+    let extracted = extract_pdf_text(&pdf_path)
+        .expect("text extraction must succeed on a committed fixture PDF");
+    let parsed = parser::parse_bank_statement(&extracted);
+
+    assert_eq!(expected, parsed);
+}
+
+/// #1258 — the usage review matches one with the other.
+#[test]
+fn the_wires_pay_each_group_of_the_fund_statement_to_the_cent() {
+    let (_, bank_statement) = common::fixtures::bank_pdf::wires_of_a_fund_statement();
+    let (_, fund_statement) = common::fixtures::fund_pdf::happy_path_multi_fund();
+
+    let paid: Vec<i64> = bank_statement
+        .credit_lines
+        .iter()
+        .map(|l| l.amount)
+        .collect();
+    let announced: Vec<i64> = fund_statement
+        .groups
+        .iter()
+        .map(|g| g.total_amount)
+        .collect();
+    assert_eq!(announced, paid);
+}

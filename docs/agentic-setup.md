@@ -32,7 +32,7 @@ opened by its path.
 
 ### Plugins
 
-- The pinned `flow@daneel` and `app@daneel`: every skill, reviewer prompt and flow script
+- The pinned `flow@daneel` and `app@daneel`: every reviewer prompt, flow script and generic skill
   comes from them (`CLAUDE.md` § Commands says where), with what each must never do in its
   own file; `.claude/daneel.json` holds this project's settings.
 
@@ -40,8 +40,7 @@ opened by its path.
 
 - `scripts/changed-scope.sh` — the checks each changed path needs. Never: runs a check.
 - `scripts/scoped-checks.sh` — the fast checks of a change, for the hooks. Never: tests, coverage or a build.
-- `scripts/check.py` — the quality checks of each layer, fast or full. Never: fixes
-  what it reports unless asked to format.
+- `scripts/check.py` — the quality checks of each layer, fast or full. Never: fixes what it reports unless asked to format.
 - `scripts/harness.sh` — the merge gate of CI, locally, except what `docs/workflow.md` § The harness says it leaves out, scoped to what moved; coverage with `--coverage`. Never: a gate CI does not have.
 - `scripts/screens-page.py` — the screens a pull request moved, beside `main`'s, for the owner. Never: accepts a difference.
 - `scripts/coverage-gate.py` — fails when the coverage of logic drops under its floor. Never: moves a floor.
@@ -69,10 +68,11 @@ opened by its path.
 ## This project
 
 - `.claude/hooks/session-start.sh` — installs a web session's toolchain. Never: the app's data.
+- `.claude/skills/usage-review/` — before a release, the application used by agents that do not know it, and their report. Never: files an issue, nor clears a release.
+- `scripts/usage-review.py` — builds the application for that review, drives it on a screen and in a home of its own, and checks the report. Never: reaches the owner's session or data.
 - `scripts/start-app.sh` — starts the application in development mode. Never: touches the installed application's data.
 - `scripts/publish-release.sh` — the owner publishes the newest draft, its tag and run checked, on a yes. Never: run by the agent, or without a terminal.
 - `scripts/prune-caches.py` — keeps the newest generation of each Actions cache of `main`, for `cache-prune.yml`. Never: deletes a cache nothing replaced.
-- `scripts/core-without-tauri.sh` — proves the core builds without the desktop shell
-  (B47). Never: builds the shell.
+- `scripts/core-without-tauri.sh` — proves the core builds without the desktop shell (B47). Never: builds the shell.
 - `scripts/fixture-drift.sh` — fails when the regenerated codec fixtures are not the committed ones. Never: regenerates or commits one.
 - `scripts/coverage-strip-tests.py` — takes test modules and log calls out of a coverage report. Never: a line of logic.

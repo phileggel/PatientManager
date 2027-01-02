@@ -27,7 +27,8 @@ ID is defined twice, or when a guide grows past its ceiling (`workflow.md` § Th
 - **Index** — `../CLAUDE.md`: authority, forbidden actions, and pointers to all of the
   above. `../.claude/rules/` loads the matching rules doc when a file of that layer is
   touched.
-- **Agents** — the `flow@daneel` and `app@daneel` plugins: reviewer and skill prompts.
+- **Agents** — the `flow@daneel` and `app@daneel` plugins: reviewer and skill prompts; this project's own
+  skills are in `../.claude/skills/`.
   They apply the rules docs and link to them; they never restate a rule.
   `agentic-setup.md` gives each script and hook its responsibility
   in one line; the same script fails when one exists without its line.

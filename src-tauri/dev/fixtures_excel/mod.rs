@@ -34,6 +34,7 @@ pub fn regenerate(out_root: &Path, scenario: Option<&str>) -> Result<()> {
             "skipped_rows_invalid_dates",
             scenarios::skipped_rows_invalid_dates,
         ),
+        ("one_wrong_line", scenarios::one_wrong_line),
     ];
 
     let to_run: Vec<&ScenarioEntry> = match scenario {

@@ -292,6 +292,22 @@ async fn excel_skipped_rows_invalid_dates_round_trips() {
     );
 }
 
+/// #1258 — the workbook of the usage review holds its two procedures and the one error meant.
+#[tokio::test]
+async fn ifc_021_excel_one_wrong_line_round_trips() {
+    let (fixture_path, expected) = common::fixtures::excel::one_wrong_line();
+
+    let parsed = ExcelParserService::parse_excel(&fixture_path)
+        .await
+        .expect("parser must succeed on the workbook of the usage review");
+
+    let mut expected_json = to_comparable_json(&expected);
+    let mut parsed_json = to_comparable_json(&parsed);
+    sort_for_comparison(&mut expected_json);
+    sort_for_comparison(&mut parsed_json);
+    assert_eq!(expected_json, parsed_json);
+}
+
 // ---------------------------------------------------------------------------
 // IFC-026 — source_row carve-out does not break round-trip equality
 // ---------------------------------------------------------------------------
