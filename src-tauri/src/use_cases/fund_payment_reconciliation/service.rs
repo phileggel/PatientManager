@@ -13,12 +13,11 @@ use super::data::{FundCache, ProcedurePoolBuilder};
 use super::dto::{
     AlreadyImportedPdfGroup, DbMatch, LeftOutPdfGroup, LineRefundSources, NormalizedPdfLine,
     PdfDateRange, PdfParseResult, PdfProcedureGroup, ReconcileAndCandidatesResponse,
-    ReconciliationMatch, ReconciliationResult, UnreadPdfGroup,
+    ReconciliationMatch, ReconciliationResult, StatementRecap, UnreadPdfGroup,
 };
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::loggable_fund_identifier;
 use super::link_corrections::linked_differences;
-use super::output::statement_recap::StatementRecap;
 use super::output::PdfCandidateMapper;
 use super::reconciliation::ReconciliationPass;
 use super::unread_groups::split_out_unread_groups;

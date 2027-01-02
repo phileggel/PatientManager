@@ -1,30 +1,8 @@
 //! What a validation would record, shown before it: the figures the screen never adds up.
 
-use chrono::NaiveDate;
-use serde::{Deserialize, Serialize};
-use specta::Type;
-
-use crate::use_cases::fund_payment_reconciliation::dto::FundPaymentGroupCandidate;
-
-/// The payments of a statement, and what they come to.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
-pub struct StatementRecap {
-    pub procedure_count: u32,
-    /// Thousandths of a euro
-    pub total_amount: i64,
-    /// One per payment to record, in the order of the PDF.
-    pub payments: Vec<StatementPayment>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
-pub struct StatementPayment {
-    pub fund_label: String,
-    #[specta(type = String)]
-    pub payment_date: NaiveDate,
-    pub procedure_count: u32,
-    /// Total stated in the PDF (thousandths of a euro)
-    pub total_amount: i64,
-}
+use crate::use_cases::fund_payment_reconciliation::dto::{
+    FundPaymentGroupCandidate, StatementPayment, StatementRecap,
+};
 
 impl StatementRecap {
     pub(in crate::use_cases::fund_payment_reconciliation) fn of(

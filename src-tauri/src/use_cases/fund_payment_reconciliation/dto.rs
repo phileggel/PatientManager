@@ -4,7 +4,6 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
-use super::output::statement_recap::StatementRecap;
 use super::split::SplitPart;
 use crate::context::procedure::{ExpectedPaymentMethod, ProcedureStatus};
 
@@ -278,6 +277,26 @@ pub struct AlreadyImportedPdfGroup {
     pub fund_label: String,
     #[specta(type = String)]
     pub payment_date: NaiveDate,
+    /// Total stated in the PDF (thousandths of a euro)
+    pub total_amount: i64,
+}
+
+/// The payments of a statement, and what they come to.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct StatementRecap {
+    pub procedure_count: u32,
+    /// Thousandths of a euro
+    pub total_amount: i64,
+    /// One per payment to record, in the order of the PDF.
+    pub payments: Vec<StatementPayment>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+pub struct StatementPayment {
+    pub fund_label: String,
+    #[specta(type = String)]
+    pub payment_date: NaiveDate,
+    pub procedure_count: u32,
     /// Total stated in the PDF (thousandths of a euro)
     pub total_amount: i64,
 }

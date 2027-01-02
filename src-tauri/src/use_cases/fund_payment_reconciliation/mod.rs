@@ -68,7 +68,6 @@ pub use error::{
     FundPaymentReconciliationError, FundPaymentReconciliationTask, StatementCopyError,
 };
 pub use orchestrator::FundPaymentReconciliationOrchestrator;
-pub use output::statement_recap::{StatementPayment, StatementRecap};
 pub use service::ReconciliationService;
 pub use split::{read_split, SplitInvalidReason, SplitPart, SplitPartInvalidReason};
 pub use uow::{
