@@ -66,6 +66,9 @@ export function useSelectedProcedures() {
   };
 }
 
+/** The `YYYY-MM` of a procedure's day. */
+const monthOf = (procedure: Procedure) => procedure.procedure_date.slice(0, 7);
+
 interface UseProcedureSelectionModalParams {
   isOpen: boolean;
   fundId: string;
@@ -152,27 +155,21 @@ export function useProcedureSelectionModal({
       const bWasInitial = initialSelectionIds.includes(b.id) ? 1 : 0;
       if (aWasInitial !== bWasInitial) return bWasInitial - aWasInitial;
       // Priority 2: Most recent date first
-      return new Date(b.procedure_date).getTime() - new Date(a.procedure_date).getTime();
+      return b.procedure_date.localeCompare(a.procedure_date);
     });
   }, [availableProcedures, initialSelectionIds]);
 
   const monthYearOptions = useMemo(() => {
     const months = new Set<string>();
     for (const p of procedures) {
-      const date = new Date(p.procedure_date);
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-      months.add(key);
+      months.add(monthOf(p));
     }
     return Array.from(months).toSorted().toReversed();
   }, [procedures]);
 
   const filteredProcedures = useMemo(() => {
     if (!selectedMonth) return procedures;
-    return procedures.filter((p) => {
-      const date = new Date(p.procedure_date);
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-      return key === selectedMonth;
-    });
+    return procedures.filter((p) => monthOf(p) === selectedMonth);
   }, [procedures, selectedMonth]);
 
   const handleConfirm = useCallback(() => {

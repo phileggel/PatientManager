@@ -11,27 +11,34 @@ function getIntlLocale(lang: string): string {
 }
 
 /**
+ * A `YYYY-MM-DD` as that day where the user is, `null` when it is not one. `new Date(iso)`
+ * reads midnight UTC instead, the day before west of it (#1146).
+ */
+export function readIsoDay(iso: string): Date | null {
+  const parts = iso.split("-");
+  const [y, m, d] = parts.map(Number);
+  if (parts.length !== 3 || !y || !m || !d || m > 12 || d > 31) return null;
+  const day = new Date(y, m - 1, d);
+  day.setFullYear(y, m - 1, d); // The constructor reads a year below 100 as 19xx.
+  return day;
+}
+
+/**
  * Format an ISO `YYYY-MM-DD` date as a locale-aware short date.
  * Falls back to the raw ISO string if parsing fails.
- *
- * Parses with `new Date(y, m - 1, d)` (local-calendar) rather than
- * `new Date(iso)` (UTC) so callers always see the calendar date the user
- * typed, never a day-before/after shift from timezone math.
  *
  * `locale` is a BCP47 tag (`fr-FR`, `en-GB`, …). Component callers
  * generally use `useFormatters().formatDate(iso)` instead.
  */
 export function formatShortDate(iso: string, locale: string): string {
-  const parts = iso.split("-");
-  if (parts.length !== 3) return iso;
-  const [y, m, d] = parts.map(Number);
-  if (!y || !m || !d) return iso;
+  const day = readIsoDay(iso);
+  if (!day) return iso;
   try {
     return new Intl.DateTimeFormat(locale, {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-    }).format(new Date(y, m - 1, d));
+    }).format(day);
   } catch {
     return iso;
   }
@@ -61,6 +68,14 @@ export function formatCurrency(thousandths: number, locale: string): string {
 export function todayIsoDate(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * The first day of a window of `days` days before today, as `YYYY-MM-DD`: a day is in the
+ * window when its text is not before it, at any hour.
+ */
+export function oldestDayOfWindow(days: number, now: Date): string {
+  return todayIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
 }
 
 /**

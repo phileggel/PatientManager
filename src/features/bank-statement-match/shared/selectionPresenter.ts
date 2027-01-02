@@ -1,8 +1,7 @@
 import type { BankStatementProcedureCandidate } from "@/bindings";
+import { oldestDayOfWindow } from "@/ui/format/formatters";
 
 /** What the « Rapprocher » modal shows of a line's candidates; display only (#428). */
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Display-window filter over the (not date-bounded, BAS-112) open
@@ -18,10 +17,10 @@ export function filterProceduresByWindow(
   now: Date,
   assignedProcedureIds: string[],
 ): BankStatementProcedureCandidate[] {
-  const cutoff = new Date(now.getTime() - windowDays * DAY_MS);
+  const oldestDay = oldestDayOfWindow(windowDays, now);
   return candidates.filter(
     (candidate) =>
       assignedProcedureIds.includes(candidate.procedure_id) ||
-      new Date(`${candidate.procedure_date}T00:00:00.000Z`).getTime() >= cutoff.getTime(),
+      candidate.procedure_date >= oldestDay,
   );
 }

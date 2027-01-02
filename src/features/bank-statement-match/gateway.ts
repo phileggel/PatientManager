@@ -29,7 +29,7 @@ const BANK_INFRA_FAILURE: BankError = { code: "DatabaseError" };
  * Inline create-account flow for the bank-statement import (BAS-013/014).
  * Calls the same `commands.createBankAccount` Tauri command as the bank-account
  * feature's own gateway, but lives inside this feature so we strictly respect
- * F23 (no cross-feature imports). The duplication is bounded — both wrappers
+ * FE-3 (no cross-feature imports). The duplication is bounded — both wrappers
  * share the same shape because they wrap the same backend command.
  */
 export async function createBankAccount(

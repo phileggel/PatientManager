@@ -2,7 +2,7 @@
 
 What this project adds to daneel's common rules (`rules/frontend.md` of `app@daneel`, FE-n), read first. A rule marked `except` departs from the one it names. How a screen looks: [design-rules.md](design-rules.md).
 
-Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A rule that became common is listed in § Common rules, with the rule that replaces it, while something still cites its number. Numbers up to F32 are taken, whether or not the rule is still here (#1090).
+Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A rule that became common is listed in § Common rules, with the rule that replaces it, while something still cites its number. Numbers up to F33 are taken, whether or not the rule is still here (#1090).
 
 ## Structure
 
@@ -15,6 +15,8 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 **F28** — The cache is the Zustand store of `src/infra/cache/`: `sync.ts` fills it at start and refreshes it on the backend's events. No server-state library (TanStack Query, SWR). A view's own read, outside the cache, uses `useBackendRead` (same folder); a form being filled in is the exception (FE-12). What the backend says of a selection being made (a total, a cover) uses `useSelectionRead`, in a form or not: it asks again when the selection changes, not on the backend's events (except FE-12). A widget's own runtime state stays with it (`ui/components/snackbar/`). A hook that starts with a `commands.*` call or a `listen()` wraps it in try/catch, logging through `@/infra/logger`, so that a test without the Tauri runtime leaks no rejection.
 
 **F20** — `listen()` races with the cleanup FE-14 asks for (React StrictMode runs an effect twice): guard it with a `cancelled` flag and, if the cleanup ran first, call at once the unlisten it resolves to.
+
+**F33** — A `YYYY-MM-DD` is a day, never an instant: it is read with `readIsoDay` (`ui/format/formatters.ts`), never `new Date(text)`, which is midnight UTC; two days are compared as texts.
 
 ## Elements
 
@@ -32,7 +34,5 @@ Rule numbers (F0, F1, …) are stable IDs, never reused: the code cites them. A 
 
 **F3** — FE-6.
 **F19** — TE-15 (`rules/tests.md`).
-**F23** — FE-4.
 **F24** — FE-17.
-**F26** — FE-3.
 **F27** — FE-11.

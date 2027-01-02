@@ -5,9 +5,10 @@
 // it to an inline overlay, the parent dialog could paint over it and its
 // rows would be unselectable again.
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import "@/i18n/config";
 import type { Procedure } from "@/bindings";
+import { setTimeZone, TIME_ZONES } from "@/tests/timeZones";
 import { ProcedureSelectionModal } from "./SelectProcedureModal";
 
 const PRELOADED: Procedure[] = [
@@ -49,5 +50,19 @@ describe("ProcedureSelectionModal — stacking (#60)", () => {
   it("does not render when closed", () => {
     render(<ProcedureSelectionModal {...defaultProps} isOpen={false} />);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe.each(TIME_ZONES)("ProcedureSelectionModal in %s (#1146)", (zone) => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("names the month of its procedures", () => {
+    setTimeZone(zone);
+
+    render(<ProcedureSelectionModal {...defaultProps} />);
+
+    expect(screen.getByRole("option", { name: "May 2026" })).toBeInTheDocument();
   });
 });

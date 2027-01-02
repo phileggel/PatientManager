@@ -1,4 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { formatShortDate } from "@/ui/format/formatters";
 
 // The calendar's width (w-64), and its height for a month over six weeks, the tallest.
 const CALENDAR_WIDTH = 256;
@@ -47,9 +48,7 @@ export function useDateField(
       const dateStr = String(isoDate);
       // A partial text the user is typing is shown as typed (#452)
       if (!ISO_DATE.test(dateStr)) return dateStr;
-      const date = new Date(`${dateStr}T00:00:00Z`);
-      if (Number.isNaN(date.getTime())) return dateStr;
-      return new Intl.DateTimeFormat(locale).format(date);
+      return formatShortDate(dateStr, locale);
     },
     [locale],
   );

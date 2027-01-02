@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import type { FundWireProcedureCandidate } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { getProcedureWindowDays } from "@/infra/settings/store";
+import { oldestDayOfWindow } from "@/ui/format/formatters";
 import { getOpenProceduresOfFund } from "../gateway";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface UseSelectOpenProceduresPanelProps {
   fundId: string;
@@ -73,11 +72,9 @@ export function useSelectOpenProceduresPanel({
   };
 
   // The display window: what to show first, not which procedures are open.
-  const cutoff = (now ?? new Date()).getTime() - windowDays * DAY_MS;
+  const oldestDay = oldestDayOfWindow(windowDays, now ?? new Date());
   const windowed = candidates.filter(
-    (c) =>
-      selectedProcedureIds.includes(c.procedure_id) ||
-      new Date(`${c.procedure_date}T00:00:00.000Z`).getTime() >= cutoff,
+    (c) => selectedProcedureIds.includes(c.procedure_id) || c.procedure_date >= oldestDay,
   );
   const visible = showOlder ? candidates : windowed;
 

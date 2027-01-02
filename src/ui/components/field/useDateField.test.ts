@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setTimeZone, TIME_ZONES } from "@/tests/timeZones";
 import { useDateField } from "./useDateField";
 
 /** Types `text` into the field, as a keyboard edit does. */
@@ -57,5 +58,19 @@ describe("useDateField", () => {
     type(result, "10/03/2026");
 
     expect(sent(onChange)).toEqual(["2026-03-10"]);
+  });
+});
+
+describe.each(TIME_ZONES)("useDateField in %s (#1146)", (zone) => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("shows the day it is given", () => {
+    setTimeZone(zone);
+
+    const { result } = renderHook(() => useDateField("2026-03-01", vi.fn(), "fr-FR"));
+
+    expect(result.current.displayValue).toBe("01/03/2026");
   });
 });

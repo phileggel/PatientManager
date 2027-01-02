@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Procedure } from "@/bindings";
 import { Button, MessageRoom } from "@/ui/components";
 import { NativeDialog } from "@/ui/components/modal";
-import { useFormatters } from "@/ui/format/formatters";
+import { readIsoDay, useFormatters } from "@/ui/format/formatters";
 import { useProcedureSelectionModal } from "./useSelectProcedureModal";
 
 interface ProcedureSelectionModalProps {
@@ -99,9 +99,7 @@ export function ProcedureSelectionModal({
               >
                 <option value="">{t("select.all_months")}</option>
                 {monthYearOptions.map((month) => {
-                  const [year, monthNum] = month.split("-");
-                  const date = new Date(`${year}-${monthNum}-01`);
-                  const label = date.toLocaleDateString(i18n.language, {
+                  const label = readIsoDay(`${month}-01`)?.toLocaleDateString(i18n.language, {
                     year: "numeric",
                     month: "long",
                   });
