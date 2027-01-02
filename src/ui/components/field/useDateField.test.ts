@@ -51,6 +51,24 @@ describe("useDateField", () => {
     expect(result.current.displayValue).toBe("2026-03");
   });
 
+  it.each([
+    ["31/11/2026", "fr-FR"],
+    ["31/11/2026", "en-GB"],
+    ["29/02/2026", "fr-FR"],
+    ["12/13/2026", "fr-FR"],
+  ])("ticket #1333: %s in %s, a day that does not exist, stays as typed", (text, locale) => {
+    const onChange = vi.fn();
+    const { result, rerender } = renderHook(({ value }) => useDateField(value, onChange, locale), {
+      initialProps: { value: "" },
+    });
+
+    type(result, text);
+    rerender({ value: sent(onChange)[0] });
+
+    expect(sent(onChange)).toEqual([text]);
+    expect(result.current.displayValue).toBe(text);
+  });
+
   it("a complete date is reported in ISO form", () => {
     const onChange = vi.fn();
     const { result } = renderHook(() => useDateField("", onChange, "fr-FR"));

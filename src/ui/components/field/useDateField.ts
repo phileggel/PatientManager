@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { formatShortDate } from "@/ui/format/formatters";
+import { formatShortDate, readIsoDay } from "@/ui/format/formatters";
 
 // The calendar's width (w-64), and its height for a month over six weeks, the tallest.
 const CALENDAR_WIDTH = 256;
@@ -142,12 +142,13 @@ export function useDateField(
     setDisplayValue(newDisplayValue);
 
     // The form gets what the field shows: empty, a complete date in ISO form, or the
-    // partial text as typed, which the backend refuses as an invalid date (#452)
+    // text as typed when it is partial (#452) or no existing day (#1333), which the backend
+    // refuses as an invalid date
     const isoDate = formatDateForStorage(newDisplayValue);
-    const isComplete = ISO_DATE.test(isoDate);
+    const isDay = ISO_DATE.test(isoDate) && readIsoDay(isoDate) !== null;
     onChange?.({
       ...e,
-      target: { ...e.target, value: isComplete ? isoDate : newDisplayValue },
+      target: { ...e.target, value: isDay ? isoDate : newDisplayValue },
     } as React.ChangeEvent<HTMLInputElement>);
   };
 
