@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::context::bank::{BankEntryLinkRepository, BankEntryService};
 use crate::context::fund::FundRepository;
 use crate::context::patient::{LatestProcedure, Patient, PatientRepository, PatientService};
 use crate::context::procedure::{
@@ -9,54 +10,41 @@ use crate::context::procedure::{
 };
 use crate::shared::logger::BACKEND;
 
+use super::direct_payment::PaymentWrite;
 use super::error::{ProcedureOrchestrationError, ProcedureOrchestrationTask};
 use super::uow::ProcedureTrackingTransactionManager;
 
 /// Orchestration service for healthcare procedures
 ///
-/// Coordinates across multiple bounded contexts (Patient, Fund, ProcedureType).
+/// Coordinates across multiple bounded contexts (Patient, Fund, ProcedureType, Bank).
 /// Handles FK validation and patient tracking side effects.
 /// Delegates basic CRUD operations to context/procedure/ProcedureService.
 /// Its tracking writes are announced through the patient context's service
 /// (#606, B20); it publishes no event itself.
 pub struct ProcedureOrchestrationService {
-    pub(super) context_procedure_service: Arc<ContextProcedureService>,
-    pub(super) patient_repository: Arc<dyn PatientRepository>,
-    pub(super) procedure_type_repository: Arc<dyn ProcedureTypeRepository>,
-    pub(super) fund_repository: Arc<dyn FundRepository>,
-    pub(super) procedure_refund_repository: Arc<dyn ProcedureRefundRepository>,
-    pub(super) patient_service: Arc<PatientService>,
-    /// #705 — a procedure and its patient's tracking, written as one.
-    pub(super) tracking: Arc<dyn ProcedureTrackingTransactionManager>,
+    pub context_procedure_service: Arc<ContextProcedureService>,
+    pub patient_repository: Arc<dyn PatientRepository>,
+    pub procedure_type_repository: Arc<dyn ProcedureTypeRepository>,
+    pub fund_repository: Arc<dyn FundRepository>,
+    pub procedure_refund_repository: Arc<dyn ProcedureRefundRepository>,
+    pub patient_service: Arc<PatientService>,
+    pub bank_entries: Arc<BankEntryService>,
+    pub bank_links: Arc<dyn BankEntryLinkRepository>,
+    /// #705, PRO-367 — a procedure, its patient's tracking and its own cash payment,
+    /// written as one.
+    pub tracking: Arc<dyn ProcedureTrackingTransactionManager>,
 }
 
 impl ProcedureOrchestrationService {
-    /// Create a new procedure orchestration service
-    pub fn new(
-        context_procedure_service: Arc<ContextProcedureService>,
-        patient_repository: Arc<dyn PatientRepository>,
-        procedure_type_repository: Arc<dyn ProcedureTypeRepository>,
-        fund_repository: Arc<dyn FundRepository>,
-        procedure_refund_repository: Arc<dyn ProcedureRefundRepository>,
-        patient_service: Arc<PatientService>,
-        tracking: Arc<dyn ProcedureTrackingTransactionManager>,
-    ) -> Self {
-        ProcedureOrchestrationService {
-            context_procedure_service,
-            patient_repository,
-            procedure_type_repository,
-            fund_repository,
-            procedure_refund_repository,
-            patient_service,
-            tracking,
-        }
-    }
-
     /// PRO-170, PRO-310 — every procedure as the list shows it.
     pub async fn list_procedures(
         &self,
     ) -> Result<Vec<ListedProcedure>, ProcedureOrchestrationError> {
-        Ok(self.context_procedure_service.list_procedures().await?)
+        let paid_by_own_cash = self.paid_by_own_cash().await?;
+        Ok(self
+            .context_procedure_service
+            .list_procedures(&paid_by_own_cash)
+            .await?)
     }
 
     /// PRO-060 — the statistics of the procedures `ids` names.
@@ -105,7 +93,8 @@ impl ProcedureOrchestrationService {
     /// 1. Validates that referenced entities (Patient, ProcedureType, optional Fund) exist
     /// 2. Maps payment_method string to PaymentMethod enum
     /// 3. Refuses a second procedure on one day, unless confirmed (PRO-350)
-    /// 4. Has the patient keep it as their latest procedure when it is (PRO-260)
+    /// 4. Records its own cash payment when it is paid in cash (PRO-360)
+    /// 5. Has the patient keep it as their latest procedure when it is (PRO-260)
     pub async fn create_procedure(
         &self,
         req: CreateProcedureRequest,
@@ -154,19 +143,27 @@ impl ProcedureOrchestrationService {
                 .await?;
         }
 
+        let (procedure, cash_payment) = procedure.paid_in_expected_cash()?;
+        let payment = self.plan_payment(cash_payment, &procedure, None).await?;
+        let is_payment_written = payment.is_some();
+
         // The patient's latest procedure moves with it (cross-context side effect, PRO-260)
         let mut updated = patient;
         let tracked_patient = updated
             .record_procedure(as_latest(&procedure))
             .then_some(updated);
 
-        // #705 — the procedure and its patient's tracking are written as one (ADR-003).
+        // #705, PRO-367 — the procedure, its payment and its patient's tracking are written as
+        // one (ADR-003).
         let to_insert = procedure.clone();
         let to_track = tracked_patient.clone();
         self.tracking
             .run(Box::new(move |uow| {
                 Box::pin(async move {
                     uow.insert_procedure(&to_insert).await?;
+                    if let Some(payment) = payment {
+                        payment.apply(uow, &to_insert.id).await?;
+                    }
                     if let Some(patient) = to_track {
                         uow.update_patient(&patient).await?;
                     }
@@ -180,6 +177,7 @@ impl ProcedureOrchestrationService {
             })?;
 
         self.context_procedure_service.notify_procedures_updated();
+        self.notify_payment(is_payment_written);
         if tracked_patient.is_some() {
             // #606 — the tracking fields changed: the patient cache must follow (PRO-260).
             self.patient_service.notify_patients_updated();
@@ -252,7 +250,8 @@ impl ProcedureOrchestrationService {
     /// Delete a healthcare procedure with patient tracking cleanup
     ///
     /// Orchestration responsibilities:
-    /// 1. Rejects deletion of a procedure a payment status or record holds (PRO-030A–C)
+    /// 1. Rejects deletion of a procedure a payment status or record holds (PRO-030A–C),
+    ///    its own cash payment aside, deleted with it (PRO-366)
     /// 2. Recomputes, or clears, the patient's tracking fields (PRO-270), written with
     ///    the delete (PRO-270A)
     pub async fn delete_procedure(&self, id: &str) -> Result<(), ProcedureOrchestrationError> {
@@ -267,7 +266,9 @@ impl ProcedureOrchestrationService {
                 procedure_id: id.to_string(),
             })?;
 
-        procedure.ensure_deletable().inspect_err(|_| {
+        let payment_id = self.own_cash_payment_id(id).await?;
+        let deletable = procedure.ensure_deletable(payment_id.is_some());
+        deletable.inspect_err(|_| {
             tracing::warn!(
                 target: BACKEND,
                 procedure_id = %id,
@@ -298,14 +299,20 @@ impl ProcedureOrchestrationService {
                 patient
             });
 
-        // #705 — the delete and the patient's tracking are written as one (ADR-003).
+        // #705, PRO-367 — the delete, its payment's and the patient's tracking are written as
+        // one (ADR-003).
         // PRO-030 — a payment record still referring to it refuses the delete as
         // its status would.
         let procedure_id = id.to_string();
         let to_track = tracked_patient.clone();
+        let payment = payment_id.map(PaymentWrite::Delete);
+        let is_payment_written = payment.is_some();
         self.tracking
             .run(Box::new(move |uow| {
                 Box::pin(async move {
+                    if let Some(payment) = payment {
+                        payment.apply(uow, &procedure_id).await?;
+                    }
                     if !uow.delete_procedure(&procedure_id).await? {
                         // Gone since the read above, or still referred to.
                         if !uow.procedure_exists(&procedure_id).await? {
@@ -336,6 +343,7 @@ impl ProcedureOrchestrationService {
 
         tracing::debug!(target: BACKEND, procedure_id = %id, "Procedure deleted successfully");
         self.context_procedure_service.notify_procedures_updated();
+        self.notify_payment(is_payment_written);
         if tracked_patient.is_some() {
             // #606 — the tracking fields changed: the patient cache must follow (PRO-270).
             self.patient_service.notify_patients_updated();

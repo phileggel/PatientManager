@@ -13,7 +13,7 @@ import {
 } from "@/ui/components";
 import { toEuros } from "@/ui/format/amount";
 import { useFormatters } from "@/ui/format/formatters";
-import { CreatePatientForm, PaymentMethodField } from "../form";
+import { CashPaymentNote, CreatePatientForm, PaymentMethodField } from "../form";
 import { AddProcedureFooter } from "./AddProcedureFooter";
 import { SecondProcedureDialog } from "./SecondProcedureDialog";
 import { PATIENT_FIELD_ID, useAddProcedureModal } from "./useAddProcedureModal";
@@ -169,6 +169,11 @@ export function AddProcedureModal({ onAdded, onClose }: AddProcedureModalProps) 
               id="procedure-form-payment-method"
               value={entry.expectedPaymentMethod}
               onChange={add.handlePaymentMethodChange}
+            />
+            <CashPaymentNote
+              id="procedure-form-cash-payment"
+              method={entry.expectedPaymentMethod}
+              amount={entry.amount}
             />
           </Fragment>
         </form>

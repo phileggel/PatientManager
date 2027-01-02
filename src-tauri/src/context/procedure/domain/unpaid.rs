@@ -61,6 +61,8 @@ pub(crate) fn unpaid_in(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
     use crate::context::procedure::domain::listed;
     use crate::context::procedure::{
@@ -233,7 +235,7 @@ mod tests {
         ];
 
         let period = UnpaidPeriod::read("2026-03", "2026-05").expect("a period");
-        let unpaid = unpaid_in(listed(procedures), period);
+        let unpaid = unpaid_in(listed(procedures, &HashSet::new()), period);
 
         let ids: Vec<&str> = unpaid.iter().map(|u| u.procedure.id.as_str()).collect();
         assert_eq!(ids, vec!["early", "reconciled", "late"]);
@@ -251,7 +253,7 @@ mod tests {
         ];
 
         let period = UnpaidPeriod::read("2026-03", "2026-03").expect("a period");
-        let lines = unpaid_in(listed(recorded), period);
+        let lines = unpaid_in(listed(recorded, &HashSet::new()), period);
 
         let ids: Vec<&str> = lines.iter().map(|u| u.procedure.id.as_str()).collect();
         assert_eq!(ids, vec!["m", "z", "a", "k"]);
@@ -277,7 +279,7 @@ mod tests {
         );
         let period = UnpaidPeriod::read("2026-03", "2026-03").expect("a period");
 
-        let lines = unpaid_in(listed(vec![late, mark]), period);
+        let lines = unpaid_in(listed(vec![late, mark], &HashSet::new()), period);
 
         let marks: Vec<(&str, bool)> = lines
             .iter()

@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use chrono::NaiveDate;
@@ -158,9 +159,13 @@ impl ProcedureService {
         })
     }
 
-    /// PRO-170, PRO-310 — every procedure as the list shows it.
-    pub async fn list_procedures(&self) -> Result<Vec<ListedProcedure>, ProcedureError> {
-        Ok(listed(self.read_all_procedures().await?))
+    /// PRO-170, PRO-310 — every procedure as the list shows it. `paid_by_own_cash` names
+    /// those a cash payment pays alone (PRO-361), which the bank context knows.
+    pub async fn list_procedures(
+        &self,
+        paid_by_own_cash: &HashSet<String>,
+    ) -> Result<Vec<ListedProcedure>, ProcedureError> {
+        Ok(listed(self.read_all_procedures().await?, paid_by_own_cash))
     }
 
     /// PRO-060 — the statistics of the procedures `ids` names.
@@ -181,7 +186,9 @@ impl ProcedureService {
     ) -> Result<Vec<ListedProcedure>, ProcedureError> {
         // PRO-333 — the period is checked before anything is read.
         let period = UnpaidPeriod::read(from_month, to_month)?;
-        Ok(unpaid_in(self.list_procedures().await?, period))
+        // Paid in cash, a procedure is not unpaid: none is named.
+        let procedures = self.list_procedures(&HashSet::new()).await?;
+        Ok(unpaid_in(procedures, period))
     }
 
     /// #426 — the dashboard's figures of every year.
@@ -220,8 +227,9 @@ impl ProcedureService {
             tracing::error!(target: BACKEND, err = ?e, "read_written_off_procedures: repository failed");
             ProcedureError::DatabaseError
         })?;
-        // A part of the procedures is enough: a written-off one is never overdue (PRO-310).
-        Ok(listed(written_off))
+        // A part of the procedures is enough: a written-off one is never overdue (PRO-310), nor
+        // paid in cash.
+        Ok(listed(written_off, &HashSet::new()))
     }
 
     async fn read_existing_procedure(&self, id: &str) -> Result<Procedure, ProcedureError> {

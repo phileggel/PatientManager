@@ -1,4 +1,7 @@
 use super::*;
+use crate::context::bank::{
+    BankEntry, MockBankEntryLinkRepository, SqliteBankAccountRepository, SqliteBankEntryRepository,
+};
 use crate::context::fund::MockFundRepository;
 use crate::context::patient::{MockPatientRepository, Patient};
 use crate::context::procedure::{
@@ -65,6 +68,18 @@ impl ProcedureTrackingUnitOfWork for RepositoryTracking {
             .await
             .map(|_| ())
     }
+
+    async fn insert_payment(&mut self, _: &BankEntry, _: &str) -> anyhow::Result<()> {
+        panic!("no payment is written in these tests")
+    }
+
+    async fn update_payment(&mut self, _: &BankEntry) -> anyhow::Result<()> {
+        panic!("no payment is written in these tests")
+    }
+
+    async fn delete_payment(&mut self, _: &str) -> anyhow::Result<()> {
+        panic!("no payment is written in these tests")
+    }
 }
 
 struct RepositoryTrackingManager {
@@ -96,15 +111,35 @@ fn with_repository_tracking(
         procedures: procedures.clone(),
         patients: patients.clone(),
     });
-    ProcedureOrchestrationService::new(
-        procedures,
-        patients,
-        procedure_types,
-        funds,
-        refunds,
+    ProcedureOrchestrationService {
+        context_procedure_service: procedures,
+        patient_repository: patients,
+        procedure_type_repository: procedure_types,
+        fund_repository: funds,
+        procedure_refund_repository: refunds,
         patient_service,
+        bank_entries: unused_bank_entries(),
+        bank_links: Arc::new(no_own_cash_payment()),
         tracking,
-    )
+    }
+}
+
+/// No procedure of these tests is paid in cash: the bank context is asked, and holds none.
+fn no_own_cash_payment() -> MockBankEntryLinkRepository {
+    let mut mock = MockBankEntryLinkRepository::new();
+    mock.expect_find_own_cash_payments()
+        .returning(|_| Ok(vec![]));
+    mock
+}
+
+/// The bank entries on a database nothing opens: no test here writes one.
+fn unused_bank_entries() -> Arc<BankEntryService> {
+    let pool = sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap();
+    Arc::new(BankEntryService::new(
+        Arc::new(SqliteBankEntryRepository::new(pool.clone())),
+        Arc::new(SqliteBankAccountRepository::new(pool)),
+        Arc::new(EventBus::new()),
+    ))
 }
 
 /// Refund-repo mock with all methods returning their no-op default
@@ -1258,7 +1293,7 @@ async fn update_procedure_overpaid_refund_record_found_but_proc_not_in_db() {
         Arc::new(refund_repo_returning(refund_record)),
         silent_patient_service(),
     );
-    let result = (orchestrator.update_procedure(&source_proc, &source_proc)).await;
+    let result = (orchestrator.update_procedure(&source_proc, &source_proc, None)).await;
     assert!(result.is_ok());
 }
 
@@ -1293,7 +1328,7 @@ async fn update_procedure_overpaid_refund_proc_same_type_no_propagation() {
         Arc::new(refund_repo_returning(refund_record)),
         silent_patient_service(),
     );
-    let result = (orchestrator.update_procedure(&source_proc, &source_proc)).await;
+    let result = (orchestrator.update_procedure(&source_proc, &source_proc, None)).await;
     assert!(result.is_ok());
 }
 
@@ -1485,7 +1520,7 @@ async fn update_procedure_find_refund_db_error_returns_database_error() {
         Arc::new(refund_repo_find_err()),
         silent_patient_service(),
     );
-    let result = (orchestrator.update_procedure(&source_proc, &source_proc)).await;
+    let result = (orchestrator.update_procedure(&source_proc, &source_proc, None)).await;
     assert!(matches!(
         result,
         Err(ProcedureOrchestrationError::Task(
@@ -1542,4 +1577,33 @@ async fn delete_procedure_recalc_update_patient_db_error_returns_database_error(
             ProcedureOrchestrationTask::DatabaseError
         ))
     ));
+}
+
+#[tokio::test]
+async fn pro_361_a_failed_read_of_the_cash_payments_writes_nothing() {
+    let stored = make_procedure_with_status(ProcedureStatus::Created);
+    let mut changed = stored.clone();
+    changed.billed_amount += 1_000;
+    // The repository expects no update, and refuses a deletion.
+    let mut orchestrator = make_edit_orchestrator(stored.clone(), Some(make_valid_patient()), 0);
+    let mut links = MockBankEntryLinkRepository::new();
+    links
+        .expect_find_own_cash_payments()
+        .returning(|_| Err(anyhow::anyhow!("DB error")));
+    orchestrator.bank_links = Arc::new(links);
+
+    let errors = [
+        orchestrator.list_procedures().await.map(|_| ()),
+        orchestrator.edit_procedure(changed).await.map(|_| ()),
+        orchestrator.delete_procedure(&stored.id).await,
+    ];
+
+    for error in errors {
+        assert!(matches!(
+            error,
+            Err(ProcedureOrchestrationError::Task(
+                ProcedureOrchestrationTask::DatabaseError
+            ))
+        ));
+    }
 }

@@ -29,6 +29,13 @@ pub trait BankEntryLinkRepository: Send + Sync {
         procedure_ids: &[String],
     ) -> anyhow::Result<Vec<(String, String)>>;
 
+    /// PRO-361 — the cash payments that pay one procedure and no other, as (procedure,
+    /// entry): all of them, or that of one procedure.
+    async fn find_own_cash_payments<'a>(
+        &self,
+        procedure_id: Option<&'a str>,
+    ) -> anyhow::Result<Vec<(String, String)>>;
+
     /// Get procedure IDs linked to a bank transfer
     async fn get_procedure_ids(&self, bank_transfer_id: &str) -> anyhow::Result<Vec<String>>;
 }

@@ -33,6 +33,8 @@ export interface ProcedureRow {
   // Payment data (readonly)
   // PRO-334 — how it was paid and when, or how it is to be paid.
   payment: ReadPayment;
+  // PRO-361 — a cash payment pays it, and no other procedure.
+  isPaidByOwnCash: boolean;
   // Stage 1 — fund-document payment date (set by fund-payment-* reconciliation flows).
   fundReconciliationDate: string | null;
   // PRO-331 — what is still awaited, in euros.

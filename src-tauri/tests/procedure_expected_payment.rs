@@ -2,6 +2,10 @@
 //! PRO-254, PRO-334, PRO-335), from the form and from the workbook, on an in-memory SQLite
 //! database.
 
+#[path = "common/bank.rs"]
+mod bank;
+use bank::{bank_entries, bank_links};
+
 #[path = "common/excel_import.rs"]
 mod excel_import;
 
@@ -58,17 +62,21 @@ async fn open() -> anyhow::Result<Desk> {
         bus.clone(),
     ));
     let transactions = Arc::new(SqlxTransactionManager::new(db.pool.clone()));
-    let form = ProcedureOrchestrationService::new(
-        procedures.clone(),
-        Arc::new(
+    let form = ProcedureOrchestrationService {
+        context_procedure_service: procedures.clone(),
+        patient_repository: Arc::new(
             patient_manager_app::context::patient::SqlitePatientRepository::new(db.pool.clone()),
         ),
-        Arc::new(SqliteProcedureTypeRepository::new(db.pool.clone())),
-        Arc::new(SqliteFundRepository::new(db.pool.clone())),
-        Arc::new(SqliteProcedureRefundRepository::new(db.pool.clone())),
-        db.patients.clone(),
-        transactions.clone(),
-    );
+        procedure_type_repository: Arc::new(SqliteProcedureTypeRepository::new(db.pool.clone())),
+        fund_repository: Arc::new(SqliteFundRepository::new(db.pool.clone())),
+        procedure_refund_repository: Arc::new(SqliteProcedureRefundRepository::new(
+            db.pool.clone(),
+        )),
+        patient_service: db.patients.clone(),
+        bank_entries: bank_entries(&db.pool, &bus),
+        bank_links: bank_links(&db.pool),
+        tracking: transactions.clone(),
+    };
     let payments = BankManualMatchOrchestrator::new(
         Arc::new(BankEntryService::new(
             Arc::new(SqliteBankEntryRepository::new(db.pool.clone())),
@@ -265,13 +273,13 @@ async fn pro_s21_the_workbooks_code_does_not_say_how_an_unpaid_procedure_is_to_b
 #[tokio::test]
 async fn pro_254_a_change_of_fund_leaves_it_alone() -> anyhow::Result<()> {
     let desk = open().await?;
-    let mut sent = desk.add(ExpectedPaymentMethod::Cash).await?;
+    let mut sent = desk.add(ExpectedPaymentMethod::Check).await?;
     for fund in [Some(LYON.to_string()), None] {
         sent.fund_id = fund;
         desk.form.edit_procedure(sent.clone()).await?;
         let listed = desk.listed(&sent.id).await?;
         assert_eq!(listed.procedure.fund_id, sent.fund_id);
-        assert_eq!(listed.payment, to_be_paid(ReadPaymentMethod::Cash));
+        assert_eq!(listed.payment, to_be_paid(ReadPaymentMethod::Check));
     }
     Ok(())
 }

@@ -135,6 +135,69 @@ describe("ProcedureFormModal — edit mode", () => {
   });
 });
 
+describe("ProcedureFormModal — a procedure paid by its own cash payment", () => {
+  const PAID: Procedure = {
+    ...MOCK_PROCEDURE,
+    payment_status: "DIRECTLY_PAID",
+    payment_method: "CASH",
+    confirmed_payment_date: "2026-05-01",
+    paid_amount: 5000,
+  };
+
+  function open(paidOn = PAID.procedure_date) {
+    render(
+      <ProcedureFormModal
+        mode="edit"
+        procedure={PAID}
+        payment={{ method: "CASH", date: paidOn }}
+        isPaidByOwnCash
+        actions={makeActions()}
+        isOpen
+        onClose={vi.fn()}
+      />,
+    );
+  }
+
+  it("PRO-363, PRC-040: it opens on cash, whatever method was expected", async () => {
+    vi.mocked(procedureGateway.updateProcedure).mockResolvedValue({
+      success: true,
+      data: { outcome: "Unchanged" },
+    });
+    open();
+
+    expect(screen.getByRole("button", { name: "Cash" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Paid in cash on the procedure's date: the payment is recorded with the procedure.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+    expect(procedureGateway.updateProcedure).toHaveBeenCalledWith(
+      expect.objectContaining({ expected_payment_method: "CASH" }),
+    );
+  });
+
+  it("PRC-041: it says the day of a payment of another day", () => {
+    open("2026-05-20");
+    expect(screen.getByRole("status")).toHaveTextContent("Paid in cash on 20/05/2026.");
+  });
+
+  it("PRC-042: another method says that the payment goes", async () => {
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The cash payment will be deleted, and the procedure will await its payment.",
+    );
+  });
+
+  it("PRC-043: no amount says that the payment goes", async () => {
+    open();
+    const amount = screen.getByLabelText("Amount");
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "0");
+    await userEvent.tab();
+    expect(screen.getByRole("status")).toHaveTextContent("The cash payment will be deleted.");
+  });
+});
+
 // Covers handleCancelRefundClick in refund mode (REF-210): resolve the source
 // procedure via the refund procedure id, then branch on the typed result.
 describe("ProcedureFormModal — refund mode (Cancel Refund / F27 typed-error pipeline)", () => {

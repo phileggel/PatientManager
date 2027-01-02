@@ -1,6 +1,10 @@
 //! #427 — the procedure list and its statistics, as their commands read them, on an
 //! in-memory SQLite database.
 
+#[path = "common/bank.rs"]
+mod bank;
+use bank::{bank_entries, bank_links};
+
 use std::sync::Arc;
 
 use patient_manager_app::{
@@ -36,18 +40,20 @@ async fn setup() -> (ProcedureOrchestrationService, SqlitePool) {
     }
     let bus = Arc::new(EventBus::new());
     let patients = Arc::new(SqlitePatientRepository::new(pool.clone()));
-    let service = ProcedureOrchestrationService::new(
-        Arc::new(ProcedureService::new(
+    let service = ProcedureOrchestrationService {
+        context_procedure_service: Arc::new(ProcedureService::new(
             Arc::new(SqliteProcedureRepository::new(pool.clone())),
             bus.clone(),
         )),
-        patients.clone(),
-        Arc::new(SqliteProcedureTypeRepository::new(pool.clone())),
-        Arc::new(SqliteFundRepository::new(pool.clone())),
-        Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
-        Arc::new(PatientService::new(patients, bus)),
-        Arc::new(SqlxTransactionManager::new(pool.clone())),
-    );
+        patient_repository: patients.clone(),
+        procedure_type_repository: Arc::new(SqliteProcedureTypeRepository::new(pool.clone())),
+        fund_repository: Arc::new(SqliteFundRepository::new(pool.clone())),
+        procedure_refund_repository: Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
+        patient_service: Arc::new(PatientService::new(patients, bus.clone())),
+        bank_entries: bank_entries(&pool, &bus),
+        bank_links: bank_links(&pool),
+        tracking: Arc::new(SqlxTransactionManager::new(pool.clone())),
+    };
     (service, pool)
 }
 

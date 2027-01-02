@@ -89,7 +89,7 @@ fn pro_253_pro_335_it_changes_while_nothing_is_recorded_or_an_import_awaits_an_a
                 "{status:?}, {paid:?}"
             );
             assert_eq!(
-                procedure.actions().can_change_expected_payment_method,
+                procedure.actions(false).can_change_expected_payment_method,
                 expected
             );
         }
@@ -101,7 +101,7 @@ fn pro_253_an_edit_that_changes_it_on_a_procedure_an_import_paid_is_refused() {
     let paid = awaiting(ProcedureStatus::ImportFundPaid, Some(60_000));
     let sent = paid.clone().expecting(ExpectedPaymentMethod::Check);
 
-    let refused = paid.edited_as(sent);
+    let refused = paid.edited_as(sent, false);
 
     assert!(
         matches!(
@@ -119,7 +119,7 @@ fn pro_253_it_is_judged_on_what_is_recorded_not_on_the_edit() {
     let mut sent = paid.clone().expecting(ExpectedPaymentMethod::Check);
     sent.billed_amount = 80_000;
 
-    assert!(paid.edited_as(sent).is_err());
+    assert!(paid.edited_as(sent, false).is_err());
 }
 
 #[test]

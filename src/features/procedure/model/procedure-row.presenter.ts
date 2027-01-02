@@ -51,6 +51,7 @@ export const toProcedureRow = (
     billedAmount: toEuros(procedure.billed_amount),
     // Payment data (readonly from backend) — amounts converted from thousandths to euros
     payment: line.payment,
+    isPaidByOwnCash: line.is_paid_by_own_cash,
     fundReconciliationDate: procedure.fund_reconciliation_date,
     awaitedAmount: toEuros(line.awaited_amount),
     awaitedFrom: line.awaited_from,

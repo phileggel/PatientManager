@@ -31,7 +31,7 @@ import { formatFundLabel } from "../../model";
 import { LinkedRefundField } from "../../overpayment/procedure_refund/LinkedRefundField";
 import { ProcedureRefundWindows } from "../../overpayment/procedure_refund/ProcedureRefundWindows";
 import { useProcedureRefund } from "../../overpayment/procedure_refund/useProcedureRefund";
-import { PaymentMethodField, RecordedPaymentFields } from "../form";
+import { CashPaymentNote, PaymentMethodField, RecordedPaymentFields } from "../form";
 import { ProcedureFormFooter } from "./ProcedureFormFooter";
 import { ProcedureFormModalHeader, type ProcedureFormMode } from "./ProcedureFormModalHeader";
 import { ProcedurePatientField } from "./ProcedurePatientField";
@@ -42,6 +42,8 @@ interface ProcedureFormModalProps {
   procedure?: Procedure | null;
   /** The payment the procedure is read with (PRO-334). */
   payment?: ReadPayment;
+  /** A cash payment pays it, and no other procedure (PRO-361). */
+  isPaidByOwnCash?: boolean;
   /** What may be done with the procedure, as the backend listed it. */
   actions?: ProcedureActions;
   isOpen: boolean;
@@ -53,6 +55,7 @@ export function ProcedureFormModal({
   mode,
   procedure,
   payment,
+  isPaidByOwnCash = false,
   actions,
   isOpen,
   onClose,
@@ -99,6 +102,7 @@ export function ProcedureFormModal({
   } = useProcedureFormModal({
     mode: mode === "edit" ? "edit" : "view",
     procedure,
+    isPaidByOwnCash,
     onSuccess,
     onClose,
   });
@@ -229,12 +233,27 @@ export function ProcedureFormModal({
 
           {/* Payment — PRO-253, PRO-334 */}
           {actions?.can_change_expected_payment_method ? (
-            <PaymentMethodField
-              id="procedure-form-payment-method"
-              value={expectedPaymentMethod}
-              onChange={setExpectedPaymentMethod}
-              disabled={loading}
-            />
+            <>
+              <PaymentMethodField
+                id="procedure-form-payment-method"
+                value={expectedPaymentMethod}
+                onChange={setExpectedPaymentMethod}
+                disabled={loading}
+              />
+              {procedure && (
+                <CashPaymentNote
+                  id="procedure-form-cash-payment"
+                  method={expectedPaymentMethod}
+                  amount={billedAmount}
+                  recorded={{
+                    status: procedure.payment_status,
+                    procedureDate: procedure.procedure_date,
+                    isPaidByOwnCash,
+                    paidOn: payment?.date ?? null,
+                  }}
+                />
+              )}
+            </>
           ) : (
             payment && <RecordedPaymentFields payment={payment} />
           )}

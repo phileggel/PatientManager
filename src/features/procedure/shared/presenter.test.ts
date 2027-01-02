@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { ProcedureOrchestrationError } from "@/bindings";
+import type {
+  ExpectedPaymentMethod,
+  ProcedureOrchestrationError,
+  ProcedureStatus,
+} from "@/bindings";
 import { makePatient } from "@/tests/patient.factory";
-import { formatProcedureOrchestrationError, newPatientMessages } from "./presenter";
+import {
+  cashPaymentNote,
+  formatProcedureOrchestrationError,
+  newPatientMessages,
+} from "./presenter";
 
 describe("formatProcedureOrchestrationError - F27 Layer 3 (pure code → key mapping)", () => {
   // --- ProcedureOrchestrationTask (use-case guards) ---
@@ -102,5 +110,60 @@ describe("newPatientMessages — what the new-patient form shows of a refusal", 
     expect(newPatientMessages(err, [])).toEqual({
       ssn: { key: "patient:errors.ssn_already_used_unnamed" },
     });
+  });
+});
+
+describe("cashPaymentNote", () => {
+  const WITH_PROCEDURE = { key: "form.cash_payment.with_procedure" };
+  const recorded = (status: ProcedureStatus, isPaidByOwnCash = false, paidOn = "2026-12-14") => ({
+    status,
+    procedureDate: "2026-12-14",
+    isPaidByOwnCash,
+    paidOn: isPaidByOwnCash ? paidOn : null,
+  });
+  const OTHERS: ExpectedPaymentMethod[] = ["FUND", "CHECK", "BANK_CARD"];
+
+  it("PRC-040: a procedure added, or waiting, is paid in cash by the save", () => {
+    expect(cashPaymentNote({ method: "CASH", amount: 45 })).toEqual(WITH_PROCEDURE);
+    const waiting = { method: "CASH", amount: 45, recorded: recorded("CREATED") } as const;
+    expect(cashPaymentNote(waiting)).toEqual(WITH_PROCEDURE);
+  });
+
+  it.each([null, 0, -45])("PRC-040: nothing is announced for an amount of %s", (amount) => {
+    expect(cashPaymentNote({ method: "CASH", amount })).toBeNull();
+  });
+
+  it.each(OTHERS)("PRC-040: nothing is announced for %s", (method) => {
+    expect(cashPaymentNote({ method, amount: 45 })).toBeNull();
+  });
+
+  it("PRO-365A: nothing is announced for the rest of an imported procedure", () => {
+    const imported = recorded("IMPORT_FUND_PAID");
+    expect(cashPaymentNote({ method: "CASH", amount: 45, recorded: imported })).toBeNull();
+  });
+
+  it("PRC-040, PRC-041: a payment is told with the procedure, or on its own day", () => {
+    const own = recorded("DIRECTLY_PAID", true);
+    const late = recorded("DIRECTLY_PAID", true, "2026-12-20");
+    expect(cashPaymentNote({ method: "CASH", amount: 45, recorded: own })).toEqual(WITH_PROCEDURE);
+    expect(cashPaymentNote({ method: "CASH", amount: 45, recorded: late })).toEqual({
+      key: "form.cash_payment.paid_on",
+      paidOn: "2026-12-20",
+    });
+  });
+
+  it.each(OTHERS)("PRC-042: %s removes the payment", (method) => {
+    const own = recorded("DIRECTLY_PAID", true);
+    expect(cashPaymentNote({ method, amount: 0, recorded: own })).toEqual({
+      key: "form.cash_payment.removed_and_waits",
+    });
+  });
+
+  it("PRC-043: no amount removes the payment; an empty field announces nothing", () => {
+    const own = recorded("DIRECTLY_PAID", true);
+    expect(cashPaymentNote({ method: "CASH", amount: 0, recorded: own })).toEqual({
+      key: "form.cash_payment.removed",
+    });
+    expect(cashPaymentNote({ method: "CASH", amount: null, recorded: own })).toBeNull();
   });
 });

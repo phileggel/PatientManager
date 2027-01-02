@@ -3,6 +3,10 @@
 //! undo, their refusals, the unpaid list it leaves, and a real payment that
 //! clears it.
 
+#[path = "common/bank.rs"]
+mod bank;
+use bank::{bank_entries, bank_links};
+
 use std::sync::Arc;
 
 use chrono::NaiveDate;
@@ -77,15 +81,17 @@ async fn setup() -> Ctx {
     ));
     let patient_repo = Arc::new(SqlitePatientRepository::new(pool.clone()));
     let patients = Arc::new(PatientService::new(patient_repo.clone(), bus.clone()));
-    let orchestration = ProcedureOrchestrationService::new(
-        procedures.clone(),
-        patient_repo,
-        Arc::new(SqliteProcedureTypeRepository::new(pool.clone())),
-        fund_repo,
-        Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
-        patients.clone(),
-        writes.clone(),
-    );
+    let orchestration = ProcedureOrchestrationService {
+        context_procedure_service: procedures.clone(),
+        patient_repository: patient_repo,
+        procedure_type_repository: Arc::new(SqliteProcedureTypeRepository::new(pool.clone())),
+        fund_repository: fund_repo,
+        procedure_refund_repository: Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
+        patient_service: patients.clone(),
+        bank_entries: bank_entries(&pool, &bus),
+        bank_links: bank_links(&pool),
+        tracking: writes.clone(),
+    };
     let auto_match = FundPaymentReconciliationOrchestrator::new(
         funds.clone(),
         procedures.clone(),

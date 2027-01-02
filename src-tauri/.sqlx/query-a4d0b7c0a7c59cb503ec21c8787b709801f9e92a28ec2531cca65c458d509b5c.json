@@ -1,0 +1,33 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT MIN(l.procedure_id) AS \"procedure_id!: String\",\n                   l.bank_transfer_id AS \"bank_transfer_id!: String\"\n            FROM bank_transfer_procedure_link l\n            JOIN bank_transfer t ON t.id = l.bank_transfer_id\n            WHERE t.transfer_type = $1\n            GROUP BY l.bank_transfer_id\n            HAVING COUNT(*) = 1 AND ($2 IS NULL OR MIN(l.procedure_id) = $2)\n            ",
+  "describe": {
+    "columns": [
+      {
+        "name": "procedure_id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "bank_transfer_id!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bank_transfer_procedure_link",
+            "name": "bank_transfer_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "a4d0b7c0a7c59cb503ec21c8787b709801f9e92a28ec2531cca65c458d509b5c"
+}

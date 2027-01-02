@@ -41,6 +41,12 @@
       "card": "Carte",
       "transfer": "Virement"
     },
+    "cash_payment": {
+      "with_procedure": "Payé en espèces à la date de l'acte : le paiement est enregistré avec l'acte.",
+      "paid_on": "Payé en espèces le {{date}}.",
+      "removed_and_waits": "Le paiement en espèces sera supprimé, et l'acte attendra son paiement.",
+      "removed": "Le paiement en espèces sera supprimé."
+    },
     "card_title": "Ajouter un acte",
     "added": "Acte ajouté : {{patient}}, {{type}} du {{date}}, {{amount}}"
   },
@@ -66,6 +72,7 @@
     "delete_title": "Supprimer l'acte",
     "delete": {
       "confirm": "Êtes-vous sûr de vouloir supprimer cet acte ?",
+      "confirm_with_cash": "Êtes-vous sûr de vouloir supprimer cet acte ? Son paiement en espèces de {{amount}} sera supprimé avec lui.",
       "confirm_label": "Supprimer",
       "cancel_label": "Annuler"
     },

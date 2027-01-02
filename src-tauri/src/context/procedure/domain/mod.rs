@@ -1,6 +1,7 @@
 mod expected_payment;
 pub mod linked_refund;
 pub mod listed_procedures;
+mod own_cash_payment;
 pub mod procedure;
 mod procedure_edit;
 pub mod procedure_refund;
@@ -18,6 +19,7 @@ pub use expected_payment::{ExpectedPaymentMethod, ReadPayment, ReadPaymentMethod
 pub use linked_refund::{NegativeLine, PaidProcedure, RefundSources};
 pub(crate) use listed_procedures::listed;
 pub use listed_procedures::{ListedProcedure, ProcedureActions};
+pub(crate) use own_cash_payment::OwnCashPaymentChange;
 pub use procedure::Procedure;
 pub use procedure_refund::{ProcedureRefund, ProcedureRefundRepository};
 pub use procedure_repository::{

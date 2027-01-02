@@ -4,6 +4,7 @@ import type {
   PatientDuplicatesError,
   ProcedureInvalidReason,
   ProcedureOrchestrationError,
+  ProcedureStatus,
   ReadPaymentMethod,
 } from "@/bindings";
 import type { FormMessage } from "../hooks/useCreateEntityForm";
@@ -24,6 +25,41 @@ export const EXPECTED_PAYMENT_METHODS: ExpectedPaymentMethod[] = [
   "BANK_CARD",
   "CASH",
 ];
+
+/** What the save of a form does to the procedure's own cash payment (PRO-361). */
+interface CashPaymentForm {
+  method: ExpectedPaymentMethod;
+  /** In euros; null while the field holds no number. */
+  amount: number | null;
+  /** The procedure as it is recorded; none while adding one. */
+  recorded?: {
+    status: ProcedureStatus;
+    procedureDate: string;
+    isPaidByOwnCash: boolean;
+    paidOn: string | null;
+  };
+}
+
+/** PRC-040 to PRC-043 — the line to show under the methods, or null for none. */
+export function cashPaymentNote({
+  method,
+  amount,
+  recorded,
+}: CashPaymentForm): { key: string; paidOn?: string } | null {
+  const hasAmount = amount !== null && amount > 0;
+  if (!recorded?.isPaidByOwnCash) {
+    const isPaidOnSave = method === "CASH" && hasAmount;
+    const isWaiting = !recorded || recorded.status === "CREATED";
+    return isPaidOnSave && isWaiting ? { key: "form.cash_payment.with_procedure" } : null;
+  }
+  if (method !== "CASH") return { key: "form.cash_payment.removed_and_waits" };
+  if (amount === null) return null;
+  if (!hasAmount) return { key: "form.cash_payment.removed" };
+  if (recorded.paidOn && recorded.paidOn !== recorded.procedureDate) {
+    return { key: "form.cash_payment.paid_on", paidOn: recorded.paidOn };
+  }
+  return { key: "form.cash_payment.with_procedure" };
+}
 
 /** The procedure form's fields a refusal can name (PRO-120, PRO-125). */
 export type ProcedureFormField = "patientId" | "procedureTypeId" | "procedureDate" | "billedAmount";

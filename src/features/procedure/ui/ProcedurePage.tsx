@@ -143,6 +143,12 @@ export default function ProcedurePage() {
       })
     : "";
 
+  // PRC-044 — its own cash payment goes with it.
+  const pendingDelete = rows.find((row) => row.id === pendingDeleteId);
+  const deleteMessage = pendingDelete?.isPaidByOwnCash
+    ? t("action.delete.confirm_with_cash", { amount: formatEuros(pendingDelete.billedAmount) })
+    : t("action.delete.confirm");
+
   // Backend event: procedure updated externally (PRO-070)
   const handleProcedureUpdate = useCallback(async () => {
     logger.info(TAG, "Procedure update event received, refreshing list");
@@ -205,6 +211,7 @@ export default function ProcedurePage() {
         mode={modalMode}
         procedure={editingProcedure?.procedure}
         payment={editingProcedure?.payment}
+        isPaidByOwnCash={editingProcedure?.isPaidByOwnCash}
         actions={editingProcedure?.actions}
         isOpen={isModalOpen}
         onClose={handleCloseModal}
@@ -234,7 +241,7 @@ export default function ProcedurePage() {
         onCancel={handleCancelDelete}
         onConfirm={handleConfirmDelete}
         title={t("action.delete_title")}
-        message={t("action.delete.confirm")}
+        message={deleteMessage}
         confirmLabel={t("action.delete.confirm_label")}
         cancelLabel={t("action.delete.cancel_label")}
         variant="danger"

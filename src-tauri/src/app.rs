@@ -192,16 +192,38 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
         Arc::new(SqliteProcedureRefundRepository::new(db.get_pool().clone()));
     tracing::info!(target: BACKEND, "Procedure refund repository created");
 
-    // Create orchestration service with cross-context dependencies
-    let procedure_orchestration_service = Arc::new(ProcedureOrchestrationService::new(
-        context_procedure_service.clone(),
-        patient_repository.clone(),
-        procedure_type_repository.clone(),
-        fund_repository.clone(),
-        procedure_refund_repository.clone(),
-        patient_service.clone(),
-        Arc::new(SqlxTransactionManager::new(db.get_pool().clone())),
+    // Create bank account repository and service first (needed by bank transfer service)
+    let bank_account_repository = Arc::new(SqliteBankAccountRepository::new(db.get_pool().clone()));
+    let bank_account_service = Arc::new(BankAccountService::new(
+        bank_account_repository.clone(),
+        event_bus.clone(),
     ));
+    tracing::info!(target: BACKEND, "Bank account service created");
+
+    // Create bank transfer service with database as repository and event bus
+    let bank_transfer_repository = Arc::new(SqliteBankEntryRepository::new(db.get_pool().clone()));
+    let bank_transfer_service = Arc::new(BankEntryService::new(
+        bank_transfer_repository,
+        bank_account_repository,
+        event_bus.clone(),
+    ));
+    tracing::info!(target: BACKEND, "Bank transfer service created");
+
+    // Create bank transfer link repository (junction tables)
+    let transfer_link_repo = Arc::new(SqliteBankEntryLinkRepository::new(db.get_pool().clone()));
+
+    // Create orchestration service with cross-context dependencies
+    let procedure_orchestration_service = Arc::new(ProcedureOrchestrationService {
+        context_procedure_service: context_procedure_service.clone(),
+        patient_repository: patient_repository.clone(),
+        procedure_type_repository: procedure_type_repository.clone(),
+        fund_repository: fund_repository.clone(),
+        procedure_refund_repository: procedure_refund_repository.clone(),
+        patient_service: patient_service.clone(),
+        bank_entries: bank_transfer_service.clone(),
+        bank_links: transfer_link_repo.clone(),
+        tracking: Arc::new(SqlxTransactionManager::new(db.get_pool().clone())),
+    });
     tracing::info!(target: BACKEND, "Procedure orchestration service created");
 
     // Create reconciliation service
@@ -226,26 +248,6 @@ pub async fn initialize_app<R: tauri::Runtime>(app: &AppHandle<R>) {
         event_bus.clone(),
     ));
     tracing::info!(target: BACKEND, "Fund payment service created");
-
-    // Create bank account repository and service first (needed by bank transfer service)
-    let bank_account_repository = Arc::new(SqliteBankAccountRepository::new(db.get_pool().clone()));
-    let bank_account_service = Arc::new(BankAccountService::new(
-        bank_account_repository.clone(),
-        event_bus.clone(),
-    ));
-    tracing::info!(target: BACKEND, "Bank account service created");
-
-    // Create bank transfer service with database as repository and event bus
-    let bank_transfer_repository = Arc::new(SqliteBankEntryRepository::new(db.get_pool().clone()));
-    let bank_transfer_service = Arc::new(BankEntryService::new(
-        bank_transfer_repository,
-        bank_account_repository,
-        event_bus.clone(),
-    ));
-    tracing::info!(target: BACKEND, "Bank transfer service created");
-
-    // Create bank transfer link repository (junction tables)
-    let transfer_link_repo = Arc::new(SqliteBankEntryLinkRepository::new(db.get_pool().clone()));
 
     // Create bank statement reconciliation orchestrator
     let label_mapping_repo = Arc::new(SqliteBankFundLabelMappingRepository::new(

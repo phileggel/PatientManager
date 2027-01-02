@@ -94,6 +94,9 @@ impl DeletionTransactionManager for SqlxTransactionManager {
 mod tracking {
     use anyhow::Context;
 
+    use crate::context::bank::{
+        BankEntry, SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
+    };
     use crate::context::patient::{Patient, SqlitePatientRepository};
     use crate::context::procedure::{Procedure, SqliteProcedureRepository};
     use crate::shared::uow::SqlxTransactionManager;
@@ -127,6 +130,27 @@ mod tracking {
 
         async fn update_patient(&mut self, patient: &Patient) -> anyhow::Result<()> {
             SqlitePatientRepository::update_in(&mut self.tx, patient).await
+        }
+
+        async fn insert_payment(
+            &mut self,
+            payment: &BankEntry,
+            procedure_id: &str,
+        ) -> anyhow::Result<()> {
+            SqliteBankEntryRepository::insert_in(&mut self.tx, payment).await?;
+            let paid = [procedure_id.to_string()];
+            SqliteBankEntryLinkRepository::link_procedures_in(&mut self.tx, &payment.id, &paid)
+                .await
+        }
+
+        async fn update_payment(&mut self, payment: &BankEntry) -> anyhow::Result<()> {
+            SqliteBankEntryRepository::update_in(&mut self.tx, payment).await
+        }
+
+        async fn delete_payment(&mut self, payment_id: &str) -> anyhow::Result<()> {
+            SqliteBankEntryLinkRepository::unlink_all_procedures_in(&mut self.tx, payment_id)
+                .await?;
+            SqliteBankEntryRepository::delete_in(&mut self.tx, payment_id).await
         }
     }
 
@@ -290,6 +314,7 @@ mod tracking {
             use std::sync::Arc;
 
             use super::*;
+            use crate::context::bank::{BankEntryService, SqliteBankAccountRepository};
             use crate::context::fund::SqliteFundRepository;
             use crate::context::patient::PatientService;
             use crate::context::procedure::{
@@ -321,6 +346,19 @@ mod tracking {
                 }
                 async fn update_patient(&mut self, _patient: &Patient) -> anyhow::Result<()> {
                     anyhow::bail!("the patient's tracking write fails")
+                }
+                async fn insert_payment(
+                    &mut self,
+                    payment: &BankEntry,
+                    procedure_id: &str,
+                ) -> anyhow::Result<()> {
+                    self.0.insert_payment(payment, procedure_id).await
+                }
+                async fn update_payment(&mut self, payment: &BankEntry) -> anyhow::Result<()> {
+                    self.0.update_payment(payment).await
+                }
+                async fn delete_payment(&mut self, payment_id: &str) -> anyhow::Result<()> {
+                    self.0.delete_payment(payment_id).await
                 }
             }
 
@@ -359,18 +397,28 @@ mod tracking {
                 let bus = Arc::new(EventBus::new());
                 let patients = Arc::new(SqlitePatientRepository::new(pool.clone()));
                 (
-                    ProcedureOrchestrationService::new(
-                        Arc::new(ProcedureService::new(
+                    ProcedureOrchestrationService {
+                        context_procedure_service: Arc::new(ProcedureService::new(
                             Arc::new(SqliteProcedureRepository::new(pool.clone())),
                             bus.clone(),
                         )),
-                        patients.clone(),
-                        Arc::new(SqliteProcedureTypeRepository::new(pool.clone())),
-                        Arc::new(SqliteFundRepository::new(pool.clone())),
-                        Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
-                        Arc::new(PatientService::new(patients, bus.clone())),
+                        patient_repository: patients.clone(),
+                        procedure_type_repository: Arc::new(SqliteProcedureTypeRepository::new(
+                            pool.clone(),
+                        )),
+                        fund_repository: Arc::new(SqliteFundRepository::new(pool.clone())),
+                        procedure_refund_repository: Arc::new(
+                            SqliteProcedureRefundRepository::new(pool.clone()),
+                        ),
+                        patient_service: Arc::new(PatientService::new(patients, bus.clone())),
+                        bank_entries: Arc::new(BankEntryService::new(
+                            Arc::new(SqliteBankEntryRepository::new(pool.clone())),
+                            Arc::new(SqliteBankAccountRepository::new(pool.clone())),
+                            bus.clone(),
+                        )),
+                        bank_links: Arc::new(SqliteBankEntryLinkRepository::new(pool.clone())),
                         tracking,
-                    ),
+                    },
                     bus,
                 )
             }
