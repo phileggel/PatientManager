@@ -186,7 +186,7 @@
       "effect_unnamed": "This procedure will be linked to this line, but its patient's record will not take this SSN."
     },
     "nearby": {
-      "title": "Nearby procedures (different SSN)",
+      "title": "Nearby procedures",
       "no_fund": "No fund",
       "expected_check": "Expected by check",
       "expected_bank_card": "Expected by card",

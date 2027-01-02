@@ -186,7 +186,7 @@
       "effect_unnamed": "Cet acte sera lié à cette ligne, mais la fiche de son patient ne prendra pas cet INS."
     },
     "nearby": {
-      "title": "Actes proches (INS différent)",
+      "title": "Actes proches",
       "no_fund": "Sans caisse",
       "expected_check": "Attendu par chèque",
       "expected_bank_card": "Attendu par carte",

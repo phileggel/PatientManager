@@ -32,20 +32,30 @@ const baseProps = {
   onUnlink: vi.fn(),
 };
 
+const nearby: NotFoundCandidate = {
+  procedure_id: "p-near",
+  patient_name: "Claire Exemple",
+  ssn: "",
+  procedure_date: "2026-09-02",
+  fund_id: "fund-line",
+  expected_payment_method: "FUND",
+  amount: 135000,
+  gap: 0,
+  differences: [],
+  is_other_patients: false,
+};
+
+describe("NotFoundCard — nearby procedures", () => {
+  it("fpa_161 the heading says nothing of whose they are (#1314)", () => {
+    const ofTheLinesPatient = { ...nearby, procedure_id: "p-own", ssn: line.ssn };
+    render(<NotFoundCard {...baseProps} nearbyCandidates={[ofTheLinesPatient, nearby]} />);
+
+    expect(screen.getByText("Nearby procedures")).toBeInTheDocument();
+  });
+});
+
 describe("NotFoundCard — split into procedures", () => {
   it("PDM-070: offers the split beside the single creation, and opens the editor in the card", () => {
-    const nearby: NotFoundCandidate = {
-      procedure_id: "p-near",
-      patient_name: "Claire Exemple",
-      ssn: "",
-      procedure_date: "2026-09-02",
-      fund_id: "fund-line",
-      expected_payment_method: "FUND",
-      amount: 135000,
-      gap: 0,
-      differences: [],
-      is_other_patients: false,
-    };
     render(<NotFoundCard {...baseProps} nearbyCandidates={[nearby]} />);
     expect(screen.getByText("Claire Exemple")).toBeInTheDocument();
 
