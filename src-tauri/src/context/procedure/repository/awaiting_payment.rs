@@ -12,6 +12,15 @@ use crate::context::procedure::domain::{
 };
 use crate::shared::logger::BACKEND;
 
+/// The stored methods by which a fund is to pay, as the domain says (B45): a JSON array, so
+/// that a query stays checked at compile time.
+fn paid_by_a_fund() -> anyhow::Result<String> {
+    let methods: Vec<_> = ExpectedPaymentMethod::by_a_fund()
+        .map(ExpectedPaymentMethod::as_db_str)
+        .collect();
+    serde_json::to_string(&methods).context("Failed to list the payment methods")
+}
+
 /// Internal row type for procedure queries with SSN (used for reconciliation batching)
 #[derive(sqlx::FromRow)]
 struct ProcedureWithSSNRow {
@@ -79,9 +88,9 @@ pub(super) async fn created_of_ssns(
         .push_bind_unseparated(end_date)
         .push_unseparated(" AND hp.payment_status = ")
         .push_bind_unseparated(ProcedureStatus::Created.as_db_str())
-        .push_unseparated(" AND hp.expected_payment_method = ")
-        .push_bind_unseparated(ExpectedPaymentMethod::Fund.as_db_str())
-        .push_unseparated(" ORDER BY p.ssn, hp.procedure_date ASC");
+        .push_unseparated(" AND hp.expected_payment_method IN (SELECT value FROM json_each(")
+        .push_bind_unseparated(paid_by_a_fund()?)
+        .push_unseparated(")) ORDER BY p.ssn, hp.procedure_date ASC");
 
     let rows = builder
         .build_query_as::<ProcedureWithSSNRow>()
@@ -124,6 +133,7 @@ pub(super) async fn created_by_fund(
 ) -> anyhow::Result<Vec<Procedure>> {
     tracing::debug!(target: BACKEND, fund_id = %fund_id, "Finding created procedures by fund");
 
+    let methods = paid_by_a_fund()?;
     let rows = sqlx::query_as!(
         ProcedureRow,
         r#"
@@ -134,10 +144,11 @@ pub(super) async fn created_by_fund(
         FROM procedure hp
         WHERE hp.fund_id = $1
           AND hp.payment_status = 'CREATED'
-          AND hp.expected_payment_method = 'FUND'
+          AND hp.expected_payment_method IN (SELECT value FROM json_each($2))
         ORDER BY hp.procedure_date DESC
         "#,
-        fund_id
+        fund_id,
+        methods,
     )
     .fetch_all(pool)
     .await
@@ -189,6 +200,7 @@ pub(super) async fn created_by_fund_before_date(
         "Finding Created procedures by fund before date (R19)"
     );
 
+    let methods = paid_by_a_fund()?;
     let rows = sqlx::query_as!(
         ProcedureRow,
         r#"
@@ -198,11 +210,12 @@ pub(super) async fn created_by_fund_before_date(
         FROM "procedure"
         WHERE fund_id = $1
           AND payment_status = 'CREATED'
-          AND expected_payment_method = 'FUND'
-          AND procedure_date <= $2
+          AND expected_payment_method IN (SELECT value FROM json_each($2))
+          AND procedure_date <= $3
         ORDER BY procedure_date DESC
         "#,
         fund_id,
+        methods,
         date,
     )
     .fetch_all(pool)
@@ -295,7 +308,9 @@ pub(super) async fn candidates_of_fund(
         .await?
         .into_iter()
         .filter(|row| row.billed_amount > 0)
-        .filter(|row| row.expected_payment_method == ExpectedPaymentMethod::Fund.as_db_str())
+        .filter(|row| {
+            (row.expected_payment_method.parse()).is_ok_and(ExpectedPaymentMethod::is_fund)
+        })
         .map(|row| OpenProcedureCandidate {
             procedure_id: row.procedure_id,
             procedure_date: row.procedure_date,

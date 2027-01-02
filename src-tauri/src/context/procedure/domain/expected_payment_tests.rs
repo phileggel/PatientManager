@@ -1,5 +1,5 @@
 use super::*;
-use crate::context::procedure::{ProcedureError, ProcedureStatus};
+use crate::context::procedure::{ProcedureError, ProcedureStatus, UnreconciledProcedure};
 
 fn day(day: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(2026, 12, day).expect("a real date")
@@ -51,10 +51,22 @@ fn pro_221_a_fund_is_expected_unless_told_otherwise_fund_or_not() {
     );
 }
 
+/// A new method breaks the build here until `ALL`, which the queries read, holds it.
+#[test]
+fn all_holds_every_expected_payment_method() {
+    use ExpectedPaymentMethod::{BankCard, Cash, Check, Fund};
+    let places = ExpectedPaymentMethod::ALL.map(|method| match method {
+        Fund => 0,
+        Check => 1,
+        BankCard => 2,
+        Cash => 3,
+    });
+    assert_eq!(places, [0, 1, 2, 3]);
+}
+
 #[test]
 fn every_expected_payment_method_is_read_back_as_stored() {
-    use ExpectedPaymentMethod::{BankCard, Cash, Check, Fund};
-    for method in [Fund, Check, BankCard, Cash] {
+    for method in ExpectedPaymentMethod::ALL {
         assert_eq!(method.as_db_str().parse(), Ok(method));
     }
     let unknown: Result<ExpectedPaymentMethod, _> = "WIRE".parse();
@@ -182,5 +194,31 @@ fn fpm_100_a_manual_fund_payment_takes_a_created_procedure_a_fund_is_to_pay() {
                 "{status:?}, {method:?}"
             );
         }
+    }
+}
+
+#[test]
+fn fpa_500_the_report_names_what_a_fund_is_to_pay_and_is_not_written_off() {
+    for (expected_payment_method, written_off, is_reported) in [
+        (ExpectedPaymentMethod::Fund, false, true),
+        (ExpectedPaymentMethod::Fund, true, false),
+        (ExpectedPaymentMethod::Check, false, false),
+        (ExpectedPaymentMethod::Check, true, false),
+    ] {
+        let procedure = UnreconciledProcedure {
+            procedure_id: "procedure-1".to_string(),
+            patient_name: None,
+            patient_ssn: None,
+            procedure_date: day(14),
+            fund_id: None,
+            amount: Some(60_000),
+            written_off,
+            expected_payment_method,
+        };
+        assert_eq!(
+            procedure.is_reported(),
+            is_reported,
+            "{expected_payment_method:?}, written off: {written_off}"
+        );
     }
 }

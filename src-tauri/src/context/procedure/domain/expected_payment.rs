@@ -21,6 +21,19 @@ pub enum ExpectedPaymentMethod {
 }
 
 impl ExpectedPaymentMethod {
+    /// Every method, so that a query's list is drawn from the rule below (B45).
+    pub(crate) const ALL: [ExpectedPaymentMethod; 4] = [
+        ExpectedPaymentMethod::Fund,
+        ExpectedPaymentMethod::Check,
+        ExpectedPaymentMethod::BankCard,
+        ExpectedPaymentMethod::Cash,
+    ];
+
+    /// The methods by which a fund is to pay.
+    pub(crate) fn by_a_fund() -> impl Iterator<Item = ExpectedPaymentMethod> {
+        Self::ALL.into_iter().filter(|method| method.is_fund())
+    }
+
     /// Whether a fund is to pay, and no check, card or cash of the patient's.
     pub(crate) fn is_fund(self) -> bool {
         matches!(self, ExpectedPaymentMethod::Fund)

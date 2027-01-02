@@ -19,6 +19,14 @@ pub struct UnreconciledProcedure {
     pub expected_payment_method: ExpectedPaymentMethod,
 }
 
+impl UnreconciledProcedure {
+    /// FPA-500 — whether the report names it: a fund is to pay it, and its awaited amount
+    /// was not written off (PRO-340).
+    pub(crate) fn is_reported(&self) -> bool {
+        !self.written_off && self.expected_payment_method.is_fund()
+    }
+}
+
 /// Domain projection: an *open* procedure (BAS-112) — `Created`, to be paid by
 /// its fund, positive billed amount, in no active fund-payment-group line — enriched with the
 /// patient display name for the bank-reconciliation candidate list.
