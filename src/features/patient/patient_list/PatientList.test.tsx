@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import i18n from "@/i18n/config";
 import { toastService } from "@/ui/components/snackbar";
 import { PatientList } from "./PatientList";
 
@@ -91,12 +92,28 @@ describe("PatientList", () => {
     });
   });
 
+  afterEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+
   it("renders patient table with data", () => {
     render(<PatientList searchTerm="" />);
 
     expect(screen.getByText("Marie Dupont")).toBeInTheDocument();
     expect(screen.getByText("Jean Martin")).toBeInTheDocument();
   });
+
+  it.each(["fr", "en"])(
+    "gives the last date in the format of the other lists (%s)",
+    async (lang) => {
+      await i18n.changeLanguage(lang);
+
+      render(<PatientList searchTerm="" />);
+
+      const row = screen.getByText("Marie Dupont").closest("tr") as HTMLElement;
+      expect(within(row).getByText("15/01/2025")).toBeInTheDocument();
+    },
+  );
 
   it("displays empty state when no patients", () => {
     vi.mocked(usePatientList).mockReturnValue({

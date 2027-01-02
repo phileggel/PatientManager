@@ -15,6 +15,7 @@ import type { Patient } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { ConfirmationDialog, IconButton, SortableHeader } from "@/ui/components";
 import { toastService } from "@/ui/components/snackbar";
+import { useFormatters } from "@/ui/format/formatters";
 import { EditPatientModal } from "../edit_patient_modal/EditPatientModal";
 import type { PatientRow } from "../shared/types";
 import { usePatientList } from "./usePatientList";
@@ -27,6 +28,7 @@ interface PatientListProps {
 export function PatientList({ searchTerm }: PatientListProps) {
   const { t } = useTranslation("patient");
   const { t: tc } = useTranslation("common");
+  const { formatDate } = useFormatters();
   const { patientRows, patients, loading, deletePatient } = usePatientList();
 
   useEffect(() => {
@@ -79,7 +81,6 @@ export function PatientList({ searchTerm }: PatientListProps) {
               column="ssn"
               sort={sortConfig}
               onSort={handleSort}
-              align="end"
             >
               {t("list.ssn")}
             </SortableHeader>
@@ -88,7 +89,6 @@ export function PatientList({ searchTerm }: PatientListProps) {
               column="latestFund"
               sort={sortConfig}
               onSort={handleSort}
-              align="end"
             >
               {t("list.latest_fund")}
             </SortableHeader>
@@ -97,7 +97,6 @@ export function PatientList({ searchTerm }: PatientListProps) {
               column="latestDate"
               sort={sortConfig}
               onSort={handleSort}
-              align="end"
             >
               {t("list.latest_date")}
             </SortableHeader>
@@ -132,7 +131,9 @@ export function PatientList({ searchTerm }: PatientListProps) {
                   <td className="m3-td font-medium text-m3-on-surface">{patient.name || "-"}</td>
                   <td className="m3-td text-m3-on-surface font-mono">{patient.ssn || "-"}</td>
                   <td className="m3-td text-m3-on-surface">{patient.latestFund || "-"}</td>
-                  <td className="m3-td text-m3-on-surface">{patient.latestDate || "-"}</td>
+                  <td className="m3-td text-m3-on-surface">
+                    {patient.latestDate ? formatDate(patient.latestDate) : "-"}
+                  </td>
                   <td className="m3-td text-right">
                     <div className="flex items-center justify-end gap-1">
                       <IconButton
