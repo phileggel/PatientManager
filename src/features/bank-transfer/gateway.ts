@@ -1,11 +1,7 @@
 import type {
-  BankEntry,
   BankEntryEdit,
-  BankEntryType,
-  BankError,
   BankManualMatchError,
   BankManualMatchResult,
-  DirectPaymentProcedureCandidate,
   FundGroupCandidate,
   FundWireProcedureCandidate,
   FundWireSettlement,
@@ -27,7 +23,7 @@ type CommandResult<T, E> = { status: "ok"; data: T } | { status: "error"; error:
  * A command's Result, unchanged (FE-8); a thrown failure is `INFRA_FAILURE`.
  * The log names the command under `kind`, a key the logger writes as it is.
  */
-async function call<T>(
+export async function call<T>(
   name: keyof typeof commands,
   run: () => Promise<CommandResult<T, BankManualMatchError>>,
 ): Promise<ServiceResult<T, BankManualMatchError>> {
@@ -39,41 +35,6 @@ async function call<T>(
   } catch (e) {
     logger.error("[bank-transfer] command threw", { kind: name, error: e });
     return { success: false, error: INFRA_FAILURE };
-  }
-}
-
-// ── Bank Transfer CRUD ──────────────────────────────────────────────────────
-
-export async function readDirectPayments(): Promise<ServiceResult<BankEntry[], BankError>> {
-  logger.debug("[bank-transfer] readDirectPayments");
-  const result = await commands.readDirectPayments();
-  if (result.status === "ok") return { success: true, data: result.data };
-  logger.error("[bank-transfer] readDirectPayments failed", { code: result.error.code });
-  return { success: false, error: result.error };
-}
-
-export async function deleteTransferByType(
-  transfer: BankEntry,
-): Promise<ServiceResult<void, BankManualMatchError>> {
-  logger.info("[bank-transfer] deleteTransferByType", {
-    id: transfer.id,
-    type: transfer.transfer_type,
-  });
-  switch (transfer.transfer_type) {
-    case "FUND_WIRE":
-    case "FUND_OUTGOING_WIRE":
-      return deleteFundTransfer(transfer.id);
-    case "PATIENT_CHECK":
-    case "PATIENT_CREDIT_CARD":
-    case "PATIENT_CASH":
-      return deleteDirectTransfer(transfer.id);
-    default: {
-      // Unreachable: the switch is exhaustive over BankEntryType. The `never`
-      // binding turns any future variant into a compile error here.
-      const unhandled: never = transfer.transfer_type;
-      logger.error("[bank-transfer] deleteTransferByType: unhandled type", { type: unhandled });
-      return { success: false, error: { code: "WrongTransferType" } };
-    }
   }
 }
 
@@ -167,7 +128,7 @@ export async function updateFundTransfer(
   );
 }
 
-async function deleteFundTransfer(
+export async function deleteFundTransfer(
   transferId: string,
 ): Promise<ServiceResult<void, BankManualMatchError>> {
   logger.info("[bank-transfer] deleteFundTransfer", { transferId });
@@ -189,112 +150,10 @@ export async function getTransferFundGroupIds(
   return call("getTransferFundGroupIds", () => commands.getTransferFundGroupIds(transferId));
 }
 
-// ── Direct Payment Matching ─────────────────────────────────────────────────
-
-export async function getEligibleProceduresForDirectPayment(
-  paymentDate: string,
-): Promise<ServiceResult<DirectPaymentProcedureCandidate[], BankManualMatchError>> {
-  logger.debug("[bank-transfer] getEligibleProceduresForDirectPayment", { paymentDate });
-  try {
-    const result = await commands.getEligibleProceduresForDirectPayment(paymentDate);
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] getEligibleProceduresForDirectPayment failed", {
-      code: result.error.code,
-    });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] getEligibleProceduresForDirectPayment exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
-}
-
-export async function getAllEligibleProceduresForDirectPayment(): Promise<
-  ServiceResult<DirectPaymentProcedureCandidate[], BankManualMatchError>
-> {
-  logger.debug("[bank-transfer] getAllEligibleProceduresForDirectPayment");
-  try {
-    const result = await commands.getAllEligibleProceduresForDirectPayment();
-    if (result.status === "ok") return { success: true, data: result.data };
-    logger.error("[bank-transfer] getAllEligibleProceduresForDirectPayment failed", {
-      code: result.error.code,
-    });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] getAllEligibleProceduresForDirectPayment exception", {
-      error: e,
-    });
-    return { success: false, error: INFRA_FAILURE };
-  }
-}
-
-export async function getProceduresByIds(
-  procedureIds: string[],
-): Promise<ServiceResult<DirectPaymentProcedureCandidate[], BankManualMatchError>> {
-  logger.debug("[bank-transfer] getProceduresByIds", { count: procedureIds.length });
-  return call("getProceduresByIds", () => commands.getProceduresByIds(procedureIds));
-}
-
-export async function createDirectTransfer(
-  bankAccountId: string,
-  transferDate: string,
-  transferType: BankEntryType,
-  procedureIds: string[],
-): Promise<ServiceResult<BankManualMatchResult, BankManualMatchError>> {
-  logger.info("[bank-transfer] createDirectTransfer", {
-    transferDate,
-    type: transferType,
-    count: procedureIds.length,
-  });
-  return call("createDirectTransfer", () =>
-    commands.createDirectTransfer(bankAccountId, transferDate, transferType, procedureIds),
-  );
-}
-
-export async function updateDirectTransfer(
-  transferId: string,
-  newTransferDate: string,
-  newProcedureIds: string[],
-): Promise<ServiceResult<BankEntryEdit, BankManualMatchError>> {
-  logger.info("[bank-transfer] updateDirectTransfer", { transferId });
-  return call("updateDirectTransfer", () =>
-    commands.updateDirectTransfer(transferId, newTransferDate, newProcedureIds),
-  );
-}
-
-async function deleteDirectTransfer(
-  transferId: string,
-): Promise<ServiceResult<void, BankManualMatchError>> {
-  logger.info("[bank-transfer] deleteDirectTransfer", { transferId });
-  try {
-    const result = await commands.deleteDirectTransfer(transferId);
-    if (result.status === "ok") return { success: true, data: undefined };
-    logger.error("[bank-transfer] deleteDirectTransfer failed", { code: result.error.code });
-    return { success: false, error: result.error };
-  } catch (e) {
-    logger.error("[bank-transfer] deleteDirectTransfer exception", { error: e });
-    return { success: false, error: INFRA_FAILURE };
-  }
-}
-
-export async function getTransferProcedureIds(
-  transferId: string,
-): Promise<ServiceResult<string[], BankManualMatchError>> {
-  logger.debug("[bank-transfer] getTransferProcedureIds", { transferId });
-  return call("getTransferProcedureIds", () => commands.getTransferProcedureIds(transferId));
-}
-
 /** BSM-072, BSM-073 — what a selection of groups would total. */
 export async function getFundGroupsTotal(
   groupIds: string[],
 ): Promise<ServiceResult<number, BankManualMatchError>> {
   logger.debug("[bank-transfer] getFundGroupsTotal", { count: groupIds.length });
   return call("getFundGroupsTotal", () => commands.getFundGroupsTotal(groupIds));
-}
-
-/** BSM-072, BSM-073 — what a selection of procedures would total. */
-export async function getProceduresTotal(
-  procedureIds: string[],
-): Promise<ServiceResult<number, BankManualMatchError>> {
-  logger.debug("[bank-transfer] getProceduresTotal", { count: procedureIds.length });
-  return call("getProceduresTotal", () => commands.getProceduresTotal(procedureIds));
 }

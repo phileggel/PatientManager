@@ -5,6 +5,7 @@ export { FAB } from "./fab/FAB";
 // Field components
 export {
   AmountField,
+  Checkbox,
   ComboboxField,
   CompactSelectField,
   DateField,

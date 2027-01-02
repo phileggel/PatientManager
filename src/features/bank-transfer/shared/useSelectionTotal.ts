@@ -1,5 +1,6 @@
 import { useSelectionRead } from "@/infra/cache/useSelectionRead";
-import { getFundGroupsTotal, getProceduresTotal } from "../gateway";
+import { getProceduresTotal } from "../direct_payment/gateway";
+import { getFundGroupsTotal } from "../gateway";
 
 /** What a selection is made of: fund-payment groups, or procedures (BSM-072). */
 export type SelectionKind = "groups" | "procedures";

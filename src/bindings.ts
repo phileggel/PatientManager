@@ -1149,12 +1149,18 @@ export type DiagnosticReportResult = {
 	support_code: string,
 };
 
-/**  A procedure candidate for a direct payment (R14) */
+/**  A procedure candidate for a direct payment (R14, R20) */
 export type DirectPaymentProcedureCandidate = {
 	procedure_id: string,
 	patient_id: string,
+	fund_id: string | null,
+	procedure_type_id: string,
 	procedure_date: string,
 	billed_amount: number,
+	/**  The method it is read with (PRO-334). */
+	payment_method: ReadPaymentMethod,
+	/**  It waits for a check, a card payment or cash (BSM-074). */
+	awaits_direct_payment: boolean,
 };
 
 /**  What a line is given to one of its procedures, as the card sent it (FPA-304). */

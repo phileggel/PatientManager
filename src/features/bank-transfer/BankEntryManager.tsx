@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BankEntry } from "@/bindings";
 import { logger } from "@/infra/logger";
@@ -20,17 +20,27 @@ import { useBankTransferOperations } from "./useBankTransferOperations";
 
 interface BankEntryManagerProps {
   kind: BankEntryKind;
+  /** The control that switches to another view of the page. */
+  viewSwitch?: ReactNode;
+  /** The other view, shown in place of the entries, which keep their search (DPY-014). */
+  otherView?: {
+    count: number;
+    searchTerm: string;
+    onSearchChange: (value: string) => void;
+    searchPlaceholder: string;
+    content: ReactNode;
+  };
 }
 
 /**
- * #642 — the direct payments' page or the fund wires', built like the procedure type
- * page: a full-width list, a (+) opening the add window, a row's pencil the same window
- * in edit mode, its bin a confirmed delete (R5).
+ * #642 — the entries recorded, direct payments or fund wires, built like the procedure type
+ * page: a full-width list, a row's pencil the window in edit mode, its bin a confirmed
+ * delete (R5). A (+) records a fund wire; a direct payment is recorded from what awaits one.
  */
-export function BankEntryManager({ kind }: BankEntryManagerProps) {
+export function BankEntryManager({ kind, viewSwitch, otherView }: BankEntryManagerProps) {
   const { t } = useTranslation("bank");
   const [searchTerm, setSearchTerm] = useState("");
-  const { isLoading, error, deleteTransfer } = useBankTransferOperations();
+  const { isLoading, error, deleteTransfer } = useBankTransferOperations(kind);
   // The filter belongs to the page it was set on: another kind starts unfiltered.
   const [wireFilter, setWireFilter] = useState({ kind, noGroupOnly: false });
   const noGroupOnly = wireFilter.kind === kind && wireFilter.noGroupOnly;
@@ -56,7 +66,7 @@ export function BankEntryManager({ kind }: BankEntryManagerProps) {
     const entry = toDelete;
     setToDelete(null);
     try {
-      const result = await deleteTransfer(entry);
+      const result = await deleteTransfer(entry.id);
       if (result.success) {
         toastService.show("success", t(`transfer.${kind}.deleted`));
       } else {
@@ -74,12 +84,13 @@ export function BankEntryManager({ kind }: BankEntryManagerProps) {
       <ManagerHeader
         searchId={`${idBase}-search`}
         title={t(`transfer.${kind}.title`)}
-        count={count}
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        searchPlaceholder={t(`transfer.${kind}.search_placeholder`)}
+        count={otherView?.count ?? count}
+        searchTerm={otherView?.searchTerm ?? searchTerm}
+        onSearchChange={otherView?.onSearchChange ?? setSearchTerm}
+        searchPlaceholder={otherView?.searchPlaceholder ?? t(`transfer.${kind}.search_placeholder`)}
         filter={
-          kind === "fund" && (
+          viewSwitch ??
+          (kind === "fund" && (
             <CompactSelectField
               id={`${idBase}-filter`}
               aria-label={t("transfer.fund.filter.label")}
@@ -89,34 +100,39 @@ export function BankEntryManager({ kind }: BankEntryManagerProps) {
               <option value="">{t("transfer.fund.filter.all")}</option>
               <option value="none">{t("transfer.fund.filter.none")}</option>
             </CompactSelectField>
-          )
+          ))
         }
       />
-      <div className="flex-1 overflow-auto flex flex-col">
-        <BankTransferList
-          kind={kind}
-          transfers={entries}
-          settledGroupCounts={kind === "fund" ? settledGroupCounts : undefined}
-          isFiltered={noGroupOnly || searchTerm.trim() !== ""}
-          loading={isLoading || entriesLoading}
-          loadFailed={loadFailed}
-          onEdit={setEditing}
-          onDelete={setToDelete}
-        />
-        {error && (
-          <ErrorNotice id={`${idBase}-error`} className="mt-4">
-            {error}
-          </ErrorNotice>
-        )}
-      </div>
+      {otherView?.content ?? (
+        <div className="flex-1 overflow-auto flex flex-col">
+          <BankTransferList
+            kind={kind}
+            transfers={entries}
+            settledGroupCounts={kind === "fund" ? settledGroupCounts : undefined}
+            isFiltered={noGroupOnly || searchTerm.trim() !== ""}
+            loading={isLoading || entriesLoading}
+            loadFailed={loadFailed}
+            onEdit={setEditing}
+            onDelete={setToDelete}
+          />
+          {error && (
+            <ErrorNotice id={`${idBase}-error`} className="mt-4">
+              {error}
+            </ErrorNotice>
+          )}
+        </div>
+      )}
 
-      <FAB
-        id={`fab-create-${idBase}`}
-        onClick={() => setIsAddOpen(true)}
-        label={t(`transfer.${kind}.add_title`)}
-      />
-
-      <AddBankTransferModal kind={kind} isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} />
+      {kind === "fund" && (
+        <>
+          <FAB
+            id="fab-create-fund-wire"
+            onClick={() => setIsAddOpen(true)}
+            label={t("transfer.fund.add_title")}
+          />
+          <AddBankTransferModal isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} />
+        </>
+      )}
       <EditBankTransferModal transfer={editing} onClose={() => setEditing(null)} />
 
       <ConfirmationDialog

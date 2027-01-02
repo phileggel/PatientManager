@@ -20,17 +20,16 @@ vi.mock("../select_items_panel/SelectOpenProceduresPanel", () => ({
 type Props = ComponentProps<typeof BankEntryFormModal>;
 
 function renderWindow(overrides: Partial<Props> = {}) {
-  const props: Props = {
-    id: "direct-payment-add",
+  const props = {
+    id: "direct-payment-edit",
     kind: "direct",
-    mode: "add",
+    mode: "edit",
     isOpen: true,
     onClose: vi.fn(),
     isDirty: false,
     transferDate: "2026-11-17",
     onDateChange: vi.fn(),
     transferType: "PATIENT_CHECK",
-    onTypeChange: vi.fn(),
     bankAccount: "",
     bankAccountOptions: [{ value: "acc-1", label: "Compte courant" }],
     onBankAccountChange: vi.fn(),
@@ -43,7 +42,7 @@ function renderWindow(overrides: Partial<Props> = {}) {
     submitting: false,
     onSubmit: vi.fn((e) => e.preventDefault()),
     ...overrides,
-  };
+  } as Props;
   render(<BankEntryFormModal {...props} />);
   return props;
 }
@@ -52,32 +51,29 @@ describe("BankEntryFormModal (#642)", () => {
   it("keeps its button off and bare while nothing is ticked", () => {
     renderWindow();
 
-    const submit = document.getElementById("direct-payment-add-submit");
+    const submit = document.getElementById("direct-payment-edit-submit");
     expect(submit).toBeDisabled();
-    expect(submit).toHaveTextContent(/^Record payment$/);
+    expect(submit).toHaveTextContent(/^Update payment$/);
   });
 
   it("names the amount in its button once something is ticked", () => {
     renderWindow({ selectedProcedureIds: ["p-1"], totalAmountMillis: 60000 });
 
-    const submit = document.getElementById("direct-payment-add-submit");
+    const submit = document.getElementById("direct-payment-edit-submit");
     expect(submit).toBeEnabled();
-    expect(submit).toHaveTextContent(/^Record payment of .*60/);
+    expect(submit).toHaveTextContent(/^Update payment of .*60/);
   });
 
   it("BSM-072: names no amount while the backend's total is unknown", () => {
     renderWindow({ selectedProcedureIds: ["p-1"], totalAmountMillis: null });
 
-    const submit = document.getElementById("direct-payment-add-submit");
+    const submit = document.getElementById("direct-payment-edit-submit");
     expect(submit).toBeEnabled();
-    expect(submit).toHaveTextContent(/^Record payment$/);
+    expect(submit).toHaveTextContent(/^Update payment$/);
   });
 
-  it("edits with the same window: its title, its button, a fixed method (R4)", () => {
+  it("edits with its title, its button, a fixed method (R4)", () => {
     renderWindow({
-      id: "direct-payment-edit",
-      mode: "edit",
-      onTypeChange: undefined,
       selectedProcedureIds: ["p-1", "p-2"],
       totalAmountMillis: 90000,
     });
@@ -90,7 +86,7 @@ describe("BankEntryFormModal (#642)", () => {
   });
 
   it("asks a fund wire's account at creation and only shows it when editing (BSM-033)", () => {
-    renderWindow({ id: "fund-wire-add", kind: "fund", transferType: "FUND_WIRE" });
+    renderWindow({ id: "fund-wire-add", kind: "fund", mode: "add", transferType: "FUND_WIRE" });
     expect(document.getElementById("fund-wire-add-account")).toBeEnabled();
     expect(screen.getByTestId("groups-panel")).toBeInTheDocument();
   });
@@ -113,7 +109,7 @@ describe("BankEntryFormModal (#642)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(props.onClose).toHaveBeenCalledOnce();
-    expect(document.getElementById("direct-payment-add-abandon-confirmation")).toBeNull();
+    expect(document.getElementById("direct-payment-edit-abandon-confirmation")).toBeNull();
   });
 
   it("asks before losing an entry; « Keep editing » keeps it, « Discard » closes", async () => {
@@ -126,7 +122,7 @@ describe("BankEntryFormModal (#642)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
     expect(props.onClose).not.toHaveBeenCalled();
 
-    await userEvent.click(document.getElementById("direct-payment-add-close") as HTMLElement);
+    await userEvent.click(document.getElementById("direct-payment-edit-close") as HTMLElement);
     await userEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(props.onClose).toHaveBeenCalledOnce();
   });
@@ -140,7 +136,7 @@ describe("BankEntryFormModal (#642)", () => {
   it("asks no account for a direct payment (R13)", () => {
     renderWindow();
 
-    expect(document.getElementById("direct-payment-add-account")).toBeNull();
+    expect(document.getElementById("direct-payment-edit-account")).toBeNull();
   });
 });
 
@@ -148,6 +144,7 @@ describe("BankEntryFormModal (#712, a fund wire on open procedures)", () => {
   const fundWire: Partial<Props> = {
     id: "fund-wire-add",
     kind: "fund",
+    mode: "add",
     transferType: "FUND_WIRE",
     scope: "groups",
     onScopeChange: vi.fn(),

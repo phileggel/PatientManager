@@ -9,6 +9,8 @@ vi.mock("../gateway", () => ({
   getOpenProceduresOfFund: () => read(),
   getUnsettledFundGroups: () => read(),
   getAllUnsettledFundGroups: () => read(),
+}));
+vi.mock("../direct_payment/gateway", () => ({
   getEligibleProceduresForDirectPayment: () => read(),
   getAllEligibleProceduresForDirectPayment: () => read(),
 }));

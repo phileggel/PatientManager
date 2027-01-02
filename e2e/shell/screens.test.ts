@@ -9,7 +9,7 @@ const PAGES: [string, string, string][] = [
   ["funds", "#mgmt-card-funds", "#fund-search"],
   ["procedure-types", "#mgmt-card-procedure-types", "#procedure-type-search"],
   ["fund-payments", "#mgmt-card-fund-payment", "#add-fund-payment-form"],
-  ["direct-payments", "#mgmt-card-direct-payments", "#direct-payment-list"],
+  ["direct-payments", "#mgmt-card-direct-payments", "#direct-payment-awaited"],
   ["fund-wires", "#mgmt-card-fund-wires", "#fund-wire-list"],
   ["bank-accounts", "#mgmt-card-bank-accounts", "#bank-account-search"],
 ];

@@ -1,41 +1,19 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DirectPaymentProcedureCandidate } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
+import { makeDirectPaymentCandidate } from "@/tests/bank.factory";
 import { makePatient } from "@/tests/patient.factory";
 import { useSelectProceduresPanel } from "./useSelectProceduresPanel";
 
-vi.mock("../gateway", () => ({
+vi.mock("../direct_payment/gateway", () => ({
   getEligibleProceduresForDirectPayment: vi.fn(),
   getAllEligibleProceduresForDirectPayment: vi.fn(),
-  readDirectPayments: vi.fn(),
-  deleteTransferByType: vi.fn(),
-  getUnsettledFundGroups: vi.fn(),
-  getAllUnsettledFundGroups: vi.fn(),
-  getFundGroupsByIds: vi.fn(),
-  createFundTransfer: vi.fn(),
-  updateFundTransfer: vi.fn(),
-  getTransferFundGroupIds: vi.fn(),
-  getProceduresByIds: vi.fn(),
-  createDirectTransfer: vi.fn(),
-  updateDirectTransfer: vi.fn(),
-  getTransferProcedureIds: vi.fn(),
 }));
 
-import * as gateway from "../gateway";
+import * as gateway from "../direct_payment/gateway";
 
 const mockGetEligible = vi.mocked(gateway.getEligibleProceduresForDirectPayment);
 const mockGetAllEligible = vi.mocked(gateway.getAllEligibleProceduresForDirectPayment);
-
-const makeCandidate = (
-  overrides?: Partial<DirectPaymentProcedureCandidate>,
-): DirectPaymentProcedureCandidate => ({
-  procedure_id: "proc-1",
-  patient_id: "pat-1",
-  procedure_date: "2026-03-10",
-  billed_amount: 50000,
-  ...overrides,
-});
 
 // Stable callback reference — avoids re-render loops from inline lambdas
 const ON_CHANGE = vi.fn();
@@ -49,7 +27,7 @@ describe("useSelectProceduresPanel", () => {
   });
 
   it("fetches eligible procedures when transferDate is set", async () => {
-    const candidate = makeCandidate();
+    const candidate = makeDirectPaymentCandidate();
     mockGetEligible.mockResolvedValue({ success: true, data: [candidate] });
 
     const { result } = renderHook(() =>
@@ -72,7 +50,10 @@ describe("useSelectProceduresPanel", () => {
         ? new Promise((resolve) => {
             answerOld = resolve;
           })
-        : Promise.resolve({ success: true, data: [makeCandidate({ procedure_id: "new" })] }),
+        : Promise.resolve({
+            success: true,
+            data: [makeDirectPaymentCandidate({ procedure_id: "new" })],
+          }),
     );
     const { result, rerender } = renderHook(
       ({ transferDate }) =>
@@ -87,7 +68,7 @@ describe("useSelectProceduresPanel", () => {
     rerender({ transferDate: "2026-04-10" });
     await waitFor(() => expect(result.current.filteredCandidates).toHaveLength(1));
     await act(async () =>
-      answerOld({ success: true, data: [makeCandidate({ procedure_id: "old" })] }),
+      answerOld({ success: true, data: [makeDirectPaymentCandidate({ procedure_id: "old" })] }),
     );
 
     expect(result.current.filteredCandidates.map((c) => c.procedure_id)).toEqual(["new"]);
@@ -155,7 +136,7 @@ describe("useSelectProceduresPanel", () => {
   });
 
   it("toggleProcedure adds a procedure and reports the ids, the total being the backend's (BSM-072)", async () => {
-    const candidate = makeCandidate({ procedure_id: "proc-1", billed_amount: 50000 });
+    const candidate = makeDirectPaymentCandidate({ procedure_id: "proc-1", billed_amount: 50000 });
     mockGetEligible.mockResolvedValue({ success: true, data: [candidate] });
 
     const onSelectionChange = vi.fn();
@@ -174,7 +155,7 @@ describe("useSelectProceduresPanel", () => {
   });
 
   it("toggleProcedure removes a procedure already in selectedProcedureIds", async () => {
-    const candidate = makeCandidate({ procedure_id: "proc-1", billed_amount: 50000 });
+    const candidate = makeDirectPaymentCandidate({ procedure_id: "proc-1", billed_amount: 50000 });
     mockGetEligible.mockResolvedValue({ success: true, data: [candidate] });
 
     const onSelectionChange = vi.fn();
@@ -195,7 +176,10 @@ describe("useSelectProceduresPanel", () => {
 
   it("handleExpand triggers getAllEligibleProceduresForDirectPayment on next fetch", async () => {
     mockGetEligible.mockResolvedValue({ success: true, data: [] });
-    const expanded = makeCandidate({ procedure_id: "proc-all", procedure_date: "2026-01-01" });
+    const expanded = makeDirectPaymentCandidate({
+      procedure_id: "proc-all",
+      procedure_date: "2026-01-01",
+    });
     mockGetAllEligible.mockResolvedValue({ success: true, data: [expanded] });
 
     const { result } = renderHook(() =>
@@ -221,12 +205,12 @@ describe("useSelectProceduresPanel", () => {
         { ...makePatient(), id: "pat-2", name: "Jean Martin" },
       ],
     });
-    const candidateMarie = makeCandidate({
+    const candidateMarie = makeDirectPaymentCandidate({
       procedure_id: "proc-1",
       patient_id: "pat-1",
       procedure_date: "2026-03-11",
     });
-    const candidateJean = makeCandidate({
+    const candidateJean = makeDirectPaymentCandidate({
       procedure_id: "proc-2",
       patient_id: "pat-2",
       procedure_date: "2026-03-10",
@@ -253,8 +237,14 @@ describe("useSelectProceduresPanel", () => {
   });
 
   it("BSM-071: the widened list keeps the backend's order", async () => {
-    const older = makeCandidate({ procedure_id: "proc-old", procedure_date: "2026-01-04" });
-    const newer = makeCandidate({ procedure_id: "proc-new", procedure_date: "2026-03-09" });
+    const older = makeDirectPaymentCandidate({
+      procedure_id: "proc-old",
+      procedure_date: "2026-01-04",
+    });
+    const newer = makeDirectPaymentCandidate({
+      procedure_id: "proc-new",
+      procedure_date: "2026-03-09",
+    });
     mockGetEligible.mockResolvedValue({ success: true, data: [] });
     // The backend's answer, deliberately not newest first: the panel must not re-sort it.
     mockGetAllEligible.mockResolvedValue({ success: true, data: [older, newer] });

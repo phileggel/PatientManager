@@ -3,22 +3,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BankManualMatchError } from "@/bindings";
 import type { ServiceResult } from "@/types/api";
 
-vi.mock("../gateway", () => ({
-  getFundGroupsTotal: vi.fn(),
-  getProceduresTotal: vi.fn(),
-}));
+vi.mock("../gateway", () => ({ getFundGroupsTotal: vi.fn() }));
+vi.mock("../direct_payment/gateway", () => ({ getProceduresTotal: vi.fn() }));
 
 vi.mock("@/infra/logger", () => ({
   logger: { info: vi.fn(), error: vi.fn(), debug: vi.fn(), warn: vi.fn() },
 }));
 
 import { logger } from "@/infra/logger";
+import * as directGateway from "../direct_payment/gateway";
 import * as gateway from "../gateway";
 import { type SelectionKind, useSelectionTotal } from "./useSelectionTotal";
 
 type Total = ServiceResult<number, BankManualMatchError>;
 const groupsTotal = vi.mocked(gateway.getFundGroupsTotal);
-const proceduresTotal = vi.mocked(gateway.getProceduresTotal);
+const proceduresTotal = vi.mocked(directGateway.getProceduresTotal);
 
 const render = (kind: SelectionKind, ids: string[]) =>
   renderHook(({ kind, ids }) => useSelectionTotal(kind, ids), { initialProps: { kind, ids } });

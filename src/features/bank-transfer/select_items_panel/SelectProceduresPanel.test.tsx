@@ -1,15 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { DirectPaymentProcedureCandidate } from "@/bindings";
+import { makeDirectPaymentCandidate } from "@/tests/bank.factory";
 import { SelectProceduresPanel } from "./SelectProceduresPanel";
 
 const LONG_NAME = "DUPONT-DE-LA-FONTAINE Marie-Christine Alexandra";
-const PROC: DirectPaymentProcedureCandidate = {
-  procedure_id: "p-1",
-  patient_id: "pat-1",
-  procedure_date: "2026-11-02",
-  billed_amount: 25000,
-};
+const PROC = makeDirectPaymentCandidate();
 
 vi.mock("./useSelectProceduresPanel", () => ({
   useSelectProceduresPanel: () => ({

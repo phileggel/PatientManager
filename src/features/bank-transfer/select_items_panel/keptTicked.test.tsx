@@ -2,11 +2,14 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCacheStore } from "@/infra/cache/store";
+import { makeDirectPaymentCandidate } from "@/tests/bank.factory";
+import * as directGateway from "../direct_payment/gateway";
 import * as gateway from "../gateway";
 import { SelectFundGroupsPanel } from "./SelectFundGroupsPanel";
 import { SelectProceduresPanel } from "./SelectProceduresPanel";
 
 vi.mock("../gateway");
+vi.mock("../direct_payment/gateway");
 
 function GroupsPanel({ transferDate }: { transferDate: string }) {
   const [ids, setIds] = useState<string[]>([]);
@@ -40,20 +43,22 @@ describe("a ticked item once the date has changed (#1163)", () => {
           ? [{ group_id: "g1", fund_id: "f1", payment_date: "2026-03-08", total_amount: 150000 }]
           : [],
     }));
-    vi.mocked(gateway.getEligibleProceduresForDirectPayment).mockImplementation(async (date) => ({
-      success: true,
-      data:
-        date === "2026-03-10"
-          ? [
-              {
-                procedure_id: "p1",
-                patient_id: "pat-1",
-                procedure_date: "2026-03-09",
-                billed_amount: 60000,
-              },
-            ]
-          : [],
-    }));
+    vi.mocked(directGateway.getEligibleProceduresForDirectPayment).mockImplementation(
+      async (date) => ({
+        success: true,
+        data:
+          date === "2026-03-10"
+            ? [
+                makeDirectPaymentCandidate({
+                  procedure_id: "p1",
+                  patient_id: "pat-1",
+                  procedure_date: "2026-03-09",
+                  billed_amount: 60000,
+                }),
+              ]
+            : [],
+      }),
+    );
   });
 
   it.each([
@@ -108,21 +113,21 @@ describe("a ticked item the typed text leaves out (#1193)", () => {
         { group_id: "g2", fund_id: "f2", payment_date: "2026-03-07", total_amount: 90000 },
       ],
     });
-    vi.mocked(gateway.getAllEligibleProceduresForDirectPayment).mockResolvedValue({
+    vi.mocked(directGateway.getAllEligibleProceduresForDirectPayment).mockResolvedValue({
       success: true,
       data: [
-        {
+        makeDirectPaymentCandidate({
           procedure_id: "p1",
           patient_id: "pat-1",
           procedure_date: "2026-03-09",
           billed_amount: 60000,
-        },
-        {
+        }),
+        makeDirectPaymentCandidate({
           procedure_id: "p2",
           patient_id: "pat-2",
           procedure_date: "2026-02-01",
           billed_amount: 40000,
-        },
+        }),
       ],
     });
   });

@@ -222,3 +222,35 @@ fn fpa_500_the_report_names_what_a_fund_is_to_pay_and_is_not_written_off() {
         );
     }
 }
+
+#[test]
+fn bsm_074_a_created_one_waits_for_a_check_a_card_or_cash_only() {
+    use ExpectedPaymentMethod::{BankCard, Cash, Check, Fund};
+    for (method, expected) in [(Check, true), (BankCard, true), (Cash, true), (Fund, false)] {
+        let procedure = awaiting(ProcedureStatus::Created, None).expecting(method);
+        assert_eq!(procedure.awaits_direct_payment(), expected, "{method:?}");
+    }
+}
+
+#[test]
+fn bsm_074_one_imported_and_paid_in_part_does_not_wait() {
+    let paid_in_part = awaiting(ProcedureStatus::ImportDirectlyPaid, Some(20_000))
+        .expecting(ExpectedPaymentMethod::Check);
+    assert!(!paid_in_part.awaits_direct_payment());
+}
+
+#[test]
+fn bsm_074_nothing_billed_nothing_waits() {
+    let mut free = awaiting(ProcedureStatus::Created, None).expecting(ExpectedPaymentMethod::Check);
+    free.billed_amount = 0;
+    assert!(!free.awaits_direct_payment());
+}
+
+#[test]
+fn bsm_074_a_written_off_one_does_not_wait() -> Result<(), ProcedureError> {
+    let lost = awaiting(ProcedureStatus::Created, None)
+        .expecting(ExpectedPaymentMethod::Check)
+        .write_off(day(20))?;
+    assert!(!lost.awaits_direct_payment());
+    Ok(())
+}
