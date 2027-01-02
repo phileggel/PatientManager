@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use crate::use_cases::procedure_orchestration::uow::{
     ProcedureTrackingOperation, ProcedureTrackingUnitOfWork,
 };
+use crate::use_cases::procedure_orchestration::ProcedureEdit;
 
 /// #705 — the tracking unit of work replayed on the test's repositories, with no
 /// transaction: each mock still asserts its write. Atomicity itself is proven on

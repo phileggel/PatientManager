@@ -1,5 +1,3 @@
-use serde::Serialize;
-use specta::Type;
 use std::sync::Arc;
 
 use crate::context::fund::FundRepository;
@@ -22,14 +20,14 @@ use super::uow::ProcedureTrackingTransactionManager;
 /// Its tracking writes are announced through the patient context's service
 /// (#606, B20); it publishes no event itself.
 pub struct ProcedureOrchestrationService {
-    context_procedure_service: Arc<ContextProcedureService>,
-    patient_repository: Arc<dyn PatientRepository>,
-    procedure_type_repository: Arc<dyn ProcedureTypeRepository>,
-    fund_repository: Arc<dyn FundRepository>,
-    procedure_refund_repository: Arc<dyn ProcedureRefundRepository>,
-    patient_service: Arc<PatientService>,
+    pub(super) context_procedure_service: Arc<ContextProcedureService>,
+    pub(super) patient_repository: Arc<dyn PatientRepository>,
+    pub(super) procedure_type_repository: Arc<dyn ProcedureTypeRepository>,
+    pub(super) fund_repository: Arc<dyn FundRepository>,
+    pub(super) procedure_refund_repository: Arc<dyn ProcedureRefundRepository>,
+    pub(super) patient_service: Arc<PatientService>,
     /// #705 — a procedure and its patient's tracking, written as one.
-    tracking: Arc<dyn ProcedureTrackingTransactionManager>,
+    pub(super) tracking: Arc<dyn ProcedureTrackingTransactionManager>,
 }
 
 impl ProcedureOrchestrationService {
@@ -83,16 +81,6 @@ impl ProcedureOrchestrationService {
             .read_unpaid_procedures(from_month, to_month)
             .await?)
     }
-}
-
-/// What an edit from the form did (PRO-255).
-#[derive(Debug, Clone, PartialEq, Serialize, Type)]
-#[serde(tag = "outcome")]
-pub enum ProcedureEdit {
-    /// The procedure was written.
-    Updated { procedure: Procedure },
-    /// The procedure sent equals the stored one: nothing written.
-    Unchanged,
 }
 
 pub struct CreateProcedureRequest {
@@ -206,7 +194,7 @@ impl ProcedureOrchestrationService {
     }
 
     /// The patient must exist (PRO-210, PRO-251). Returns it.
-    async fn ensure_patient_exists(
+    pub(super) async fn ensure_patient_exists(
         &self,
         patient_id: &str,
     ) -> Result<Patient, ProcedureOrchestrationError> {
@@ -224,7 +212,7 @@ impl ProcedureOrchestrationService {
     }
 
     /// The procedure type must exist (PRO-210, PRO-251).
-    async fn ensure_procedure_type_exists(
+    pub(super) async fn ensure_procedure_type_exists(
         &self,
         procedure_type_id: &str,
     ) -> Result<(), ProcedureOrchestrationError> {
@@ -242,7 +230,7 @@ impl ProcedureOrchestrationService {
     }
 
     /// The fund, when one is given, must exist (PRO-210, PRO-251).
-    async fn ensure_fund_exists(
+    pub(super) async fn ensure_fund_exists(
         &self,
         fund_id: Option<&str>,
     ) -> Result<(), ProcedureOrchestrationError> {
@@ -259,156 +247,6 @@ impl ProcedureOrchestrationService {
                 })?;
         }
         Ok(())
-    }
-
-    /// Edit a procedure from the form, refusals in PRO-256's order: an unknown
-    /// procedure (PRO-252), then a refund, or more than the type of a paid one
-    /// (REF-200, PRO-190), or the expected payment method of a paid one (PRO-253),
-    /// then a changed patient, type or fund that does not exist (PRO-251; a kept one
-    /// stays valid); then a procedure identical to the stored one is answered
-    /// `Unchanged`, nothing written (PRO-255); any other is updated as
-    /// `update_procedure` does. The stored status decides.
-    pub async fn edit_procedure(
-        &self,
-        procedure: Procedure,
-    ) -> Result<ProcedureEdit, ProcedureOrchestrationError> {
-        let stored = self
-            .context_procedure_service
-            .read_procedure(&procedure.id)
-            .await?;
-        let Some(stored) = stored else {
-            return Err(ProcedureError::ProcedureNotFound {
-                procedure_id: procedure.id,
-            }
-            .into());
-        };
-        let procedure = stored.edited_as(procedure)?;
-        if procedure.patient_id != stored.patient_id {
-            self.ensure_patient_exists(&procedure.patient_id).await?;
-        }
-        if procedure.procedure_type_id != stored.procedure_type_id {
-            self.ensure_procedure_type_exists(&procedure.procedure_type_id)
-                .await?;
-        }
-        if procedure.fund_id != stored.fund_id {
-            self.ensure_fund_exists(procedure.fund_id.as_deref())
-                .await?;
-        }
-        if stored == procedure {
-            return Ok(ProcedureEdit::Unchanged);
-        }
-        self.update_procedure(&stored, &procedure).await?;
-        Ok(ProcedureEdit::Updated { procedure })
-    }
-
-    /// Write an accepted edit with the tracking of its patients, all of it or none
-    /// (PRO-264A). REF-170: the refund procedure of an `Overpaid` one takes its type with it.
-    async fn update_procedure(
-        &self,
-        stored: &Procedure,
-        edited: &Procedure,
-    ) -> Result<(), ProcedureOrchestrationError> {
-        let mut to_update = vec![edited.clone()];
-        if let Some(refund) = self.refund_to_retype(edited).await? {
-            tracing::info!(
-                target: BACKEND,
-                source_procedure_id = %edited.id,
-                refund_procedure_id = %refund.id,
-                new_procedure_type_id = %edited.procedure_type_id,
-                "REF-170: the refund procedure takes its source's type"
-            );
-            to_update.push(refund.take_type_of(edited));
-        }
-        let to_track = self.track_edit(stored, edited).await?;
-        let is_tracking = !to_track.is_empty();
-
-        self.tracking
-            .run(Box::new(move |uow| {
-                Box::pin(async move {
-                    for procedure in &to_update {
-                        uow.update_procedure(procedure).await?;
-                    }
-                    for patient in &to_track {
-                        uow.update_patient(patient).await?;
-                    }
-                    Ok(())
-                })
-            }))
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "update_procedure: unit of work failed");
-                ProcedureOrchestrationTask::DatabaseError
-            })?;
-
-        self.context_procedure_service.notify_procedures_updated();
-        if is_tracking {
-            self.patient_service.notify_patients_updated();
-        }
-        Ok(())
-    }
-
-    /// PRO-264 — the patients whose latest procedure an edit makes worth finding again, as
-    /// it is then: the procedure's, and the one it leaves. None when what they keep of it
-    /// does not change.
-    async fn track_edit(
-        &self,
-        stored: &Procedure,
-        edited: &Procedure,
-    ) -> Result<Vec<Patient>, ProcedureOrchestrationError> {
-        let mut patient_ids = vec![edited.patient_id.clone()];
-        if stored.patient_id != edited.patient_id {
-            patient_ids.push(stored.patient_id.clone());
-        } else if as_latest(stored) == as_latest(edited) {
-            return Ok(Vec::new());
-        }
-        let mut procedures = self
-            .context_procedure_service
-            .read_procedures_by_patient_ids(&patient_ids)
-            .await?;
-        for procedure in procedures.iter_mut().filter(|p| p.id == edited.id) {
-            *procedure = edited.clone();
-        }
-        let mut patients = self
-            .patient_repository
-            .read_patients_by_ids(&patient_ids)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "track_edit: read_patients_by_ids failed");
-                ProcedureOrchestrationTask::DatabaseError
-            })?;
-        for patient in &mut patients {
-            let own = (procedures.iter().filter(|p| p.patient_id == patient.id)).map(as_latest);
-            let own: Vec<LatestProcedure> = own.collect();
-            patient.recompute_latest_procedure(own);
-        }
-        Ok(patients)
-    }
-
-    /// REF-170 — the refund procedure of an `Overpaid` source whose type is no
-    /// longer its own, if any.
-    async fn refund_to_retype(
-        &self,
-        source: &Procedure,
-    ) -> Result<Option<Procedure>, ProcedureOrchestrationError> {
-        if source.payment_status != ProcedureStatus::Overpaid {
-            return Ok(None);
-        }
-        let record = self
-            .procedure_refund_repository
-            .find_by_source_procedure_id(&source.id)
-            .await
-            .map_err(|e| {
-                tracing::error!(target: BACKEND, err = ?e, "update_procedure: find refund record failed");
-                ProcedureOrchestrationTask::DatabaseError
-            })?;
-        let Some(record) = record else {
-            return Ok(None);
-        };
-        let refund = self
-            .context_procedure_service
-            .read_procedure(&record.refund_procedure_id)
-            .await?;
-        Ok(refund.filter(|r| r.procedure_type_id != source.procedure_type_id))
     }
 
     /// Delete a healthcare procedure with patient tracking cleanup
@@ -519,7 +357,7 @@ impl ProcedureOrchestrationService {
 }
 
 /// What the patient's defaults keep of this procedure.
-fn as_latest(procedure: &Procedure) -> LatestProcedure {
+pub(super) fn as_latest(procedure: &Procedure) -> LatestProcedure {
     LatestProcedure::new(
         procedure.procedure_date,
         procedure.procedure_type_id.clone(),
