@@ -5,7 +5,8 @@ name: Codec Gate
 # regenerated fixtures are the committed ones (IFC-041), and runs the round-trip
 # integration test suite (IFC-051). No other job regenerates them, so
 # contributors who do not work on the codec are not slowed by it; the shared
-# quality's `Backend` job enables the feature for clippy (`ci-backend`) and the tests (`ci-coverage`).
+# quality's `Backend` job enables the feature for clippy (`ci-backend`), its `Coverage` job for
+# the tests (`ci-coverage`).
 
 on:
   pull_request:
@@ -80,8 +81,8 @@ jobs:
           persist-credentials: false
       # The shared set-up (phileggel/tauri-ci, the version quality.yml calls): Linux
       # packages, then the toolchain of rust-toolchain.toml and its cache.
-      - uses: phileggel/tauri-ci/actions/setup-linux@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9  # v0.8.0
-      - uses: phileggel/tauri-ci/actions/setup-rust@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9  # v0.8.0
+      - uses: phileggel/tauri-ci/actions/setup-linux@566239df0736633ff49899e5836fc37803656793  # v0.9.0
+      - uses: phileggel/tauri-ci/actions/setup-rust@566239df0736633ff49899e5836fc37803656793  # v0.9.0
       - name: Regenerate fixtures (excel)
         working-directory: src-tauri
         run: cargo run --features dev-fixtures --bin generate_fixtures -- excel

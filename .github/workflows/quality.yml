@@ -75,14 +75,14 @@ jobs:
         # Same command as `just test-scripts`; the repository's own scripts are under test.
         run: python3 -m unittest discover -s scripts/tests -p "test_*.py"
 
-  # The shared quality checks (phileggel/tauri-ci): Frontend, Backend with the Rust
-  # coverage, E2E, the app built as the release builds it, and the lockfile audit when a
+  # The shared quality checks (phileggel/tauri-ci): Frontend, Backend, the Rust tests
+  # under Coverage, E2E, the app built as the release builds it, and the lockfile audit when a
   # lockfile changes, summed in `quality / Quality`. Each runs a `ci-*` recipe of the
   # justfile, which holds this project's floors and B47. A pull request runs the E2E and
   # the build on Linux alone; `main` and a manual run, on every platform named below.
   quality:
     if: github.event.action != 'closed'
-    uses: phileggel/tauri-ci/.github/workflows/quality.yml@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9  # v0.8.0
+    uses: phileggel/tauri-ci/.github/workflows/quality.yml@566239df0736633ff49899e5836fc37803656793  # v0.9.0
     permissions:
       contents: read
     with:
@@ -98,7 +98,7 @@ jobs:
     needs: quality
     # A manual run would leave a skipped `screens / Screens`, newer than a red one.
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
-    uses: phileggel/tauri-ci/.github/workflows/screens.yml@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9  # v0.8.0
+    uses: phileggel/tauri-ci/.github/workflows/screens.yml@566239df0736633ff49899e5836fc37803656793  # v0.9.0
     permissions:
       actions: read # the E2E artifacts of this run and of main's
       pull-requests: write # the comment that lists the screens

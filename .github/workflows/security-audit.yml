@@ -1,8 +1,8 @@
 name: Security Audit
 
-# The shared audit (phileggel/tauri-ci): `npm audit --audit-level=moderate --omit=dev`
-# and `cargo audit` in src-tauri, in one `audit / Audit` check. This project keeps the
-# trigger.
+# The shared audit (phileggel/tauri-ci): `npm audit`, moderate and above in what ships and
+# critical alone in the build tools, and `cargo audit` in src-tauri, in one `audit / Audit`
+# check. This project keeps the trigger.
 on:
   schedule:
     - cron: "0 8 * * 1" # every Monday at 08:00 UTC
@@ -12,6 +12,6 @@ permissions: {}
 
 jobs:
   audit:
-    uses: phileggel/tauri-ci/.github/workflows/security-audit.yml@5e58ecbd8abe7ab17555f1f86b1c10542641e2b9  # v0.8.0
+    uses: phileggel/tauri-ci/.github/workflows/security-audit.yml@566239df0736633ff49899e5836fc37803656793  # v0.9.0
     permissions:
       contents: read
