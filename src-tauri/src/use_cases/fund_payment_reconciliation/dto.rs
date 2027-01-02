@@ -4,6 +4,7 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 
+use super::output::statement_recap::StatementRecap;
 use super::split::SplitPart;
 use crate::context::procedure::{ExpectedPaymentMethod, ProcedureStatus};
 
@@ -286,6 +287,8 @@ pub struct AlreadyImportedPdfGroup {
 pub struct ReconcileAndCandidatesResponse {
     /// Grouped payment candidates ready for user validation
     pub candidates: Vec<FundPaymentGroupCandidate>,
+    /// What these candidates come to, for a statement with no issue.
+    pub recap: StatementRecap,
     /// Raw reconciliation details for reference
     pub reconciliation: ReconciliationResult,
     /// How many issues wait for the user, the blocking ones included.

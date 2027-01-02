@@ -227,6 +227,7 @@ describe("BankStatementModal — the abandon confirmation and the fixed height (
         total_amount: 150000,
         fund_id: null,
         is_rejected: false,
+        suggested_fund_id: null,
         suggested_fund_name: null,
       },
     ],

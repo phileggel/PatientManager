@@ -9,7 +9,7 @@
 import { ArrowLeft, ArrowRight, Check, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { AutoCorrection, ReconciliationResult } from "@/bindings";
+import type { AutoCorrection, ReconciliationResult, StatementRecap } from "@/bindings";
 import { logger } from "@/infra/logger";
 import { Tag } from "@/ui/components/tag/Tag";
 import {
@@ -23,6 +23,7 @@ import {
 } from "../shared/correctionPresenter";
 import { offeredNearbyCandidates } from "../shared/nearbyCandidatePresenter";
 import { hasRefundSource, offeredRefundSources } from "../shared/refundSourcePresenter";
+import { AllCorrectCard } from "./cards/AllCorrectCard";
 import { GroupMatchCard } from "./cards/GroupMatchCard";
 import { NotFoundCard } from "./cards/NotFoundCard";
 import { SingleMatchCard } from "./cards/SingleMatchCard";
@@ -31,6 +32,7 @@ import { useReconciliationResults } from "./useReconciliationResults";
 
 interface ReconciliationResultsProps {
   result: ReconciliationResult;
+  recap: StatementRecap;
   acceptedKeys: Set<string>;
   autoCorrections: Map<string, AutoCorrection>;
   onAcceptCorrection: (key: string, correction: AutoCorrection) => void;
@@ -42,6 +44,7 @@ interface ReconciliationResultsProps {
 
 export function ReconciliationResultsView({
   result,
+  recap,
   acceptedKeys,
   autoCorrections,
   onAcceptCorrection,
@@ -125,14 +128,7 @@ export function ReconciliationResultsView({
   ]);
 
   if (sortedIssues.length === 0) {
-    return (
-      <div className="m3-card-elevated flex flex-col items-center justify-center gap-3 py-12 text-center">
-        <div className="w-12 h-12 rounded-full bg-m3-success-container flex items-center justify-center">
-          <Check size={24} className="text-m3-on-success-container" />
-        </div>
-        <p className="text-base font-medium text-m3-on-surface">{t("results.all_correct")}</p>
-      </div>
-    );
+    return <AllCorrectCard recap={recap} />;
   }
 
   const undoCurrent = () => {

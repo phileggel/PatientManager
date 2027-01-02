@@ -18,6 +18,7 @@ use super::dto::{
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::loggable_fund_identifier;
 use super::link_corrections::linked_differences;
+use super::output::statement_recap::StatementRecap;
 use super::output::PdfCandidateMapper;
 use super::reconciliation::ReconciliationPass;
 use super::unread_groups::split_out_unread_groups;
@@ -107,6 +108,7 @@ impl ReconciliationService {
         let candidates = PdfCandidateMapper::map(&reconciliation, &groups);
 
         Ok(ReconcileAndCandidatesResponse {
+            recap: StatementRecap::of(&candidates),
             candidates,
             issue_count: reconciliation.issue_count() as u32,
             blocking_issue_count: reconciliation.blocking_issue_count() as u32,

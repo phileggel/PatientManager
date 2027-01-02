@@ -1675,7 +1675,8 @@ export type LabelRow = {
 	fund_id: string | null,
 	/**  True when the label is marked not-a-fund-payment (BAS-030). */
 	is_rejected: boolean,
-	/**  The name of the fund suggested for an unknown label (BAS-032), never applied (BAS-036). */
+	/**  The fund suggested for an unknown label (BAS-032), applied by the user alone (BAS-036). */
+	suggested_fund_id: string | null,
 	suggested_fund_name: string | null,
 };
 
@@ -2504,6 +2505,8 @@ export type RealDataPlace = {
 export type ReconcileAndCandidatesResponse = {
 	/**  Grouped payment candidates ready for user validation */
 	candidates: FundPaymentGroupCandidate[],
+	/**  What these candidates come to, for a statement with no issue. */
+	recap: StatementRecap,
 	/**  Raw reconciliation details for reference */
 	reconciliation: ReconciliationResult,
 	/**  How many issues wait for the user, the blocking ones included. */
@@ -2854,6 +2857,23 @@ export type StatementCopyError =
 { code: "CopyFailed" } | 
 /**  The patients or the funds could not be read. */
 { code: "DatabaseError" };
+
+export type StatementPayment = {
+	fund_label: string,
+	payment_date: string,
+	procedure_count: number,
+	/**  Total stated in the PDF (thousandths of a euro) */
+	total_amount: number,
+};
+
+/**  The payments of a statement, and what they come to. */
+export type StatementRecap = {
+	procedure_count: number,
+	/**  Thousandths of a euro */
+	total_amount: number,
+	/**  One per payment to record, in the order of the PDF. */
+	payments: StatementPayment[],
+};
 
 /**
  *  A group of the PDF that could not be read (FPA-073): the fund and the patient of a line

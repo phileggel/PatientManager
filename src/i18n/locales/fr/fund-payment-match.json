@@ -129,6 +129,10 @@
   },
   "results": {
     "all_correct": "Tout est correct — aucune anomalie détectée.",
+    "recap": {
+      "procedures_one": "{{count}} acte",
+      "procedures_other": "{{count}} actes"
+    },
     "progress": "{{resolved}} / {{total}} résolues",
     "step_nav": "Anomalie {{current}} sur {{total}}",
     "prev_aria": "Anomalie précédente",

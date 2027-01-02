@@ -39,6 +39,7 @@ fn row(label: &str, line_count: u32, total_amount: i64) -> LabelRow {
         total_amount,
         fund_id: None,
         is_rejected: false,
+        suggested_fund_id: None,
         suggested_fund_name: None,
     }
 }
@@ -67,6 +68,7 @@ fn bas_036_an_unknown_label_has_a_suggestion_and_no_fund() {
     assert_eq!(
         rows,
         vec![LabelRow {
+            suggested_fund_id: Some("fund-75".to_string()),
             suggested_fund_name: Some("CPAM Paris".to_string()),
             ..row("VIR CPAM75", 1, 1_000)
         }]

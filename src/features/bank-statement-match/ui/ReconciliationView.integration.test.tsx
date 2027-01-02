@@ -111,6 +111,7 @@ function makeReconciliation(
       total_amount: line.credit_line.amount,
       fund_id: line.fund_id,
       is_rejected: line.status === "Rejected",
+      suggested_fund_id: line.suggested_fund_id,
       suggested_fund_name: line.suggested_fund_name,
     })),
     recap: {
