@@ -248,6 +248,7 @@ describe("presentLabelOrigins — step 2 (#697)", () => {
     total_amount: 1000,
     fund_id: fundId,
     is_rejected: isRejected,
+    suggested_fund_id: null,
     suggested_fund_name: null,
   });
   const saved = new Map<string, string | null>([

@@ -201,6 +201,7 @@ export function ReconciliationModal({ filePath, onClose }: ReconciliationModalPr
                 {hasLinesToReview && (
                   <ReconciliationResultsView
                     result={reconciliationData.reconciliation}
+                    recap={reconciliationData.recap}
                     acceptedKeys={acceptedKeys}
                     autoCorrections={autoCorrections}
                     onAcceptCorrection={handleAcceptCorrection}

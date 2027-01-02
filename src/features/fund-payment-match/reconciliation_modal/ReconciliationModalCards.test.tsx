@@ -112,6 +112,7 @@ async function open(
       already_imported_groups: [],
       left_out_groups: leftOut,
       unread_groups: [],
+      recap: { procedure_count: 0, total_amount: 0, payments: [] },
       issue_count: issueCount,
       blocking_issue_count: 0,
       pdf_date_range: { start: "2026-09-01", end: "2026-09-30" },

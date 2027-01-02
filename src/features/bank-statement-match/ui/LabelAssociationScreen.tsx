@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { BankStatementCorrection, BankStatementReconciliation, LabelRow } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { ErrorNotice, MessageRoom } from "@/ui/components";
-import { Button } from "@/ui/components/button";
+import { Button, TextButton } from "@/ui/components/button";
 import { ComboboxField } from "@/ui/components/field/ComboboxField";
 import { Switch } from "@/ui/components/switch/Switch";
 import { Tag, type TagTone } from "@/ui/components/tag/Tag";
@@ -120,6 +120,7 @@ export function LabelAssociationScreen({
         {rows.map((row, index) => {
           const origin = origins[index] ?? "todo";
           const slug = labelSlug(row.label);
+          const suggestedFundId = row.suggested_fund_id;
           const rejected = origin === "rejected";
           const linkAtMatching = linksAtMatching?.get(row.label);
           const currentLink = row.is_rejected ? null : row.fund_id;
@@ -174,13 +175,15 @@ export function LabelAssociationScreen({
                   {t(`label_association.chip.${origin}`)}
                 </Tag>
 
-                {origin === "todo" && row.suggested_fund_name && (
-                  <span
+                {origin === "todo" && suggestedFundId && (
+                  <TextButton
                     id={`bank-statement-label-association-suggestion-${slug}`}
-                    className="col-start-3 mt-1 text-xs text-m3-on-surface-variant"
+                    onClick={() => link(row, suggestedFundId)}
+                    disabled={isBusy}
+                    className="col-start-3 mt-1 self-start justify-self-start"
                   >
                     {t("label_association.suggestion", { name: row.suggested_fund_name })}
-                  </span>
+                  </TextButton>
                 )}
                 {rejected && (
                   <p className="col-span-full mt-2 text-xs text-m3-on-surface-variant">

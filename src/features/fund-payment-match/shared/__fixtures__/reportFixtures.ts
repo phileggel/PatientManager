@@ -103,6 +103,7 @@ export const mockReconciliationMatches: ReconciliationMatch[] = [
 
 export const mockReconciliationData: ReconcileAndCandidatesResponse = {
   candidates: [],
+  recap: { procedure_count: 0, total_amount: 0, payments: [] },
   issue_count: mockReconciliationMatches.length,
   blocking_issue_count: 0,
   pdf_date_range: { start: "2026-04-08", end: "2026-04-22" },

@@ -45,6 +45,7 @@ const mockPdfLine: NormalizedPdfLine = {
 };
 
 const defaultProps = {
+  recap: { procedure_count: 0, total_amount: 0, payments: [] },
   acceptedKeys: new Set<string>(),
   autoCorrections: new Map(),
   onAcceptCorrection: vi.fn(),
@@ -327,6 +328,7 @@ describe("ReconciliationResults interactions", () => {
 
     render(
       <ReconciliationResultsView
+        recap={defaultProps.recap}
         result={result}
         acceptedKeys={acceptedKeys}
         autoCorrections={new Map()}
@@ -409,6 +411,7 @@ function Statement({
     setCorrections((prev) => new Map(prev).set(key, correction));
   return (
     <ReconciliationResultsView
+      recap={defaultProps.recap}
       result={{ matches }}
       acceptedKeys={accepted}
       autoCorrections={corrections}
@@ -525,6 +528,7 @@ describe("PDM-062 — un-handle a resolved anomaly", () => {
 
     render(
       <ReconciliationResultsView
+        recap={defaultProps.recap}
         result={result}
         acceptedKeys={new Set(["FundMismatch-proc-1"])}
         autoCorrections={new Map()}
@@ -725,5 +729,32 @@ describe("ReconciliationResults — Enter on each card kind (PDM-050, PDM-053 to
 
     expect(onAcceptCorrection).not.toHaveBeenCalled();
     expect(screen.getByText("Anomaly 2 of 2")).toBeInTheDocument();
+  });
+});
+
+describe("a statement with no issue (#1274)", () => {
+  it("says what its validation will record, payment by payment", () => {
+    const recap = {
+      procedure_count: 4,
+      total_amount: 255000,
+      payments: [
+        {
+          fund_label: "CPAM n° 931",
+          payment_date: "2026-12-14",
+          procedure_count: 3,
+          total_amount: 165000,
+        },
+        { fund_label: "MGEN", payment_date: "2026-12-15", procedure_count: 1, total_amount: 90000 },
+      ],
+    };
+    render(<ReconciliationResultsView {...defaultProps} result={{ matches: [] }} recap={recap} />);
+
+    expect(document.getElementById("reconciliation-results-recap")).toHaveTextContent(
+      /^4 procedures · .*255\.00/,
+    );
+    const payments = screen.getAllByRole("listitem");
+    expect(payments).toHaveLength(2);
+    expect(payments[0]).toHaveTextContent(/^CPAM n° 931 · 14\/12\/2026 · 3 procedures · .*165\.00/);
+    expect(payments[1]).toHaveTextContent(/^MGEN · 15\/12\/2026 · 1 procedure · .*90\.00/);
   });
 });

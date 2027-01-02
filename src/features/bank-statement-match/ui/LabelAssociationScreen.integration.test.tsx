@@ -35,6 +35,7 @@ function makeRow(overrides: Partial<LabelRow> & { label: string }): LabelRow {
     total_amount: 1000,
     fund_id: null,
     is_rejected: false,
+    suggested_fund_id: null,
     suggested_fund_name: null,
     ...overrides,
   };
@@ -60,7 +61,11 @@ function makeReconciliation(label_rows: LabelRow[]) {
 // The four origins: saved and unchanged, newly linked, to link, rejected.
 const KNOWN = makeRow({ label: "KNOWN", fund_id: "fund-1" });
 const NEW = makeRow({ label: "NEW", fund_id: "fund-2" });
-const TODO = makeRow({ label: "TODO", suggested_fund_name: "CPAM 75" });
+const TODO = makeRow({
+  label: "TODO",
+  suggested_fund_id: "fund-1",
+  suggested_fund_name: "CPAM 75",
+});
 const REJECTED = makeRow({ label: "REJECTED", is_rejected: true });
 
 // What the saved links gave before any correction: NEW had no fund yet.
@@ -148,6 +153,21 @@ describe("LabelAssociationScreen — step 2 (#697)", () => {
     expect(element("bank-statement-label-association-row-REJECTED").textContent).toContain(
       "label_association.rejected_note",
     );
+  });
+
+  it("bas_036 links the fund suggested once it is clicked, never before (#1274)", async () => {
+    const user = userEvent.setup();
+    const onApplyCorrection = vi.fn().mockResolvedValue(true);
+    renderScreen({ onApplyCorrection });
+    expect(onApplyCorrection).not.toHaveBeenCalled();
+
+    await user.click(element("bank-statement-label-association-suggestion-TODO"));
+
+    expect(onApplyCorrection).toHaveBeenCalledExactlyOnceWith({
+      type: "LinkFund",
+      bank_label: "TODO",
+      assignment: { type: "Fund", fund_id: "fund-1" },
+    });
   });
 
   it("ignores a label with its switch", async () => {

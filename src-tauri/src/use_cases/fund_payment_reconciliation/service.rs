@@ -13,7 +13,7 @@ use super::data::{FundCache, ProcedurePoolBuilder};
 use super::dto::{
     AlreadyImportedPdfGroup, DbMatch, LeftOutPdfGroup, LineRefundSources, NormalizedPdfLine,
     PdfDateRange, PdfParseResult, PdfProcedureGroup, ReconcileAndCandidatesResponse,
-    ReconciliationMatch, ReconciliationResult, UnreadPdfGroup,
+    ReconciliationMatch, ReconciliationResult, StatementRecap, UnreadPdfGroup,
 };
 use super::error::{FundPaymentReconciliationError, FundPaymentReconciliationTask};
 use super::fund_label::loggable_fund_identifier;
@@ -107,6 +107,7 @@ impl ReconciliationService {
         let candidates = PdfCandidateMapper::map(&reconciliation, &groups);
 
         Ok(ReconcileAndCandidatesResponse {
+            recap: StatementRecap::of(&candidates),
             candidates,
             issue_count: reconciliation.issue_count() as u32,
             blocking_issue_count: reconciliation.blocking_issue_count() as u32,

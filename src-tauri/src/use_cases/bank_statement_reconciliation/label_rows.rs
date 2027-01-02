@@ -20,7 +20,8 @@ pub struct LabelRow {
     pub fund_id: Option<String>,
     /// True when the label is marked not-a-fund-payment (BAS-030).
     pub is_rejected: bool,
-    /// The name of the fund suggested for an unknown label (BAS-032), never applied (BAS-036).
+    /// The fund suggested for an unknown label (BAS-032), applied by the user alone (BAS-036).
+    pub suggested_fund_id: Option<String>,
     pub suggested_fund_name: Option<String>,
 }
 
@@ -42,6 +43,7 @@ pub(super) fn label_rows(lines: &[BankStatementLine]) -> Vec<LabelRow> {
                 total_amount: *amount,
                 fund_id: line.fund_id.clone(),
                 is_rejected: line.status == BankStatementLineStatus::Rejected,
+                suggested_fund_id: line.suggested_fund_id.clone(),
                 suggested_fund_name: line.suggested_fund_name.clone(),
             });
         }

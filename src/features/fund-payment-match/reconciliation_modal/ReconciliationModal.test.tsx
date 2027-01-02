@@ -119,6 +119,7 @@ const mockReconciliationNoAnomalies = {
   already_imported_groups: [],
   left_out_groups: [],
   unread_groups: [],
+  recap: { procedure_count: 0, total_amount: 0, payments: [] },
   issue_count: 0,
   blocking_issue_count: 0,
   pdf_date_range: { start: "2025-04-28", end: "2025-04-28" },
@@ -150,6 +151,7 @@ const mockReconciliationWithAnomaly = {
   already_imported_groups: [],
   left_out_groups: [],
   unread_groups: [],
+  recap: { procedure_count: 0, total_amount: 0, payments: [] },
   issue_count: 1,
   blocking_issue_count: 0,
   pdf_date_range: { start: "2025-04-28", end: "2025-04-28" },
@@ -585,6 +587,7 @@ describe("ReconciliationModal", () => {
       data: {
         ...mockReconciliationWithAnomaly,
         candidates: [],
+        recap: { procedure_count: 0, total_amount: 0, payments: [] },
         issue_count: 0,
         reconciliation: { matches: [] },
         already_imported_groups: [
@@ -617,6 +620,7 @@ describe("ReconciliationModal", () => {
       data: {
         ...mockReconciliationWithAnomaly,
         candidates: [],
+        recap: { procedure_count: 0, total_amount: 0, payments: [] },
         issue_count: 0,
         reconciliation: { matches: [] },
         already_imported: false,
@@ -638,6 +642,7 @@ describe("ReconciliationModal", () => {
       success: true,
       data: {
         candidates: [],
+        recap: { procedure_count: 0, total_amount: 0, payments: [] },
         issue_count: 0,
         blocking_issue_count: 0,
         pdf_date_range: null,
@@ -663,6 +668,7 @@ describe("ReconciliationModal", () => {
       success: true,
       data: {
         ...mockReconciliationNoAnomalies,
+        recap: { procedure_count: 0, total_amount: 0, payments: [] },
         issue_count: 1,
         blocking_issue_count: 1,
         reconciliation: {
@@ -686,6 +692,7 @@ describe("ReconciliationModal", () => {
       success: true,
       data: {
         ...mockReconciliationWithAnomaly,
+        recap: { procedure_count: 0, total_amount: 0, payments: [] },
         issue_count: 2,
         reconciliation: {
           matches: [
@@ -762,6 +769,7 @@ describe("ReconciliationModal", () => {
       success: true,
       data: {
         ...mockReconciliationWithAnomaly,
+        recap: { procedure_count: 0, total_amount: 0, payments: [] },
         issue_count: 2,
         blocking_issue_count: blockingIssueCount,
         reconciliation: {

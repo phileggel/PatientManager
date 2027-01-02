@@ -279,6 +279,38 @@ async fn fpa_s26_one_line_pays_nine_sessions() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// #1274 — what a validation would record: each payment, and what they all come to.
+#[tokio::test]
+async fn a_statement_says_what_it_holds_before_it_is_validated() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    sessions(&ctx, None, &[SESSION; 3]).await?;
+    let mut statement = statement_of(vec![pdf_line(0, 1, 2, 2 * SESSION)]);
+    let second = statement_of(vec![pdf_line(1, 3, 3, SESSION)]);
+    statement.groups.extend(second.groups);
+
+    let recap = ctx.reading.reconcile(statement).await?.recap;
+
+    let payments: Vec<_> = (recap.payments.iter())
+        .map(|p| {
+            (
+                p.fund_label.as_str(),
+                p.payment_date,
+                p.procedure_count,
+                p.total_amount,
+            )
+        })
+        .collect();
+    assert_eq!(
+        payments,
+        [(FUND, day(30), 2, 2 * SESSION), (FUND, day(30), 1, SESSION)]
+    );
+    assert_eq!(
+        (recap.procedure_count, recap.total_amount),
+        (3, 3 * SESSION)
+    );
+    Ok(())
+}
+
 /// FPA-248 — one procedure on two lines, both linked by hand or one of them matched:
 /// refused, nothing is written.
 #[tokio::test]
