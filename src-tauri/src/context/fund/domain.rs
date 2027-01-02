@@ -424,6 +424,8 @@ impl FundPaymentLine {
 #[async_trait::async_trait]
 pub trait FundPaymentRepository: Send + Sync {
     async fn read_group(&self, id: &str) -> anyhow::Result<Option<FundPaymentGroup>>;
+    /// The groups of these ids, in no order; an unknown id gives none.
+    async fn read_groups(&self, ids: &[String]) -> anyhow::Result<Vec<FundPaymentGroup>>;
     /// The group holding this procedure's line, if any (REF-070).
     async fn find_group_id_by_procedure(
         &self,

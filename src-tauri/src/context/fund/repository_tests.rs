@@ -176,6 +176,37 @@ async fn read_group_returns_none_for_unknown_id() {
 }
 
 #[tokio::test]
+async fn read_groups_gives_the_known_ones_each_with_its_lines() {
+    let (fund_repo, payment_repo) = setup_payment_repos().await;
+    let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();
+    let date = chrono::NaiveDate::from_ymd_opt(2026, 1, 15).unwrap();
+    let mut ids = Vec::new();
+    for procedure_id in ["p1", "p2", "p3"] {
+        let group = payment_repo
+            .create_group(fund.id.clone(), date, 10000, vec![procedure_id.to_string()])
+            .await
+            .unwrap();
+        ids.push(group.id);
+    }
+
+    let asked = [ids[2].clone(), "no-such-id".to_string(), ids[0].clone()];
+    let groups = payment_repo.read_groups(&asked).await.unwrap();
+
+    let mut read: Vec<(&str, Vec<&str>)> = (groups.iter())
+        .map(|group| {
+            let lines = group.lines.iter();
+            let procedure_ids = lines.map(|line| line.procedure_id.as_str()).collect();
+            (group.id.as_str(), procedure_ids)
+        })
+        .collect();
+    read.sort_by_key(|(_, procedure_ids)| procedure_ids[0]);
+    assert_eq!(
+        read,
+        [(ids[0].as_str(), vec!["p1"]), (ids[2].as_str(), vec!["p3"])]
+    );
+}
+
+#[tokio::test]
 async fn read_all_groups_gives_each_its_own_lines() {
     let (fund_repo, payment_repo) = setup_payment_repos().await;
     let fund = fund_repo.create_fund("75", "CPAM 75").await.unwrap();

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::{
@@ -138,6 +139,18 @@ impl FundPaymentService {
             tracing::error!(target: BACKEND, error = %e, "Failed to read fund payment group");
             FundError::DatabaseError
         })
+    }
+
+    /// The groups of these ids, read at once; an unknown id gives none.
+    pub async fn read_groups(
+        &self,
+        ids: &[String],
+    ) -> Result<HashMap<String, FundPaymentGroup>, FundError> {
+        let groups = self.repository.read_groups(ids).await.map_err(|e| {
+            tracing::error!(target: BACKEND, err = ?e, "read_groups: repository failed");
+            FundError::DatabaseError
+        })?;
+        Ok(groups.into_iter().map(|g| (g.id.clone(), g)).collect())
     }
 
     /// The group holding this procedure's line, if any (REF-070).

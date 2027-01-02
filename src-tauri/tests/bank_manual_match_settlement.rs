@@ -1,29 +1,27 @@
-use super::super::error::BankManualMatchTask;
-use super::*;
-
-// ======================================================================
-// Integration tests (in-memory SQLite + real migrations)
-// ======================================================================
+//! Integration tests of the manual bank match, against an in-memory SQLite database: what
+//! a bank entry makes of the groups it settles and of the procedures it pays, recorded,
+//! edited and deleted.
 
 use std::sync::Arc;
 
-use sqlx::sqlite::SqlitePoolOptions;
-use sqlx::SqlitePool;
+use chrono::NaiveDate;
+use patient_manager_app::{
+    context::{
+        bank::{
+            BankAccount, BankAccountRepository, BankEntryService, BankEntryType, BankError,
+            SqliteBankAccountRepository, SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
+            CARD_ACCOUNT_ID, CASH_ACCOUNT_ID, CHECK_ACCOUNT_ID,
+        },
+        fund::{FundPaymentGroupStatus, FundPaymentService, SqliteFundPaymentRepository},
+        procedure::{PaymentMethod, ProcedureService, ProcedureStatus, SqliteProcedureRepository},
+    },
+    shared::{event_bus::EventBus, uow::SqlxTransactionManager},
+    use_cases::bank_manual_match::{
+        BankManualMatchError, BankManualMatchOrchestrator, BankManualMatchTask,
+    },
+};
+use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 use uuid::Uuid;
-
-use crate::context::bank::{
-    BankAccount, BankAccountRepository, BankEntryService, BankEntryType,
-    SqliteBankAccountRepository, SqliteBankEntryLinkRepository, SqliteBankEntryRepository,
-    CARD_ACCOUNT_ID, CASH_ACCOUNT_ID, CHECK_ACCOUNT_ID,
-};
-use crate::context::fund::{
-    FundPaymentGroupStatus, FundPaymentService, SqliteFundPaymentRepository,
-};
-use crate::context::procedure::{
-    PaymentMethod, ProcedureService, ProcedureStatus, SqliteProcedureRepository,
-};
-use crate::shared::event_bus::EventBus;
-use crate::shared::uow::SqlxTransactionManager;
 
 async fn setup_db() -> SqlitePool {
     let pool = SqlitePoolOptions::new()

@@ -112,7 +112,7 @@ impl BankManualMatchOrchestrator {
         let mut procedures = Vec::with_capacity(procedure_ids.len());
         for procedure in self
             .procedure_service
-            .read_procedures_by_ids(procedure_ids.clone())
+            .read_procedures_by_ids(procedure_ids)
             .await?
         {
             procedures.push(procedure.settle_by_fund_wire(wire_date)?);
@@ -175,8 +175,8 @@ impl BankManualMatchOrchestrator {
 
         // BSM-034 — everything is checked and decided before the one write.
         let total_amount = self.compute_fund_groups_amount(&new_group_ids).await?;
-        let updated = crate::context::bank::BankEntry::with_id(
-            transfer.id.clone(),
+        let updated = BankEntry::with_id(
+            transfer.id,
             new_transfer_date,
             total_amount,
             BankEntryType::FundWire,
@@ -254,39 +254,37 @@ impl BankManualMatchOrchestrator {
         settled: &[String],
         confirmed_date: NaiveDate,
     ) -> Result<(Vec<Procedure>, Vec<(String, FundPaymentGroupStatus)>), BankManualMatchError> {
-        let mut procedures: HashMap<String, Procedure> = HashMap::new();
+        let group_ids = distinct([reverted, settled].concat());
+        let mut groups = self.fund_payment_service.read_groups(&group_ids).await?;
+        // What each procedure becomes, from what is stored.
+        let mut procedures = self.read_procedures_of(groups.values()).await?;
         let mut statuses: HashMap<String, FundPaymentGroupStatus> = HashMap::new();
-        let mut reverted_groups: HashMap<String, FundPaymentGroup> = HashMap::new();
         for group_id in reverted {
             // A group that is not found has nothing to revert.
-            let Some(mut group) = self.fund_payment_service.read_group(group_id).await? else {
+            let Some(group) = groups.get_mut(group_id) else {
                 continue;
             };
-            for procedure in self.read_group_procedures(&group).await? {
-                procedures.insert(procedure.id.clone(), procedure.revert_fund_payment());
+            for line in &group.lines {
+                if let Some(procedure) = procedures.remove(&line.procedure_id) {
+                    procedures.insert(line.procedure_id.clone(), procedure.revert_fund_payment());
+                }
             }
             group.revert_bank_payment();
             statuses.insert(group_id.clone(), group.status);
-            reverted_groups.insert(group_id.clone(), group);
         }
         for group_id in settled {
-            let mut group = match reverted_groups.remove(group_id) {
-                Some(group) => group,
-                None => self
-                    .fund_payment_service
-                    .read_group(group_id)
-                    .await?
+            let group =
+                groups
+                    .get_mut(group_id)
                     .ok_or_else(|| FundError::PaymentGroupNotFound {
                         fund_payment_group_id: group_id.clone(),
-                    })?,
-            };
+                    })?;
             group.confirm_bank_payment()?;
-            for procedure in self.read_group_procedures(&group).await? {
-                let current = procedures.remove(&procedure.id).unwrap_or(procedure);
-                procedures.insert(
-                    current.id.clone(),
-                    current.settle_by_fund_group(confirmed_date)?,
-                );
+            for line in &group.lines {
+                if let Some(procedure) = procedures.remove(&line.procedure_id) {
+                    let settled = procedure.settle_by_fund_group(confirmed_date)?;
+                    procedures.insert(line.procedure_id.clone(), settled);
+                }
             }
             statuses.insert(group_id.clone(), group.status);
         }
@@ -296,34 +294,34 @@ impl BankManualMatchOrchestrator {
         ))
     }
 
-    async fn read_group_procedures(
+    async fn read_procedures_of(
         &self,
-        group: &FundPaymentGroup,
-    ) -> Result<Vec<Procedure>, BankManualMatchError> {
-        let procedure_ids = group.lines.iter().map(|l| l.procedure_id.clone()).collect();
-        Ok(self
+        groups: impl Iterator<Item = &FundPaymentGroup>,
+    ) -> Result<HashMap<String, Procedure>, BankManualMatchError> {
+        let procedure_ids = groups
+            .flat_map(|group| &group.lines)
+            .map(|line| line.procedure_id.clone())
+            .collect();
+        let procedures = self
             .procedure_service
             .read_procedures_by_ids(procedure_ids)
-            .await?)
+            .await?;
+        Ok(procedures.into_iter().map(|p| (p.id.clone(), p)).collect())
     }
 
     async fn compute_fund_groups_amount(
         &self,
         group_ids: &[String],
     ) -> Result<i64, BankManualMatchError> {
+        let groups = self.fund_payment_service.read_groups(group_ids).await?;
         let mut total = 0i64;
         for group_id in group_ids {
-            let group = self
-                .fund_payment_service
-                .read_group(group_id)
-                .await?
+            let group = groups
+                .get(group_id)
                 .ok_or_else(|| FundError::PaymentGroupNotFound {
                     fund_payment_group_id: group_id.clone(),
                 })?;
             total += group.total_amount;
-        }
-        if total <= 0 {
-            return Err(BankError::AmountNotPositive.into());
         }
         Ok(total)
     }

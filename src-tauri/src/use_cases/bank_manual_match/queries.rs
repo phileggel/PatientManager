@@ -90,13 +90,13 @@ impl BankManualMatchOrchestrator {
         &self,
         group_ids: Vec<String>,
     ) -> Result<Vec<FundGroupCandidate>, BankManualMatchError> {
-        let mut candidates = Vec::new();
+        let groups = self.fund_payment_service.read_groups(&group_ids).await?;
+        let mut candidates = Vec::with_capacity(groups.len());
         for group_id in &group_ids {
-            let group = self.fund_payment_service.read_group(group_id).await?;
-            match group {
-                Some(group) => candidates.push(group_to_candidate(group)),
+            match groups.get(group_id) {
+                Some(group) => candidates.push(group_to_candidate(group.clone())),
                 None => {
-                    tracing::warn!(target: BACKEND, "Fund group not found for edit pre-fill: {}", group_id)
+                    tracing::warn!(target: BACKEND, %group_id, "Fund group not found for edit pre-fill")
                 }
             }
         }
