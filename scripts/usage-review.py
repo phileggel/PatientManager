@@ -226,6 +226,14 @@ def start(run: Run, app: Path) -> None:
     if missing:
         raise Refused(f"this computer lacks {', '.join(missing)}")
     run.folder.mkdir(parents=True, exist_ok=True)
+    try:
+        launch(run, app, language)
+    except BaseException:
+        stop(run)  # No window to drive: nothing it started stays behind.
+        raise
+
+
+def launch(run: Run, app: Path, language: str) -> None:
     # The home and the sockets are here, removed by `stop`: a socket's path has a short
     # limit, which a run's folder may pass.
     runtime = Path(tempfile.mkdtemp(prefix="usage-", dir="/tmp"))

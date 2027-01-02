@@ -83,6 +83,26 @@ class TheRunIsApart(unittest.TestCase):
                 usage_review.start(run, app)
             self.assertFalse(run.folder.exists())
 
+    def test_a_start_that_fails_leaves_nothing_behind(self):
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder) / "app-fr"
+            app.touch()
+            run = usage_review.Run(Path(folder) / "run")
+            made = []
+
+            def no_language(runtime, _):
+                made.append(runtime)
+                raise usage_review.Refused("no language")
+
+            with (
+                mock.patch.object(usage_review, "PROGRAMS", ()),
+                mock.patch.object(usage_review, "make_locale", no_language),
+                mock.patch.object(usage_review, "mounts_in", return_value=[]),
+                self.assertRaisesRegex(usage_review.Refused, "no language"),
+            ):
+                usage_review.start(run, app)
+            self.assertFalse(made[0].exists())
+
     def test_nothing_is_deleted_through_a_mount(self):
         with tempfile.TemporaryDirectory() as folder:
             kept = Path(folder) / "doc/owners-file"
