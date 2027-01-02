@@ -147,6 +147,7 @@
       "empty": "Aucun paiement annoncé dans les 7 jours. Cliquez sur « Élargir » pour les voir tous.",
       "load_error": "Impossible de charger les paiements annoncés.",
       "empty_all": "Aucun paiement annoncé en attente de virement.",
+      "no_match": "Aucun paiement annoncé ne correspond à « {{query}} ».",
       "expand": "Élargir la recherche",
       "current": "Paiements annoncés actuellement liés",
       "filter_placeholder": "Filtrer par caisse (nom ou identifiant)…",

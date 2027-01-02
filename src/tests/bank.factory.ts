@@ -1,4 +1,9 @@
-import type { BankAccount, BankEntry, DirectPaymentProcedureCandidate } from "@/bindings";
+import type {
+  BankAccount,
+  BankEntry,
+  DirectPaymentProcedureCandidate,
+  FundGroupCandidate,
+} from "@/bindings";
 
 export function makeBankAccount(overrides?: Partial<BankAccount>): BankAccount {
   return {
@@ -33,6 +38,18 @@ export function makeDirectPaymentCandidate(
     billed_amount: 50000,
     payment_method: "CHECK",
     awaits_direct_payment: true,
+    ...overrides,
+  };
+}
+
+export function makeFundGroupCandidate(
+  overrides?: Partial<FundGroupCandidate>,
+): FundGroupCandidate {
+  return {
+    group_id: "g1",
+    fund_id: "f1",
+    payment_date: "2026-03-10",
+    total_amount: 150000,
     ...overrides,
   };
 }

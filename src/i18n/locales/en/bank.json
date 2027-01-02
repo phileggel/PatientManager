@@ -147,6 +147,7 @@
       "empty": "No announced payment within 7 days. Click \"Expand\" to see them all.",
       "load_error": "The announced payments could not be loaded.",
       "empty_all": "No announced payment awaiting a wire.",
+      "no_match": "No announced payment matches “{{query}}”.",
       "expand": "Expand search",
       "current": "Currently linked announced payments",
       "filter_placeholder": "Filter by fund (name or identifier)…",
