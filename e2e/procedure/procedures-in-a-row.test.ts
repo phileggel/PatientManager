@@ -78,3 +78,36 @@ describe("a procedure is added without the mouse", () => {
     });
   });
 });
+
+// #1362 — only a real browser refuses a click on what an open list makes inert.
+describe("a click outside an open list of choices", () => {
+  const run = "E2E Suite 1362";
+
+  before(async () => {
+    await seedPatient(`Hugo ${run}`);
+    await openProceduresOf("2025", "5", run);
+  });
+
+  after(forgetProceduresMonth);
+
+  const openTheList = async () => {
+    await $("#procedure-form-patient").click();
+    await browser.keys([..."Hugo"]);
+    await $("#procedure-form-patient-create").waitForDisplayed({ timeout: 5000 });
+  };
+
+  it("#1362 puts the cursor in the field clicked, and acts on the button clicked", async () => {
+    await browser.keys(["Control", "n"]);
+    await $("#procedure-form-modal").waitForDisplayed({ timeout: 5000 });
+
+    await openTheList();
+    await $("#procedure-form-amount").click();
+    await browser.keys([..."52,50"]);
+    assert.strictEqual(await focusedId(), "procedure-form-amount");
+    assert.strictEqual(await $("#procedure-form-amount").getValue(), "52,50");
+
+    await openTheList();
+    await $("#procedure-form-modal-header-close").click();
+    await waitUntilGone(() => $("#procedure-form-modal"), 8000, "the window that adds");
+  });
+});

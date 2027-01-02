@@ -46,9 +46,9 @@ A test cannot drive a native dialog, so a gateway answers in its place. The back
 The E2E build MUST keep an `identifier` of its own in `src-tauri/tauri.e2e.conf.json`, so its
 data and log folders never overlap the real application's: `PATIENT_MANAGER_E2E_DB` moves the database only.
 
-## E14 — An E2E test drives a `ComboboxField` only to prove that a procedure is added
+## E14 — An E2E test drives a `ComboboxField` only for what the real window alone proves
 
-Scripted events do not reach the HeadlessUI combobox (ADR-005): a test that needs a procedure seeds it with `seedProcedure` (`e2e/helpers/seed.ts`). A test of adding a procedure through its window picks the patient with real key presses (`browser.keys`): unlike scripted events, they reach the combobox. The combobox itself is proved by tests that render the real one (TE-14, #820).
+Scripted events do not reach the HeadlessUI combobox (ADR-005): a test that needs a procedure seeds it with `seedProcedure` (`e2e/helpers/seed.ts`). A test of adding a procedure through its window picks the patient with real key presses (`browser.keys`): unlike scripted events, they reach the combobox. A click outside its open list is proved here too: jsdom, unlike the real window, lets a click through an inert element (#1362). The rest of the combobox is proved by tests that render the real one (TE-14, #820).
 
 ## Common rules
 

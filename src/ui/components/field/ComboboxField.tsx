@@ -151,6 +151,9 @@ export function ComboboxField<T extends object>({
 
           {showDropdown && (
             <ComboboxOptions
+              // #1362 — modal, the library's default, makes the rest of the page inert: a click
+              // elsewhere would only close the list.
+              modal={false}
               anchor={{ to: "bottom start", gap: "4px" }}
               className="z-50 w-[var(--input-width)] bg-m3-surface border border-m3-outline/20 shadow-elevation-3 rounded-lg py-1 overflow-auto max-h-48"
             >

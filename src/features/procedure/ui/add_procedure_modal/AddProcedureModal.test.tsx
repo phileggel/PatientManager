@@ -508,6 +508,9 @@ describe("AddProcedureModal — the amount", () => {
 });
 
 describe("AddProcedureModal — its search fields", () => {
+  /** The list a search opens: the types have options of their own. */
+  const openList = async () => within(await screen.findByRole("listbox"));
+
   it("offers first the patient whose whole name is typed, one with an SSN before a namesake", async () => {
     const close = ["a", "b", "c", "d", "e", "f", "g"].map((end, i) => ({
       ...patient(`Dupont${end}`),
@@ -524,7 +527,7 @@ describe("AddProcedureModal — its search fields", () => {
 
     await userEvent.type(field("Patient"), "dupont");
 
-    const offered = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    const offered = (await openList()).getAllByRole("option").map((option) => option.textContent);
     expect(offered.slice(0, 2)).toEqual(["Dupont (2000000000000)", "Dupont"]);
   });
 
@@ -541,7 +544,7 @@ describe("AddProcedureModal — its search fields", () => {
       open();
       await userEvent.type(field("Fund"), typed);
 
-      expect(await screen.findByRole("option")).toHaveTextContent("750 (Mutuelle)");
+      expect((await openList()).getByRole("option")).toHaveTextContent("750 (Mutuelle)");
     },
   );
 
