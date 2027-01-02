@@ -20,7 +20,8 @@ export function readIsoDay(iso: string): Date | null {
   if (parts.length !== 3 || !y || !m || !d || m > 12 || d > 31) return null;
   const day = new Date(y, m - 1, d);
   day.setFullYear(y, m - 1, d); // The constructor reads a year below 100 as 19xx.
-  return day;
+  // 31 November rolls over to 1 December: it is no day.
+  return day.getDate() === d ? day : null;
 }
 
 /**

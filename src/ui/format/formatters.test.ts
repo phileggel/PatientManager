@@ -16,6 +16,10 @@ describe("formatShortDate", () => {
     expect(formatShortDate("2026-01-15", "fr-FR")).toBe("15/01/2026");
   });
 
+  it("leaves as it is a day that does not exist (#1333)", () => {
+    expect(formatShortDate("2026-11-31", "fr-FR")).toBe("2026-11-31");
+  });
+
   it("renders en-GB as dd/mm/yyyy", () => {
     expect(formatShortDate("2026-01-15", "en-GB")).toBe("15/01/2026");
   });
@@ -97,7 +101,7 @@ describe("readIsoDay", () => {
     expect(readIsoDay("0026-03-01")?.getFullYear()).toBe(26);
   });
 
-  it.each(["", "2026-03", "2026-13-01", "2026-03-32", "2026-xx-01"])(
+  it.each(["", "2026-03", "2026-13-01", "2026-03-32", "2026-xx-01", "2026-11-31"])(
     "gives none for %j",
     (text) => {
       expect(readIsoDay(text)).toBeNull();
