@@ -73,6 +73,8 @@ const parsedDataNoProcedures = {
 };
 
 const importExecutionResult = {
+  outcome: "Complete",
+  left_out: { months: 0, lines: 0, columns: 0 },
   patients_created: 1,
   patients_reused: 0,
   funds_created: 1,
@@ -234,6 +236,8 @@ describe("ImportExcelPage", () => {
       success: true,
       data: {
         ...importExecutionResult,
+        outcome: "NoMonthImported",
+        left_out: { months: 1, lines: 1, columns: 0 },
         months_imported: 0,
         refused_sheets: [{ sheet: "Jan", reason: "NoAcceptedRow" }],
       },
@@ -583,6 +587,8 @@ describe("ImportExcelPage — what the import deletes (EXI-168 to EXI-174)", () 
       success: true,
       data: {
         ...importExecutionResult,
+        outcome: "Partial",
+        left_out: { months: 1, lines: 1, columns: 0 },
         months_imported: 1,
         refused_sheets: [{ sheet: "Jan", reason: "NoAcceptedRow" }],
       },
@@ -591,6 +597,24 @@ describe("ImportExcelPage — what the import deletes (EXI-168 to EXI-174)", () 
 
     expect(await screen.findByText(/partially/i)).toBeInTheDocument();
     expect(vi.mocked(soundService.play).mock.calls).toEqual([["refused"]]);
+  });
+
+  it("snd_s6 one line left out: the refusal's sound alone, and the report opens from the notice", async () => {
+    mockExecuteExcelImport.mockResolvedValue({
+      success: true,
+      data: {
+        ...importExecutionResult,
+        outcome: "Partial",
+        left_out: { months: 0, lines: 1, columns: 0 },
+      },
+    });
+    await mapped();
+
+    expect(await screen.findByText("1 row was not imported.")).toBeInTheDocument();
+    expect(vi.mocked(soundService.play).mock.calls).toEqual([["refused"]]);
+
+    await userEvent.click(screen.getByRole("button", { name: "View import report" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("exi_174 more to delete than confirmed: the numbers are read and asked again", async () => {

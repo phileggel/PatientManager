@@ -134,17 +134,22 @@ export function ImportExcelPage({ filePath, onClose }: ImportExcelPageProps) {
 
         {currentStep === "complete" && importResult && (
           <div className="space-y-4">
-            <ImportResultBanner result={importResult} />
+            <ImportResultBanner
+              result={importResult}
+              onViewReport={() => setShowParsingReport(true)}
+            />
 
-            <div className="flex gap-2">
-              <Button
-                id="excel-import-view-report"
-                variant="secondary"
-                onClick={() => setShowParsingReport(true)}
-              >
-                {t("result.view_report")}
-              </Button>
-            </div>
+            {importResult.outcome === "Complete" && (
+              <div className="flex gap-2">
+                <Button
+                  id="excel-import-view-report"
+                  variant="secondary"
+                  onClick={() => setShowParsingReport(true)}
+                >
+                  {t("result.view_report")}
+                </Button>
+              </div>
+            )}
           </div>
         )}
 

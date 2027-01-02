@@ -4,8 +4,8 @@
 //! database.
 
 use patient_manager_app::use_cases::excel_import::{
-    ExcelParserService, ImportExecutionResult, ParseExcelResponse, RefusedSheet,
-    RefusedSheetReason, SkipReason, SkippedRow, UnreadSheet, UnreadSheetReason,
+    ExcelParserService, ImportExecutionResult, ImportOutcome, LeftOut, ParseExcelResponse,
+    RefusedSheet, RefusedSheetReason, SkipReason, SkippedRow, UnreadSheet, UnreadSheetReason,
 };
 
 #[path = "common/excel_import.rs"]
@@ -260,7 +260,63 @@ async fn exi_s28_a_column_with_another_title_is_not_read_and_the_report_says_it(
             },
         }]
     );
+    assert_eq!(result.outcome, ImportOutcome::Partial);
     assert_eq!(result.refused_sheets, []);
+    Ok(())
+}
+
+/// EXI-212, EXI-213 — January was not chosen: its line is not counted. February is refused
+/// whole, March is imported with a line and a column less.
+#[tokio::test]
+async fn exi_212_what_is_left_out_is_counted_for_the_months_the_import_was_given(
+) -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let with_a_wrong_date = |mut rows: Vec<Line>| {
+        rows.push(row("abc", "10"));
+        rows
+    };
+    let parsed = workbook(&[
+        ("Jan", sheet(header(), with_a_wrong_date(rows(1, 2)))),
+        ("Fév", sheet(header(), with_a_wrong_date(vec![]))),
+        (
+            "Mars",
+            sheet(header_with("Versé", "Payé"), with_a_wrong_date(rows(3, 2))),
+        ),
+    ])
+    .await?;
+
+    let result = import_sheets(&ctx, parsed, &["Mars"]).await?;
+
+    assert_eq!(result.skipped_rows.len(), 4);
+    assert_eq!(
+        result.left_out,
+        LeftOut {
+            months: 1,
+            lines: 2,
+            columns: 1
+        }
+    );
+    assert_eq!(result.outcome, ImportOutcome::Partial);
+    Ok(())
+}
+
+/// EXI-S38 — an error in a month that was not chosen: the import is a success.
+#[tokio::test]
+async fn exi_s38_an_error_in_a_month_not_chosen_leaves_a_success() -> anyhow::Result<()> {
+    let ctx = build_ctx().await?;
+    let parsed = workbook(&[
+        (
+            "Janvier",
+            sheet(header(), vec![row("01/01", "10"), row("abc", "10")]),
+        ),
+        ("Mars", sheet(header(), rows(3, 10))),
+    ])
+    .await?;
+
+    let result = import_sheets(&ctx, parsed, &["Mars"]).await?;
+
+    assert_eq!(count(&ctx, "2026-03").await?, 10);
+    assert_eq!(result.outcome, ImportOutcome::Complete);
     Ok(())
 }
 

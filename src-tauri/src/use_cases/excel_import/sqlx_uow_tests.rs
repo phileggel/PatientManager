@@ -20,7 +20,8 @@ use crate::shared::event_bus::{EventBus, FundUpdated, PatientUpdated, ProcedureU
 use crate::shared::uow::SqlxTransactionManager;
 use crate::use_cases::excel_import::blocked_months::BlockedMonthReader;
 use crate::use_cases::excel_import::dto::{
-    ImportExecutionResult, ParseExcelResponse, RefusedSheet, RefusedSheetReason,
+    ImportExecutionResult, ImportOutcome, LeftOut, ParseExcelResponse, RefusedSheet,
+    RefusedSheetReason,
 };
 use crate::use_cases::excel_import::excel_codec::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsingIssues, SkipReason, SkippedRow,
@@ -153,6 +154,15 @@ fn refused(sheet: &str, reason: RefusedSheetReason) -> Vec<RefusedSheet> {
         sheet: sheet.to_string(),
         reason,
     }]
+}
+
+/// What an import that read every column left out.
+fn left_out(months: u32, lines: u32) -> LeftOut {
+    LeftOut {
+        months,
+        lines,
+        columns: 0,
+    }
 }
 
 /// The report's entry for a row of the January sheet dated outside January 2026.
@@ -860,6 +870,8 @@ async fn exi_s2_one_accepted_row_replaces_the_month() {
         result.skipped_rows,
         vec![january_row_dated("2026-02-12"); 13]
     );
+    assert_eq!(result.outcome, ImportOutcome::Partial);
+    assert_eq!(result.left_out, left_out(0, 13));
     assert_eq!(ids_of_month(&pool, "2026-01").await.len(), 1);
 }
 
@@ -929,6 +941,8 @@ async fn exi_s4_a_sheet_dated_in_another_year_is_refused() {
         result.skipped_rows,
         vec![january_row_dated("2025-01-12"); 14]
     );
+    assert_eq!(result.outcome, ImportOutcome::Partial);
+    assert_eq!(result.left_out, left_out(1, 14));
     assert_eq!(ids_of_month(&pool, "2026-01").await, before);
     assert!(ids_of_month(&pool, "2025-01").await.is_empty());
 }

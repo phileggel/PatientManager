@@ -83,6 +83,13 @@
     "deleted_before_reimport_other": "{{count}} deleted before reimport",
     "skipped_one": "{{count}} skipped",
     "skipped_other": "{{count}} skipped",
+    "left_out_months_one": "{{count}} month was not imported.",
+    "left_out_months_other": "{{count}} months were not imported.",
+    "left_out_rows_one": "{{count}} row was not imported.",
+    "left_out_rows_other": "{{count}} rows were not imported.",
+    "left_out_columns_one": "{{count}} column was not read.",
+    "left_out_columns_other": "{{count}} columns were not read.",
+    "left_out_hint": "The report says where, and why.",
     "view_report": "View import report"
   },
   "status": {
