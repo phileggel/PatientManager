@@ -31,6 +31,7 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
     handleExpand,
     needsDate,
   } = useSelectProceduresPanel(props);
+  const query = searchQuery.trim();
 
   const renderRow = (proc: DirectPaymentProcedureCandidate, place: "current" | "candidate") => (
     <label
@@ -135,9 +136,11 @@ export function SelectProceduresPanel(props: SelectProceduresPanelProps) {
         </ErrorNotice>
       ) : filteredCandidates.length === 0 ? (
         <p className="text-sm text-m3-on-surface-variant py-2">
-          {isExpanded
-            ? t("transfer.select_procedures.empty_all")
-            : t("transfer.select_procedures.empty")}
+          {!isExpanded
+            ? t("transfer.select_procedures.empty")
+            : query
+              ? t("transfer.select_procedures.no_match", { query })
+              : t("transfer.select_procedures.empty_all")}
         </p>
       ) : (
         <div

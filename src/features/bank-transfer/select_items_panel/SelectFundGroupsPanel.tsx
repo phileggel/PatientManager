@@ -31,6 +31,7 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
     handleExpand,
     needsDate,
   } = useSelectFundGroupsPanel(props);
+  const query = fundFilter.trim();
 
   const renderRow = (group: FundGroupCandidate, place: "current" | "candidate") => (
     <label
@@ -126,7 +127,11 @@ export function SelectFundGroupsPanel(props: SelectFundGroupsPanelProps) {
         </ErrorNotice>
       ) : filteredCandidates.length === 0 ? (
         <p className="text-sm text-m3-on-surface-variant py-2">
-          {isExpanded ? t("transfer.select_groups.empty_all") : t("transfer.select_groups.empty")}
+          {!isExpanded
+            ? t("transfer.select_groups.empty")
+            : query
+              ? t("transfer.select_groups.no_match", { query })
+              : t("transfer.select_groups.empty_all")}
         </p>
       ) : (
         <div className="bg-m3-surface-container-low rounded-xl flex flex-col max-h-48 overflow-y-auto">
