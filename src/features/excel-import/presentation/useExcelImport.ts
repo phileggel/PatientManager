@@ -25,9 +25,9 @@ interface Deletion {
 
 type Step = "parsing" | "sheet_selection" | "mapping_procedure_types" | "importing" | "complete";
 
-/** SND-013 — an import that left a selected month as it was is no success. */
-const soundOf = ({ refused_sheets }: ImportExecutionResult) =>
-  refused_sheets.length === 0 ? "saved" : "refused";
+/** SND-013 — an import that left something out is no success. */
+const soundOf = ({ outcome }: ImportExecutionResult) =>
+  outcome === "Complete" ? "saved" : "refused";
 
 /** The import of one workbook, from its parse at mount to its result: the step it is at,
  * what each step answered, and the actions that move it on. */

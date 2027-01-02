@@ -176,9 +176,32 @@ pub struct BlockedMonth {
     pub procedures: Vec<BlockingProcedure>,
 }
 
+/// EXI-212 — what an import left out, each counted once.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct LeftOut {
+    /// The months it refused.
+    pub months: u32,
+    /// The lines its report lists, those of a refused month included.
+    pub lines: u32,
+    /// The columns it did not read (EXI-018).
+    pub columns: u32,
+}
+
+/// EXI-213 — how an import ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub enum ImportOutcome {
+    /// Nothing was left out.
+    Complete,
+    Partial,
+    /// It refused months and imported none.
+    NoMonthImported,
+}
+
 /// Result of a completed Excel import execution
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 pub struct ImportExecutionResult {
+    pub outcome: ImportOutcome,
+    pub left_out: LeftOut,
     pub patients_created: u32,
     pub patients_reused: u32,
     pub funds_created: u32,

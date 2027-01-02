@@ -15,7 +15,7 @@ use crate::use_cases::excel_import::dto::{
 use crate::use_cases::excel_import::error::ExcelImportError;
 use crate::use_cases::excel_import::excel_codec::{sheet_nominal_month, ExcelFund, ExcelPatient};
 use crate::use_cases::excel_import::procedure_batch::{patient_tracking_updates, prepare_batch};
-use crate::use_cases::excel_import::report::merge_skipped_rows;
+use crate::use_cases::excel_import::report::{left_out, merge_skipped_rows, outcome};
 use crate::use_cases::excel_import::row_gates::{workbook_year, ReadRows, RowGates};
 use crate::use_cases::excel_import::sheets_to_import::check_deletions;
 use crate::use_cases::excel_import::uow::ExcelImportTransactionManager;
@@ -266,7 +266,18 @@ impl ExcelImportOrchestrator {
             "Procedures created"
         );
 
+        let skipped_rows =
+            merge_skipped_rows(parsed_data.parsing_issues.skipped_rows, rows.skipped);
+        let left_out = left_out(
+            &refused_sheets,
+            &skipped_rows,
+            &parsed_data.sheets,
+            &selected_sheets,
+        );
+
         Ok(ImportExecutionResult {
+            outcome: outcome(left_out, months_imported),
+            left_out,
             patients_created,
             patients_reused,
             funds_created,
@@ -279,7 +290,7 @@ impl ExcelImportOrchestrator {
             blocked_months,
             missing_sheets: parsed_data.parsing_issues.missing_sheets,
             unread_sheets: parsed_data.parsing_issues.unread_sheets,
-            skipped_rows: merge_skipped_rows(parsed_data.parsing_issues.skipped_rows, rows.skipped),
+            skipped_rows,
         })
     }
 

@@ -1632,6 +1632,8 @@ export type GroupOrigin =
 
 /**  Result of a completed Excel import execution */
 export type ImportExecutionResult = {
+	outcome: ImportOutcome,
+	left_out: LeftOut,
 	patients_created: number,
 	patients_reused: number,
 	funds_created: number,
@@ -1664,6 +1666,13 @@ export type ImportExecutionResult = {
 	skipped_rows: SkippedRow[],
 };
 
+/**  EXI-213 — how an import ended. */
+export type ImportOutcome = 
+/**  Nothing was left out. */
+"Complete" | "Partial" | 
+/**  It refused months and imported none. */
+"NoMonthImported";
+
 /**  One label of the statement and what its lines share (#428). */
 export type LabelRow = {
 	label: string,
@@ -1678,6 +1687,16 @@ export type LabelRow = {
 	/**  The fund suggested for an unknown label (BAS-032), applied by the user alone (BAS-036). */
 	suggested_fund_id: string | null,
 	suggested_fund_name: string | null,
+};
+
+/**  EXI-212 — what an import left out, each counted once. */
+export type LeftOut = {
+	/**  The months it refused. */
+	months: number,
+	/**  The lines its report lists, those of a refused month included. */
+	lines: number,
+	/**  The columns it did not read (EXI-018). */
+	columns: number,
 };
 
 /**

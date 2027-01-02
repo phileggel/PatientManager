@@ -83,6 +83,13 @@
     "deleted_before_reimport_other": "{{count}} supprimés avant réimport",
     "skipped_one": "{{count}} ignoré",
     "skipped_other": "{{count}} ignorés",
+    "left_out_months_one": "{{count}} mois n'a pas été importé.",
+    "left_out_months_other": "{{count}} mois n'ont pas été importés.",
+    "left_out_rows_one": "{{count}} ligne n'a pas été importée.",
+    "left_out_rows_other": "{{count}} lignes n'ont pas été importées.",
+    "left_out_columns_one": "{{count}} colonne n'a pas été lue.",
+    "left_out_columns_other": "{{count}} colonnes n'ont pas été lues.",
+    "left_out_hint": "Le rapport dit où, et pourquoi.",
     "view_report": "Voir le rapport d'import"
   },
   "status": {

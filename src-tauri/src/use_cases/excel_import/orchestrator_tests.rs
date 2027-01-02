@@ -14,6 +14,7 @@ use crate::context::procedure::{
     PaymentMethod, ProcedureService, ProcedureStatus, ProcedureType,
 };
 use crate::shared::event_bus::EventBus;
+use crate::use_cases::excel_import::dto::{ImportOutcome, LeftOut};
 use crate::use_cases::excel_import::excel_codec::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsingIssues, SkipReason, SkippedRow,
 };
@@ -279,6 +280,15 @@ async fn exi_220_an_import_reports_what_the_parse_skipped_and_missed() {
 
     assert_eq!(result.skipped_rows, vec![skipped]);
     assert_eq!(result.missing_sheets, vec!["Déc".to_string()]);
+    // EXI-212, EXI-213 — the line counts, the month the workbook does not hold does not.
+    assert_eq!(
+        result.left_out,
+        LeftOut {
+            lines: 1,
+            ..LeftOut::default()
+        }
+    );
+    assert_eq!(result.outcome, ImportOutcome::Partial);
 }
 
 #[tokio::test]

@@ -32,6 +32,8 @@ const minimalParsedData: ParseExcelResponse = {
 
 // Minimal ImportExecutionResult with no skipped procedures
 const baseExecutionResult: ImportExecutionResult = {
+  outcome: "Complete",
+  left_out: { months: 0, lines: 0, columns: 0 },
   patients_created: 1,
   patients_reused: 0,
   funds_created: 1,
