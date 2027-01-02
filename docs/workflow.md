@@ -91,7 +91,7 @@ the source. A setting the agent may not change (`.claude/settings.json`, the rul
 and the files `guide-ceilings.json`, `licence-allowlist.json` (an entry added without the owner's yes 🔴), `.claude/rules/*.md` and `.claude/hooks/*.sh`:
 
 - a ceiling in `guide-ceilings.json` raised without the owner's yes 🔴; the deny list losing a prohibition of `CLAUDE.md` § Core rules 1 🔴;
-- `Bash(python3 -c *)` / `Bash(python3 - *)` are accepted, never widened; another spelling
+- an allow line that runs any code or any GitHub write (`python3 -c *`, `python3 - *`, `npx *`, `gh api *`, `find *`, `awk *`) back without the owner's yes 🔴 (owner, 2027-01-02, #1259); another spelling
   slipping past a deny rule is no finding, the list is a net under the rule (owner, 2026-10-11);
 - a source scanner (`arch-check.py`, `privacy-check.py`, `rule-homes.py`) stripping
   comments differently across its rules 🟡; local and CI running different checks for one
