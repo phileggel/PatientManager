@@ -145,7 +145,7 @@
       "source": {
         "source": "github",
         "repo": "phileggel/daneel",
-        "ref": "app--v0.34.0"
+        "ref": "app--v0.34.1"
       }
     }
   }
