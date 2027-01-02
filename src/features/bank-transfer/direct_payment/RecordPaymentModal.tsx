@@ -26,6 +26,10 @@ export function RecordPaymentModal({ awaited, onRecorded, onCancel }: RecordPaym
   const { formatCurrency, formatDate } = useFormatters();
   const { ticked, tickedIds, method, patientOf, totalAmountMillis } = awaited;
   const form = useRecordPaymentModal(tickedIds, method, onRecorded);
+  // A payment being saved is not left: it would be recorded with the window gone.
+  const close = () => {
+    if (!form.submitting) onCancel();
+  };
 
   const count = ticked.length;
   const only = count === 1 ? ticked[0] : undefined;
@@ -39,7 +43,7 @@ export function RecordPaymentModal({ awaited, onRecorded, onCancel }: RecordPaym
     <ModalContainer
       id="direct-payment-record-modal"
       isOpen
-      onClose={onCancel}
+      onClose={close}
       maxWidth="max-w-md"
       titleId="direct-payment-record-title"
     >
@@ -54,7 +58,8 @@ export function RecordPaymentModal({ awaited, onRecorded, onCancel }: RecordPaym
           size="sm"
           aria-label={tCommon("action.close")}
           icon={<X size={18} />}
-          onClick={onCancel}
+          onClick={close}
+          disabled={form.submitting}
         />
       </div>
       <form
@@ -100,6 +105,7 @@ export function RecordPaymentModal({ awaited, onRecorded, onCancel }: RecordPaym
           label={t("procedure:form.payment_date")}
           value={form.date}
           onChange={(e) => form.setDate(e.target.value)}
+          disabled={form.submitting}
           error={form.dateError && t(form.dateError)}
         />
       </form>
@@ -110,7 +116,8 @@ export function RecordPaymentModal({ awaited, onRecorded, onCancel }: RecordPaym
           type="button"
           variant="secondary"
           className="flex-1"
-          onClick={onCancel}
+          onClick={close}
+          disabled={form.submitting}
         >
           {tCommon("action.cancel")}
         </Button>

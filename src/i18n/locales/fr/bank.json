@@ -231,7 +231,7 @@
           "payment": "Paiement",
           "amount": "Montant"
         },
-        "empty": "Aucun chèque, aucune carte en attente.",
+        "empty": "Aucun paiement en attente.",
         "from_fund": "Attendus d'une caisse : cochez-en un si le patient l'a payé lui-même.",
         "hint": "Cochez un acte payé, ou plusieurs du même mode de paiement.",
         "ticked_one": "{{count}} acte coché",
