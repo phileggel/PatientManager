@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FundWireProcedureCandidate } from "@/bindings";
 import { PROCEDURE_WINDOW_STORAGE_KEY } from "@/infra/settings/store";
+import { setTimeZone, TIME_ZONES } from "@/tests/timeZones";
 import { useSelectOpenProceduresPanel } from "./useSelectOpenProceduresPanel";
 
 vi.mock("../gateway", () => ({
@@ -129,5 +130,33 @@ describe("useSelectOpenProceduresPanel (#712, BSM-050)", () => {
     await waitFor(() => expect(result.current.loadFailed).toBe(true));
     expect(result.current.loading).toBe(false);
     expect(result.current.visible).toEqual([]);
+  });
+});
+
+describe.each(TIME_ZONES)("useSelectOpenProceduresPanel in %s (#1146)", (zone) => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([0, 23])("shows the oldest day of the window whole at %i:30", async (hour) => {
+    setTimeZone(zone);
+    localStorage.setItem(PROCEDURE_WINDOW_STORAGE_KEY, "30");
+    const now = new Date(2026, 10, 21, hour, 30);
+    mockGetOpen.mockResolvedValue({
+      success: true,
+      data: [candidate("before", "2026-10-21"), candidate("oldest", "2026-10-22")],
+    });
+
+    const { result } = renderHook(() =>
+      useSelectOpenProceduresPanel({
+        fundId: "fund-1",
+        selectedProcedureIds: NONE,
+        onSelectionChange: ON_CHANGE,
+        now,
+      }),
+    );
+
+    await waitFor(() => expect(result.current.hasCandidates).toBe(true));
+    expect(result.current.visible.map((c) => c.procedure_id)).toEqual(["oldest"]);
   });
 });

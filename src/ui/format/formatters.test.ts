@@ -6,6 +6,7 @@ import {
   formatCurrency,
   formatMonth,
   formatShortDate,
+  readIsoDay,
   todayIsoDate,
   useFormatters,
 } from "./formatters";
@@ -88,6 +89,20 @@ describe("formatCurrency", () => {
     expect(formatCurrency(1_234_567_000, "en-GB")).toBe("€1,234,567.00");
     expect(formatCurrency(1_234_567_000, "fr-FR")).toMatch(/^1\s234\s567,00\s€$/);
   });
+});
+
+describe("readIsoDay", () => {
+  it("gives the day at the user's midnight, whatever its year", () => {
+    expect(readIsoDay("2026-03-01")).toEqual(new Date(2026, 2, 1));
+    expect(readIsoDay("0026-03-01")?.getFullYear()).toBe(26);
+  });
+
+  it.each(["", "2026-03", "2026-13-01", "2026-03-32", "2026-xx-01"])(
+    "gives none for %j",
+    (text) => {
+      expect(readIsoDay(text)).toBeNull();
+    },
+  );
 });
 
 describe("todayIsoDate", () => {

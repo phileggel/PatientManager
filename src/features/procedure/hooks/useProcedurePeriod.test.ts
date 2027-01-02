@@ -2,6 +2,7 @@
 
 import { renderHook } from "@testing-library/react";
 import { makeActions, makeProcedure } from "@/tests/procedure.factory";
+import { setTimeZone, TIME_ZONES } from "@/tests/timeZones";
 import type { ProcedureRow } from "../model";
 import { useProcedurePeriod } from "./useProcedurePeriod";
 
@@ -240,5 +241,53 @@ describe("useProcedurePeriod", () => {
 
     expect(result.current.yearRange.min).toBe(2023); // 2024 - 1
     expect(result.current.yearRange.max).toBe(currentYear);
+  });
+});
+
+describe.each(TIME_ZONES)("useProcedurePeriod in %s (#1146)", (zone) => {
+  const savedOn = (procedureDate: string): ProcedureRow => ({
+    rowId: procedureDate,
+    isDraft: false,
+    draftPeriod: null,
+    procedureDate,
+    patientId: "p1",
+    patientName: null,
+    ssn: null,
+    fundId: null,
+    fundIdentifier: null,
+    fundName: null,
+    procedureTypeId: null,
+    procedureName: null,
+    billedAmount: 0,
+    payment: { method: "FUND", date: null },
+    fundReconciliationDate: null,
+    awaitedAmount: 0,
+    awaitedFrom: { kind: "Patient" },
+    actions: makeActions(),
+    status: "CREATED",
+    isOverdue: false,
+    writtenOffOn: null,
+    procedure: makeProcedure(),
+  });
+  const aroundNewYear = [savedOn("2025-12-31"), savedOn("2026-01-01")];
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  test("files the first day of a month under that month", () => {
+    setTimeZone(zone);
+
+    const { result } = renderHook(() => useProcedurePeriod(aroundNewYear, 1, 2026));
+
+    expect(result.current.filteredRows.map((r) => r.rowId)).toEqual(["2026-01-01"]);
+  });
+
+  test("counts the first day of a year in that year", () => {
+    setTimeZone(zone);
+
+    const { result } = renderHook(() => useProcedurePeriod(aroundNewYear.slice(1), 1, 2026));
+
+    expect(result.current.yearRange.min).toBe(2025);
   });
 });

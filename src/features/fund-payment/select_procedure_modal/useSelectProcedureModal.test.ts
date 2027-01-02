@@ -1,8 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useCacheStore } from "@/infra/cache/store";
 import { makePatient } from "@/tests/patient.factory";
 import { makeProcedure } from "@/tests/procedure.factory";
+import { setTimeZone, TIME_ZONES } from "@/tests/timeZones";
 import { toastService } from "@/ui/components/snackbar";
 import { useProcedureSelectionModal, useSelectedProcedures } from "./useSelectProcedureModal";
 
@@ -376,5 +377,38 @@ describe("useProcedureSelectionModal — getPatientName", () => {
     );
 
     expect(result.current.getPatientName("unknown-id")).toBe("unknown-id");
+  });
+});
+
+describe.each(TIME_ZONES)("useProcedureSelectionModal in %s (#1146)", (zone) => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("files the first day of a month under that month", async () => {
+    setTimeZone(zone);
+    const onConfirm = vi.fn();
+    mockFetch.mockResolvedValue({
+      success: true,
+      data: [
+        makeProcedure({ id: "p1", procedure_date: "2026-01-31" }),
+        makeProcedure({ id: "p2", procedure_date: "2026-02-01" }),
+      ],
+    });
+    const { result } = renderHook(() =>
+      useProcedureSelectionModal({
+        isOpen: true,
+        fundId: "f1",
+        initialSelectionIds: NO_SELECTION,
+        onConfirm,
+      }),
+    );
+
+    await waitFor(() => expect(result.current.filteredProcedures).toHaveLength(2));
+    expect(result.current.monthYearOptions).toEqual(["2026-02", "2026-01"]);
+
+    act(() => result.current.setSelectedMonth("2026-02"));
+
+    expect(result.current.filteredProcedures.map((p) => p.id)).toEqual(["p2"]);
   });
 });

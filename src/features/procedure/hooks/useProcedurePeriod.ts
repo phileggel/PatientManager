@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { readIsoDay } from "@/ui/format/formatters";
 import type { ProcedureRow } from "../model/procedure-row.types";
 
 export function useProcedurePeriod(
@@ -13,11 +14,7 @@ export function useProcedurePeriod(
     const validYears = procedures
       .map((row) => row.procedureDate)
       .filter((date): date is string => date !== null && date.length > 0)
-      .map((date) => {
-        const year = new Date(date).getFullYear();
-        // Only include valid years (not NaN)
-        return Number.isNaN(year) ? null : year;
-      })
+      .map((date) => readIsoDay(date)?.getFullYear() ?? null)
       .filter((year): year is number => year !== null);
 
     // If no procedures have valid dates, use current year range
@@ -42,8 +39,7 @@ export function useProcedurePeriod(
 
       // For saved procedures, filter by procedureDate
       if (!row.procedureDate) return false;
-      const date = new Date(row.procedureDate);
-      return date.getMonth() + 1 === selectedMonth && date.getFullYear() === selectedYear;
+      return row.procedureDate.startsWith(periodKey);
     });
   }, [procedures, selectedMonth, selectedYear]);
 

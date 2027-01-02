@@ -1,11 +1,12 @@
 /**
  * Unit tests for selectionPresenter.ts — the display window over the open procedures. `now` is injected.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BankStatementProcedureCandidate } from "@/bindings";
+import { setTimeZone, TIME_ZONES } from "@/tests/timeZones";
 import { filterProceduresByWindow } from "./selectionPresenter";
 
-const NOW = new Date("2026-05-01T00:00:00.000Z");
+const NOW = new Date(2026, 4, 1);
 
 function makeCandidate(
   overrides: Partial<BankStatementProcedureCandidate> = {},
@@ -71,5 +72,22 @@ describe("filterProceduresByWindow", () => {
     const b = makeCandidate({ procedure_id: "proc-b", procedure_date: "2026-04-20" });
     const result = filterProceduresByWindow([a, b], 90, NOW, []);
     expect(result.map((c) => c.procedure_id)).toEqual(["proc-a", "proc-b"]);
+  });
+});
+
+describe.each(TIME_ZONES)("filterProceduresByWindow in %s (#1146)", (zone) => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([0, 23])("shows the oldest day of the window whole at %i:30", (hour) => {
+    setTimeZone(zone);
+    const now = new Date(2026, 4, 1, hour, 30);
+    const before = makeCandidate({ procedure_id: "before", procedure_date: "2026-04-23" });
+    const oldest = makeCandidate({ procedure_id: "oldest", procedure_date: "2026-04-24" });
+
+    const result = filterProceduresByWindow([before, oldest], 7, now, []);
+
+    expect(result.map((c) => c.procedure_id)).toEqual(["oldest"]);
   });
 });
