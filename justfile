@@ -155,7 +155,7 @@ ci-backend:
     python3 scripts/check.py --backend --skip-tests
     bash scripts/core-without-tauri.sh
 
-# Backend job, after ci-backend (cargo-llvm-cov installed): the Rust tests under coverage, and their floor
+# Coverage job, next to ci-backend's (cargo-llvm-cov installed): the Rust tests under coverage, and their floor
 ci-coverage: coverage-be
     python3 scripts/coverage-gate.py --backend
 
