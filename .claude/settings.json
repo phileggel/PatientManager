@@ -120,6 +120,8 @@
       "Bash(gh release edit *--draft false*)",
       "Bash(*just*publish-release*)",
       "Bash(*publish-release.sh*)",
+      "Bash(*just *update-daneel*)",
+      "Bash(*python3*update-daneel.py*)",
       "Bash(gh release create *)",
       "Bash(gh api *releases*)"
     ]

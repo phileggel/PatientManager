@@ -31,6 +31,11 @@ FORBIDDEN = {
         "bash scripts/publish-release.sh",
         "./scripts/publish-release.sh",
     ],
+    "changing the version of daneel, which writes the settings": [
+        "just update-daneel",
+        "just -f justfile update-daneel",
+        "python3 scripts/update-daneel.py",
+    ],
     "bypassing a hook": [
         "git commit --no-verify -m x",
         "git commit -m x --no-verify",
@@ -76,6 +81,7 @@ ALLOWED = [
     "git tag --points-at HEAD",
     "just release-check",
     "just build",
+    "git add justfile scripts/update-daneel.py",
 ]
 
 

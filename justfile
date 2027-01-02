@@ -30,6 +30,10 @@ release-check:
 publish-release:
     bash scripts/publish-release.sh
 
+# The owner takes the newest daneel: its version pinned, the plugins updated and checked; denied to the agent
+update-daneel:
+    python3 scripts/update-daneel.py
+
 # ⚠️  Destructive: deletes the local branches whose remote one is gone, and stale remote-tracking ones
 clean-branches:
     bash scripts/clean-branches.sh
