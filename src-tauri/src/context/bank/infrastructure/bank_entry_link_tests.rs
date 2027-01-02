@@ -62,3 +62,52 @@ async fn find_entries_of_procedures_pairs_the_paid_ones_and_none_for_no_id() {
     assert_eq!(found, [("procedure-1".to_string(), "entry-1".to_string())]);
     assert!(none.is_empty());
 }
+
+/// PRO-361 — a cash entry that pays one procedure alone, whoever recorded it.
+#[tokio::test]
+async fn pro_361_find_own_cash_payments_leaves_out_a_shared_one_and_another_type() {
+    let repo = two_linked_entries().await;
+    for (entry, transfer_type) in [
+        ("entry-1", "CASH"),
+        ("entry-2", "CHECK"),
+        ("shared", "CASH"),
+        ("own", "CASH"),
+    ] {
+        sqlx::query(
+            "INSERT INTO bank_transfer (id, transfer_date, amount, transfer_type, bank_account_id)
+             VALUES (?, '2026-12-14', 45000, ?, 'cash-account-default')",
+        )
+        .bind(entry)
+        .bind(transfer_type)
+        .execute(&repo.pool)
+        .await
+        .unwrap();
+    }
+    let mut conn = repo.pool.acquire().await.unwrap();
+    for (entry, procedures) in [
+        ("shared", ids(&["procedure-3", "procedure-4"])),
+        ("own", ids(&["procedure-5"])),
+    ] {
+        SqliteBankEntryLinkRepository::link_procedures_in(&mut conn, entry, &procedures)
+            .await
+            .unwrap();
+    }
+    drop(conn);
+
+    let mut all = repo.find_own_cash_payments(None).await.unwrap();
+    all.sort();
+    let one = repo
+        .find_own_cash_payments(Some("procedure-5"))
+        .await
+        .unwrap();
+    let shared = repo
+        .find_own_cash_payments(Some("procedure-3"))
+        .await
+        .unwrap();
+
+    let own = ("procedure-5".to_string(), "own".to_string());
+    let first = ("procedure-1".to_string(), "entry-1".to_string());
+    assert_eq!(all, [first, own.clone()]);
+    assert_eq!(one, [own]);
+    assert!(shared.is_empty());
+}

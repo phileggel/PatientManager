@@ -66,6 +66,7 @@ const makeRow = (status: string, actions = makeActions()): ProcedureRow => ({
   procedureDate: TODAY,
   billedAmount: 50,
   payment: { method: "FUND", date: null },
+  isPaidByOwnCash: false,
   fundReconciliationDate: null,
   awaitedAmount: 50,
   awaitedFrom: { kind: "Patient" },
@@ -345,6 +346,27 @@ describe("ProcedurePage — reloadRows + delete flow", () => {
 
     await waitFor(() => expect(deleteRow).toHaveBeenCalledWith("proc1"));
     await waitFor(() => expect(gateway.readAllProcedures).toHaveBeenCalled());
+  });
+
+  test("PRC-044: the question says that the procedure's own cash payment goes with it", async () => {
+    const paid = makeListedProcedure(
+      makeProcedure({ patient_id: "p1", procedure_date: TODAY, billed_amount: 45000 }),
+      { is_paid_by_own_cash: true },
+    );
+    vi.mocked(useProcedureDataModule.useProcedureData).mockReturnValue({
+      ...defaultHookValue,
+      initialLines: [paid],
+    });
+    render(<ProcedurePage />);
+    await waitFor(() => expect(screen.getByTestId("row-count")).toHaveTextContent("1"));
+
+    act(() => {
+      capturedOnDelete?.(paid.procedure.id);
+    });
+
+    expect(
+      await screen.findByText(/Its cash payment of .*45\.00.* will be deleted with it\./),
+    ).toBeInTheDocument();
   });
 
   test("delete confirmation: failure surfaces an error toast", async () => {

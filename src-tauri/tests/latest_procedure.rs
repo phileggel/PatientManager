@@ -2,6 +2,10 @@
 //! (`docs/spec/core/procedure-orchestration.md`, PRO-260 to PRO-265), when a fund statement
 //! creates or corrects it, and when the user edits it.
 
+#[path = "common/bank.rs"]
+mod bank;
+use bank::{bank_entries, bank_links};
+
 use std::sync::Arc;
 
 use chrono::NaiveDate;
@@ -57,21 +61,23 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
     let procedure_repo = Arc::new(SqliteProcedureRepository::new(pool.clone()));
     let type_repo = Arc::new(SqliteProcedureTypeRepository::new(pool.clone()));
     let refund_repo = Arc::new(SqliteProcedureRefundRepository::new(pool.clone()));
-    let transactions = Arc::new(SqlxTransactionManager::new(pool));
+    let transactions = Arc::new(SqlxTransactionManager::new(pool.clone()));
     let funds = Arc::new(FundService::new(fund_repo.clone(), bus.clone()));
     let patients = Arc::new(PatientService::new(patient_repo.clone(), bus.clone()));
     let procedures = Arc::new(ProcedureService::new(procedure_repo.clone(), bus.clone()));
     Ok(Ctx {
         types: ProcedureTypeService::new(type_repo.clone(), bus.clone()),
-        form: ProcedureOrchestrationService::new(
-            procedures.clone(),
-            patient_repo.clone(),
-            type_repo,
-            fund_repo.clone(),
-            refund_repo.clone(),
-            patients.clone(),
-            transactions.clone(),
-        ),
+        form: ProcedureOrchestrationService {
+            context_procedure_service: procedures.clone(),
+            patient_repository: patient_repo.clone(),
+            procedure_type_repository: type_repo,
+            fund_repository: fund_repo.clone(),
+            procedure_refund_repository: refund_repo.clone(),
+            patient_service: patients.clone(),
+            bank_entries: bank_entries(&pool, &bus),
+            bank_links: bank_links(&pool),
+            tracking: transactions.clone(),
+        },
         reading: ReconciliationService::new(
             procedure_repo,
             fund_repo,

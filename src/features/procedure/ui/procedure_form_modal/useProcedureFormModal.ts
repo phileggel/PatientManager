@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Procedure } from "@/bindings";
+import type { ExpectedPaymentMethod, Procedure } from "@/bindings";
 import { useCacheStore } from "@/infra/cache/store";
 import { toEuros } from "@/ui/format/amount";
 import { usePatientItems } from "../../hooks/usePatientItems";
@@ -17,6 +17,8 @@ import { useProcedureFormSubmit } from "./useProcedureFormSubmit";
 interface UseProcedureFormModalOptions {
   mode: "edit" | "view";
   procedure?: Procedure | null;
+  /** It is then read as paid in cash, whatever was expected (PRO-363). */
+  isPaidByOwnCash?: boolean;
   onSuccess?: () => void;
   onClose: () => void;
 }
@@ -24,12 +26,17 @@ interface UseProcedureFormModalOptions {
 export function useProcedureFormModal({
   mode,
   procedure,
+  isPaidByOwnCash = false,
   onSuccess,
   onClose,
 }: UseProcedureFormModalOptions) {
   const patients = useCacheStore((state) => state.patients);
   const funds = useCacheStore((state) => state.funds);
   const procedureTypes = useCacheStore((state) => state.procedureTypes);
+
+  const initExpectedPaymentMethod = isPaidByOwnCash
+    ? "CASH"
+    : (procedure?.expected_payment_method ?? "FUND");
 
   // Form state
   const [patientId, setPatientId] = useState(procedure?.patient_id ?? "");
@@ -38,9 +45,8 @@ export function useProcedureFormModal({
   const [procedureDate, setProcedureDate] = useState(procedure?.procedure_date ?? "");
   const [billedAmount, setBilledAmount] = useState(toEuros(procedure?.billed_amount ?? null));
 
-  const [expectedPaymentMethod, setExpectedPaymentMethod] = useState(
-    procedure?.expected_payment_method ?? "FUND",
-  );
+  const [expectedPaymentMethod, setExpectedPaymentMethod] =
+    useState<ExpectedPaymentMethod>(initExpectedPaymentMethod);
 
   const { loading, fieldErrors, setFieldErrors, clearFieldError, handleSubmit } =
     useProcedureFormSubmit({
@@ -64,7 +70,6 @@ export function useProcedureFormModal({
   const initProcedureTypeId = procedure?.procedure_type_id ?? "";
   const initProcedureDate = procedure?.procedure_date ?? "";
   const initBilledAmount = procedure?.billed_amount ?? null;
-  const initExpectedPaymentMethod = procedure?.expected_payment_method ?? "FUND";
 
   // Reset form when procedure changes (edit/view modal re-opened with different row)
   useEffect(() => {

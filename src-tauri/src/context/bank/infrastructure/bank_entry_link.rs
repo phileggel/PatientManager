@@ -2,7 +2,8 @@ use anyhow::Context;
 use sqlx::SqlitePool;
 use uuid::Uuid;
 
-use crate::context::bank::BankEntryLinkRepository;
+use super::bank_entry::transfer_type_to_str;
+use crate::context::bank::{BankEntryLinkRepository, BankEntryType};
 
 pub struct SqliteBankEntryLinkRepository {
     pool: SqlitePool,
@@ -183,6 +184,33 @@ impl BankEntryLinkRepository for SqliteBankEntryLinkRepository {
         .fetch_all(&self.pool)
         .await
         .context("Failed to read the transfers of procedures")?;
+        Ok(rows
+            .into_iter()
+            .map(|r| (r.procedure_id, r.bank_transfer_id))
+            .collect())
+    }
+
+    async fn find_own_cash_payments<'a>(
+        &self,
+        procedure_id: Option<&'a str>,
+    ) -> anyhow::Result<Vec<(String, String)>> {
+        let cash = transfer_type_to_str(BankEntryType::PatientCash);
+        let rows = sqlx::query!(
+            r#"
+            SELECT MIN(l.procedure_id) AS "procedure_id!: String",
+                   l.bank_transfer_id AS "bank_transfer_id!: String"
+            FROM bank_transfer_procedure_link l
+            JOIN bank_transfer t ON t.id = l.bank_transfer_id
+            WHERE t.transfer_type = $1
+            GROUP BY l.bank_transfer_id
+            HAVING COUNT(*) = 1 AND ($2 IS NULL OR MIN(l.procedure_id) = $2)
+            "#,
+            cash,
+            procedure_id,
+        )
+        .fetch_all(&self.pool)
+        .await
+        .context("Failed to read the procedures' own cash payments")?;
         Ok(rows
             .into_iter()
             .map(|r| (r.procedure_id, r.bank_transfer_id))

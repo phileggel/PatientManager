@@ -1,6 +1,7 @@
 #[cfg(feature = "app")]
 mod api;
 mod deletion;
+mod direct_payment;
 mod edit;
 mod error;
 mod service;

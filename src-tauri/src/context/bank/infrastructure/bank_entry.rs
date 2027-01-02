@@ -190,7 +190,7 @@ impl BankEntryRepository for SqliteBankEntryRepository {
     }
 }
 
-fn transfer_type_to_str(t: BankEntryType) -> &'static str {
+pub(super) fn transfer_type_to_str(t: BankEntryType) -> &'static str {
     match t {
         BankEntryType::FundWire => "FUND",
         BankEntryType::PatientCheck => "CHECK",

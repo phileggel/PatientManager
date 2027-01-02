@@ -82,7 +82,7 @@ Each context exposes its public surface via `mod.rs` (daneel's BE-1, BE-2). Code
 
 Use cases may import from contexts; never from another use case. Today only `app.rs` subscribes to the events, to refresh the window; ADR-011 says what may cross contexts.
 
-- **`procedure_orchestration`** — Procedure CRUD + patient tracking, written as one (#705) + FK validation; the deletion of a procedure type, a fund or a patient, refused while procedures use it. (spec: `docs/spec/core/procedure-orchestration.md`)
+- **`procedure_orchestration`** — Procedure CRUD + patient tracking + the procedure's own cash payment (`direct_payment.rs`), written as one (#705) + FK validation; the deletion of a procedure type, a fund or a patient, refused while procedures use it. (spec: `docs/spec/core/procedure-orchestration.md`)
 - **`excel_import`** — Procedure + Patient + Fund + ProcedureType from `.xlsx`. A refused month names what blocks it, read across Fund, Bank and Procedure (`blocked_months.rs`). (spec: `docs/spec/core/excel-import.md`)
 - **`fund_payment_reconciliation`** — PDF-driven auto-reconciliation: parse PDF → match procedures → create groups. `statement_copy/` makes the anonymised copy of a statement for support, read by the same parser. (specs: `docs/spec/core/fund-payment-auto-match.md`, `docs/spec/core/statement-copy.md`)
 - **`fund_payment_manual_management`** — Manual CRUD on fund payment groups from the FundPaymentManager page (list delete, Add panel create, Edit modal update). Coordinates group lifecycle + linked procedure statuses. (spec: `docs/spec/core/fund-payment-manual-match.md`)
@@ -111,7 +111,7 @@ The non-obvious facts that constrain future work — things you'd never guess fr
 - **Procedure lifecycle**:
   `None → Created → {Reconciled, PartiallyReconciled, DirectlyPaid} → {FundPaid, PartiallyFundPaid}`,
   plus refund branches `Overpaid` / `OverpaymentRefund` (REF-160 / REF-090) and import variants `ImportDirectlyPaid` / `ImportFundPaid`.
-  A procedure with a "blocking status" (reconciled or paid) **cannot be deleted** without first un-reconciling (PRO-030A, REF-220, REF-230).
+  A procedure with a "blocking status" (reconciled or paid) **cannot be deleted** without first un-reconciling (PRO-030A, REF-220, REF-230). One cash payment that pays a single procedure is the exception: it is recorded, corrected and deleted with it (PRO-360 to PRO-368).
 - **Patient name dedup is Unicode-aware**: comparison happens in Rust via `str::to_lowercase()`, not SQLite `LOWER()` which is ASCII-only. EXI-080 symmetry holds across accented characters.
 - **Reserved sentinel `procedure_type.id = "import-pdf"`** (displayed as "Import" in the UI). Hidden from the type-management UI, protected against add/update/delete. Used when the fund-PDF reconciliation flow has to create a procedure for an unmatched line, and proposed by the Excel import for an amount with no remembered type (EXI-252).
 - **Technical accounts**: `cash-account-default`, `check-account-default`, `card-account-default` — the accounts a patient's direct payment of each type is recorded on, never listed or chosen (`BankAccountType`, BAC-050A to BAC-056, BSM-026).

@@ -1,11 +1,13 @@
 //! Units of work of the procedure orchestration (ADR-003): deleting a procedure
 //! type, a fund or a patient (PRO-280, PRO-290, PRO-296), and creating, editing
-//! or deleting a procedure with its patient's tracking (#705).
+//! or deleting a procedure with its patient's tracking (#705) and its own cash payment
+//! (PRO-367).
 //!
 //! A deletion writes two bounded contexts: the procedure type or the fund is
 //! deleted, and the patients whose latest-procedure defaults name it lose them.
 //! All of it happens, or none.
 
+use crate::context::bank::BankEntry;
 use crate::context::patient::Patient;
 use crate::context::procedure::Procedure;
 use crate::shared::uow::UnitOfWorkFuture;
@@ -50,9 +52,9 @@ pub trait DeletionTransactionManager: Send + Sync {
     async fn run(&self, operation: DeletionOperation) -> anyhow::Result<()>;
 }
 
-/// #705 — creating, editing or deleting a procedure writes two bounded contexts: the
-/// procedure (procedure) and its patient's latest-procedure tracking (patient).
-/// Both happen, or neither (ADR-003).
+/// #705, PRO-367 — creating, editing or deleting a procedure writes up to three bounded
+/// contexts: the procedure (procedure), its patient's latest-procedure tracking (patient)
+/// and its own cash payment (bank). All happen, or none (ADR-003).
 #[async_trait::async_trait]
 pub trait ProcedureTrackingUnitOfWork: Send {
     async fn insert_procedure(&mut self, procedure: &Procedure) -> anyhow::Result<()>;
@@ -62,6 +64,15 @@ pub trait ProcedureTrackingUnitOfWork: Send {
     /// Whether the refused procedure is still stored: then a reference refused it.
     async fn procedure_exists(&mut self, procedure_id: &str) -> anyhow::Result<bool>;
     async fn update_patient(&mut self, patient: &Patient) -> anyhow::Result<()>;
+    /// Record a payment that pays this procedure alone; the procedure is stored first.
+    async fn insert_payment(
+        &mut self,
+        payment: &BankEntry,
+        procedure_id: &str,
+    ) -> anyhow::Result<()>;
+    async fn update_payment(&mut self, payment: &BankEntry) -> anyhow::Result<()>;
+    /// Delete a payment with what links it to its procedure.
+    async fn delete_payment(&mut self, payment_id: &str) -> anyhow::Result<()>;
 }
 
 /// What the orchestrator asks to run atomically.

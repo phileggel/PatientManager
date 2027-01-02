@@ -53,6 +53,7 @@ export function makeListedProcedure(
     awaited_amount: 50000,
     awaited_from: { kind: "Fund", fund_id: "fund-1" },
     payment: { method: "FUND", date: null },
+    is_paid_by_own_cash: false,
     actions: makeActions(),
     ...overrides,
   };
@@ -74,6 +75,7 @@ export function makeProcedureRow(overrides?: Partial<ProcedureRow>): ProcedureRo
     procedureDate: "2026-01-15",
     billedAmount: 50,
     payment: { method: "FUND", date: null },
+    isPaidByOwnCash: false,
     fundReconciliationDate: null,
     awaitedAmount: 50,
     awaitedFrom: { kind: "Fund", fund_id: "fund-1" },

@@ -271,6 +271,21 @@ describe("AddProcedureModal — procedures one after the other (PRC)", () => {
     ]);
   });
 
+  it("prc_040 cash says that the payment is recorded with the procedure", async () => {
+    const note =
+      "Paid in cash on the procedure's date: the payment is recorded with the procedure.";
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Cash" }));
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+
+    await enterAmount("45");
+    await userEvent.tab();
+
+    expect(screen.getByText(note)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Check" }));
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+  });
+
   it("prc_s7 a procedure is added with the keyboard alone", async () => {
     const { onClose } = open();
     expect(field("Patient")).toHaveFocus();

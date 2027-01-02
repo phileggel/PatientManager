@@ -118,15 +118,17 @@ async fn build_ctx_paid_as(status: &str) -> Ctx {
         refund_repo.clone(),
         Arc::new(SqlxTransactionManager::new(pool.clone())),
     );
-    let procedure_orchestration = ProcedureOrchestrationService::new(
-        procedure_service.clone(),
-        patient_repo,
-        procedure_type_repo,
-        fund_repo,
-        refund_repo.clone(),
-        patient_service.clone(),
-        Arc::new(SqlxTransactionManager::new(pool.clone())),
-    );
+    let procedure_orchestration = ProcedureOrchestrationService {
+        context_procedure_service: procedure_service.clone(),
+        patient_repository: patient_repo,
+        procedure_type_repository: procedure_type_repo,
+        fund_repository: fund_repo,
+        procedure_refund_repository: refund_repo.clone(),
+        patient_service: patient_service.clone(),
+        bank_entries: bank_entry_service.clone(),
+        bank_links: link_repo.clone(),
+        tracking: Arc::new(SqlxTransactionManager::new(pool.clone())),
+    };
 
     let payments = FundPaymentManualManagementOrchestrator::new(
         procedure_service.clone(),

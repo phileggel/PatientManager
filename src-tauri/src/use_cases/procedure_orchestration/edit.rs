@@ -1,5 +1,5 @@
 //! Edits a procedure from the form: the refusals, then one write with its patients'
-//! tracking.
+//! tracking and its own cash payment.
 
 use serde::Serialize;
 use specta::Type;
@@ -8,6 +8,7 @@ use crate::context::patient::{LatestProcedure, Patient};
 use crate::context::procedure::{Procedure, ProcedureError, ProcedureStatus};
 use crate::shared::logger::BACKEND;
 
+use super::direct_payment::PaymentWrite;
 use super::error::{ProcedureOrchestrationError, ProcedureOrchestrationTask};
 use super::service::{as_latest, ProcedureOrchestrationService};
 
@@ -43,7 +44,9 @@ impl ProcedureOrchestrationService {
             }
             .into());
         };
-        let procedure = stored.edited_as(procedure)?;
+        let payment_id = self.own_cash_payment_id(&stored.id).await?;
+        let edit = stored.edited_as(procedure, payment_id.is_some())?;
+        let procedure = edit.procedure;
         if procedure.patient_id != stored.patient_id {
             self.ensure_patient_exists(&procedure.patient_id).await?;
         }
@@ -55,19 +58,23 @@ impl ProcedureOrchestrationService {
             self.ensure_fund_exists(procedure.fund_id.as_deref())
                 .await?;
         }
-        if stored == procedure {
+        if edit.is_unchanged {
             return Ok(ProcedureEdit::Unchanged);
         }
-        self.update_procedure(&stored, &procedure).await?;
+        let payment = self
+            .plan_payment(edit.cash_payment, &procedure, payment_id)
+            .await?;
+        self.update_procedure(&stored, &procedure, payment).await?;
         Ok(ProcedureEdit::Updated { procedure })
     }
 
     /// Write an accepted edit with the tracking of its patients, all of it or none
-    /// (PRO-264A). REF-170: the refund procedure of an `Overpaid` one takes its type with it.
+    /// (PRO-264A, PRO-367). REF-170: the refund procedure of an `Overpaid` one takes its type with it.
     pub(super) async fn update_procedure(
         &self,
         stored: &Procedure,
         edited: &Procedure,
+        payment: Option<PaymentWrite>,
     ) -> Result<(), ProcedureOrchestrationError> {
         let mut to_update = vec![edited.clone()];
         if let Some(refund) = self.refund_to_retype(edited).await? {
@@ -82,12 +89,17 @@ impl ProcedureOrchestrationService {
         }
         let to_track = self.track_edit(stored, edited).await?;
         let is_tracking = !to_track.is_empty();
+        let is_payment_written = payment.is_some();
+        let procedure_id = edited.id.clone();
 
         self.tracking
             .run(Box::new(move |uow| {
                 Box::pin(async move {
                     for procedure in &to_update {
                         uow.update_procedure(procedure).await?;
+                    }
+                    if let Some(payment) = payment {
+                        payment.apply(uow, &procedure_id).await?;
                     }
                     for patient in &to_track {
                         uow.update_patient(patient).await?;
@@ -102,6 +114,7 @@ impl ProcedureOrchestrationService {
             })?;
 
         self.context_procedure_service.notify_procedures_updated();
+        self.notify_payment(is_payment_written);
         if is_tracking {
             self.patient_service.notify_patients_updated();
         }

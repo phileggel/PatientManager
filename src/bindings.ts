@@ -1756,6 +1756,8 @@ export type ListedProcedure = {
 	awaited_from: AwaitedFrom,
 	/**  PRO-334 */
 	payment: ReadPayment,
+	/**  PRO-361 — a cash payment pays it, and no other procedure. */
+	is_paid_by_own_cash: boolean,
 	actions: ProcedureActions,
 };
 
@@ -2185,9 +2187,9 @@ export type Procedure = {
 
 /**  What the list and the window offer to do with a procedure. */
 export type ProcedureActions = {
-	/**  PRO-190 — change more than its type. */
+	/**  PRO-190, PRO-362 — change more than its type. */
 	can_edit: boolean,
-	/**  PRO-030A */
+	/**  PRO-030A, PRO-366 */
 	can_delete: boolean,
 	/**  REF-010 — a source with nothing received is offered too, and refused when asked. */
 	can_refund: boolean,

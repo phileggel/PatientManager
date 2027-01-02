@@ -1,6 +1,10 @@
 //! A patient's second procedure on one day is asked about before it is recorded
 //! (`docs/spec/core/procedure-orchestration.md`, PRO-350 to PRO-352).
 
+#[path = "common/bank.rs"]
+mod bank;
+use bank::{bank_entries, bank_links};
+
 use std::sync::Arc;
 
 use chrono::NaiveDate;
@@ -50,18 +54,22 @@ async fn build_ctx() -> anyhow::Result<Ctx> {
         .add_procedure_type("Consultation".to_string(), 0, None)
         .await?;
     Ok(Ctx {
-        form: ProcedureOrchestrationService::new(
-            Arc::new(ProcedureService::new(
+        form: ProcedureOrchestrationService {
+            context_procedure_service: Arc::new(ProcedureService::new(
                 Arc::new(SqliteProcedureRepository::new(pool.clone())),
-                bus,
+                bus.clone(),
             )),
-            patient_repo,
-            type_repo,
-            fund_repo,
-            Arc::new(SqliteProcedureRefundRepository::new(pool.clone())),
-            patients,
-            Arc::new(SqlxTransactionManager::new(pool)),
-        ),
+            patient_repository: patient_repo,
+            procedure_type_repository: type_repo,
+            fund_repository: fund_repo,
+            procedure_refund_repository: Arc::new(SqliteProcedureRefundRepository::new(
+                pool.clone(),
+            )),
+            patient_service: patients,
+            bank_entries: bank_entries(&pool, &bus),
+            bank_links: bank_links(&pool),
+            tracking: Arc::new(SqlxTransactionManager::new(pool)),
+        },
         patient_id: patient.id,
         fund_id: fund.id,
         type_id: procedure_type.id,
