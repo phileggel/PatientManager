@@ -1,0 +1,9 @@
+PatientManager passe en version 1.0.
+
+Paiements : chaque acte dit comment il sera payé, par une caisse, par chèque, par carte ou en espèces. Un paiement s'enregistre directement depuis l'acte, et la page des paiements directs montre ce qui reste à encaisser.
+
+Actes : la liste est plus compacte, on change de mois d'un clic, et un patient se corrige sans quitter la fenêtre de l'acte.
+
+Relevés de caisse : vous voyez ce qui sera enregistré avant de valider.
+
+Cette version corrige aussi plusieurs erreurs d'affichage et de saisie.
