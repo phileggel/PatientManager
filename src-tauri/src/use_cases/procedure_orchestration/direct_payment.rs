@@ -1,10 +1,12 @@
-//! A procedure's own cash payment (PRO-360 to PRO-368): found, then recorded, corrected or
-//! removed in the write of its procedure.
+//! The direct payment written with its procedure: its own cash payment (PRO-360 to PRO-368),
+//! found, then recorded, corrected or removed; or the one an edit is saved with (PRO-257).
 
 use std::collections::HashSet;
 
-use crate::context::bank::{BankEntry, BankEntryType};
-use crate::context::procedure::{OwnCashPaymentChange, Procedure};
+use crate::context::bank::{BankEntry, BankEntryType, BankError};
+use crate::context::procedure::{
+    ExpectedPaymentMethod, OwnCashPaymentChange, PaymentMethod, Procedure,
+};
 use crate::shared::logger::BACKEND;
 
 use super::error::{ProcedureOrchestrationError, ProcedureOrchestrationTask};
@@ -35,12 +37,27 @@ impl PaymentWrite {
     }
 }
 
+/// PRO-257A — what pays a procedure saved with its payment: a check or a card.
+pub(super) fn payment_of_edit(
+    expected: ExpectedPaymentMethod,
+) -> Result<(PaymentMethod, BankEntryType), ProcedureOrchestrationTask> {
+    match expected {
+        ExpectedPaymentMethod::Check => Ok((PaymentMethod::Check, BankEntryType::PatientCheck)),
+        ExpectedPaymentMethod::BankCard => {
+            Ok((PaymentMethod::BankCard, BankEntryType::PatientCreditCard))
+        }
+        ExpectedPaymentMethod::Fund | ExpectedPaymentMethod::Cash => {
+            Err(ProcedureOrchestrationTask::PaymentMethodNotRecordable)
+        }
+    }
+}
+
 /// The bank context refuses nothing the user typed here: its errors are faults.
 fn bank_failed<E: std::fmt::Debug>(
     what: &'static str,
 ) -> impl FnOnce(E) -> ProcedureOrchestrationError {
     move |e| {
-        tracing::error!(target: BACKEND, err = ?e, what, "A procedure's own cash payment failed");
+        tracing::error!(target: BACKEND, err = ?e, what, "The direct payment of a procedure failed");
         ProcedureOrchestrationTask::DatabaseError.into()
     }
 }
@@ -82,16 +99,7 @@ impl ProcedureOrchestrationService {
         procedure: &Procedure,
         payment_id: Option<String>,
     ) -> Result<Option<PaymentWrite>, ProcedureOrchestrationError> {
-        // BSM-026 — no account is asked: a cash payment has its own.
-        let prepare = || {
-            let paid_on = procedure.confirmed_payment_date.map(|day| day.to_string());
-            self.bank_entries.prepare_transfer(
-                paid_on.unwrap_or_default(),
-                procedure.amount_paid(),
-                BankEntryType::PatientCash,
-                String::new(),
-            )
-        };
+        let prepare = || self.prepare_payment(procedure, BankEntryType::PatientCash);
         Ok(match (change, payment_id) {
             (OwnCashPaymentChange::Recorded, _) => {
                 let payment = prepare().await.map_err(bank_failed("prepare"))?;
@@ -113,6 +121,39 @@ impl ProcedureOrchestrationService {
             (OwnCashPaymentChange::Removed, Some(id)) => Some(PaymentWrite::Delete(id)),
             _ => None,
         })
+    }
+
+    /// PRO-257 — the payment an edit is saved with, of the procedure as it is then paid.
+    pub(super) async fn plan_payment_of_edit(
+        &self,
+        paid: &Procedure,
+        entry_type: BankEntryType,
+    ) -> Result<PaymentWrite, ProcedureOrchestrationError> {
+        match self.prepare_payment(paid, entry_type).await {
+            Ok(payment) => Ok(PaymentWrite::Insert(payment)),
+            Err(BankError::AmountNotPositive) => {
+                Err(ProcedureOrchestrationTask::PaymentAmountNotPositive.into())
+            }
+            Err(e) => Err(bank_failed("prepare")(e)),
+        }
+    }
+
+    /// The bank entry that pays `paid` alone. BSM-026 — no account is asked: a direct
+    /// payment has its own.
+    async fn prepare_payment(
+        &self,
+        paid: &Procedure,
+        entry_type: BankEntryType,
+    ) -> Result<BankEntry, BankError> {
+        let paid_on = paid.confirmed_payment_date.map(|day| day.to_string());
+        self.bank_entries
+            .prepare_transfer(
+                paid_on.unwrap_or_default(),
+                paid.amount_paid(),
+                entry_type,
+                String::new(),
+            )
+            .await
     }
 
     /// PRO-368 — once, when the write held a payment.

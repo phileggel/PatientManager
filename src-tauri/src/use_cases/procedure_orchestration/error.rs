@@ -37,6 +37,14 @@ pub enum ProcedureOrchestrationTask {
     #[error("The patient has {procedure_count} procedure(s)")]
     PatientInUse { procedure_count: usize },
 
+    /// PRO-257A — an edit is saved with a payment by check or by card only.
+    #[error("Only a payment by check or by card is recorded with an edit")]
+    PaymentMethodNotRecordable,
+
+    /// PRO-257A — the payment of a procedure billed at 0 or less (BSM-029).
+    #[error("The amount of the payment is not positive")]
+    PaymentAmountNotPositive,
+
     /// Failure from a repository the orchestrator holds directly (patient /
     /// fund / procedure-type / refund). Logged at the call site via
     /// `tracing::error!`; the wire surface carries no detail.

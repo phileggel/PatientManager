@@ -32,6 +32,7 @@ import { LinkedRefundField } from "../../overpayment/procedure_refund/LinkedRefu
 import { ProcedureRefundWindows } from "../../overpayment/procedure_refund/ProcedureRefundWindows";
 import { useProcedureRefund } from "../../overpayment/procedure_refund/useProcedureRefund";
 import { CashPaymentNote, PaymentMethodField, RecordedPaymentFields } from "../form";
+import { RecordPaymentModal } from "../record_payment_modal/RecordPaymentModal";
 import { ProcedureFormFooter } from "./ProcedureFormFooter";
 import { ProcedureFormModalHeader, type ProcedureFormMode } from "./ProcedureFormModalHeader";
 import { ProcedurePatientField } from "./ProcedurePatientField";
@@ -99,6 +100,11 @@ export function ProcedureFormModal({
     loading,
     fieldErrors,
     handleSubmit,
+    payableBy,
+    toPay,
+    askPaymentDate,
+    cancelPayment,
+    closePaid,
   } = useProcedureFormModal({
     mode: mode === "edit" ? "edit" : "view",
     procedure,
@@ -264,8 +270,23 @@ export function ProcedureFormModal({
         </form>
 
         <MessageRoom />
-        <ProcedureFormFooter mode={mode} refund={refund} loading={loading} onClose={onClose} />
+        <ProcedureFormFooter
+          mode={mode}
+          refund={refund}
+          loading={loading}
+          onRecordPayment={payableBy ? askPaymentDate : undefined}
+          onClose={onClose}
+        />
       </ModalContainer>
+
+      {toPay && payableBy && (
+        <RecordPaymentModal
+          procedure={toPay}
+          method={payableBy}
+          onCancel={cancelPayment}
+          onRecorded={closePaid}
+        />
+      )}
 
       {procedure && (
         <ProcedureRefundWindows refund={refund} procedure={procedure} patient={selectedPatient} />

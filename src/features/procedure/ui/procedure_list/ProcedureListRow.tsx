@@ -53,7 +53,7 @@ export function ProcedureListRow({
       <td className="m3-td m3-td-fixed left-0" onDoubleClick={(e) => e.stopPropagation()}>
         <ProcedureRowActions row={row} {...handlers} />
       </td>
-      <td className="m3-td m3-td-fixed m3-td-fixed-last left-20">
+      <td className="m3-td m3-td-fixed m3-td-fixed-last left-28">
         <NameAndCode name={row.patientName} code={row.ssn} />
       </td>
       <td className="m3-td">

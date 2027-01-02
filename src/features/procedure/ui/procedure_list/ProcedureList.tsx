@@ -45,12 +45,12 @@ export function ProcedureList({
       <table className="m3-table-dense mb-24 w-full">
         <thead>
           <tr>
-            <th className="m3-th m3-td-fixed left-0 w-20">{tc("table.actions")}</th>
+            <th className="m3-th m3-td-fixed left-0 w-28">{tc("table.actions")}</th>
             <SortableHeader
               id="procedure-sort-patient-name"
               column="patientName"
               {...sorting}
-              className="m3-td-fixed m3-td-fixed-last left-20"
+              className="m3-td-fixed m3-td-fixed-last left-28"
             >
               {t("table.patient")}
             </SortableHeader>

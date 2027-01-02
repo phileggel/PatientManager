@@ -1,3 +1,4 @@
+import { HandCoins } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/ui/components";
 import { ProcedureRefundButtons } from "../../overpayment/procedure_refund/ProcedureRefundButtons";
@@ -8,19 +9,27 @@ interface ProcedureFormFooterProps {
   mode: ProcedureFormMode;
   refund: ProcedureRefund;
   loading: boolean;
+  /** Absent when no payment can be recorded from it (PRC-038). */
+  onRecordPayment?: () => void;
   onClose: () => void;
 }
 
 /**
  * The buttons of the procedure window.
  * Layout by mode:
- * - edit:        [Cancel secondary] [Refund or Link primary?]  [Update primary]
+ * - edit:        [Cancel secondary] [Refund or Link primary?]  [Record payment?]  [Update primary]
  * - view:        [Close secondary]  [Refund or Link primary?]  [Save primary] (PRO-190)
  * - overpaid:    [Close secondary]  [Cancel Refund danger]  [Save primary]
  * - refund:      [Close secondary]  [Cancel Refund danger]
  * Destructive actions are placed after the neutral close/cancel (M3 convention).
  */
-export function ProcedureFormFooter({ mode, refund, loading, onClose }: ProcedureFormFooterProps) {
+export function ProcedureFormFooter({
+  mode,
+  refund,
+  loading,
+  onRecordPayment,
+  onClose,
+}: ProcedureFormFooterProps) {
   const { t } = useTranslation("procedure");
   const { t: tc } = useTranslation("common");
 
@@ -43,6 +52,19 @@ export function ProcedureFormFooter({ mode, refund, loading, onClose }: Procedur
       </Button>
 
       <ProcedureRefundButtons refund={refund} disabled={loading} />
+
+      {onRecordPayment && (
+        <Button
+          id="procedure-form-modal-record-payment"
+          variant="outline"
+          icon={<HandCoins size={16} aria-hidden="true" />}
+          onClick={onRecordPayment}
+          disabled={loading}
+          className="whitespace-nowrap"
+        >
+          {t("action.record_payment.title")}
+        </Button>
+      )}
 
       {/* Save — edit mode */}
       {!isReadOnlyMode && (

@@ -1,15 +1,18 @@
-import { Trash2 } from "lucide-react";
+import { HandCoins, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useCacheStore } from "@/infra/cache/store";
 import { useEditedPatientStore } from "@/infra/patient/editedPatientStore";
 import { ActionMenu, IconButton, type MenuAction } from "@/ui/components";
 import type { WriteOffAction } from "../../hooks/useProcedureWriteOff";
 import type { ProcedureRow } from "../../model";
+import { recordablePayment } from "../../shared/presenter";
 
 /** What a row asks the page to do. */
 export interface ProcedureRowHandlers {
   onEdit: (row: ProcedureRow) => void;
   onDelete: (id: string) => void;
+  /** PRC-019 — the window that asks the date of its payment. */
+  onRecordPayment: (row: ProcedureRow) => void;
   /** REF-010, REF-250 — the window that records a refund, or the one that links a refund. */
   onRefund: (row: ProcedureRow, window: "refund" | "link") => void;
   /** #597 — asks to write the row off (PRO-340) or to undo it (PRO-341). */
@@ -25,6 +28,7 @@ export function ProcedureRowActions({
   row,
   onEdit,
   onDelete,
+  onRecordPayment,
   onRefund,
   onWriteOff,
 }: ProcedureRowActionsProps) {
@@ -80,6 +84,22 @@ export function ProcedureRowActions({
 
   return (
     <div className="flex">
+      <IconButton
+        id={`procedure-record-payment-${key}`}
+        variant="ghost"
+        size="sm"
+        shape="round"
+        aria-label={t("action.record_payment.title")}
+        icon={<HandCoins size={16} className="text-m3-primary" />}
+        disabled={
+          !recordablePayment(
+            row.procedure.payment_status,
+            row.procedure.expected_payment_method,
+            row.procedure.billed_amount,
+          )
+        }
+        onClick={() => onRecordPayment(row)}
+      />
       <IconButton
         id={`procedure-delete-${key}`}
         variant="ghost"

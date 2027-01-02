@@ -2,9 +2,11 @@ import type {
   ExpectedPaymentMethod,
   Patient,
   PatientDuplicatesError,
+  Procedure,
   ProcedureInvalidReason,
   ProcedureOrchestrationError,
   ProcedureStatus,
+  RawProcedure,
   ReadPaymentMethod,
 } from "@/bindings";
 import type { FormMessage } from "../hooks/useCreateEntityForm";
@@ -61,15 +63,47 @@ export function cashPaymentNote({
   return { key: "form.cash_payment.with_procedure" };
 }
 
+/** A payment the user records from its procedure, by check or by card. */
+export type RecordedMethod = Extract<ExpectedPaymentMethod, "CHECK" | "BANK_CARD">;
+
+/**
+ * PRC-038 — the method of the payment that can be recorded from a procedure, or null when none
+ * can: the method and the amount are those shown, in its window or in its row.
+ */
+export function recordablePayment(
+  status: ProcedureStatus | null | undefined,
+  method: ExpectedPaymentMethod,
+  amount: number | null,
+): RecordedMethod | null {
+  const isMethod = method === "CHECK" || method === "BANK_CARD";
+  return status === "CREATED" && isMethod && amount !== null && amount > 0 ? method : null;
+}
+
+/** The edit that changes nothing of a recorded procedure. */
+export function toRawProcedure(procedure: Procedure): RawProcedure {
+  return {
+    id: procedure.id ?? "",
+    patient_id: procedure.patient_id,
+    fund_id: procedure.fund_id,
+    procedure_type_id: procedure.procedure_type_id,
+    procedure_date: procedure.procedure_date,
+    billed_amount: procedure.billed_amount,
+    expected_payment_method: procedure.expected_payment_method,
+  };
+}
+
 /** The procedure form's fields a refusal can name (PRO-120, PRO-125). */
-export type ProcedureFormField = "patientId" | "procedureTypeId" | "procedureDate" | "billedAmount";
+export type ProcedureFormField =
+  "patientId" | "procedureTypeId" | "procedureDate" | "billedAmount" | "paymentDate";
 
 const FIELD_ERROR_KEYS: Record<ProcedureInvalidReason, [ProcedureFormField, string]> = {
   PatientIdEmpty: ["patientId", "procedure:form_errors.patient_missing"],
   ProcedureTypeIdEmpty: ["procedureTypeId", "procedure:form_errors.procedure_type_missing"],
   ProcedureDateEmpty: ["procedureDate", "procedure:form_errors.procedure_date_missing"],
-  ProcedureDateInvalid: ["procedureDate", "procedure:form_errors.procedure_date_invalid"],
+  ProcedureDateInvalid: ["procedureDate", "procedure:form_errors.date_invalid"],
   BilledAmountEmpty: ["billedAmount", "common:field.amount_invalid"],
+  PaymentDateEmpty: ["paymentDate", "procedure:form_errors.payment_date_missing"],
+  PaymentDateInvalid: ["paymentDate", "procedure:form_errors.date_invalid"],
 };
 
 /**
@@ -155,6 +189,12 @@ export function formatProcedureOrchestrationError(err: ProcedureOrchestrationErr
     // --- ProcedureError (BC) ---
     case "ProcedureNotFound":
       return { key: "procedure:errors.procedure_not_found", params: { id: err.procedure_id } };
+    case "PaymentMethodNotRecordable":
+      return { key: "procedure:errors.payment_method_not_recordable" };
+    case "PaymentAmountNotPositive":
+      return { key: "procedure:errors.payment_amount_not_positive" };
+    case "ProcedureStatusNotCreated":
+      return { key: "procedure:errors.already_paid" };
     case "ProcedureTypeNameEmpty":
       return { key: "procedure:errors.procedure_type_name_empty" };
     case "DefaultAmountNegative":
@@ -172,7 +212,7 @@ export function formatProcedureOrchestrationError(err: ProcedureOrchestrationErr
       return { key: "procedure:errors.refund_reason_too_long" };
     case "InvalidRefundDateFormat":
       return { key: "procedure:errors.invalid_refund_date_format" };
-    // --- shared infra; a direct payment's refusal (BSM-039) is not raised here ---
+    // --- shared infra; a fund's wire's refusal (BSM-037A) is not raised here ---
     case "UnpaidPeriodInvalid":
       return { key: "procedure:errors.unpaid_period_invalid" };
     case "ProcedureAlreadyWrittenOff":
@@ -181,7 +221,6 @@ export function formatProcedureOrchestrationError(err: ProcedureOrchestrationErr
       return { key: "procedure:errors.awaits_nothing" };
     case "ProcedureNotWrittenOff":
       return { key: "procedure:errors.not_written_off" };
-    case "ProcedureStatusNotCreated":
     case "ProcedureStatusNotReconciled":
     case "DatabaseError":
       return { key: "procedure:errors.database_error" };

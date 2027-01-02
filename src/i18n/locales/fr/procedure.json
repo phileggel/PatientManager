@@ -18,7 +18,10 @@
     "unpaid_period_invalid": "La période est invalide : le premier mois vient après le dernier.",
     "already_written_off": "Cet acte est déjà passé en perte",
     "awaits_nothing": "Cet acte n'attend plus rien : il ne peut pas être passé en perte",
-    "not_written_off": "Cet acte n'est pas passé en perte"
+    "not_written_off": "Cet acte n'est pas passé en perte",
+    "payment_method_not_recordable": "Seul un paiement par chèque ou par carte s'enregistre depuis l'acte.",
+    "payment_amount_not_positive": "Un paiement de 0 € ne s'enregistre pas.",
+    "already_paid": "Cet acte est déjà réglé."
   },
   "form": {
     "patient": "Patient",
@@ -69,6 +72,12 @@
     "edit_title": "Modifier l'acte",
     "edit_patient": "Modifier le patient",
     "more": "Autres actions",
+    "record_payment": {
+      "title": "Enregistrer le paiement",
+      "check": "Chèque de {{amount}} de {{patient}}, pour l'acte du {{date}}.",
+      "bank_card": "Carte de {{amount}} de {{patient}}, pour l'acte du {{date}}.",
+      "done": "Paiement enregistré"
+    },
     "delete_title": "Supprimer l'acte",
     "delete": {
       "confirm": "Êtes-vous sûr de vouloir supprimer cet acte ?",
@@ -180,8 +189,9 @@
     "patient_missing": "Choisissez un patient.",
     "procedure_type_missing": "Choisissez un type d'acte.",
     "procedure_date_missing": "Indiquez la date de l'acte.",
-    "procedure_date_invalid": "Indiquez une date valide.",
-    "patient_name_missing": "Indiquez le nom du patient."
+    "date_invalid": "Indiquez une date valide.",
+    "patient_name_missing": "Indiquez le nom du patient.",
+    "payment_date_missing": "Indiquez la date du paiement."
   },
   "written_off": {
     "tag": "Passé en perte",

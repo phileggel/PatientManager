@@ -48,21 +48,20 @@ export function useProcedureFormModal({
   const [expectedPaymentMethod, setExpectedPaymentMethod] =
     useState<ExpectedPaymentMethod>(initExpectedPaymentMethod);
 
-  const { loading, fieldErrors, setFieldErrors, clearFieldError, handleSubmit } =
-    useProcedureFormSubmit({
-      mode,
-      procedure,
-      values: {
-        patientId,
-        fundId,
-        procedureTypeId,
-        procedureDate,
-        billedAmount,
-        expectedPaymentMethod,
-      },
-      onSuccess,
-      onClose,
-    });
+  const { fieldErrors, setFieldErrors, clearFieldError, ...submit } = useProcedureFormSubmit({
+    mode,
+    procedure,
+    values: {
+      patientId,
+      fundId,
+      procedureTypeId,
+      procedureDate,
+      billedAmount,
+      expectedPaymentMethod,
+    },
+    onSuccess,
+    onClose,
+  });
 
   // Extract primitives to use as stable effect deps (avoids object identity issues)
   const initPatientId = procedure?.patient_id ?? "";
@@ -152,8 +151,7 @@ export function useProcedureFormModal({
     setBilledAmount: changeBilledAmount,
     expectedPaymentMethod,
     setExpectedPaymentMethod,
-    loading,
     fieldErrors,
-    handleSubmit,
+    ...submit,
   };
 }

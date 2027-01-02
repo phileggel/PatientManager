@@ -218,18 +218,40 @@ impl Procedure {
         billed_amount: Option<i64>,
     ) -> Result<(NaiveDate, i64), ProcedureError> {
         let mut reasons = Self::required_reasons(patient_id, procedure_type_id);
-        let date = procedure_date.trim();
-        let parsed = read_iso_date(date);
-        if date.is_empty() {
-            reasons.push(ProcedureInvalidReason::ProcedureDateEmpty);
-        } else if parsed.is_none() {
-            reasons.push(ProcedureInvalidReason::ProcedureDateInvalid);
-        }
+        let parsed = read_form_date(
+            procedure_date,
+            &mut reasons,
+            ProcedureInvalidReason::ProcedureDateEmpty,
+            ProcedureInvalidReason::ProcedureDateInvalid,
+        );
         if billed_amount.is_none() {
             reasons.push(ProcedureInvalidReason::BilledAmountEmpty);
         }
         match (parsed, billed_amount) {
             (Some(date), Some(amount)) if reasons.is_empty() => Ok((date, amount)),
+            _ => Err(ProcedureError::ProcedureInvalid { reasons }),
+        }
+    }
+
+    /// PRO-257A — the date of the payment saved with an edit, as its form sent it. `edit` is
+    /// what the form of the procedure gave: the fields both refuse are given at once.
+    pub fn read_payment_date<T>(
+        payment_date: &str,
+        edit: Result<T, ProcedureError>,
+    ) -> Result<(T, NaiveDate), ProcedureError> {
+        let (edit, mut reasons) = match edit {
+            Ok(edit) => (Some(edit), Vec::new()),
+            Err(ProcedureError::ProcedureInvalid { reasons }) => (None, reasons),
+            Err(other) => return Err(other),
+        };
+        let parsed = read_form_date(
+            payment_date,
+            &mut reasons,
+            ProcedureInvalidReason::PaymentDateEmpty,
+            ProcedureInvalidReason::PaymentDateInvalid,
+        );
+        match (edit, parsed) {
+            (Some(edit), Some(date)) => Ok((edit, date)),
             _ => Err(ProcedureError::ProcedureInvalid { reasons }),
         }
     }
@@ -254,6 +276,23 @@ impl Procedure {
         }
         reasons
     }
+}
+
+/// A form's date, or why it is refused, added to `reasons`.
+fn read_form_date(
+    sent: &str,
+    reasons: &mut Vec<ProcedureInvalidReason>,
+    empty: ProcedureInvalidReason,
+    invalid: ProcedureInvalidReason,
+) -> Option<NaiveDate> {
+    let sent = sent.trim();
+    let date = read_iso_date(sent);
+    if sent.is_empty() {
+        reasons.push(empty);
+    } else if date.is_none() {
+        reasons.push(invalid);
+    }
+    date
 }
 
 #[cfg(test)]
