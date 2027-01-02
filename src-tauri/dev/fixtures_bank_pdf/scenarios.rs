@@ -67,6 +67,29 @@ pub fn iban_period_only_no_credits() -> BankStatementParseResult {
     }
 }
 
+/// The statement of the usage review (#1258): the two wires that pay the two groups of the
+/// fund statement `happy_path_multi_fund`, a few days after them.
+pub fn wires_of_a_fund_statement() -> BankStatementParseResult {
+    BankStatementParseResult {
+        iban: Some("FR7600000000000000000000000".to_string()),
+        period: Some("du 01/05/2025 au 30/05/2025".to_string()),
+        credit_lines: vec![
+            BankStatementCreditLine {
+                date: "2025-05-05".to_string(),
+                label: "CPAM931".to_string(),
+                amount: 75_000,
+            },
+            BankStatementCreditLine {
+                date: "2025-05-06".to_string(),
+                label: "MUTUELLEGENERALEEDUCATIONNAT".to_string(),
+                amount: 30_000,
+            },
+        ],
+        total_credits: 105_000,
+        unparsed_count: 0,
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Emission order — the verbatim text the writer must emit, ONE entry per
 // `Op::ShowText`, in document top-to-bottom order.
@@ -76,7 +99,7 @@ pub fn iban_period_only_no_credits() -> BankStatementParseResult {
 /// `Op::ShowText`, in the order they should appear top-to-bottom on the page.
 pub fn emission_order(scenario: &str, data: &BankStatementParseResult) -> Vec<String> {
     match scenario {
-        "happy_path_multi_label" => emission_happy(data),
+        "happy_path_multi_label" | "wires_of_a_fund_statement" => emission_happy(data),
         "iban_period_only_no_credits" => emission_iban_only(data),
         other => panic!("unknown scenario: {other}"),
     }

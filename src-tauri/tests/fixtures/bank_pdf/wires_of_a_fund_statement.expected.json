@@ -1,0 +1,18 @@
+{
+  "iban": "FR7600000000000000000000000",
+  "period": "du 01/05/2025 au 30/05/2025",
+  "credit_lines": [
+    {
+      "date": "2025-05-05",
+      "label": "CPAM931",
+      "amount": 75000
+    },
+    {
+      "date": "2025-05-06",
+      "label": "MUTUELLEGENERALEEDUCATIONNAT",
+      "amount": 30000
+    }
+  ],
+  "total_credits": 105000,
+  "unparsed_count": 0
+}

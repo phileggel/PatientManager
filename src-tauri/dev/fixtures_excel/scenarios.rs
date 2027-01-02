@@ -7,8 +7,8 @@
 //!
 //! Scenarios are intentionally written as straightforward functions returning
 //! literal data. There is no scenario builder framework, no fluent API, no
-//! parameterization — each scenario is a self-contained, hand-written
-//! `ParsedExcelData` literal.
+//! parameterization — each scenario is a hand-written `ParsedExcelData`
+//! literal, or another scenario with the one difference its name says.
 
 use patient_manager_app::use_cases::excel_import::{
     ExcelFund, ExcelPatient, ExcelProcedure, ParsedExcelData, ParsingIssues, RowSsn, SkipReason,
@@ -153,4 +153,22 @@ pub fn skipped_rows_invalid_dates() -> ParsedExcelData {
             unread_sheets: vec![],
         },
     }
+}
+
+/// The workbook of the usage review (#1258): that of the happy path, with one wrong line
+/// under its two good ones, the date of Alice's procedure.
+pub fn one_wrong_line() -> ParsedExcelData {
+    let mut workbook = happy_path_3_patients_2_funds();
+    workbook
+        .row_ssns
+        .push(row_ssn("Alice Martin", "1234567890123"));
+    workbook.parsing_issues.skipped_rows = vec![SkippedRow {
+        sheet: "Mars".into(),
+        row_number: 4,
+        patient_name: Some("Alice Martin".into()),
+        reason: SkipReason::DayDoesNotExist {
+            value: "32/03/2026".into(),
+        },
+    }];
+    workbook
 }

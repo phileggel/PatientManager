@@ -37,6 +37,11 @@ pub mod excel {
         load("skipped_rows_invalid_dates")
     }
 
+    /// The workbook of the usage review: the happy path and one line with a wrong date.
+    pub fn one_wrong_line() -> (PathBuf, ParsedExcelData) {
+        load("one_wrong_line")
+    }
+
     fn load(scenario: &str) -> (PathBuf, ParsedExcelData) {
         let root = fixtures_root().join("excel");
         let xlsx_path = root.join(format!("{scenario}.xlsx"));
@@ -142,6 +147,11 @@ pub mod bank_pdf {
     /// the round-trip verifies the parser result only.
     pub fn iban_period_only_no_credits() -> (PathBuf, BankStatementParseResult) {
         load("iban_period_only_no_credits")
+    }
+
+    /// The statement of the usage review: the wires that pay `fund_pdf::happy_path_multi_fund`'s groups.
+    pub fn wires_of_a_fund_statement() -> (PathBuf, BankStatementParseResult) {
+        load("wires_of_a_fund_statement")
     }
 
     fn load(scenario: &str) -> (PathBuf, BankStatementParseResult) {

@@ -4,7 +4,7 @@ The rules of how work moves are the method (`method.md` of the `flow` plugin: ow
 issues, the Project, the backlog, budget and stop rules, the batch end, the audit) and the
 loop (`loop.md` of the `app` plugin: one task to `main`, the gates before the code, reviewers, gold,
 pull request size). `CLAUDE.md` § Commands says where they are. This document holds only
-what is this project's; where it and they disagree on what they state, they are the rule. Two exceptions, where this document wins: a red `Screens` (§ The harness), over `method.md` § 1 and § 7 and `loop.md` § 1 and § 3; the milestone before the priority (§ Issues and the Project), over `method.md` § 2, What enters and Sized by its work. The plugins' newest version is read from the remote tags (`git ls-remote --tags https://github.com/phileggel/daneel.git`), never from the plugin cache.
+what is this project's; where it and they disagree on what they state, they are the rule. Three exceptions, where this document wins: a red `Screens` (§ The harness), over `method.md` § 1 and § 7 and `loop.md` § 1 and § 3; the milestone before the priority (§ Issues and the Project), over `method.md` § 2, What enters and Sized by its work; a finding of `/usage-review`, a bug included, is filed on the owner's yes alone (ticket #1258), over `method.md` § 2 and § 3. The plugins' newest version is read from the remote tags (`git ls-remote --tags https://github.com/phileggel/daneel.git`), never from the plugin cache.
 
 ## Issues and the Project
 
@@ -32,7 +32,7 @@ screen (owner, 2026-12-27); the panel-only pattern of `visual-proof-rules.md` is
 
 `/app:run-batch` ends it. The agent offers a release (`/app:release`) when a `feat` or a `fix` waits and the last release is a week old,
 at once for a hotfix; the owner says go (owner, 2026-12-13). The last batch end must have its audit first. The owner may
-declare an emergency release in chat: the next batch's audit covers it and says so (owner, 2026-11-22, #749).
+declare an emergency release in chat: the next batch's audit covers it and says so (owner, 2026-11-22, #749). No release, an emergency one included, is cut before `/usage-review` has played the version about to ship and the owner has read its report (ticket #1258).
 
 ## The harness
 

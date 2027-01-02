@@ -35,6 +35,10 @@ pub fn regenerate(out_root: &Path, scenario: Option<&str>) -> Result<()> {
             "iban_period_only_no_credits",
             scenarios::iban_period_only_no_credits as ScenarioBuilder,
         ),
+        (
+            "wires_of_a_fund_statement",
+            scenarios::wires_of_a_fund_statement as ScenarioBuilder,
+        ),
     ];
 
     let to_run: Vec<&ScenarioEntry> = match scenario {
