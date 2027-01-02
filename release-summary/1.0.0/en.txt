@@ -1,0 +1,9 @@
+PatientManager reaches version 1.0.
+
+Payments: each procedure says how it will be paid, by a fund, by check, by card or in cash. A payment is recorded straight from its procedure, and the direct payments page shows what is still to be collected.
+
+Procedures: the list is more compact, one click changes the month, and a patient is corrected without leaving the procedure's window.
+
+Fund statements: you see what will be recorded before you validate.
+
+This version also corrects several display and typing errors.

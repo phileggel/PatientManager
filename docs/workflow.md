@@ -32,7 +32,7 @@ screen (owner, 2026-12-27); the panel-only pattern of `visual-proof-rules.md` is
 
 `/app:run-batch` ends it. The agent offers a release (`/app:release`) when a `feat` or a `fix` waits and the last release is a week old,
 at once for a hotfix; the owner says go (owner, 2026-12-13). The last batch end must have its audit first. The owner may
-declare an emergency release in chat: the next batch's audit covers it and says so (owner, 2026-11-22, #749). No release, an emergency one included, is cut before `/usage-review` has played the version about to ship and the owner has read its report (ticket #1258).
+declare an emergency release in chat: the next batch's audit covers it and says so (owner, 2026-11-22, #749). No release, an emergency one included, is cut before `/usage-review` has played the version about to ship and the owner has read its report (ticket #1258). Each version also has a summary, shown by the update banner: `release-summary/<version>/fr.txt` and `en.txt`. The owner validates their text, and they are committed before the release; `scripts/tests/test_release_summary.py` holds their format.
 
 ## The harness
 
