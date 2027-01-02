@@ -4,7 +4,8 @@ name: Review
 # touches; the document lanes run locally (docs/workflow.md § Reviewers). Daneel's three
 # actions do the work at one pinned release (the `uses:` commit, its tag in the comment):
 # `lanes` maps the diff to lanes with the base branch's .claude/daneel.json, `review`
-# runs one lane once, posts its report and fails the check on a 🔴 or a missing report,
+# runs one lane once, posts its report — the label `reviewed:<lane>` alone when it finds
+# nothing — and fails the check on a 🔴 or a missing report,
 # `checks` runs the scripts of the common rules against the base branch, with no secret.
 # The model, its turns, the tools and the prompt are the release's. Runs on the owner's
 # Claude subscription through the CLAUDE_CODE_OAUTH_TOKEN repository secret (minted with
@@ -55,7 +56,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: lanes
-        uses: phileggel/daneel/plugins/app/actions/lanes@6de5eacdfd0e0bc815777a60feefffdd2d903257  # flow--v0.18.0
+        uses: phileggel/daneel/plugins/app/actions/lanes@fb8091c769f4474771159adbaa6b4b6cdaf48c22  # app--v0.34.0
 
   checks:
     name: Common rules
@@ -67,7 +68,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: phileggel/daneel/plugins/app/actions/checks@6de5eacdfd0e0bc815777a60feefffdd2d903257  # flow--v0.18.0
+      - uses: phileggel/daneel/plugins/app/actions/checks@fb8091c769f4474771159adbaa6b4b6cdaf48c22  # app--v0.34.0
 
   review:
     name: reviewer-${{ matrix.lane }}
@@ -78,7 +79,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      # The report is a lane comment on the pull request.
+      # The report is a lane comment on the pull request, or the label `reviewed:<lane>`.
       pull-requests: write
     strategy:
       fail-fast: false
@@ -94,7 +95,7 @@ jobs:
           fetch-depth: 0
           # The session reads untrusted diff content: no job token may sit in .git/config.
           persist-credentials: false
-      - uses: phileggel/daneel/plugins/app/actions/review@6de5eacdfd0e0bc815777a60feefffdd2d903257  # flow--v0.18.0
+      - uses: phileggel/daneel/plugins/app/actions/review@fb8091c769f4474771159adbaa6b4b6cdaf48c22  # app--v0.34.0
         if: fromJSON(needs.lanes.outputs.lanes)[matrix.lane]
         with:
           lane: ${{ matrix.lane }}
