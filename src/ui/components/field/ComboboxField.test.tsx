@@ -173,6 +173,22 @@ describe("ComboboxField — what it shows is what is saved (#1153)", () => {
   });
 });
 
+// The open list leaves the rest of the page live. jsdom clicks through an inert element: what
+// tells them apart here is the role, which the library hides with it.
+describe("ComboboxField — the rest of the page while its list shows (#1362)", () => {
+  it.each(["", "1"])("stays within reach of a click, the field holding %j", async (initial) => {
+    render(<Form initial={initial} />);
+    await userEvent.clear(screen.getByLabelText("Patient"));
+    await userEvent.type(screen.getByLabelText("Patient"), "Martin");
+    await screen.findByRole("option", { name: "Martin Lucie" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Elsewhere" })).toHaveFocus();
+  });
+});
+
 function FundHost({ initial, isClearable }: { initial: string; isClearable: boolean }) {
   const [value, setValue] = useState(initial);
   return (
