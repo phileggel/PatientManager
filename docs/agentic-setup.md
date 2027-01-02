@@ -32,9 +32,8 @@ opened by its path.
 
 ### Plugins
 
-- The pinned `flow@daneel` and `app@daneel`: every reviewer prompt, flow script and generic skill
-  comes from them (`CLAUDE.md` § Commands says where), with what each must never do in its
-  own file; `.claude/daneel.json` holds this project's settings.
+- The pinned `flow@daneel` and `app@daneel` hold every reviewer prompt, flow script and generic skill,
+  each saying in its own file what it must never do; `.claude/daneel.json` holds this project's settings.
 
 ### Scripts
 
@@ -72,6 +71,7 @@ opened by its path.
 - `scripts/usage-review.py` — builds the application for that review, drives it on a screen and in a home of its own, and checks the report. Never: reaches the owner's session or data.
 - `scripts/start-app.sh` — starts the application in development mode. Never: touches the installed application's data.
 - `scripts/publish-release.sh` — the owner publishes the newest draft, its tag and run checked, on a yes. Never: run by the agent, or without a terminal.
+- `scripts/update-daneel.py` — the owner takes the newest daneel: its version pinned in the two files that name it, the plugins updated, then checked. Never: run by the agent, nor commits.
 - `scripts/prune-caches.py` — keeps the newest generation of each Actions cache of `main`, for `cache-prune.yml`. Never: deletes a cache nothing replaced.
 - `scripts/core-without-tauri.sh` — proves the core builds without the desktop shell (B47). Never: builds the shell.
 - `scripts/fixture-drift.sh` — fails when the regenerated codec fixtures are not the committed ones. Never: regenerates or commits one.
